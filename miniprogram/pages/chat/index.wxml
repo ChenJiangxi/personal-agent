@@ -1,0 +1,78 @@
+<view class="chat">
+  <view class="ai-note">回复由 AI 生成</view>
+
+  <scroll-view
+    class="list"
+    scroll-y
+    scroll-top="{{scrollTop}}"
+    scroll-into-view="{{scrollIntoView}}"
+    upper-threshold="80"
+    bindscrolltoupper="loadOlder"
+  >
+    <view wx:if="{{loading}}" class="empty">加载中…</view>
+
+    <view wx:elif="{{loadError}}" class="empty">
+      <view class="error">{{loadError}}</view>
+      <button class="btn btn-text btn-small" bindtap="onReload">重试</button>
+    </view>
+
+    <block wx:else>
+      <view wx:if="{{loadingMore}}" class="more muted">加载中…</view>
+      <view wx:if="{{!messages.length}}" class="empty">说一句话就能设提醒，比如「工作日 8:55 提醒我打卡」</view>
+
+      <view
+        wx:for="{{messages}}"
+        wx:key="key"
+        id="{{item.key}}"
+        class="msg {{item.role === 'user' ? 'msg-user' : 'msg-bot'}}"
+      >
+        <view wx:if="{{item.tagText}}" class="msg-tag"><text class="tag">{{item.tagText}}</text></view>
+
+        <view class="bubble">
+          <text wx:if="{{item.text}}" class="bubble-text" user-select="{{true}}" space="nbsp">{{item.text}}</text>
+          <text wx:elif="{{item.status === 'streaming'}}" class="typing" aria-label="正在回复">…</text>
+        </view>
+
+        <view wx:for="{{item.actions}}" wx:for-item="act" wx:for-index="ai" wx:key="ai" class="chip">
+          <text class="chip-label">{{act.label}}</text>
+          <button
+            wx:if="{{act.canNotify && lowCredits && !act.notified}}"
+            class="btn btn-ghost btn-small chip-btn"
+            data-msg="{{index}}"
+            data-act="{{ai}}"
+            bindtap="onNotifyMe"
+          >到点通知我</button>
+          <text wx:if="{{act.notified}}" class="muted chip-done">到点会通知你</text>
+        </view>
+
+        <view wx:if="{{item.status === 'error'}}" class="msg-error">
+          <text class="error">{{item.errorText}}</text>
+          <text class="link" bindtap="onRetry" data-index="{{index}}" aria-role="button" aria-label="重新发送">重试</text>
+        </view>
+      </view>
+    </block>
+    <view class="list-end"></view>
+  </scroll-view>
+
+  <view class="composer">
+    <textarea
+      class="composer-input"
+      value="{{input}}"
+      placeholder="跟{{agentName || '我'}}说…"
+      placeholder-class="composer-ph"
+      auto-height
+      maxlength="1000"
+      cursor-spacing="24"
+      show-confirm-bar="{{false}}"
+      disable-default-padding
+      confirm-type="send"
+      bindinput="onInput"
+      bindconfirm="onSend"
+    />
+    <button
+      class="btn btn-primary btn-small composer-send"
+      disabled="{{streaming || !hasInput}}"
+      bindtap="onSend"
+    >发送</button>
+  </view>
+</view>

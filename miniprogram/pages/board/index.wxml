@@ -1,0 +1,89 @@
+<view class="page-pad">
+  <view wx:if="{{loading}}" class="empty">加载中…</view>
+
+  <view wx:elif="{{error}}" class="empty">
+    <view class="error">{{error}}</view>
+    <button class="btn btn-text btn-small" bindtap="onRetry">重试</button>
+  </view>
+
+  <block wx:else>
+    <view class="section">
+      <view class="section-title">
+        <text>待确认</text>
+        <text wx:if="{{pending.length}}" class="count">{{pending.length}}</text>
+      </view>
+      <view wx:if="{{!pending.length}}" class="card muted">没有待确认的事</view>
+      <view
+        wx:for="{{pending}}"
+        wx:key="id"
+        class="card card-pending row"
+        data-id="{{item.id}}"
+        bindtap="openOccurrence"
+      >
+        <view class="grow">
+          <view class="title">{{item.title}}</view>
+          <view class="muted">
+            <text>{{item.timeText}}</text>
+            <text wx:if="{{item.nag_count}}"> · 已追问 {{item.nag_count}} 次</text>
+          </view>
+        </view>
+        <button
+          class="btn btn-primary btn-small"
+          data-id="{{item.id}}"
+          catchtap="onConfirm"
+          aria-label="完成 {{item.title}}"
+        >完成</button>
+      </view>
+    </view>
+
+    <view class="section">
+      <view class="section-title"><text>接下来</text></view>
+      <view wx:if="{{!upcoming.length}}" class="card muted">没有提醒。在聊天里说「明天 9 点提醒我…」就能加</view>
+      <view wx:for="{{upcoming}}" wx:key="id" class="card row {{busyId === item.id ? 'is-busy' : ''}}">
+        <view class="grow">
+          <view class="title">
+            <text>{{item.title}}</text>
+            <text wx:if="{{item.kind === 'agent'}}" class="tag kind-tag">AI 生成</text>
+          </view>
+          <view class="muted">{{item.whenText}}</view>
+          <view wx:if="{{item.note}}" class="note">{{item.note}}</view>
+        </view>
+        <text
+          class="link-danger"
+          data-id="{{item.id}}"
+          data-title="{{item.title}}"
+          bindtap="onDelete"
+          aria-role="button"
+          aria-label="删除 {{item.title}}"
+        >删除</text>
+      </view>
+    </view>
+
+    <view wx:if="{{recent.length}}" class="section">
+      <view
+        class="section-title"
+        bindtap="toggleRecent"
+        aria-role="button"
+        aria-label="{{showRecent ? '收起最近记录' : '展开最近记录'}}"
+      >
+        <text>最近 7 天</text>
+        <text class="link">{{showRecent ? '收起' : '展开 ' + recent.length + ' 条'}}</text>
+      </view>
+      <view wx:if="{{showRecent}}" class="card recent">
+        <view
+          wx:for="{{recent}}"
+          wx:key="id"
+          class="recent-item row"
+          data-id="{{item.id}}"
+          bindtap="openOccurrence"
+        >
+          <view class="grow">
+            <view class="recent-title">{{item.title}}</view>
+            <view class="muted">{{item.timeText}}</view>
+          </view>
+          <text class="status status-{{item.status}}">{{item.statusText}}</text>
+        </view>
+      </view>
+    </view>
+  </block>
+</view>

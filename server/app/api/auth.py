@@ -1,0 +1,71 @@
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
+
+from fastapi import APIRouter, Depends, HTTPException
+from pydantic import BaseModel, Field
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from ..models import Reminder, User
+from ..reminders.schedule import next_fire
+from ..schemas import config_out, user_out
+from ..services import users
+from ..timeutil import utcnow
+from ..wechat import mp
+from ..wechat.client import WeChatAPIError
+from .deps import current_user, get_session, issue_token
+
+router = APIRouter()
+
+
+class LoginIn(BaseModel):
+    code: str
+
+
+@router.post("/auth/login")
+async def login(body: LoginIn, s: AsyncSession = Depends(get_session)):
+    try:
+        info = await mp.code2session(body.code)
+    except WeChatAPIError as e:
+        raise HTTPException(400, f"微信登录失败：{e.errmsg}") from None
+    user = await users.get_or_create_mp(s, info["openid"], info.get("unionid"))
+    await s.commit()
+    return {
+        "token": issue_token(user.id),
+        "user": user_out(user, await users.credits(s, user.id)),
+        "config": config_out(),
+    }
+
+
+@router.get("/me")
+async def me(user: User = Depends(current_user), s: AsyncSession = Depends(get_session)):
+    return {"user": user_out(user, await users.credits(s, user.id)), "config": config_out()}
+
+
+class MePatch(BaseModel):
+    timezone: str | None = None
+    nag_interval_min: int | None = Field(default=None, ge=1, le=240)
+    nag_max: int | None = Field(default=None, ge=0, le=5)
+
+
+@router.patch("/me")
+async def update_me(body: MePatch, user: User = Depends(current_user), s: AsyncSession = Depends(get_session)):
+    if body.timezone and body.timezone != user.timezone:
+        try:
+            ZoneInfo(body.timezone)
+        except (ZoneInfoNotFoundError, ValueError):
+            raise HTTPException(400, "时区不存在") from None
+        user.timezone = body.timezone
+        # 重复提醒按新时区的同一钟点重新排；一次性提醒保持原来的绝对时间
+        active = (
+            await s.execute(select(Reminder).where(Reminder.user_id == user.id, Reminder.status == "active"))
+        ).scalars().all()
+        for r in active:
+            r.timezone = body.timezone
+            if r.repeat:
+                r.next_fire_at = next_fire(r.repeat, r.timezone, utcnow())
+    if body.nag_interval_min is not None:
+        user.nag_interval_min = body.nag_interval_min
+    if body.nag_max is not None:
+        user.nag_max = body.nag_max
+    await s.commit()
+    return {"user": user_out(user, await users.credits(s, user.id)), "config": config_out()}

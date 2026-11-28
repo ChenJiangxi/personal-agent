@@ -1,0 +1,325 @@
+"""模型可调用的工具。每个执行函数返回 (给模型看的结果, 给前端的 action 或 None)。"""
+
+import json
+import logging
+from datetime import timedelta
+
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from ..models import Memory, Occurrence, Reminder, User
+from ..reminders.schedule import next_fire, normalize_repeat, repeat_text
+from ..schemas import occurrence_out, reminder_out
+from ..timeutil import human_time, local_to_utc, parse_local, utcnow
+
+log = logging.getLogger(__name__)
+
+_REPEAT_SCHEMA = {
+    "type": "object",
+    "description": "重复规则。一次性提醒不要填",
+    "properties": {
+        "freq": {"type": "string", "enum": ["daily", "weekly", "monthly"]},
+        "time": {"type": "string", "description": "HH:MM，24 小时制"},
+        "weekdays": {
+            "type": "array",
+            "items": {"type": "integer", "minimum": 1, "maximum": 7},
+            "description": "freq=weekly 时必填，1=周一 … 7=周日；工作日是 [1,2,3,4,5]",
+        },
+        "day": {"type": "integer", "minimum": 1, "maximum": 31, "description": "freq=monthly 时必填"},
+    },
+    "required": ["freq", "time"],
+}
+
+
+def _fn(name: str, description: str, properties: dict, required: list[str]) -> dict:
+    return {
+        "type": "function",
+        "function": {
+            "name": name,
+            "description": description,
+            "parameters": {"type": "object", "properties": properties, "required": required},
+        },
+    }
+
+
+TOOLS = [
+    _fn(
+        "create_reminder",
+        "设一个提醒。一次性提醒填 at，重复提醒填 repeat，二选一。",
+        {
+            "title": {"type": "string", "description": "事项，10 字左右，如「上班打卡」"},
+            "at": {"type": "string", "description": "一次性提醒的本地时间，YYYY-MM-DD HH:MM"},
+            "repeat": _REPEAT_SCHEMA,
+            "note": {"type": "string", "description": "补充说明，可空"},
+            "require_confirm": {"type": "boolean", "description": "是否需要用户回执，没回执会追问"},
+            "kind": {
+                "type": "string",
+                "enum": ["notify", "agent"],
+                "description": "notify 到点发提醒；agent 到点由你按 prompt 生成内容再发",
+            },
+            "prompt": {"type": "string", "description": "kind=agent 时到点要生成什么"},
+        },
+        ["title"],
+    ),
+    _fn(
+        "update_reminder",
+        "修改已设好的提醒（改时间、改标题、改是否需要回执）。只传要改的字段；改成一次性就传 at，改成重复就传 repeat。",
+        {
+            "reminder_id": {"type": "integer", "description": "提醒编号，即 [r12] 里的 12"},
+            "title": {"type": "string"},
+            "at": {"type": "string", "description": "YYYY-MM-DD HH:MM"},
+            "repeat": _REPEAT_SCHEMA,
+            "note": {"type": "string"},
+            "require_confirm": {"type": "boolean"},
+            "prompt": {"type": "string"},
+        },
+        ["reminder_id"],
+    ),
+    _fn(
+        "cancel_reminder",
+        "取消一个提醒，以后不再触发。",
+        {"reminder_id": {"type": "integer"}},
+        ["reminder_id"],
+    ),
+    _fn(
+        "confirm_occurrence",
+        "用户表示某次提醒的事已经做完。",
+        {"occurrence_id": {"type": "integer", "description": "即 [o88] 里的 88"}},
+        ["occurrence_id"],
+    ),
+    _fn(
+        "snooze_occurrence",
+        "过一会儿再提醒这一次。",
+        {
+            "occurrence_id": {"type": "integer"},
+            "minutes": {"type": "integer", "minimum": 1, "maximum": 1440},
+        },
+        ["occurrence_id", "minutes"],
+    ),
+    _fn(
+        "remember",
+        "记住一条关于用户的长期信息，写成一句完整的话。",
+        {"content": {"type": "string"}},
+        ["content"],
+    ),
+    _fn(
+        "forget",
+        "忘掉一条记忆。",
+        {"memory_id": {"type": "integer", "description": "即 [m5] 里的 5"}},
+        ["memory_id"],
+    ),
+    _fn(
+        "update_settings",
+        "改追问设置。",
+        {
+            "nag_interval_min": {"type": "integer", "minimum": 1, "maximum": 240, "description": "没确认时隔几分钟追问"},
+            "nag_max": {"type": "integer", "minimum": 0, "maximum": 5, "description": "最多追问几次，0 为不追问"},
+        },
+        [],
+    ),
+]
+
+
+class ToolError(Exception):
+    pass
+
+
+def _when(at: str, tz: str):
+    try:
+        when = local_to_utc(parse_local(at), tz)
+    except ValueError as e:
+        raise ToolError(str(e)) from None
+    if when <= utcnow() - timedelta(minutes=1):
+        raise ToolError(f"{at} 已经过去了，请换一个将来的时间")
+    return when
+
+
+def _apply_schedule(r: Reminder, at: str | None, repeat: dict | None) -> None:
+    if at and repeat:
+        raise ToolError("at 和 repeat 只能填一个")
+    if repeat:
+        try:
+            r.repeat = normalize_repeat(repeat)
+        except ValueError as e:
+            raise ToolError(str(e)) from None
+        r.at = None
+        r.next_fire_at = next_fire(r.repeat, r.timezone, utcnow())
+    elif at:
+        r.repeat = None
+        r.at = _when(at, r.timezone)
+        r.next_fire_at = r.at
+    r.status = "active"
+
+
+async def _own(s: AsyncSession, model, obj_id, user: User):
+    obj = await s.get(model, int(obj_id)) if obj_id is not None else None
+    if obj is None or obj.user_id != user.id:
+        raise ToolError(f"找不到编号 {obj_id}")
+    return obj
+
+
+async def create_reminder(s, user, args):
+    at, repeat = args.get("at"), args.get("repeat")
+    if not at and not repeat:
+        raise ToolError("要么给 at（一次性），要么给 repeat（重复）")
+    kind = args.get("kind") or "notify"
+    r = Reminder(
+        user_id=user.id,
+        title=(args.get("title") or "提醒").strip()[:100],
+        note=(args.get("note") or "").strip(),
+        kind=kind if kind in ("notify", "agent") else "notify",
+        prompt=(args.get("prompt") or "").strip(),
+        timezone=user.timezone,
+        require_confirm=bool(args.get("require_confirm", kind != "agent")),
+    )
+    if r.kind == "agent" and not r.prompt:
+        raise ToolError("kind=agent 需要 prompt")
+    _apply_schedule(r, at, repeat)
+    s.add(r)
+    await s.flush()
+    out = reminder_out(r)
+    return (
+        {"ok": True, "reminder_id": r.id, "rule": repeat_text(r.repeat) or "一次性",
+         "next": human_time(r.next_fire_at, user.timezone)},
+        {"type": "reminder_created", "reminder": out},
+    )
+
+
+async def update_reminder(s, user, args):
+    r = await _own(s, Reminder, args.get("reminder_id"), user)
+    if r.status == "cancelled":
+        raise ToolError("这个提醒已经取消了")
+    for key in ("title", "note", "prompt"):
+        if args.get(key) is not None:
+            setattr(r, key, str(args[key]).strip())
+    if args.get("require_confirm") is not None:
+        r.require_confirm = bool(args["require_confirm"])
+    if args.get("at") or args.get("repeat"):
+        _apply_schedule(r, args.get("at"), args.get("repeat"))
+    await s.flush()
+    return (
+        {"ok": True, "rule": repeat_text(r.repeat) or "一次性", "next": human_time(r.next_fire_at, user.timezone)},
+        {"type": "reminder_updated", "reminder": reminder_out(r)},
+    )
+
+
+async def cancel_reminder(s, user, args):
+    r = await _own(s, Reminder, args.get("reminder_id"), user)
+    r.status = "cancelled"
+    r.next_fire_at = None
+    await s.flush()
+    return {"ok": True}, {"type": "reminder_cancelled", "reminder": reminder_out(r)}
+
+
+async def confirm(s: AsyncSession, user: User, occ: Occurrence) -> Occurrence:
+    """确认一次提醒。小程序按钮和模型工具共用。"""
+    if occ.status != "confirmed":
+        occ.status = "confirmed"
+        occ.confirmed_at = utcnow()
+        occ.next_nag_at = None
+        await s.flush()
+    return occ
+
+
+async def snooze(s: AsyncSession, user: User, occ: Occurrence, minutes: int) -> Occurrence:
+    occ.status = "pending"
+    occ.scheduled_at = utcnow() + timedelta(minutes=int(minutes))
+    occ.next_nag_at = None
+    occ.nag_count = 0
+    await s.flush()
+    return occ
+
+
+async def confirm_occurrence(s, user, args):
+    occ = await _own(s, Occurrence, args.get("occurrence_id"), user)
+    await confirm(s, user, occ)
+    r = await s.get(Reminder, occ.reminder_id)
+    return {"ok": True, "title": r.title}, {
+        "type": "occurrence_confirmed",
+        "occurrence": occurrence_out(occ, r, user.timezone),
+    }
+
+
+async def snooze_occurrence(s, user, args):
+    occ = await _own(s, Occurrence, args.get("occurrence_id"), user)
+    minutes = max(1, min(1440, int(args.get("minutes") or 10)))
+    await snooze(s, user, occ, minutes)
+    r = await s.get(Reminder, occ.reminder_id)
+    return {"ok": True, "next": human_time(occ.scheduled_at, user.timezone)}, {
+        "type": "occurrence_snoozed",
+        "occurrence": occurrence_out(occ, r, user.timezone),
+    }
+
+
+async def remember(s, user, args):
+    content = (args.get("content") or "").strip()
+    if not content:
+        raise ToolError("content 不能为空")
+    existing = (
+        await s.execute(select(Memory).where(Memory.user_id == user.id, Memory.content == content))
+    ).scalar_one_or_none()
+    m = existing or Memory(user_id=user.id, content=content[:500])
+    if existing is None:
+        s.add(m)
+    else:
+        m.updated_at = utcnow()
+    await s.flush()
+    return {"ok": True, "memory_id": m.id}, {"type": "memory_saved", "memory": {"id": m.id, "content": m.content}}
+
+
+async def forget(s, user, args):
+    m = await _own(s, Memory, args.get("memory_id"), user)
+    out = {"id": m.id, "content": m.content}
+    await s.delete(m)
+    await s.flush()
+    return {"ok": True}, {"type": "memory_forgotten", "memory": out}
+
+
+async def update_settings(s, user, args):
+    if args.get("nag_interval_min") is not None:
+        user.nag_interval_min = max(1, min(240, int(args["nag_interval_min"])))
+    if args.get("nag_max") is not None:
+        user.nag_max = max(0, min(5, int(args["nag_max"])))
+    await s.flush()
+    return {"ok": True, "nag_interval_min": user.nag_interval_min, "nag_max": user.nag_max}, None
+
+
+_EXECUTORS = {
+    "create_reminder": create_reminder,
+    "update_reminder": update_reminder,
+    "cancel_reminder": cancel_reminder,
+    "confirm_occurrence": confirm_occurrence,
+    "snooze_occurrence": snooze_occurrence,
+    "remember": remember,
+    "forget": forget,
+    "update_settings": update_settings,
+}
+
+
+async def execute(s: AsyncSession, user: User, name: str, raw_args: str) -> tuple[dict, dict | None]:
+    fn = _EXECUTORS.get(name)
+    if fn is None:
+        return {"ok": False, "error": f"没有 {name} 这个工具"}, None
+    try:
+        args = json.loads(raw_args or "{}")
+        if not isinstance(args, dict):
+            raise ValueError
+    except ValueError:
+        return {"ok": False, "error": "参数不是合法的 JSON 对象"}, None
+    try:
+        result, action = await fn(s, user, args)
+        await s.commit()
+        return result, action
+    except ToolError as e:
+        await _rollback(s, user)
+        return {"ok": False, "error": str(e)}, None
+    except Exception as e:  # noqa: BLE001
+        await _rollback(s, user)
+        log.exception("工具 %s 执行出错", name)
+        return {"ok": False, "error": f"执行出错：{e.__class__.__name__}"}, None
+
+
+async def _rollback(s: AsyncSession, user: User) -> None:
+    # rollback 会让会话里的对象过期；异步下再读属性会隐式查库报错，所以立刻重新加载 user
+    await s.rollback()
+    await s.refresh(user)

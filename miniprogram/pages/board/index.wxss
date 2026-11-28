@@ -1,0 +1,76 @@
+.count {
+  min-width: 40rpx;
+  padding: 0 8rpx;
+  border-radius: var(--radius-s);
+  background: var(--accent);
+  color: #FFFFFF;
+  font-size: 22rpx;
+  line-height: 40rpx;
+  text-align: center;
+}
+
+.card-pending {
+  background: var(--accent-soft);
+}
+
+.card-pending .grow,
+.card .grow {
+  margin-right: 16rpx;
+}
+
+.kind-tag {
+  margin-left: 16rpx;
+  vertical-align: middle;
+}
+
+.note {
+  margin-top: 8rpx;
+  font-size: 26rpx;
+  color: var(--text);
+  word-break: break-all;
+}
+
+.is-busy {
+  opacity: 0.5;
+}
+
+.recent {
+  padding-top: 8rpx;
+  padding-bottom: 8rpx;
+}
+
+.recent-item {
+  padding: 16rpx 0;
+  border-bottom: 1rpx solid var(--line);
+}
+
+.recent-item:last-child {
+  border-bottom: none;
+}
+
+.recent-title {
+  font-size: 28rpx;
+  word-break: break-all;
+}
+
+.status {
+  flex: none;
+  margin-left: 16rpx;
+  font-size: 24rpx;
+  color: var(--text-2);
+}
+
+.status-confirmed,
+.status-done {
+  color: var(--ok);
+}
+
+.status-missed,
+.status-undelivered {
+  color: var(--warn);
+}
+
+.status-sent,
+.status-pending {
+  color: var(--accent);
+}

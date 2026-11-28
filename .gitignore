@@ -1,0 +1,16 @@
+# Python
+__pycache__/
+*.pyc
+.venv/
+.env
+server/data/
+*.db
+*.db-wal
+*.db-shm
+
+# 小程序
+miniprogram/project.private.config.json
+miniprogram/miniprogram_npm/
+node_modules/
+
+.DS_Store

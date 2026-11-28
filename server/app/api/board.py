@@ -1,0 +1,101 @@
+from datetime import timedelta
+
+from fastapi import APIRouter, Depends, HTTPException
+from pydantic import BaseModel, Field
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from ..agent import tools
+from ..models import Occurrence, Reminder, User
+from ..schemas import occurrence_out, reminder_out
+from ..timeutil import utcnow
+from .deps import current_user, get_session
+
+router = APIRouter()
+
+
+@router.get("/board")
+async def board(user: User = Depends(current_user), s: AsyncSession = Depends(get_session)):
+    tz = user.timezone
+    base = (
+        select(Occurrence, Reminder)
+        .join(Reminder, Reminder.id == Occurrence.reminder_id)
+        .where(Occurrence.user_id == user.id)
+    )
+    pending = (
+        await s.execute(base.where(Occurrence.status.in_(("sent", "pending"))).order_by(Occurrence.scheduled_at))
+    ).all()
+    recent = (
+        await s.execute(
+            base.where(
+                Occurrence.status.in_(("confirmed", "missed", "undelivered", "done")),
+                Occurrence.scheduled_at >= utcnow() - timedelta(days=7),
+            )
+            .order_by(Occurrence.scheduled_at.desc())
+            .limit(30)
+        )
+    ).all()
+    upcoming = (
+        await s.execute(
+            select(Reminder)
+            .where(Reminder.user_id == user.id, Reminder.status == "active")
+            .order_by(Reminder.next_fire_at)
+        )
+    ).scalars().all()
+    return {
+        "pending": [occurrence_out(o, r, tz) for o, r in pending],
+        "upcoming": [reminder_out(r) for r in upcoming],
+        "recent": [occurrence_out(o, r, tz) for o, r in recent],
+    }
+
+
+async def _occ(s: AsyncSession, user: User, occ_id: int) -> tuple[Occurrence, Reminder]:
+    occ = await s.get(Occurrence, occ_id)
+    if occ is None or occ.user_id != user.id:
+        raise HTTPException(404, "找不到这条提醒")
+    return occ, await s.get(Reminder, occ.reminder_id)
+
+
+@router.get("/occurrences/{occ_id}")
+async def get_occurrence(occ_id: int, user: User = Depends(current_user), s: AsyncSession = Depends(get_session)):
+    occ, r = await _occ(s, user, occ_id)
+    return occurrence_out(occ, r, user.timezone)
+
+
+@router.post("/occurrences/{occ_id}/confirm")
+async def confirm_occurrence(
+    occ_id: int, user: User = Depends(current_user), s: AsyncSession = Depends(get_session)
+):
+    occ, r = await _occ(s, user, occ_id)
+    await tools.confirm(s, user, occ)
+    await s.commit()
+    return occurrence_out(occ, r, user.timezone)
+
+
+class SnoozeIn(BaseModel):
+    minutes: int = Field(default=10, ge=1, le=1440)
+
+
+@router.post("/occurrences/{occ_id}/snooze")
+async def snooze_occurrence(
+    occ_id: int, body: SnoozeIn, user: User = Depends(current_user), s: AsyncSession = Depends(get_session)
+):
+    occ, r = await _occ(s, user, occ_id)
+    if occ.status == "confirmed":
+        raise HTTPException(400, "已经确认过了")
+    await tools.snooze(s, user, occ, body.minutes)
+    await s.commit()
+    return occurrence_out(occ, r, user.timezone)
+
+
+@router.delete("/reminders/{reminder_id}")
+async def cancel_reminder(
+    reminder_id: int, user: User = Depends(current_user), s: AsyncSession = Depends(get_session)
+):
+    r = await s.get(Reminder, reminder_id)
+    if r is None or r.user_id != user.id:
+        raise HTTPException(404, "找不到这个提醒")
+    r.status = "cancelled"
+    r.next_fire_at = None
+    await s.commit()
+    return {"ok": True}

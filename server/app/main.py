@@ -1,0 +1,43 @@
+import asyncio
+import logging
+from contextlib import asynccontextmanager
+
+from fastapi import FastAPI
+
+from . import db, locks
+from .agent import llm
+from .api import router as api_router
+from .config import get_settings
+from .reminders import worker
+from .wechat import client as wechat_client
+from .wechat.callback import router as oa_router
+
+logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
+
+
+@asynccontextmanager
+async def lifespan(_app: FastAPI):
+    settings = get_settings()
+    db.init(settings.database_url)
+    await db.create_all()
+    stop = asyncio.Event()
+    worker_task = asyncio.create_task(worker.run(stop), name="reminder-worker")
+    try:
+        yield
+    finally:
+        stop.set()
+        await worker_task
+        await locks.drain()
+        await llm.close()
+        await wechat_client.close()
+        await db.dispose()
+
+
+app = FastAPI(title="personal-agent", lifespan=lifespan, docs_url=None, redoc_url=None)
+app.include_router(oa_router)
+app.include_router(api_router)
+
+
+@app.get("/healthz")
+async def healthz():
+    return {"ok": True}

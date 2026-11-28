@@ -1,0 +1,155 @@
+const api = require('../../utils/api')
+const subscribe = require('../../utils/subscribe')
+const { formatDay } = require('../../utils/time')
+
+const INTERVALS = [5, 10, 15, 30]
+const MAX_NAGS = [0, 1, 2, 3]
+const TIMEZONES = [
+  { value: 'Asia/Shanghai', label: '北京时间' },
+  { value: 'Asia/Tokyo', label: '东京' },
+  { value: 'Asia/Hong_Kong', label: '香港' },
+  { value: 'Asia/Singapore', label: '新加坡' },
+  { value: 'Europe/London', label: '伦敦' },
+  { value: 'America/Los_Angeles', label: '洛杉矶' },
+  { value: 'America/New_York', label: '纽约' }
+]
+
+function timezoneList(current) {
+  const list = TIMEZONES.slice()
+  if (current && !list.some((t) => t.value === current)) list.push({ value: current, label: current })
+  return list
+}
+
+Page({
+  data: {
+    user: null,
+    config: null,
+    error: '',
+    saving: '',
+    intervalLabels: INTERVALS.map((n) => n + ' 分钟'),
+    intervalIndex: 1,
+    maxLabels: MAX_NAGS.map((n) => (n === 0 ? '不追问' : n + ' 次')),
+    maxIndex: 2,
+    timezones: TIMEZONES,
+    tzLabels: TIMEZONES.map((t) => t.label),
+    tzIndex: 0,
+    memLoading: true,
+    memError: '',
+    memories: []
+  },
+
+  onShow() {
+    subscribe.refresh()
+    this.loadMe()
+    this.loadMemories()
+  },
+
+  onPullDownRefresh() {
+    Promise.all([this.loadMe(), this.loadMemories()]).then(() => wx.stopPullDownRefresh())
+  },
+
+  applyUser(user, config) {
+    const tzs = timezoneList(user.timezone)
+    const i = INTERVALS.indexOf(user.nag_interval_min)
+    const m = MAX_NAGS.indexOf(user.nag_max)
+    const t = tzs.findIndex((z) => z.value === user.timezone)
+    this.setData({
+      user,
+      config: config || this.data.config,
+      timezones: tzs,
+      tzLabels: tzs.map((z) => z.label),
+      intervalIndex: i >= 0 ? i : 1,
+      maxIndex: m >= 0 ? m : 2,
+      tzIndex: t >= 0 ? t : 0
+    })
+  },
+
+  loadMe() {
+    return api.get('/api/me').then((res) => {
+      getApp().setUser(res.user, res.config)
+      this.applyUser(res.user, res.config)
+      this.setData({ error: '' })
+    }).catch((err) => {
+      if (!this.data.user) this.setData({ error: err.message })
+    })
+  },
+
+  loadMemories() {
+    if (!this.data.memories.length) this.setData({ memLoading: true, memError: '' })
+    return api.get('/api/memories').then((res) => {
+      const items = (res.items || []).map((m) => Object.assign({}, m, { dayText: formatDay(m.created_at) }))
+      this.setData({ memories: items, memLoading: false, memError: '' })
+    }).catch((err) => {
+      this.setData({ memLoading: false, memError: err.message })
+    })
+  },
+
+  onRetry() {
+    this.loadMe()
+    this.loadMemories()
+  },
+
+  // 改设置：先更新界面，失败再改回去
+  save(field, value) {
+    const prevUser = this.data.user
+    const nextUser = Object.assign({}, prevUser, { [field]: value })
+    this.applyUser(nextUser)
+    this.setData({ saving: field })
+    api.patch('/api/me', { [field]: value }).then((res) => {
+      getApp().setUser(res.user, res.config)
+      this.applyUser(res.user, res.config)
+      this.setData({ saving: '' })
+    }).catch((err) => {
+      this.applyUser(prevUser)
+      this.setData({ saving: '' })
+      wx.showToast({ title: err.message, icon: 'none' })
+    })
+  },
+
+  onIntervalChange(e) {
+    this.save('nag_interval_min', INTERVALS[+e.detail.value])
+  },
+
+  onMaxChange(e) {
+    this.save('nag_max', MAX_NAGS[+e.detail.value])
+  },
+
+  onTzChange(e) {
+    const tz = this.data.timezones[+e.detail.value]
+    if (tz) this.save('timezone', tz.value)
+  },
+
+  onAddCredit() {
+    const cfg = this.data.config
+    const tmpl = cfg && cfg.reminder_template_id
+    if (!tmpl) {
+      wx.showToast({ title: '提醒模板还没配置', icon: 'none' })
+      return
+    }
+    subscribe.askBank(tmpl).then((r) => {
+      if (r.accepted && typeof r.credits === 'number') {
+        this.setData({ 'user.credits': r.credits })
+      }
+    })
+  },
+
+  onDeleteMemory(e) {
+    const { id, content } = e.currentTarget.dataset
+    const short = content && content.length > 30 ? content.slice(0, 30) + '…' : content
+    wx.showModal({
+      title: '忘掉这条？',
+      content: short || '',
+      confirmText: '忘掉',
+      confirmColor: '#C2410C',
+      success: (r) => {
+        if (!r.confirm) return
+        const prev = this.data.memories
+        this.setData({ memories: prev.filter((m) => m.id !== id) })
+        api.del('/api/memories/' + id).catch((err) => {
+          this.setData({ memories: prev })
+          wx.showToast({ title: err.message, icon: 'none' })
+        })
+      }
+    })
+  }
+})

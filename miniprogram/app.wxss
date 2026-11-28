@@ -1,0 +1,147 @@
+/* 设计变量见 docs/DESIGN.md，页面只用这些变量，不另写颜色。 */
+page {
+  --bg: #F6F5F2;
+  --surface: #FFFFFF;
+  --text: #1F1F1F;
+  --text-2: #8A8A8A;
+  --line: #ECEAE5;
+  --accent: #E8743B;
+  --accent-soft: #FBE9DF;
+  --ok: #2BA471;
+  --warn: #C2410C;
+  --radius: 24rpx;
+  --radius-s: 12rpx;
+
+  background: var(--bg);
+  color: var(--text);
+  font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Helvetica Neue", sans-serif;
+  font-size: 30rpx;
+  line-height: 1.6;
+}
+
+.page-pad {
+  padding: 24rpx 32rpx 48rpx;
+}
+
+.card {
+  background: var(--surface);
+  border-radius: var(--radius);
+  padding: 24rpx 32rpx;
+  margin-bottom: 16rpx;
+}
+
+.row {
+  display: flex;
+  align-items: center;
+}
+
+.grow {
+  flex: 1;
+  min-width: 0;
+}
+
+.title {
+  font-size: 32rpx;
+  font-weight: 500;
+  word-break: break-all;
+}
+
+.muted {
+  color: var(--text-2);
+  font-size: 26rpx;
+}
+
+.tag {
+  display: inline-block;
+  padding: 0 16rpx;
+  border-radius: var(--radius-s);
+  background: var(--line);
+  color: var(--text-2);
+  font-size: 22rpx;
+  line-height: 40rpx;
+}
+
+.empty {
+  padding: 48rpx 32rpx;
+  text-align: center;
+  color: var(--text-2);
+  font-size: 28rpx;
+}
+
+.error {
+  color: var(--warn);
+  font-size: 28rpx;
+}
+
+.section {
+  margin-bottom: 32rpx;
+}
+
+.section-title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 16rpx 8rpx;
+  font-size: 28rpx;
+  color: var(--text-2);
+}
+
+.link {
+  color: var(--accent);
+  font-size: 28rpx;
+  padding: 8rpx 16rpx;
+}
+
+.link-danger {
+  color: var(--warn);
+  font-size: 26rpx;
+  padding: 16rpx 8rpx 16rpx 24rpx;
+}
+
+/* 按钮：覆盖 style v2 下 button 的默认宽度、边距和边框 */
+button.btn {
+  width: auto !important;
+  margin: 0 !important;
+  padding: 0 32rpx !important;
+  height: 88rpx;
+  line-height: 88rpx;
+  font-size: 30rpx;
+  font-weight: 500;
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--text);
+}
+
+button.btn::after {
+  border: none;
+}
+
+button.btn-primary {
+  background: var(--accent) !important;
+  color: #FFFFFF !important;
+}
+
+button.btn[disabled] {
+  opacity: 0.5;
+}
+
+button.btn-ghost {
+  background: var(--accent-soft) !important;
+  color: var(--accent) !important;
+}
+
+button.btn-text {
+  background: transparent !important;
+  color: var(--accent) !important;
+}
+
+button.btn-small {
+  height: 64rpx;
+  line-height: 64rpx;
+  padding: 0 24rpx !important;
+  font-size: 26rpx;
+}
+
+button.btn-block {
+  width: 100% !important;
+}

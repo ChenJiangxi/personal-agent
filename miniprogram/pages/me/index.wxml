@@ -1,0 +1,73 @@
+<view class="page-pad">
+  <view wx:if="{{!user && error}}" class="empty">
+    <view class="error">{{error}}</view>
+    <button class="btn btn-text btn-small" bindtap="onRetry">重试</button>
+  </view>
+
+  <view wx:elif="{{!user}}" class="empty">加载中…</view>
+
+  <block wx:else>
+    <view class="section">
+      <view class="section-title"><text>提醒</text></view>
+      <view class="card list">
+        <picker range="{{intervalLabels}}" value="{{intervalIndex}}" bindchange="onIntervalChange" disabled="{{!!saving}}">
+          <view class="item row">
+            <text class="grow">没确认时隔多久追问</text>
+            <text class="value">{{intervalLabels[intervalIndex]}}</text>
+          </view>
+        </picker>
+        <picker range="{{maxLabels}}" value="{{maxIndex}}" bindchange="onMaxChange" disabled="{{!!saving}}">
+          <view class="item row">
+            <text class="grow">最多追问</text>
+            <text class="value">{{maxLabels[maxIndex]}}</text>
+          </view>
+        </picker>
+        <picker range="{{tzLabels}}" value="{{tzIndex}}" bindchange="onTzChange" disabled="{{!!saving}}">
+          <view class="item row">
+            <text class="grow">时区</text>
+            <text class="value">{{tzLabels[tzIndex]}}</text>
+          </view>
+        </picker>
+        <view class="item row">
+          <text class="grow">小程序通知额度</text>
+          <text class="value">{{user.credits || 0}} 次</text>
+          <button class="btn btn-ghost btn-small add" bindtap="onAddCredit" aria-label="增加一次通知额度">+1</button>
+        </view>
+      </view>
+    </view>
+
+    <view class="section">
+      <view class="section-title"><text>服务号</text></view>
+      <view class="card">
+        <text wx:if="{{user.has_oa}}">已关注「{{config.oa_name}}」</text>
+        <text wx:else>在微信搜索「{{config.oa_name}}」并关注，就能在服务号里聊天、收提醒</text>
+      </view>
+    </view>
+
+    <view class="section">
+      <view class="section-title"><text>记住的事</text></view>
+      <view wx:if="{{memLoading}}" class="card muted">加载中…</view>
+      <view wx:elif="{{memError}}" class="card row">
+        <text class="error grow">{{memError}}</text>
+        <text class="link" bindtap="loadMemories" aria-role="button" aria-label="重新加载记忆">重试</text>
+      </view>
+      <view wx:elif="{{!memories.length}}" class="card muted">还没有记住任何事。聊天时说「记住…」就行</view>
+      <view wx:else class="card list">
+        <view wx:for="{{memories}}" wx:key="id" class="item row">
+          <view class="grow">
+            <view class="mem">{{item.content}}</view>
+            <view class="muted">{{item.dayText}}</view>
+          </view>
+          <text
+            class="link-danger"
+            data-id="{{item.id}}"
+            data-content="{{item.content}}"
+            bindtap="onDeleteMemory"
+            aria-role="button"
+            aria-label="忘掉这条"
+          >忘掉</text>
+        </view>
+      </view>
+    </view>
+  </block>
+</view>

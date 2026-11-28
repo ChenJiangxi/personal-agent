@@ -1,0 +1,29 @@
+{
+  "pages": [
+    "pages/chat/index",
+    "pages/board/index",
+    "pages/me/index",
+    "pages/occurrence/index"
+  ],
+  "window": {
+    "navigationBarTitleText": "聊天",
+    "navigationBarBackgroundColor": "#F6F5F2",
+    "navigationBarTextStyle": "black",
+    "backgroundColor": "#F6F5F2",
+    "backgroundTextStyle": "dark"
+  },
+  "tabBar": {
+    "color": "#8A8A8A",
+    "selectedColor": "#E8743B",
+    "backgroundColor": "#FFFFFF",
+    "borderStyle": "white",
+    "list": [
+      { "pagePath": "pages/chat/index", "text": "聊天" },
+      { "pagePath": "pages/board/index", "text": "看板" },
+      { "pagePath": "pages/me/index", "text": "我的" }
+    ]
+  },
+  "style": "v2",
+  "sitemapLocation": "sitemap.json",
+  "lazyCodeLoading": "requiredComponents"
+}

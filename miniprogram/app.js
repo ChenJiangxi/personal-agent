@@ -1,0 +1,84 @@
+const config = require('./config')
+const subscribe = require('./utils/subscribe')
+
+const TOKEN_KEY = 'pa_token'
+
+App({
+  globalData: {
+    token: '',
+    user: null,
+    config: null
+  },
+
+  onLaunch() {
+    this.globalData.token = wx.getStorageSync(TOKEN_KEY) || ''
+    // 每次启动都重新登录一次，拿到最新的用户信息和配置。失败时页面自己重试。
+    this.ready = this.login().catch(() => null)
+    subscribe.refresh()
+  },
+
+  // 已登录直接返回；否则发起（或复用进行中的）登录。resolve 的是 globalData。
+  ensureLogin() {
+    if (this.globalData.token && this.globalData.user) {
+      return Promise.resolve(this.globalData)
+    }
+    return this.login()
+  },
+
+  login() {
+    if (this._loginPromise) return this._loginPromise
+    const p = new Promise((resolve, reject) => {
+      wx.login({
+        success: (res) => {
+          if (!res.code) {
+            reject(new Error('登录失败，请稍后重试'))
+            return
+          }
+          wx.request({
+            url: config.API_BASE + '/api/auth/login',
+            method: 'POST',
+            data: { code: res.code },
+            header: { 'content-type': 'application/json' },
+            success: (r) => {
+              if (r.statusCode === 200 && r.data && r.data.token) {
+                this.globalData.token = r.data.token
+                this.globalData.user = r.data.user || null
+                this.globalData.config = r.data.config || null
+                wx.setStorageSync(TOKEN_KEY, r.data.token)
+                resolve(this.globalData)
+              } else {
+                const detail = r.data && typeof r.data.detail === 'string' ? r.data.detail : ''
+                reject(new Error(detail || '登录失败，请稍后重试'))
+              }
+            },
+            fail: () => reject(new Error('网络不太好，登录没成功'))
+          })
+        },
+        fail: () => reject(new Error('登录失败，请稍后重试'))
+      })
+    })
+    this._loginPromise = p
+    const clear = () => { this._loginPromise = null }
+    p.then(clear, clear)
+    return p
+  },
+
+  // token 失效时调用：清掉旧 token 重新登录。
+  relogin() {
+    this.globalData.token = ''
+    this.globalData.user = null
+    wx.removeStorageSync(TOKEN_KEY)
+    return this.login()
+  },
+
+  setUser(user, cfg) {
+    if (user) this.globalData.user = user
+    if (cfg) this.globalData.config = cfg
+  },
+
+  setCredits(credits) {
+    if (this.globalData.user && typeof credits === 'number') {
+      this.globalData.user.credits = credits
+    }
+  }
+})

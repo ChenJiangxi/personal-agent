@@ -1,0 +1,46 @@
+<view class="page-pad">
+  <view wx:if="{{loading}}" class="empty">加载中…</view>
+
+  <view wx:elif="{{error}}" class="empty">
+    <view class="error">{{error}}</view>
+    <button wx:if="{{id}}" class="btn btn-text btn-small" bindtap="onRetry">重试</button>
+    <button class="btn btn-text btn-small" bindtap="goBoard">去看板</button>
+  </view>
+
+  <block wx:elif="{{occ}}">
+    <view class="card head">
+      <view class="occ-title">{{occ.title}}</view>
+      <view class="muted">{{occ.timeText}}</view>
+      <view class="occ-status status-{{occ.status}}">
+        <text>{{occ.statusText}}</text>
+        <text wx:if="{{occ.status === 'confirmed' && occ.confirmedText}}"> · {{occ.confirmedText}}</text>
+        <text wx:if="{{occ.nag_count && occ.status !== 'confirmed'}}"> · 已追问 {{occ.nag_count}} 次</text>
+      </view>
+      <view wx:if="{{occ.note}}" class="occ-note">{{occ.note}}</view>
+    </view>
+
+    <view wx:if="{{occ.content}}" class="card">
+      <view class="muted content-label">AI 生成</view>
+      <text class="occ-content" user-select="{{true}}" space="nbsp">{{occ.content}}</text>
+    </view>
+
+    <view wx:if="{{actionable}}" class="actions">
+      <button
+        class="btn btn-primary btn-block"
+        disabled="{{!!busy}}"
+        loading="{{busy === 'confirm'}}"
+        bindtap="onConfirm"
+      >完成</button>
+      <button
+        class="btn btn-ghost btn-block snooze"
+        disabled="{{!!busy}}"
+        loading="{{busy === 'snooze'}}"
+        bindtap="onSnooze"
+      >10 分钟后再提醒</button>
+    </view>
+
+    <view class="footer">
+      <text class="link" bindtap="goBoard" aria-role="button" aria-label="打开看板">看全部提醒</text>
+    </view>
+  </block>
+</view>

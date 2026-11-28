@@ -1,0 +1,6 @@
+{
+  "desc": "个人数据页面，不开放微信搜索收录",
+  "rules": [
+    { "action": "disallow", "page": "*" }
+  ]
+}

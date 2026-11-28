@@ -1,0 +1,142 @@
+"""把一条主动消息送到用户手上。
+
+通道按顺序尝试：
+1. 服务号客服消息：用户最近一次发消息后 48 小时内、且这段时间里发出不到 5 条
+2. 小程序订阅消息：用户在小程序里攒下的一次性订阅额度
+都不行就返回 None，由调用方记为未送达，用户下次打开看板时能看到。
+"""
+
+import logging
+import re
+from datetime import timedelta
+
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from ..config import get_settings
+from ..models import Message, Occurrence, Reminder, User
+from ..services.users import credit_row
+from ..timeutil import to_local, utcnow
+from ..wechat import mp, oa
+from ..wechat.client import WeChatAPIError
+
+log = logging.getLogger(__name__)
+
+WINDOW = timedelta(hours=48) - timedelta(minutes=5)  # 留 5 分钟余量
+WINDOW_MAX = 5
+OA_TEXT_LIMIT = 600  # 一条客服消息里放的字数上限（字节上限约 2048，中文按 3 字节算）
+
+
+def window_left(user: User) -> int:
+    """服务号窗口里还能发几条；0 表示不能发。"""
+    if not (user.oa_openid and user.oa_subscribed and user.oa_window_opened_at):
+        return 0
+    if utcnow() - user.oa_window_opened_at > WINDOW:
+        return 0
+    return max(0, WINDOW_MAX - user.oa_window_sent)
+
+
+def open_window(user: User) -> None:
+    user.oa_window_opened_at = utcnow()
+    user.oa_window_sent = 0
+
+
+async def send_oa(s: AsyncSession, user: User, text: str) -> bool:
+    """在窗口内发一条服务号客服消息，成功时计数。"""
+    if window_left(user) <= 0:
+        return False
+    try:
+        await oa.send_text(user.oa_openid, text)
+    except WeChatAPIError as e:
+        log.warning("服务号客服消息发送失败 user=%s：%s", user.id, e)
+        if e.errcode in oa.WINDOW_ERRORS:
+            user.oa_window_sent = WINDOW_MAX
+            if e.errcode == oa.ERR_NOT_FOLLOWING:
+                user.oa_subscribed = False
+            await s.flush()
+        return False
+    user.oa_window_sent += 1
+    await s.flush()
+    return True
+
+
+def fit_oa(text: str, more_link: str) -> str:
+    if len(text) <= OA_TEXT_LIMIT:
+        return text
+    return text[: OA_TEXT_LIMIT - 20].rstrip() + "…\n" + more_link
+
+
+def mp_link(text: str, path: str) -> str:
+    st = get_settings()
+    return oa.miniprogram_link(text, mp_appid=st.mp_appid, path=path, fallback_url=st.fallback_url)
+
+
+async def send_mp(s: AsyncSession, user: User, page: str, values: dict[str, str]) -> bool:
+    """用一次订阅额度发小程序订阅消息。values 的键是 title / time / note，按配置映射到模板字段。"""
+    st = get_settings()
+    tid = st.mp_reminder_template_id
+    if not (user.mp_openid and tid):
+        return False
+    row = await credit_row(s, user.id, tid)
+    if row.credits <= 0:
+        return False
+    data = {st.mp_reminder_template_fields[k]: v for k, v in values.items() if k in st.mp_reminder_template_fields}
+    try:
+        await mp.send_subscribe(user.mp_openid, tid, page, data)
+    except WeChatAPIError as e:
+        log.warning("订阅消息发送失败 user=%s：%s", user.id, e)
+        if e.errcode == mp.ERR_NO_SUBSCRIPTION:
+            row.credits = 0
+            await s.flush()
+        return False
+    row.credits -= 1
+    await s.flush()
+    return True
+
+
+def _occ_page(occ: Occurrence) -> str:
+    return f"pages/occurrence/index?id={occ.id}"
+
+
+def compose_oa(r: Reminder, occ: Occurrence, nag: bool) -> str:
+    link = mp_link("点这里确认", _occ_page(occ))
+    if r.kind == "agent":
+        body = occ.content or r.title
+        return fit_oa(body, mp_link("在小程序里看全文", _occ_page(occ)))
+    note = f"\n{r.note}" if r.note else ""
+    if not nag:
+        tail = f"\n\n做完回我一句「好了」，或{link}" if r.require_confirm else ""
+        return f"⏰ {r.title}{note}{tail}"
+    if occ.nag_count == 0:
+        return f"「{r.title}」还没确认，做完了吗？回我一句就行，或{link}"
+    return f"再问一次：「{r.title}」搞定了吗？还要晚点的话，回我「十分钟后再提醒」。"
+
+
+def compose_mp(r: Reminder, occ: Occurrence, nag: bool, tz: str) -> dict[str, str]:
+    local = to_local(occ.scheduled_at, tz)
+    title = r.title if not nag else f"还没确认：{r.title}"
+    if r.kind == "agent":
+        note = "内容已生成，点开查看"
+    elif r.require_confirm:
+        note = r.note or "做完点开确认"
+    else:
+        note = r.note or "到点啦"
+    return {"title": title, "time": f"{local:%Y年%m月%d日 %H:%M}", "note": note}
+
+
+async def deliver(s: AsyncSession, user: User, r: Reminder, occ: Occurrence, *, nag: bool) -> str | None:
+    """发出提醒或追问，返回用的通道（oa / mp）或 None。发出去的内容记进聊天记录。"""
+    oa_text = compose_oa(r, occ, nag)
+    channel = None
+    if await send_oa(s, user, oa_text):
+        channel = "oa"
+    elif await send_mp(s, user, _occ_page(occ), compose_mp(r, occ, nag, user.timezone)):
+        channel = "mp"
+    if channel:
+        s.add(Message(user_id=user.id, role="assistant", text=_plain(oa_text), channel="push"))
+        await s.flush()
+    return channel
+
+
+def _plain(text: str) -> str:
+    """去掉客服消息里的 <a> 标签，存进聊天记录给模型和小程序看。"""
+    return re.sub(r"<a [^>]*>(.*?)</a>", r"\1", text)

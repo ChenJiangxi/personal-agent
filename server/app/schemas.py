@@ -1,0 +1,70 @@
+"""数据库对象 → 接口 JSON。字段含义见 docs/api.md。"""
+
+from .config import get_settings
+from .models import Memory, Message, Occurrence, Reminder, User
+from .reminders.schedule import repeat_text
+from .timeutil import iso_local
+
+
+def user_out(u: User, credits: int) -> dict:
+    return {
+        "id": u.id,
+        "has_oa": bool(u.oa_openid and u.oa_subscribed),
+        "timezone": u.timezone,
+        "nag_interval_min": u.nag_interval_min,
+        "nag_max": u.nag_max,
+        "credits": credits,
+    }
+
+
+def config_out() -> dict:
+    s = get_settings()
+    return {
+        "agent_name": s.agent_name,
+        "oa_name": s.oa_name,
+        "reminder_template_id": s.mp_reminder_template_id,
+    }
+
+
+def reminder_out(r: Reminder) -> dict:
+    tz = r.timezone
+    return {
+        "id": r.id,
+        "title": r.title,
+        "note": r.note or "",
+        "kind": r.kind,
+        "at": iso_local(r.at, tz) if not r.repeat else None,
+        "repeat": r.repeat,
+        "repeat_text": repeat_text(r.repeat),
+        "next_fire_at": iso_local(r.next_fire_at, tz) if r.status == "active" else None,
+        "require_confirm": r.require_confirm,
+        "status": r.status,
+    }
+
+
+def occurrence_out(o: Occurrence, r: Reminder, tz: str) -> dict:
+    return {
+        "id": o.id,
+        "reminder_id": o.reminder_id,
+        "title": r.title,
+        "note": r.note or "",
+        "content": o.content or "",
+        "scheduled_at": iso_local(o.scheduled_at, tz),
+        "status": o.status,
+        "nag_count": o.nag_count,
+        "confirmed_at": iso_local(o.confirmed_at, tz),
+    }
+
+
+def message_out(m: Message, tz: str) -> dict:
+    return {
+        "id": m.id,
+        "role": m.role,
+        "text": m.text,
+        "channel": m.channel,
+        "created_at": iso_local(m.created_at, tz),
+    }
+
+
+def memory_out(m: Memory, tz: str) -> dict:
+    return {"id": m.id, "content": m.content, "created_at": iso_local(m.created_at, tz)}

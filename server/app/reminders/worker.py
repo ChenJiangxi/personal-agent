@@ -1,0 +1,169 @@
+"""定时引擎：每隔几秒扫一遍。
+
+1. 到点的提醒规则 → 生成一条 pending 的 Occurrence，并算出下一次触发时间
+2. 到点的 pending Occurrence → 发出（kind=agent 时先生成内容）
+3. 发出后没确认的 → 按用户设置追问，追问次数用完就记为 missed
+
+单实例运行；多实例部署时要给第 1、2 步加数据库行锁，否则会重复发。
+"""
+
+import asyncio
+import logging
+from datetime import timedelta
+
+from sqlalchemy import select, update
+
+from .. import db
+from ..agent import runner
+from ..config import get_settings
+from ..locks import user_lock
+from ..models import Occurrence, Reminder, User
+from ..timeutil import utcnow
+from . import delivery
+from .schedule import next_fire
+
+log = logging.getLogger(__name__)
+
+STALE_AFTER = timedelta(hours=6)  # 服务停机太久，过期太久的提醒不再补发
+BATCH = 200
+
+
+async def run(stop: asyncio.Event) -> None:
+    interval = get_settings().worker_interval_sec
+    log.info("提醒引擎启动，间隔 %s 秒", interval)
+    while not stop.is_set():
+        try:
+            await tick()
+        except Exception:  # noqa: BLE001
+            log.exception("提醒引擎这一轮出错")
+        try:
+            await asyncio.wait_for(stop.wait(), timeout=interval)
+        except TimeoutError:
+            pass
+
+
+async def tick() -> None:
+    await materialize_due()
+    await deliver_pending()
+    await nag_unconfirmed()
+
+
+async def materialize_due() -> None:
+    now = utcnow()
+    async with db.session() as s:
+        due = (
+            await s.execute(
+                select(Reminder)
+                .where(Reminder.status == "active", Reminder.next_fire_at <= now)
+                .order_by(Reminder.next_fire_at)
+                .limit(BATCH)
+            )
+        ).scalars().all()
+        for r in due:
+            # 上一次还没确认的，新的一次到了就算错过
+            await s.execute(
+                update(Occurrence)
+                .where(Occurrence.reminder_id == r.id, Occurrence.status == "sent")
+                .values(status="missed", next_nag_at=None)
+            )
+            s.add(Occurrence(reminder_id=r.id, user_id=r.user_id, scheduled_at=r.next_fire_at, status="pending"))
+            if r.repeat:
+                # 从现在往后算，停机期间错过的那几次不补
+                r.next_fire_at = next_fire(r.repeat, r.timezone, max(now, r.next_fire_at))
+            else:
+                r.next_fire_at = None
+                r.status = "finished"
+        await s.commit()
+
+
+async def deliver_pending() -> None:
+    now = utcnow()
+    async with db.session() as s:
+        ids = (
+            await s.execute(
+                select(Occurrence.id)
+                .where(Occurrence.status == "pending", Occurrence.scheduled_at <= now)
+                .order_by(Occurrence.scheduled_at)
+                .limit(BATCH)
+            )
+        ).scalars().all()
+    for occ_id in ids:
+        await _deliver_one(occ_id, nag=False)
+
+
+async def nag_unconfirmed() -> None:
+    now = utcnow()
+    async with db.session() as s:
+        ids = (
+            await s.execute(
+                select(Occurrence.id)
+                .where(Occurrence.status == "sent", Occurrence.next_nag_at <= now)
+                .order_by(Occurrence.next_nag_at)
+                .limit(BATCH)
+            )
+        ).scalars().all()
+    for occ_id in ids:
+        await _deliver_one(occ_id, nag=True)
+
+
+async def _deliver_one(occ_id: int, *, nag: bool) -> None:
+    async with db.session() as s:
+        occ = await s.get(Occurrence, occ_id)
+        if occ is None:
+            return
+        lock = user_lock(occ.user_id)
+        if lock.locked():
+            return  # 这个用户正在对话，下一轮再发，别让一个人卡住所有人
+        async with lock:
+            await s.refresh(occ)
+            expected = "sent" if nag else "pending"
+            if occ.status != expected:
+                return  # 等锁期间被用户确认或改动了
+            user = await s.get(User, occ.user_id)
+            r = await s.get(Reminder, occ.reminder_id)
+            now = utcnow()
+            try:
+                if nag:
+                    await _nag(s, user, r, occ, now)
+                else:
+                    await _first(s, user, r, occ, now)
+                await s.commit()
+            except Exception:  # noqa: BLE001
+                log.exception("发送提醒 occ=%s 出错", occ_id)
+                await s.rollback()
+
+
+async def _first(s, user: User, r: Reminder, occ: Occurrence, now) -> None:
+    if now - occ.scheduled_at > STALE_AFTER:
+        occ.status = "missed"
+        return
+    if r.kind == "agent" and not occ.content:
+        try:
+            occ.content = await runner.generate_push(s, user, r.prompt or r.title)
+        except Exception:  # noqa: BLE001
+            log.exception("生成定时内容失败 reminder=%s", r.id)
+            occ.content = f"{r.title}（这次内容没生成出来）"
+    channel = await delivery.deliver(s, user, r, occ, nag=False)
+    if channel is None:
+        occ.status = "undelivered"
+        log.info("提醒未送达 occ=%s user=%s：服务号窗口已关且没有订阅额度", occ.id, user.id)
+        return
+    occ.sent_at = now
+    occ.last_channel = channel
+    if r.require_confirm:
+        occ.status = "sent"
+        occ.next_nag_at = now + timedelta(minutes=user.nag_interval_min)
+    else:
+        occ.status = "done"
+
+
+async def _nag(s, user: User, r: Reminder, occ: Occurrence, now) -> None:
+    if occ.nag_count >= user.nag_max:
+        occ.status = "missed"
+        occ.next_nag_at = None
+        return
+    channel = await delivery.deliver(s, user, r, occ, nag=True)
+    occ.nag_count += 1
+    occ.next_nag_at = now + timedelta(minutes=user.nag_interval_min)
+    if channel:
+        occ.last_channel = channel

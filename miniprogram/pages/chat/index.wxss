@@ -1,0 +1,133 @@
+.chat {
+  height: 100vh;
+  display: flex;
+  flex-direction: column;
+}
+
+.ai-note {
+  flex: none;
+  text-align: center;
+  font-size: 22rpx;
+  color: var(--text-2);
+  padding: 8rpx 0;
+}
+
+.list {
+  flex: 1;
+  height: 0;
+}
+
+.more {
+  text-align: center;
+  padding: 16rpx 0;
+}
+
+.msg {
+  padding: 8rpx 32rpx;
+  display: flex;
+  flex-direction: column;
+}
+
+.msg-user {
+  align-items: flex-end;
+}
+
+.msg-bot {
+  align-items: flex-start;
+}
+
+.msg-tag {
+  margin-bottom: 8rpx;
+}
+
+.bubble {
+  max-width: 88%;
+  word-break: break-word;
+}
+
+.msg-user .bubble {
+  background: var(--accent-soft);
+  border-radius: var(--radius);
+  padding: 16rpx 24rpx;
+  max-width: 80%;
+}
+
+.msg-bot .bubble {
+  padding: 16rpx 0;
+}
+
+.bubble-text {
+  font-size: 30rpx;
+  line-height: 1.7;
+  white-space: pre-wrap;
+}
+
+.typing {
+  color: var(--text-2);
+  font-size: 32rpx;
+  letter-spacing: 8rpx;
+}
+
+.chip {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  margin: 0 0 8rpx;
+  padding: 8rpx 16rpx;
+  background: var(--surface);
+  border-radius: var(--radius-s);
+  font-size: 26rpx;
+  color: var(--text);
+}
+
+.chip-label {
+  margin-right: 16rpx;
+}
+
+.chip-btn {
+  margin: 8rpx 0 !important;
+}
+
+.chip-done {
+  font-size: 24rpx;
+}
+
+.msg-error {
+  display: flex;
+  align-items: center;
+  padding-bottom: 8rpx;
+}
+
+.list-end {
+  height: 24rpx;
+}
+
+.composer {
+  flex: none;
+  display: flex;
+  align-items: flex-end;
+  padding: 16rpx 24rpx;
+  background: var(--surface);
+  border-top: 1rpx solid var(--line);
+}
+
+.composer-input {
+  flex: 1;
+  min-height: 64rpx;
+  max-height: 240rpx;
+  padding: 8rpx 16rpx;
+  margin-right: 16rpx;
+  background: var(--bg);
+  border-radius: var(--radius-s);
+  font-size: 30rpx;
+  line-height: 40rpx;
+  box-sizing: border-box;
+}
+
+.composer-ph {
+  color: var(--text-2);
+}
+
+.composer-send {
+  flex: none;
+}
