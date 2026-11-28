@@ -56,13 +56,14 @@ def occurrence_out(o: Occurrence, r: Reminder, tz: str) -> dict:
     }
 
 
-def message_out(m: Message, tz: str) -> dict:
+def message_out(m: Message, tz: str, occurrence: dict | None = None) -> dict:
     return {
         "id": m.id,
         "role": m.role,
         "text": m.text,
         "channel": m.channel,
         "created_at": iso_local(m.created_at, tz),
+        "occurrence": occurrence,
     }
 
 

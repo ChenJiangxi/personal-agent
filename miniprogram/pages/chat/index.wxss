@@ -4,130 +4,292 @@
   flex-direction: column;
 }
 
-.ai-note {
+/* ---------- 顶部「接下来」 ---------- */
+.next {
   flex: none;
-  text-align: center;
-  font-size: 22rpx;
-  color: var(--text-2);
-  padding: 8rpx 0;
+  display: flex;
+  align-items: center;
+  margin: 16rpx 24rpx 8rpx;
+  padding: 20rpx 32rpx;
+  transition: background-color 160ms var(--ease);
+}
+.next-text {
+  font-size: 30rpx;
+  font-weight: 600;
+  line-height: 1.45;
+}
+.next-tag {
+  margin-left: 16rpx;
+  flex: none;
 }
 
+/* ---------- 列表 ---------- */
 .list {
   flex: 1;
   height: 0;
+  /* 遮罩只取透明度，颜色值无意义 */
+  -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 40rpx);
+  mask-image: linear-gradient(to bottom, transparent 0, #000 40rpx);
 }
-
+.ai-note,
 .more {
   text-align: center;
-  padding: 16rpx 0;
+  padding: 24rpx 0 8rpx;
 }
-
+.sep {
+  text-align: center;
+  padding: 32rpx 0 8rpx;
+}
+.msg-wrap {
+  padding: 0 32rpx;
+}
 .msg {
-  padding: 8rpx 32rpx;
   display: flex;
-  flex-direction: column;
+  margin-top: 16rpx;
 }
-
 .msg-user {
+  flex-direction: column;
   align-items: flex-end;
 }
-
 .msg-bot {
   align-items: flex-start;
 }
+.from {
+  margin-top: 8rpx;
+  padding-right: 8rpx;
+}
 
-.msg-tag {
-  margin-bottom: 8rpx;
+.avatar-col {
+  width: 56rpx;
+  flex: none;
+  margin-right: 16rpx;
+}
+.avatar {
+  width: 56rpx;
+  height: 56rpx;
+  display: block;
+}
+.bot-col {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
 }
 
 .bubble {
-  max-width: 88%;
+  max-width: 100%;
+  padding: 20rpx 28rpx;
+  box-sizing: border-box;
   word-break: break-word;
 }
-
-.msg-user .bubble {
-  background: var(--accent-soft);
-  border-radius: var(--radius);
-  padding: 16rpx 24rpx;
-  max-width: 80%;
+.bubble-user {
+  max-width: 82%;
+  background: var(--bubble);
+  color: var(--ink);
+  border-radius: 32rpx 8rpx 32rpx 32rpx;
 }
-
-.msg-bot .bubble {
-  padding: 16rpx 0;
+.bubble-bot {
+  border-radius: 8rpx 32rpx 32rpx 32rpx;
 }
-
 .bubble-text {
   font-size: 30rpx;
-  line-height: 1.7;
+  line-height: 1.6;
   white-space: pre-wrap;
 }
 
+/* 正在回复：三个点轻轻起伏 */
 .typing {
-  color: var(--text-2);
-  font-size: 32rpx;
-  letter-spacing: 8rpx;
+  display: flex;
+  align-items: center;
+  height: 48rpx;
+}
+.typing-dot {
+  width: 12rpx;
+  height: 12rpx;
+  margin-right: 10rpx;
+  border-radius: 999rpx;
+  background: var(--ink-3);
+  animation: typing 1.2s var(--ease) infinite;
+}
+.typing-dot:nth-child(2) { animation-delay: 0.15s; }
+.typing-dot:nth-child(3) { animation-delay: 0.3s; margin-right: 0; }
+@keyframes typing {
+  0%, 60%, 100% { opacity: 0.35; transform: translateY(0); }
+  30% { opacity: 1; transform: translateY(-6rpx); }
 }
 
+/* ---------- 工具结果小条 ---------- */
 .chip {
   display: flex;
   align-items: center;
-  flex-wrap: wrap;
-  margin: 0 0 8rpx;
-  padding: 8rpx 16rpx;
-  background: var(--surface);
-  border-radius: var(--radius-s);
-  font-size: 26rpx;
-  color: var(--text);
+  flex-wrap: nowrap;
+  max-width: 100%;
+  margin-top: 12rpx;
+  padding: 10rpx 24rpx 10rpx 18rpx;
+  background: var(--sunk);
+  border-radius: 999rpx;
+  box-sizing: border-box;
 }
-
 .chip-label {
-  margin-right: 16rpx;
+  margin-left: 8rpx;
+  flex: 1;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
-
 .chip-btn {
-  margin: 8rpx 0 !important;
+  flex: none;
+  margin-left: 16rpx;
+  font-weight: 600;
+  color: var(--accent-ink);
+  padding: 8rpx 0;
 }
-
 .chip-done {
-  font-size: 24rpx;
+  flex: none;
+  margin-left: 16rpx;
 }
-
 .msg-error {
   display: flex;
   align-items: center;
-  padding-bottom: 8rpx;
+  margin-top: 12rpx;
+}
+
+/* ---------- 提醒卡片 ---------- */
+.rcard {
+  flex: 1;
+  min-width: 0;
+  padding: 24rpx 28rpx 28rpx;
+  border-radius: 8rpx 32rpx 32rpx 32rpx;
+}
+.rcard-head {
+  display: flex;
+  align-items: center;
+}
+.rcard-head .icon-s {
+  margin-right: 8rpx;
+}
+.rcard-nag {
+  margin-left: auto;
+  padding-left: 16rpx;
+}
+.rcard-body {
+  margin-top: 12rpx;
+  transition: opacity 160ms var(--ease);
+}
+.rcard-note {
+  margin-top: 4rpx;
+}
+.rcard-content {
+  display: block;
+  margin-top: 12rpx;
+  white-space: pre-wrap;
+}
+.rcard-actions {
+  display: flex;
+  margin-top: 24rpx;
+}
+.rcard-actions button.btn + button.btn {
+  margin-left: 16rpx !important;
+}
+.rcard-done {
+  margin-top: 16rpx;
+  font-weight: 500;
+}
+
+/* ---------- 空状态 ---------- */
+.welcome {
+  padding-top: 120rpx;
+}
+.welcome-text {
+  margin-top: 8rpx;
+  margin-bottom: 48rpx;
+}
+.suggest {
+  width: 100%;
+  text-align: left;
+}
+.suggest-text {
+  font-size: 30rpx;
+  line-height: 1.45;
+}
+
+/* ---------- 加载骨架 ---------- */
+.skeletons {
+  padding: 32rpx;
+}
+.sk-row {
+  display: flex;
+  align-items: flex-start;
+  margin-bottom: 32rpx;
+}
+.sk-right {
+  justify-content: flex-end;
+}
+.sk-avatar {
+  width: 56rpx;
+  height: 56rpx;
+  border-radius: 999rpx;
+  margin-right: 16rpx;
+  flex: none;
+}
+.sk-bubble {
+  width: 440rpx;
+  height: 88rpx;
+}
+.sk-short {
+  width: 280rpx;
+}
+.sk-tall {
+  height: 152rpx;
 }
 
 .list-end {
   height: 24rpx;
 }
 
-.composer {
+/* ---------- 输入栏 ---------- */
+.composer-wrap {
   flex: none;
+  padding: 12rpx 24rpx 20rpx;
+}
+.composer {
   display: flex;
   align-items: flex-end;
-  padding: 16rpx 24rpx;
-  background: var(--surface);
-  border-top: 1rpx solid var(--line);
+  padding: 12rpx 12rpx 12rpx 32rpx;
+  border-radius: 48rpx;
 }
-
 .composer-input {
   flex: 1;
-  min-height: 64rpx;
+  min-height: 72rpx;
   max-height: 240rpx;
-  padding: 8rpx 16rpx;
+  padding: 16rpx 0;
   margin-right: 16rpx;
-  background: var(--bg);
-  border-radius: var(--radius-s);
-  font-size: 30rpx;
+  font-size: 32rpx;
   line-height: 40rpx;
+  color: var(--ink);
   box-sizing: border-box;
 }
-
 .composer-ph {
-  color: var(--text-2);
+  color: var(--ink-3);
 }
-
-.composer-send {
+.send {
+  width: 72rpx;
+  height: 72rpx;
   flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 999rpx;
+  background: var(--ink);
+  transition: background-color 160ms var(--ease), opacity 160ms var(--ease), transform 160ms var(--ease);
+}
+/* 不能发送时换成浅灰底：箭头是纸色，放在 --sunk 上会看不见，所以用 --ink-3 */
+.send-off {
+  background: var(--ink-3);
+}
+.send-icon {
+  width: 40rpx;
+  height: 40rpx;
 }

@@ -2,7 +2,11 @@ const api = require('../../utils/api')
 const subscribe = require('../../utils/subscribe')
 const { decorateOccurrence } = require('../../utils/format')
 
-const ACTIONABLE = { sent: true, missed: true, undelivered: true, pending: true }
+const SNOOZES = [
+  { minutes: 10, label: '10 分钟后' },
+  { minutes: 30, label: '30 分钟后' },
+  { minutes: 60, label: '1 小时后' }
+]
 
 function templateId() {
   const cfg = getApp().globalData.config
@@ -15,7 +19,7 @@ Page({
     loading: true,
     error: '',
     occ: null,
-    actionable: false,
+    snoozes: SNOOZES,
     busy: ''
   },
 
@@ -36,17 +40,9 @@ Page({
   load() {
     this.setData({ loading: true, error: '' })
     api.get('/api/occurrences/' + this.data.id).then((occ) => {
-      this.apply(occ)
-      this.setData({ loading: false })
+      this.setData({ occ: decorateOccurrence(occ), loading: false })
     }).catch((err) => {
       this.setData({ loading: false, error: err.message })
-    })
-  },
-
-  apply(occ) {
-    this.setData({
-      occ: decorateOccurrence(occ),
-      actionable: !!ACTIONABLE[occ.status]
     })
   },
 
@@ -55,26 +51,26 @@ Page({
   },
 
   onConfirm() {
-    if (this.data.busy) return
     subscribe.askBank(templateId()) // 必须在点击处理的第一步同步调用
+    if (this.data.busy) return
     this.setData({ busy: 'confirm' })
     api.post('/api/occurrences/' + this.data.id + '/confirm').then((occ) => {
-      this.apply(occ)
-      this.setData({ busy: '' })
+      this.setData({ occ: decorateOccurrence(occ), busy: '' })
     }).catch((err) => {
       this.setData({ busy: '' })
       wx.showToast({ title: err.message, icon: 'none' })
     })
   },
 
-  onSnooze() {
+  onSnooze(e) {
+    subscribe.askBank(templateId()) // 稍后还要再发一次，顺便攒额度
     if (this.data.busy) return
-    subscribe.askBank(templateId()) // 稍后还要再发一次提醒，顺便攒额度
-    this.setData({ busy: 'snooze' })
-    api.post('/api/occurrences/' + this.data.id + '/snooze', { minutes: 10 }).then((occ) => {
-      this.apply(occ)
-      this.setData({ busy: '' })
-      wx.showToast({ title: '10 分钟后再提醒', icon: 'none' })
+    const minutes = +e.currentTarget.dataset.minutes || 10
+    const label = e.currentTarget.dataset.label || ''
+    this.setData({ busy: 'snooze-' + minutes })
+    api.post('/api/occurrences/' + this.data.id + '/snooze', { minutes }).then((occ) => {
+      this.setData({ occ: decorateOccurrence(occ), busy: '' })
+      wx.showToast({ title: label + '再提醒你', icon: 'none' })
     }).catch((err) => {
       this.setData({ busy: '' })
       wx.showToast({ title: err.message, icon: 'none' })

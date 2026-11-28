@@ -1,46 +1,75 @@
-<view class="page-pad">
-  <view wx:if="{{loading}}" class="empty">加载中…</view>
+<view class="occ {{occ && occ.actionable ? 'has-actions' : ''}}">
+  <view wx:if="{{loading}}" class="occ-main">
+    <view class="skeleton sk-tag"></view>
+    <view class="skeleton sk-time"></view>
+    <view class="skeleton sk-title"></view>
+  </view>
 
-  <view wx:elif="{{error}}" class="empty">
-    <view class="error">{{error}}</view>
-    <button wx:if="{{id}}" class="btn btn-text btn-small" bindtap="onRetry">重试</button>
-    <button class="btn btn-text btn-small" bindtap="goBoard">去看板</button>
+  <view wx:elif="{{error}}" class="state">
+    <view class="state-title">打不开这条提醒</view>
+    <view class="state-text">{{error}}</view>
+    <button wx:if="{{id}}" class="btn btn-soft btn-small" hover-class="btn-pressed" bindtap="onRetry">重试</button>
+    <button class="btn btn-text btn-small occ-link" hover-class="btn-pressed" bindtap="goBoard">看全部提醒</button>
   </view>
 
   <block wx:elif="{{occ}}">
-    <view class="card head">
-      <view class="occ-title">{{occ.title}}</view>
-      <view class="muted">{{occ.timeText}}</view>
-      <view class="occ-status status-{{occ.status}}">
-        <text>{{occ.statusText}}</text>
-        <text wx:if="{{occ.status === 'confirmed' && occ.confirmedText}}"> · {{occ.confirmedText}}</text>
-        <text wx:if="{{occ.nag_count && occ.status !== 'confirmed'}}"> · 已追问 {{occ.nag_count}} 次</text>
+    <view class="occ-main">
+      <image
+        class="occ-mascot"
+        src="{{occ.status === 'confirmed' ? '/assets/mascot-happy.svg' : '/assets/mascot.svg'}}"
+        mode="aspectFit"
+        aria-label="小盯"
+      />
+      <view wx:if="{{occ.status !== 'confirmed'}}" class="tag {{occ.tone === 'accent' ? 'tag-accent' : occ.tone === 'ok' ? 'tag-ok' : occ.tone === 'warn' ? 'tag-warn' : ''}}">{{occ.statusText}}{{occ.nagText && occ.status === 'sent' ? ' · ' + occ.nagText : ''}}</view>
+      <view class="t-display num occ-time">{{occ.clockText}}</view>
+      <view class="t-caption c-2">{{occ.dayText}}</view>
+      <view class="t-heading break occ-title">{{occ.title}}</view>
+      <view wx:if="{{occ.note}}" class="occ-note t-body c-2 break">{{occ.note}}</view>
+      <view wx:if="{{occ.content}}" class="card occ-content">
+        <view class="row occ-content-head">
+          <image class="icon-s" src="/assets/icons/sparkle.svg" mode="aspectFit" />
+          <text class="t-micro c-2">AI 整理</text>
+        </view>
+        <text class="t-body" user-select="{{true}}" space="nbsp">{{occ.content}}</text>
       </view>
-      <view wx:if="{{occ.note}}" class="occ-note">{{occ.note}}</view>
-    </view>
 
-    <view wx:if="{{occ.content}}" class="card">
-      <view class="muted content-label">AI 生成</view>
-      <text class="occ-content" user-select="{{true}}" space="nbsp">{{occ.content}}</text>
-    </view>
+      <view wx:if="{{occ.status === 'confirmed'}}" class="done">
+        <view class="done-mark">
+          <image class="done-icon" src="/assets/icons/check.svg" mode="aspectFit" />
+        </view>
+        <view class="t-title c-ok">已完成</view>
+        <view wx:if="{{occ.confirmedText}}" class="t-caption c-2 num">{{occ.confirmedText}}</view>
+      </view>
 
-    <view wx:if="{{actionable}}" class="actions">
       <button
-        class="btn btn-primary btn-block"
+        wx:if="{{!occ.actionable}}"
+        class="btn btn-text btn-small occ-link"
+        hover-class="btn-pressed"
+        bindtap="goBoard"
+      >看全部提醒</button>
+    </view>
+
+    <view wx:if="{{occ.actionable}}" class="actions">
+      <button
+        class="btn btn-ink btn-large btn-block"
+        hover-class="btn-pressed"
         disabled="{{!!busy}}"
         loading="{{busy === 'confirm'}}"
         bindtap="onConfirm"
-      >完成</button>
-      <button
-        class="btn btn-ghost btn-block snooze"
-        disabled="{{!!busy}}"
-        loading="{{busy === 'snooze'}}"
-        bindtap="onSnooze"
-      >10 分钟后再提醒</button>
-    </view>
-
-    <view class="footer">
-      <text class="link" bindtap="goBoard" aria-role="button" aria-label="打开看板">看全部提醒</text>
+      >完成了</button>
+      <view class="snoozes">
+        <button
+          wx:for="{{snoozes}}"
+          wx:key="minutes"
+          class="btn btn-soft btn-small snooze"
+          hover-class="btn-pressed"
+          disabled="{{!!busy}}"
+          loading="{{busy === 'snooze-' + item.minutes}}"
+          data-minutes="{{item.minutes}}"
+          data-label="{{item.label}}"
+          bindtap="onSnooze"
+        >{{item.label}}</button>
+      </view>
     </view>
   </block>
 </view>

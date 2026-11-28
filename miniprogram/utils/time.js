@@ -69,4 +69,69 @@ function formatDay(iso) {
   return p.mo + '月' + p.d + '日'
 }
 
-module.exports = { formatTime, formatClock, formatDay, parse }
+const WEEK = ['日', '一', '二', '三', '四', '五', '六']
+
+function deviceOffset() {
+  return -new Date().getTimezoneOffset()
+}
+
+// 毫秒时间戳（用于比较先后、算间隔）
+function toEpoch(iso) {
+  const p = parse(iso)
+  if (!p) return 0
+  const off = p.offsetMin === null ? deviceOffset() : p.offsetMin
+  return Date.UTC(p.y, p.mo - 1, p.d, p.h, p.mi) - off * 60000
+}
+
+// 字符串里的时区偏移（分钟）；没有就用手机时区
+function offsetOf(iso) {
+  const p = parse(iso)
+  return p && p.offsetMin !== null ? p.offsetMin : deviceOffset()
+}
+
+// 时间戳 → 带偏移的 ISO 字符串，给本地刚发出的消息用
+function isoFromEpoch(ms, offsetMin) {
+  const off = offsetMin === null || offsetMin === undefined ? deviceOffset() : offsetMin
+  const d = new Date(ms + off * 60000)
+  const a = Math.abs(off)
+  return d.getUTCFullYear() + '-' + pad(d.getUTCMonth() + 1) + '-' + pad(d.getUTCDate()) +
+    'T' + pad(d.getUTCHours()) + ':' + pad(d.getUTCMinutes()) + ':00' +
+    (off < 0 ? '-' : '+') + pad(Math.floor(a / 60)) + ':' + pad(a % 60)
+}
+
+// 同一天的分组键
+function dayKey(iso) {
+  const p = parse(iso)
+  return p ? dayNumber(p.y, p.mo, p.d) : 0
+}
+
+function isToday(iso) {
+  const p = parse(iso)
+  return !!p && dayNumber(p.y, p.mo, p.d) === todayNumber(p.offsetMin)
+}
+
+// 今天 / 明天 / 昨天 / 周三 12月2日 / 2027年1月3日 周日
+function formatDayLong(iso) {
+  const p = parse(iso)
+  if (!p) return ''
+  const diff = dayNumber(p.y, p.mo, p.d) - todayNumber(p.offsetMin)
+  if (diff === 0) return '今天'
+  if (diff === 1) return '明天'
+  if (diff === -1) return '昨天'
+  const w = '周' + WEEK[new Date(Date.UTC(p.y, p.mo - 1, p.d)).getUTCDay()]
+  const offset = p.offsetMin === null ? deviceOffset() : p.offsetMin
+  const nowYear = new Date(Date.now() + offset * 60000).getUTCFullYear()
+  return p.y === nowYear ? w + ' ' + p.mo + '月' + p.d + '日' : p.y + '年' + p.mo + '月' + p.d + '日 ' + w
+}
+
+// 今天的日期：11月28日 周六（按给定偏移，默认手机时区）
+function todayText(offsetMin) {
+  const off = offsetMin === null || offsetMin === undefined ? deviceOffset() : offsetMin
+  const d = new Date(Date.now() + off * 60000)
+  return (d.getUTCMonth() + 1) + '月' + d.getUTCDate() + '日 周' + WEEK[d.getUTCDay()]
+}
+
+module.exports = {
+  formatTime, formatClock, formatDay, formatDayLong, parse,
+  toEpoch, offsetOf, isoFromEpoch, dayKey, isToday, todayText
+}

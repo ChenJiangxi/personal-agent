@@ -53,6 +53,8 @@ class Message(Base):
     role: Mapped[str] = mapped_column(String(16))  # user | assistant
     text: Mapped[str] = mapped_column(Text)
     channel: Mapped[str] = mapped_column(String(8))  # mp | oa | push
+    # 主动推送的提醒对应哪一次到点；小程序据此把这条消息显示成可操作的提醒卡片
+    occurrence_id: Mapped[int | None] = mapped_column(ForeignKey("occurrences.id", ondelete="SET NULL"))
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow, index=True)
 
 

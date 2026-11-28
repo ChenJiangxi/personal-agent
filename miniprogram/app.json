@@ -6,21 +6,38 @@
     "pages/occurrence/index"
   ],
   "window": {
-    "navigationBarTitleText": "聊天",
-    "navigationBarBackgroundColor": "#F6F5F2",
+    "navigationBarTitleText": "小盯",
+    "navigationBarBackgroundColor": "#F4F1EA",
     "navigationBarTextStyle": "black",
-    "backgroundColor": "#F6F5F2",
-    "backgroundTextStyle": "dark"
+    "backgroundColor": "#F4F1EA",
+    "backgroundTextStyle": "dark",
+    "backgroundColorTop": "#F4F1EA",
+    "backgroundColorBottom": "#F4F1EA"
   },
   "tabBar": {
-    "color": "#8A8A8A",
-    "selectedColor": "#E8743B",
-    "backgroundColor": "#FFFFFF",
+    "color": "#9C958A",
+    "selectedColor": "#1F1C18",
+    "backgroundColor": "#FFFDF9",
     "borderStyle": "white",
     "list": [
-      { "pagePath": "pages/chat/index", "text": "聊天" },
-      { "pagePath": "pages/board/index", "text": "看板" },
-      { "pagePath": "pages/me/index", "text": "我的" }
+      {
+        "pagePath": "pages/chat/index",
+        "text": "聊天",
+        "iconPath": "assets/tab/chat.png",
+        "selectedIconPath": "assets/tab/chat-active.png"
+      },
+      {
+        "pagePath": "pages/board/index",
+        "text": "看板",
+        "iconPath": "assets/tab/board.png",
+        "selectedIconPath": "assets/tab/board-active.png"
+      },
+      {
+        "pagePath": "pages/me/index",
+        "text": "我的",
+        "iconPath": "assets/tab/me.png",
+        "selectedIconPath": "assets/tab/me-active.png"
+      }
     ]
   },
   "style": "v2",

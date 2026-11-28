@@ -1,63 +1,114 @@
-.head {
-  padding-top: 32rpx;
-  padding-bottom: 32rpx;
+.occ {
+  min-height: 100vh;
+  box-sizing: border-box;
+}
+/* 底部固定按钮区的高度留出来，最后一行内容不被挡住 */
+.occ.has-actions {
+  padding-bottom: calc(320rpx + env(safe-area-inset-bottom));
 }
 
+.occ-main {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 64rpx 48rpx 48rpx;
+  text-align: center;
+}
+.occ-mascot {
+  width: 144rpx;
+  height: 144rpx;
+  margin-bottom: 32rpx;
+}
+.occ-time {
+  margin-top: 32rpx;
+  margin-bottom: 8rpx;
+}
 .occ-title {
-  font-size: 40rpx;
-  font-weight: 600;
-  line-height: 1.4;
-  margin-bottom: 8rpx;
-  word-break: break-all;
+  margin-top: 48rpx;
 }
-
-.occ-status {
-  margin-top: 16rpx;
-  font-size: 26rpx;
-  color: var(--text-2);
-}
-
-.status-sent,
-.status-pending {
-  color: var(--accent);
-}
-
-.status-confirmed,
-.status-done {
-  color: var(--ok);
-}
-
-.status-missed,
-.status-undelivered {
-  color: var(--warn);
-}
-
 .occ-note {
-  margin-top: 16rpx;
-  font-size: 28rpx;
-  word-break: break-all;
+  width: 100%;
+  margin-top: 32rpx;
+  padding: 24rpx 32rpx;
+  background: var(--sunk);
+  border-radius: var(--radius-m);
+  box-sizing: border-box;
 }
-
-.content-label {
-  margin-bottom: 8rpx;
-  font-size: 22rpx;
-}
-
 .occ-content {
-  font-size: 30rpx;
-  line-height: 1.7;
+  width: 100%;
+  margin-top: 32rpx;
+  padding: 28rpx 32rpx 32rpx;
+  text-align: left;
+  box-sizing: border-box;
   white-space: pre-wrap;
 }
+.occ-content-head {
+  margin-bottom: 12rpx;
+}
+.occ-content-head .icon-s {
+  margin-right: 8rpx;
+}
+.occ-link {
+  margin-top: 32rpx !important;
+}
 
+/* ---------- 完成后 ---------- */
+.done {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  margin-top: 64rpx;
+}
+.done-mark {
+  width: 112rpx;
+  height: 112rpx;
+  margin-bottom: 20rpx;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 999rpx;
+  background: var(--ok-soft);
+}
+.done-icon {
+  width: 56rpx;
+  height: 56rpx;
+}
+
+/* ---------- 底部操作 ---------- */
 .actions {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  padding: 24rpx 32rpx calc(32rpx + env(safe-area-inset-bottom));
+  background: var(--paper);
+}
+.snoozes {
+  display: flex;
+  margin-top: 20rpx;
+}
+.snoozes button.btn.snooze {
+  flex: 1;
+}
+.snoozes button.btn.snooze + button.btn.snooze {
+  margin-left: 16rpx !important;
+}
+
+/* ---------- 加载骨架 ---------- */
+.sk-tag {
+  width: 140rpx;
+  height: 40rpx;
+  border-radius: 999rpx;
+}
+.sk-time {
+  width: 260rpx;
+  height: 96rpx;
   margin-top: 32rpx;
+  border-radius: var(--radius-m);
 }
-
-.snooze {
-  margin-top: 16rpx !important;
-}
-
-.footer {
+.sk-title {
+  width: 400rpx;
+  height: 56rpx;
   margin-top: 48rpx;
-  text-align: center;
+  border-radius: var(--radius-m);
 }

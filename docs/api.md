@@ -62,7 +62,8 @@
   "role": "user",              // user | assistant
   "text": "明天八点提醒我开会",
   "channel": "mp",             // mp 小程序 | oa 服务号 | push 主动推送
-  "created_at": "2026-11-28T20:01:00+08:00"
+  "created_at": "2026-11-28T20:01:00+08:00",
+  "occurrence": null           // channel=push 且是提醒时为 Occurrence（当前状态），聊天里显示成提醒卡片
 }
 ```
 

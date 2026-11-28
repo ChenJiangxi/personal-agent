@@ -1,32 +1,20 @@
-const { formatTime } = require('./time')
+const { formatTime, formatClock, formatDayLong, dayKey, isToday } = require('./time')
 
-const STATUS_TEXT = {
-  pending: '待发送',
-  sent: '待确认',
-  confirmed: '已完成',
-  missed: '错过了',
-  undelivered: '没送达',
-  done: '已提醒'
+// 每种状态的文字和语义色调（accent 要你处理 / ok 完成 / warn 出问题 / plain 不需要处理）
+const STATUS = {
+  pending: { text: '稍后再提醒', tone: 'accent' },
+  sent: { text: '待确认', tone: 'accent' },
+  confirmed: { text: '已完成', tone: 'ok' },
+  missed: { text: '错过了', tone: 'warn' },
+  undelivered: { text: '没送达', tone: 'warn' },
+  done: { text: '已提醒', tone: 'plain' }
 }
+
+// 还能点「完成」的状态（服务端允许确认错过和没送达的）
+const ACTIONABLE = { sent: true, pending: true, missed: true, undelivered: true }
 
 function statusText(status) {
-  return STATUS_TEXT[status] || ''
-}
-
-// 提醒规则的时间描述：重复提醒「工作日 08:55 · 下次 明天 08:55」，一次性「明天 08:55」
-function reminderWhen(r) {
-  if (!r) return ''
-  if (r.repeat) {
-    const next = r.next_fire_at ? ' · 下次 ' + formatTime(r.next_fire_at) : ''
-    return (r.repeat_text || '') + next
-  }
-  return formatTime(r.at || r.next_fire_at)
-}
-
-// 聊天里的短描述，不带「下次」
-function reminderShort(r) {
-  if (!r) return ''
-  return r.repeat_text || formatTime(r.at || r.next_fire_at)
+  return (STATUS[status] && STATUS[status].text) || ''
 }
 
 function clip(s, n) {
@@ -34,16 +22,81 @@ function clip(s, n) {
   return s.length > n ? s.slice(0, n) + '…' : s
 }
 
+// 重复规则去掉末尾的钟点：「工作日 08:55」→「工作日」（时间列已经显示了钟点）
+function ruleOnly(repeatText) {
+  return (repeatText || '').replace(/\s*\d{1,2}:\d{2}$/, '')
+}
+
+// 提醒规则的时间描述：「工作日 08:55」或「明天 08:55」
+function reminderShort(r) {
+  if (!r) return ''
+  return r.repeat_text || formatTime(r.at || r.next_fire_at)
+}
+
 function decorateOccurrence(o) {
+  if (!o) return null
+  const st = STATUS[o.status] || { text: '', tone: 'plain' }
   return Object.assign({}, o, {
     timeText: formatTime(o.scheduled_at),
-    statusText: statusText(o.status),
-    confirmedText: o.confirmed_at ? formatTime(o.confirmed_at) : ''
+    clockText: formatClock(o.scheduled_at),
+    dayText: formatDayLong(o.scheduled_at),
+    statusText: st.text,
+    tone: st.tone,
+    actionable: !!ACTIONABLE[o.status],
+    canSnooze: o.status === 'sent' || o.status === 'pending',
+    confirmedText: o.confirmed_at ? formatTime(o.confirmed_at) : '',
+    nagText: o.nag_count && o.status !== 'confirmed' ? '已追问 ' + o.nag_count + ' 次' : ''
   })
 }
 
+// 规则说明：图标 + 文字。AI 整理的用星芒；重复的用循环；一次性的显示备注
 function decorateReminder(r) {
-  return Object.assign({}, r, { whenText: reminderWhen(r) })
+  let metaIcon = ''
+  let metaText = ''
+  if (r.kind === 'agent') {
+    metaIcon = 'sparkle'
+    metaText = r.repeat_text ? ruleOnly(r.repeat_text) + ' · AI 整理' : 'AI 整理'
+  } else if (r.repeat) {
+    metaIcon = 'repeat'
+    metaText = ruleOnly(r.repeat_text)
+  } else {
+    metaText = r.note || ''
+  }
+  return Object.assign({}, r, {
+    clockText: formatClock(r.next_fire_at || r.at),
+    timeText: formatTime(r.next_fire_at || r.at),
+    shortText: reminderShort(r),
+    metaIcon,
+    metaText,
+    noteBelow: r.repeat || r.kind === 'agent' ? (r.note || '') : '',
+    today: isToday(r.next_fire_at || r.at)
+  })
 }
 
-module.exports = { statusText, reminderWhen, reminderShort, clip, decorateOccurrence, decorateReminder }
+// 按下一次触发的日期分组：[{ key, label, items }]，组内和组间都按时间先后
+function groupByDay(reminders) {
+  const groups = []
+  const index = {}
+  reminders.forEach((r) => {
+    const iso = r.next_fire_at || r.at
+    const key = dayKey(iso)
+    if (index[key] === undefined) {
+      index[key] = groups.length
+      groups.push({ key: 'd' + key, sort: key, label: formatDayLong(iso), items: [] })
+    }
+    groups[index[key]].items.push(r)
+  })
+  groups.sort((a, b) => a.sort - b.sort)
+  return groups
+}
+
+module.exports = {
+  STATUS,
+  statusText,
+  clip,
+  ruleOnly,
+  reminderShort,
+  decorateOccurrence,
+  decorateReminder,
+  groupByDay
+}

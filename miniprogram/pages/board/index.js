@@ -1,20 +1,21 @@
 const api = require('../../utils/api')
 const subscribe = require('../../utils/subscribe')
-const { decorateOccurrence, decorateReminder } = require('../../utils/format')
-
-const BOARD_TAB_INDEX = 1
-
-function updateBadge(count) {
-  if (count > 0) {
-    wx.setTabBarBadge({ index: BOARD_TAB_INDEX, text: count > 99 ? '99+' : String(count), fail() {} })
-  } else {
-    wx.removeTabBarBadge({ index: BOARD_TAB_INDEX, fail() {} })
-  }
-}
+const { decorateOccurrence, decorateReminder, groupByDay } = require('../../utils/format')
+const { todayText, offsetOf } = require('../../utils/time')
+const { updateBoardBadge } = require('../../utils/badge')
 
 function templateId() {
   const cfg = getApp().globalData.config
   return (cfg && cfg.reminder_template_id) || ''
+}
+
+// 页头那句话：先说要你处理的，再说今天还剩的
+function summarize(pending, upcoming) {
+  if (pending.length) return '有 ' + pending.length + ' 件事等你确认'
+  const today = upcoming.filter((r) => r.today).length
+  if (today) return '今天还有 ' + today + ' 件事'
+  if (upcoming.length) return '今天都安排好了'
+  return '还没有提醒'
 }
 
 Page({
@@ -22,8 +23,11 @@ Page({
     loading: true,
     loaded: false,
     error: '',
+    todayText: todayText(),
+    summary: '',
     pending: [],
     upcoming: [],
+    groups: [],
     recent: [],
     showRecent: false,
     busyId: null
@@ -43,15 +47,16 @@ Page({
     if (!this.data.loaded) this.setData({ loading: true, error: '' })
     return api.get('/api/board').then((res) => {
       const pending = (res.pending || []).map(decorateOccurrence)
+      const upcoming = (res.upcoming || []).map(decorateReminder)
+      const sample = (res.upcoming && res.upcoming[0] && res.upcoming[0].next_fire_at) ||
+        (res.pending && res.pending[0] && res.pending[0].scheduled_at)
+      this.applyLists(pending, upcoming, (res.recent || []).map(decorateOccurrence))
       this.setData({
         loading: false,
         loaded: true,
         error: '',
-        pending,
-        upcoming: (res.upcoming || []).map(decorateReminder),
-        recent: (res.recent || []).map(decorateOccurrence)
+        todayText: todayText(sample ? offsetOf(sample) : null)
       })
-      updateBadge(pending.length)
     }).catch((err) => {
       if (this.data.loaded) {
         wx.showToast({ title: err.message, icon: 'none' })
@@ -60,6 +65,17 @@ Page({
         this.setData({ loading: false, error: err.message })
       }
     })
+  },
+
+  applyLists(pending, upcoming, recent) {
+    this.setData({
+      pending,
+      upcoming,
+      groups: groupByDay(upcoming),
+      recent,
+      summary: summarize(pending, upcoming)
+    })
+    updateBoardBadge(pending.length)
   },
 
   onRetry() {
@@ -75,44 +91,59 @@ Page({
     wx.navigateTo({ url: '/pages/occurrence/index?id=' + id })
   },
 
+  goChat() {
+    wx.switchTab({ url: '/pages/chat/index' })
+  },
+
   onConfirm(e) {
     const id = e.currentTarget.dataset.id
     subscribe.askBank(templateId()) // 必须在点击处理的第一步同步调用
-    const prev = { pending: this.data.pending, recent: this.data.recent }
+    const prev = { pending: this.data.pending, upcoming: this.data.upcoming, recent: this.data.recent }
     const item = prev.pending.find((p) => p.id === id)
     if (!item) return
-    const optimistic = Object.assign({}, item, { status: 'confirmed', statusText: '已完成' })
-    const pending = prev.pending.filter((p) => p.id !== id)
-    this.setData({ pending, recent: [optimistic].concat(prev.recent) })
-    updateBadge(pending.length)
+    const optimistic = decorateOccurrence(Object.assign({}, item, { status: 'confirmed' }))
+    this.applyLists(prev.pending.filter((p) => p.id !== id), prev.upcoming, [optimistic].concat(prev.recent))
 
     api.post('/api/occurrences/' + id + '/confirm').then((occ) => {
       const fresh = decorateOccurrence(occ)
       this.setData({ recent: this.data.recent.map((r) => (r.id === id ? fresh : r)) })
     }).catch((err) => {
-      this.setData(prev)
-      updateBadge(prev.pending.length)
+      this.applyLists(prev.pending, prev.upcoming, prev.recent)
       wx.showToast({ title: err.message, icon: 'none' })
     })
   },
 
-  onDelete(e) {
-    const { id, title } = e.currentTarget.dataset
-    wx.showModal({
-      title: '删除提醒',
-      content: '删除「' + title + '」？之后不会再提醒。',
-      confirmText: '删除',
-      confirmColor: '#C2410C',
+  onSnooze(e) {
+    const id = e.currentTarget.dataset.id
+    subscribe.askBank(templateId()) // 稍后还要再发一次，顺便攒额度
+    if (this.data.busyId) return
+    this.setData({ busyId: id })
+    api.post('/api/occurrences/' + id + '/snooze', { minutes: 10 }).then((occ) => {
+      const fresh = decorateOccurrence(occ)
+      this.setData({
+        busyId: null,
+        pending: this.data.pending.map((p) => (p.id === id ? fresh : p))
+      })
+      wx.showToast({ title: '10 分钟后再提醒你', icon: 'none' })
+    }).catch((err) => {
+      this.setData({ busyId: null })
+      wx.showToast({ title: err.message, icon: 'none' })
+    })
+  },
+
+  onMore(e) {
+    const id = e.currentTarget.dataset.id
+    wx.showActionSheet({
+      itemList: ['删除这个提醒'],
+      itemColor: '#C8553D',
       success: (r) => {
-        if (!r.confirm) return
-        this.setData({ busyId: id })
+        if (r.tapIndex !== 0) return
+        const prev = { pending: this.data.pending, upcoming: this.data.upcoming, recent: this.data.recent }
+        this.applyLists(prev.pending, prev.upcoming.filter((u) => u.id !== id), prev.recent)
         api.del('/api/reminders/' + id).then(() => {
-          this.setData({
-            busyId: null,
-            upcoming: this.data.upcoming.filter((u) => u.id !== id)
-          })
+          wx.showToast({ title: '已删除', icon: 'none' })
         }).catch((err) => {
-          this.setData({ busyId: null })
+          this.applyLists(prev.pending, prev.upcoming, prev.recent)
           wx.showToast({ title: err.message, icon: 'none' })
         })
       }

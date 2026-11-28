@@ -16,8 +16,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from .. import db
 from ..locks import spawn, user_lock
-from ..models import Message, User
-from ..schemas import message_out
+from ..models import Message, Occurrence, Reminder, User
+from ..schemas import message_out, occurrence_out
 from ..services import chat
 from ..wechat import mp
 from .deps import current_user, get_session
@@ -108,4 +108,18 @@ async def list_messages(
     rows = (await s.execute(q.order_by(Message.id.desc()).limit(limit + 1))).scalars().all()
     has_more = len(rows) > limit
     rows = list(reversed(rows[:limit]))
-    return {"items": [message_out(m, user.timezone) for m in rows], "has_more": has_more}
+    occ_ids = {m.occurrence_id for m in rows if m.occurrence_id}
+    occs: dict[int, dict] = {}
+    if occ_ids:
+        pairs = (
+            await s.execute(
+                select(Occurrence, Reminder)
+                .join(Reminder, Reminder.id == Occurrence.reminder_id)
+                .where(Occurrence.id.in_(occ_ids), Occurrence.user_id == user.id)
+            )
+        ).all()
+        occs = {o.id: occurrence_out(o, r, user.timezone) for o, r in pairs}
+    return {
+        "items": [message_out(m, user.timezone, occs.get(m.occurrence_id)) for m in rows],
+        "has_more": has_more,
+    }

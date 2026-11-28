@@ -1,5 +1,20 @@
 <view class="chat">
-  <view class="ai-note">回复由 AI 生成</view>
+  <view
+    wx:if="{{next}}"
+    class="next card"
+    hover-class="pressed"
+    hover-stay-time="80"
+    bindtap="openBoard"
+    aria-role="button"
+    aria-label="打开看板"
+  >
+    <view class="grow">
+      <view class="t-micro c-3">接下来</view>
+      <view class="next-text ellipsis num">{{next.text}}</view>
+    </view>
+    <view wx:if="{{next.pending}}" class="tag tag-accent next-tag">{{next.pending}} 件待确认</view>
+    <image wx:else class="icon-m" src="/assets/icons/chevron.svg" mode="aspectFit" />
+  </view>
 
   <scroll-view
     class="list"
@@ -9,70 +24,183 @@
     upper-threshold="80"
     bindscrolltoupper="loadOlder"
   >
-    <view wx:if="{{loading}}" class="empty">加载中…</view>
+    <view wx:if="{{loading}}" class="skeletons">
+      <view class="sk-row"><view class="skeleton sk-avatar"></view><view class="skeleton sk-bubble"></view></view>
+      <view class="sk-row sk-right"><view class="skeleton sk-bubble sk-short"></view></view>
+      <view class="sk-row"><view class="skeleton sk-avatar"></view><view class="skeleton sk-bubble sk-tall"></view></view>
+    </view>
 
-    <view wx:elif="{{loadError}}" class="empty">
-      <view class="error">{{loadError}}</view>
-      <button class="btn btn-text btn-small" bindtap="onReload">重试</button>
+    <view wx:elif="{{loadError}}" class="state">
+      <view class="state-title">没加载出来</view>
+      <view class="state-text">{{loadError}}</view>
+      <button class="btn btn-soft btn-small" hover-class="btn-pressed" bindtap="onReload">重试</button>
+    </view>
+
+    <view wx:elif="{{!messages.length}}" class="state welcome">
+      <image class="state-mascot" src="/assets/mascot.svg" mode="aspectFit" />
+      <view class="t-heading">我是{{agentName}}</view>
+      <view class="state-text welcome-text">要记的事、要提醒的事，直接告诉我。</view>
+      <view class="card suggest">
+        <view
+          wx:for="{{suggestions}}"
+          wx:key="*this"
+          class="cell {{index ? 'line' : ''}}"
+          hover-class="pressed"
+          hover-stay-time="80"
+          data-text="{{item}}"
+          bindtap="onSuggest"
+          aria-role="button"
+          aria-label="填入：{{item}}"
+        >
+          <text class="grow suggest-text">{{item}}</text>
+          <image class="icon-m" src="/assets/icons/chevron.svg" mode="aspectFit" />
+        </view>
+      </view>
     </view>
 
     <block wx:else>
-      <view wx:if="{{loadingMore}}" class="more muted">加载中…</view>
-      <view wx:if="{{!messages.length}}" class="empty">说一句话就能设提醒，比如「工作日 8:55 提醒我打卡」</view>
+      <view class="ai-note t-micro c-3">回复由 AI 生成</view>
+      <view wx:if="{{loadingMore}}" class="more t-micro c-3">加载中…</view>
 
-      <view
-        wx:for="{{messages}}"
-        wx:key="key"
-        id="{{item.key}}"
-        class="msg {{item.role === 'user' ? 'msg-user' : 'msg-bot'}}"
-      >
-        <view wx:if="{{item.tagText}}" class="msg-tag"><text class="tag">{{item.tagText}}</text></view>
+      <block wx:for="{{messages}}" wx:key="key">
+        <view wx:if="{{!item.skip}}" id="{{item.key}}" class="msg-wrap">
+          <view wx:if="{{item.sepText}}" class="sep t-micro c-3 num">{{item.sepText}}</view>
 
-        <view class="bubble">
-          <text wx:if="{{item.text}}" class="bubble-text" user-select="{{true}}" space="nbsp">{{item.text}}</text>
-          <text wx:elif="{{item.status === 'streaming'}}" class="typing" aria-label="正在回复">…</text>
+          <!-- 用户 -->
+          <view wx:if="{{item.role === 'user'}}" class="msg msg-user">
+            <view class="bubble bubble-user">
+              <text class="bubble-text" user-select="{{true}}" space="nbsp">{{item.text}}</text>
+            </view>
+            <view wx:if="{{item.fromOa}}" class="from t-micro c-3">来自服务号</view>
+          </view>
+
+          <!-- 小盯：主动推送的提醒卡片 -->
+          <view wx:elif="{{item.occ}}" class="msg msg-bot">
+            <view class="avatar-col">
+              <image wx:if="{{item.showAvatar}}" class="avatar" src="/assets/mascot.svg" mode="aspectFit" />
+            </view>
+            <view class="rcard card">
+              <view class="rcard-head">
+                <image wx:if="{{item.occ.tone === 'accent'}}" class="icon-s" src="/assets/icons/bell.svg" mode="aspectFit" />
+                <image wx:elif="{{item.occ.tone === 'ok'}}" class="icon-s" src="/assets/icons/check.svg" mode="aspectFit" />
+                <image wx:elif="{{item.occ.tone === 'warn'}}" class="icon-s" src="/assets/icons/miss.svg" mode="aspectFit" />
+                <image wx:elif="{{item.occ.content}}" class="icon-s" src="/assets/icons/sparkle.svg" mode="aspectFit" />
+                <text wx:if="{{item.occ.status === 'pending'}}" class="t-micro c-accent num">稍后 · {{item.occ.timeText}} 再提醒</text>
+                <text wx:elif="{{item.occ.tone === 'accent'}}" class="t-micro c-accent num">提醒 · {{item.occ.timeText}}</text>
+                <text wx:elif="{{item.occ.tone === 'warn'}}" class="t-micro c-warn num">{{item.occ.statusText}} · {{item.occ.timeText}}</text>
+                <text wx:else class="t-micro c-3 num">提醒 · {{item.occ.timeText}}</text>
+                <text wx:if="{{item.occ.nagText && item.occ.tone === 'accent'}}" class="t-micro c-3 rcard-nag">{{item.occ.nagText}}</text>
+              </view>
+              <view
+                class="rcard-body"
+                hover-class="pressed-fade"
+                hover-stay-time="80"
+                data-id="{{item.occ.id}}"
+                bindtap="openOccurrence"
+                aria-role="link"
+                aria-label="打开提醒 {{item.occ.title}}"
+              >
+                <view class="t-title break">{{item.occ.title}}</view>
+                <view wx:if="{{item.occ.note}}" class="t-caption c-2 rcard-note">{{item.occ.note}}</view>
+                <text wx:if="{{item.occ.content}}" class="t-body rcard-content" user-select="{{true}}" space="nbsp">{{item.occ.content}}</text>
+              </view>
+              <view wx:if="{{item.occ.actionable}}" class="rcard-actions">
+                <button
+                  class="btn btn-ink btn-small"
+                  hover-class="btn-pressed"
+                  disabled="{{item.occ.busy}}"
+                  data-index="{{index}}"
+                  bindtap="onCardConfirm"
+                >完成</button>
+                <button
+                  wx:if="{{item.occ.canSnooze}}"
+                  class="btn btn-soft btn-small"
+                  hover-class="btn-pressed"
+                  disabled="{{item.occ.busy}}"
+                  data-index="{{index}}"
+                  bindtap="onCardSnooze"
+                >稍后</button>
+              </view>
+              <view wx:elif="{{item.occ.status === 'confirmed'}}" class="rcard-done t-caption c-ok num">已完成{{item.occ.confirmedText ? ' · ' + item.occ.confirmedText : ''}}</view>
+            </view>
+          </view>
+
+          <!-- 小盯：普通回复 -->
+          <view wx:else class="msg msg-bot">
+            <view class="avatar-col">
+              <image wx:if="{{item.showAvatar}}" class="avatar" src="/assets/mascot.svg" mode="aspectFit" />
+            </view>
+            <view class="bot-col">
+              <view class="bubble bubble-bot card">
+                <text wx:if="{{item.text}}" class="bubble-text" user-select="{{true}}" space="nbsp">{{item.text}}</text>
+                <view wx:elif="{{item.status === 'streaming'}}" class="typing" aria-label="正在回复">
+                  <view class="typing-dot"></view>
+                  <view class="typing-dot"></view>
+                  <view class="typing-dot"></view>
+                </view>
+              </view>
+
+              <view wx:for="{{item.actions}}" wx:for-item="act" wx:for-index="ai" wx:key="ai" class="chip">
+                <image class="icon-s" src="/assets/icons/check.svg" mode="aspectFit" />
+                <text class="chip-label t-caption c-2 num">{{act.label}}</text>
+                <text
+                  wx:if="{{act.canNotify && lowCredits && !act.notified}}"
+                  class="chip-btn t-caption"
+                  hover-class="pressed-fade"
+                  data-msg="{{index}}"
+                  data-act="{{ai}}"
+                  bindtap="onNotifyMe"
+                  aria-role="button"
+                  aria-label="到点用小程序通知我"
+                >到点通知我</text>
+                <text wx:if="{{act.notified}}" class="chip-done t-caption c-3">到点会通知你</text>
+              </view>
+
+              <view wx:if="{{item.status === 'error'}}" class="msg-error t-caption">
+                <text class="c-warn">{{item.errorText}}</text>
+                <text
+                  class="chip-btn"
+                  hover-class="pressed-fade"
+                  bindtap="onRetry"
+                  data-index="{{index}}"
+                  aria-role="button"
+                  aria-label="重新发送"
+                >重试</text>
+              </view>
+            </view>
+          </view>
         </view>
-
-        <view wx:for="{{item.actions}}" wx:for-item="act" wx:for-index="ai" wx:key="ai" class="chip">
-          <text class="chip-label">{{act.label}}</text>
-          <button
-            wx:if="{{act.canNotify && lowCredits && !act.notified}}"
-            class="btn btn-ghost btn-small chip-btn"
-            data-msg="{{index}}"
-            data-act="{{ai}}"
-            bindtap="onNotifyMe"
-          >到点通知我</button>
-          <text wx:if="{{act.notified}}" class="muted chip-done">到点会通知你</text>
-        </view>
-
-        <view wx:if="{{item.status === 'error'}}" class="msg-error">
-          <text class="error">{{item.errorText}}</text>
-          <text class="link" bindtap="onRetry" data-index="{{index}}" aria-role="button" aria-label="重新发送">重试</text>
-        </view>
-      </view>
+      </block>
     </block>
     <view class="list-end"></view>
   </scroll-view>
 
-  <view class="composer">
-    <textarea
-      class="composer-input"
-      value="{{input}}"
-      placeholder="跟{{agentName || '我'}}说…"
-      placeholder-class="composer-ph"
-      auto-height
-      maxlength="1000"
-      cursor-spacing="24"
-      show-confirm-bar="{{false}}"
-      disable-default-padding
-      confirm-type="send"
-      bindinput="onInput"
-      bindconfirm="onSend"
-    />
-    <button
-      class="btn btn-primary btn-small composer-send"
-      disabled="{{streaming || !hasInput}}"
-      bindtap="onSend"
-    >发送</button>
+  <view class="composer-wrap">
+    <view class="composer card">
+      <textarea
+        class="composer-input"
+        value="{{input}}"
+        placeholder="跟{{agentName}}说…"
+        placeholder-class="composer-ph"
+        auto-height
+        maxlength="1000"
+        cursor-spacing="24"
+        show-confirm-bar="{{false}}"
+        disable-default-padding
+        confirm-type="send"
+        bindinput="onInput"
+        bindconfirm="onSend"
+      />
+      <view
+        class="send {{streaming || !hasInput ? 'send-off' : ''}}"
+        hover-class="{{streaming || !hasInput ? 'none' : 'btn-pressed'}}"
+        bindtap="onSend"
+        aria-role="button"
+        aria-label="发送"
+        aria-disabled="{{streaming || !hasInput}}"
+      >
+        <image class="send-icon" src="/assets/icons/send.svg" mode="aspectFit" />
+      </view>
+    </view>
   </view>
 </view>

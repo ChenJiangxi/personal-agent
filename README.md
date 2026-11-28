@@ -25,6 +25,19 @@
 - `miniprogram/`：原生小程序（不需要 npm 和构建）。
 - `docs/api.md`：小程序和服务端之间的接口约定。
 - `docs/DESIGN.md`：小程序的视觉约定。
+- `tools/mp-preview/`：不装微信开发者工具也能在浏览器里看小程序界面（示例数据）。
+
+## 在浏览器里预览小程序
+
+```bash
+python3 tools/mp-preview/serve.py
+# 打开 http://127.0.0.1:8765/?page=pages/chat/index
+# 其他页：pages/board/index、pages/me/index、pages/occurrence/index&id=88
+# 聊天页自动发一句：?page=pages/chat/index&send=明晚七点提醒我给妈妈打电话
+```
+
+它在浏览器里原样加载 `miniprogram/` 的 WXML、WXSS 和 JS，数据来自脚本里写死的示例。
+布局、配色、文字和交互是真实的；原生控件外观和字体渲染与微信有差别，最终效果以开发者工具或真机为准。
 
 ## 主动推送为什么这样设计
 

@@ -1,89 +1,146 @@
-<view class="page-pad">
-  <view wx:if="{{loading}}" class="empty">加载中…</view>
+<view class="page">
+  <view class="hero">
+    <view class="grow">
+      <view class="t-micro c-2">{{todayText}}</view>
+      <view wx:if="{{loaded}}" class="t-heading hero-title">{{summary}}</view>
+      <view wx:else class="skeleton hero-sk"></view>
+    </view>
+    <image
+      class="hero-mascot"
+      src="{{pending.length ? '/assets/mascot.svg' : '/assets/mascot-happy.svg'}}"
+      mode="aspectFit"
+    />
+  </view>
 
-  <view wx:elif="{{error}}" class="empty">
-    <view class="error">{{error}}</view>
-    <button class="btn btn-text btn-small" bindtap="onRetry">重试</button>
+  <view wx:if="{{loading}}">
+    <view class="skeleton sk-card"></view>
+    <view class="skeleton sk-card sk-tall"></view>
+  </view>
+
+  <view wx:elif="{{error}}" class="state">
+    <view class="state-title">没加载出来</view>
+    <view class="state-text">{{error}}</view>
+    <button class="btn btn-soft btn-small" hover-class="btn-pressed" bindtap="onRetry">重试</button>
+  </view>
+
+  <view wx:elif="{{!pending.length && !upcoming.length && !recent.length}}" class="state">
+    <image class="state-mascot" src="/assets/mascot-happy.svg" mode="aspectFit" />
+    <view class="state-title">还没有提醒</view>
+    <view class="state-text">在聊天里说一句「明早 8 点叫我起床」就行</view>
+    <button class="btn btn-ink" hover-class="btn-pressed" bindtap="goChat">去聊天</button>
   </view>
 
   <block wx:else>
-    <view class="section">
-      <view class="section-title">
-        <text>待确认</text>
-        <text wx:if="{{pending.length}}" class="count">{{pending.length}}</text>
-      </view>
-      <view wx:if="{{!pending.length}}" class="card muted">没有待确认的事</view>
-      <view
-        wx:for="{{pending}}"
-        wx:key="id"
-        class="card card-pending row"
-        data-id="{{item.id}}"
-        bindtap="openOccurrence"
-      >
-        <view class="grow">
-          <view class="title">{{item.title}}</view>
-          <view class="muted">
-            <text>{{item.timeText}}</text>
-            <text wx:if="{{item.nag_count}}"> · 已追问 {{item.nag_count}} 次</text>
-          </view>
-        </view>
-        <button
-          class="btn btn-primary btn-small"
-          data-id="{{item.id}}"
-          catchtap="onConfirm"
-          aria-label="完成 {{item.title}}"
-        >完成</button>
-      </view>
-    </view>
-
-    <view class="section">
-      <view class="section-title"><text>接下来</text></view>
-      <view wx:if="{{!upcoming.length}}" class="card muted">没有提醒。在聊天里说「明天 9 点提醒我…」就能加</view>
-      <view wx:for="{{upcoming}}" wx:key="id" class="card row {{busyId === item.id ? 'is-busy' : ''}}">
-        <view class="grow">
-          <view class="title">
-            <text>{{item.title}}</text>
-            <text wx:if="{{item.kind === 'agent'}}" class="tag kind-tag">AI 生成</text>
-          </view>
-          <view class="muted">{{item.whenText}}</view>
-          <view wx:if="{{item.note}}" class="note">{{item.note}}</view>
-        </view>
-        <text
-          class="link-danger"
-          data-id="{{item.id}}"
-          data-title="{{item.title}}"
-          bindtap="onDelete"
-          aria-role="button"
-          aria-label="删除 {{item.title}}"
-        >删除</text>
-      </view>
-    </view>
-
-    <view wx:if="{{recent.length}}" class="section">
-      <view
-        class="section-title"
-        bindtap="toggleRecent"
-        aria-role="button"
-        aria-label="{{showRecent ? '收起最近记录' : '展开最近记录'}}"
-      >
-        <text>最近 7 天</text>
-        <text class="link">{{showRecent ? '收起' : '展开 ' + recent.length + ' 条'}}</text>
-      </view>
-      <view wx:if="{{showRecent}}" class="card recent">
+    <!-- 待确认 -->
+    <block wx:if="{{pending.length}}">
+      <view class="section-label">待确认</view>
+      <view wx:for="{{pending}}" wx:key="id" class="card pcard">
         <view
-          wx:for="{{recent}}"
-          wx:key="id"
-          class="recent-item row"
+          class="pcard-body"
+          hover-class="pressed-fade"
+          hover-stay-time="80"
           data-id="{{item.id}}"
           bindtap="openOccurrence"
+          aria-role="link"
+          aria-label="打开提醒 {{item.title}}"
         >
-          <view class="grow">
-            <view class="recent-title">{{item.title}}</view>
-            <view class="muted">{{item.timeText}}</view>
+          <view class="row">
+            <view class="dot"></view>
+            <text class="t-micro c-accent num pcard-meta">{{item.status === 'pending' ? '稍后 · ' + item.timeText + ' 再提醒' : item.timeText}}</text>
+            <text wx:if="{{item.nagText && item.status === 'sent'}}" class="t-micro c-3 pcard-nag">{{item.nagText}}</text>
           </view>
-          <text class="status status-{{item.status}}">{{item.statusText}}</text>
+          <view class="t-title break pcard-title">{{item.title}}</view>
+          <view wx:if="{{item.note}}" class="t-caption c-2">{{item.note}}</view>
+        </view>
+        <view class="pcard-actions">
+          <button
+            class="btn btn-ink btn-small"
+            hover-class="btn-pressed"
+            data-id="{{item.id}}"
+            bindtap="onConfirm"
+            aria-label="完成 {{item.title}}"
+          >完成</button>
+          <button
+            wx:if="{{item.status === 'sent'}}"
+            class="btn btn-soft btn-small"
+            hover-class="btn-pressed"
+            disabled="{{busyId === item.id}}"
+            data-id="{{item.id}}"
+            bindtap="onSnooze"
+            aria-label="10 分钟后再提醒 {{item.title}}"
+          >稍后</button>
         </view>
       </view>
-    </view>
+    </block>
+
+    <!-- 接下来：按天分组，每组一张卡片 -->
+    <block wx:if="{{groups.length}}">
+      <view class="section-label">接下来</view>
+      <block wx:for="{{groups}}" wx:for-item="group" wx:key="key">
+        <view class="day-label t-micro c-3">{{group.label}}</view>
+        <view class="card">
+          <view wx:for="{{group.items}}" wx:key="id" class="cell up {{index ? 'line' : ''}}">
+            <view class="up-clock t-title num">{{item.clockText}}</view>
+            <view class="grow">
+              <view class="up-title break">{{item.title}}</view>
+              <view wx:if="{{item.metaText}}" class="up-meta row">
+                <image wx:if="{{item.metaIcon}}" class="icon-s up-meta-icon" src="/assets/icons/{{item.metaIcon}}.svg" mode="aspectFit" />
+                <text class="t-caption c-2 ellipsis">{{item.metaText}}</text>
+              </view>
+              <view wx:if="{{item.noteBelow}}" class="t-caption c-2 up-note">{{item.noteBelow}}</view>
+            </view>
+            <view
+              class="icon-btn"
+              hover-class="pressed"
+              hover-stay-time="80"
+              data-id="{{item.id}}"
+              bindtap="onMore"
+              aria-role="button"
+              aria-label="更多操作：{{item.title}}"
+            >
+              <image class="icon-m" src="/assets/icons/more.svg" mode="aspectFit" />
+            </view>
+          </view>
+        </view>
+      </block>
+    </block>
+
+    <!-- 最近 7 天：默认收起 -->
+    <block wx:if="{{recent.length}}">
+      <view class="card recent">
+        <view
+          class="cell"
+          hover-class="pressed"
+          hover-stay-time="80"
+          bindtap="toggleRecent"
+          aria-role="button"
+          aria-label="{{showRecent ? '收起最近 7 天' : '展开最近 7 天'}}"
+        >
+          <text class="grow recent-head">最近 7 天</text>
+          <text class="t-caption c-2 num">{{recent.length}} 条</text>
+          <image class="icon-m chevron {{showRecent ? 'chevron-open' : ''}}" src="/assets/icons/chevron.svg" mode="aspectFit" />
+        </view>
+        <block wx:if="{{showRecent}}">
+          <view
+            wx:for="{{recent}}"
+            wx:key="id"
+            class="cell line"
+            hover-class="pressed"
+            hover-stay-time="80"
+            data-id="{{item.id}}"
+            bindtap="openOccurrence"
+          >
+            <image wx:if="{{item.tone === 'ok'}}" class="icon-m recent-icon" src="/assets/icons/check.svg" mode="aspectFit" />
+            <image wx:elif="{{item.tone === 'warn'}}" class="icon-m recent-icon" src="/assets/icons/miss.svg" mode="aspectFit" />
+            <image wx:elif="{{item.content}}" class="icon-m recent-icon" src="/assets/icons/sparkle.svg" mode="aspectFit" />
+            <image wx:else class="icon-m recent-icon" src="/assets/icons/check.svg" mode="aspectFit" />
+            <view class="grow">
+              <view class="recent-title ellipsis">{{item.title}}</view>
+              <view class="t-caption c-2 num">{{item.timeText}} · {{item.statusText}}</view>
+            </view>
+          </view>
+        </block>
+      </view>
+    </block>
   </block>
 </view>

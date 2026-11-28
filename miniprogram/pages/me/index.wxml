@@ -1,73 +1,107 @@
-<view class="page-pad">
-  <view wx:if="{{!user && error}}" class="empty">
-    <view class="error">{{error}}</view>
-    <button class="btn btn-text btn-small" bindtap="onRetry">重试</button>
+<view class="page">
+  <view wx:if="{{!user && error}}" class="state">
+    <view class="state-title">没加载出来</view>
+    <view class="state-text">{{error}}</view>
+    <button class="btn btn-soft btn-small" hover-class="btn-pressed" bindtap="onRetry">重试</button>
   </view>
 
-  <view wx:elif="{{!user}}" class="empty">加载中…</view>
+  <view wx:elif="{{!user}}">
+    <view class="me-head">
+      <view class="skeleton sk-avatar"></view>
+      <view class="grow">
+        <view class="skeleton sk-line"></view>
+        <view class="skeleton sk-line sk-short"></view>
+      </view>
+    </view>
+    <view class="skeleton sk-card"></view>
+  </view>
 
   <block wx:else>
-    <view class="section">
-      <view class="section-title"><text>提醒</text></view>
-      <view class="card list">
-        <picker range="{{intervalLabels}}" value="{{intervalIndex}}" bindchange="onIntervalChange" disabled="{{!!saving}}">
-          <view class="item row">
-            <text class="grow">没确认时隔多久追问</text>
-            <text class="value">{{intervalLabels[intervalIndex]}}</text>
-          </view>
-        </picker>
-        <picker range="{{maxLabels}}" value="{{maxIndex}}" bindchange="onMaxChange" disabled="{{!!saving}}">
-          <view class="item row">
-            <text class="grow">最多追问</text>
-            <text class="value">{{maxLabels[maxIndex]}}</text>
-          </view>
-        </picker>
-        <picker range="{{tzLabels}}" value="{{tzIndex}}" bindchange="onTzChange" disabled="{{!!saving}}">
-          <view class="item row">
-            <text class="grow">时区</text>
-            <text class="value">{{tzLabels[tzIndex]}}</text>
-          </view>
-        </picker>
-        <view class="item row">
-          <text class="grow">小程序通知额度</text>
-          <text class="value">{{user.credits || 0}} 次</text>
-          <button class="btn btn-ghost btn-small add" bindtap="onAddCredit" aria-label="增加一次通知额度">+1</button>
+    <view class="me-head">
+      <image class="me-mascot" src="/assets/mascot.svg" mode="aspectFit" />
+      <view class="grow">
+        <view class="t-heading">{{config.agent_name || '小盯'}}</view>
+        <view class="t-caption c-2 num me-sub">记着你的 {{memories.length}} 件事<block wx:if="{{activeCount !== null}}"> · {{activeCount}} 个提醒在跑</block></view>
+      </view>
+    </view>
+
+    <view class="section-label">提醒方式</view>
+    <view class="card">
+      <picker range="{{intervalLabels}}" value="{{intervalIndex}}" bindchange="onIntervalChange" disabled="{{!!saving}}">
+        <view class="cell" hover-class="pressed" hover-stay-time="80">
+          <text class="grow cell-label">没确认时隔多久追问</text>
+          <text class="t-caption c-2 num">{{intervalLabels[intervalIndex]}}</text>
+          <image class="icon-m cell-chevron" src="/assets/icons/chevron.svg" mode="aspectFit" />
+        </view>
+      </picker>
+      <picker range="{{maxLabels}}" value="{{maxIndex}}" bindchange="onMaxChange" disabled="{{!!saving}}">
+        <view class="cell line" hover-class="pressed" hover-stay-time="80">
+          <text class="grow cell-label">最多追问</text>
+          <text class="t-caption c-2 num">{{maxLabels[maxIndex]}}</text>
+          <image class="icon-m cell-chevron" src="/assets/icons/chevron.svg" mode="aspectFit" />
+        </view>
+      </picker>
+      <picker range="{{tzLabels}}" value="{{tzIndex}}" bindchange="onTzChange" disabled="{{!!saving}}">
+        <view class="cell line" hover-class="pressed" hover-stay-time="80">
+          <text class="grow cell-label">时区</text>
+          <text class="t-caption c-2">{{tzLabels[tzIndex]}}</text>
+          <image class="icon-m cell-chevron" src="/assets/icons/chevron.svg" mode="aspectFit" />
+        </view>
+      </picker>
+      <view class="cell line">
+        <view class="grow">
+          <view class="cell-label">小程序通知</view>
+          <view class="t-caption c-2 num">还能发 {{user.credits || 0}} 次</view>
+        </view>
+        <button class="btn btn-text btn-small" hover-class="btn-pressed" bindtap="onAddCredit" aria-label="多存一次小程序通知">多存一次</button>
+      </view>
+    </view>
+
+    <view class="section-label">服务号</view>
+    <view class="card">
+      <view class="cell">
+        <image wx:if="{{user.has_oa}}" class="icon-m oa-icon" src="/assets/icons/check.svg" mode="aspectFit" />
+        <view class="grow">
+          <view wx:if="{{user.has_oa}}" class="cell-label">已关注「{{config.oa_name}}」</view>
+          <view wx:else class="cell-label">关注「{{config.oa_name}}」</view>
+          <view class="t-caption c-2">{{user.has_oa ? '聊天和提醒也会发到服务号' : '在微信里搜索这个名字关注，就能在服务号里聊天'}}</view>
         </view>
       </view>
     </view>
 
-    <view class="section">
-      <view class="section-title"><text>服务号</text></view>
-      <view class="card">
-        <text wx:if="{{user.has_oa}}">已关注「{{config.oa_name}}」</text>
-        <text wx:else>在微信搜索「{{config.oa_name}}」并关注，就能在服务号里聊天、收提醒</text>
+    <view class="section-label">记住的事</view>
+    <view wx:if="{{memLoading}}" class="skeleton sk-card"></view>
+    <view wx:elif="{{memError}}" class="card">
+      <view class="cell">
+        <text class="grow t-caption c-warn">{{memError}}</text>
+        <button class="btn btn-text btn-small" hover-class="btn-pressed" bindtap="loadMemories">重试</button>
       </view>
     </view>
-
-    <view class="section">
-      <view class="section-title"><text>记住的事</text></view>
-      <view wx:if="{{memLoading}}" class="card muted">加载中…</view>
-      <view wx:elif="{{memError}}" class="card row">
-        <text class="error grow">{{memError}}</text>
-        <text class="link" bindtap="loadMemories" aria-role="button" aria-label="重新加载记忆">重试</text>
+    <view wx:elif="{{!memories.length}}" class="card">
+      <view class="cell">
+        <text class="t-caption c-2">还没记住什么。聊天时说说你的习惯和偏好，我会记下来。</text>
       </view>
-      <view wx:elif="{{!memories.length}}" class="card muted">还没有记住任何事。聊天时说「记住…」就行</view>
-      <view wx:else class="card list">
-        <view wx:for="{{memories}}" wx:key="id" class="item row">
-          <view class="grow">
-            <view class="mem">{{item.content}}</view>
-            <view class="muted">{{item.dayText}}</view>
-          </view>
-          <text
-            class="link-danger"
-            data-id="{{item.id}}"
-            data-content="{{item.content}}"
-            bindtap="onDeleteMemory"
-            aria-role="button"
-            aria-label="忘掉这条"
-          >忘掉</text>
+    </view>
+    <view wx:else class="card">
+      <view wx:for="{{memories}}" wx:key="id" class="cell mem {{index ? 'line' : ''}}">
+        <view class="grow">
+          <view class="mem-text break">{{item.content}}</view>
+          <view class="t-micro c-3 num">{{item.dayText}}</view>
+        </view>
+        <view
+          class="icon-btn"
+          hover-class="pressed"
+          hover-stay-time="80"
+          data-id="{{item.id}}"
+          bindtap="onMemoryMore"
+          aria-role="button"
+          aria-label="更多操作：{{item.content}}"
+        >
+          <image class="icon-m" src="/assets/icons/more.svg" mode="aspectFit" />
         </view>
       </view>
     </view>
+
+    <view class="footer t-micro c-3">回复由 AI 生成，仅供参考</view>
   </block>
 </view>

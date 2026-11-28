@@ -1,6 +1,7 @@
 const api = require('../../utils/api')
 const subscribe = require('../../utils/subscribe')
 const { formatDay } = require('../../utils/time')
+const { updateBoardBadge } = require('../../utils/badge')
 
 const INTERVALS = [5, 10, 15, 30]
 const MAX_NAGS = [0, 1, 2, 3]
@@ -35,17 +36,19 @@ Page({
     tzIndex: 0,
     memLoading: true,
     memError: '',
-    memories: []
+    memories: [],
+    activeCount: null
   },
 
   onShow() {
     subscribe.refresh()
     this.loadMe()
     this.loadMemories()
+    this.loadCounts()
   },
 
   onPullDownRefresh() {
-    Promise.all([this.loadMe(), this.loadMemories()]).then(() => wx.stopPullDownRefresh())
+    Promise.all([this.loadMe(), this.loadMemories(), this.loadCounts()]).then(() => wx.stopPullDownRefresh())
   },
 
   applyUser(user, config) {
@@ -84,9 +87,18 @@ Page({
     })
   },
 
+  // 页头的「N 个提醒在跑」用看板里还在生效的提醒数
+  loadCounts() {
+    return api.get('/api/board').then((res) => {
+      this.setData({ activeCount: (res.upcoming || []).length })
+      updateBoardBadge((res.pending || []).length)
+    }).catch(() => {})
+  },
+
   onRetry() {
     this.loadMe()
     this.loadMemories()
+    this.loadCounts()
   },
 
   // 改设置：先更新界面，失败再改回去
@@ -129,23 +141,23 @@ Page({
     subscribe.askBank(tmpl).then((r) => {
       if (r.accepted && typeof r.credits === 'number') {
         this.setData({ 'user.credits': r.credits })
+        wx.showToast({ title: '多存了一次', icon: 'none' })
       }
     })
   },
 
-  onDeleteMemory(e) {
-    const { id, content } = e.currentTarget.dataset
-    const short = content && content.length > 30 ? content.slice(0, 30) + '…' : content
-    wx.showModal({
-      title: '忘掉这条？',
-      content: short || '',
-      confirmText: '忘掉',
-      confirmColor: '#C2410C',
+  onMemoryMore(e) {
+    const id = e.currentTarget.dataset.id
+    wx.showActionSheet({
+      itemList: ['忘掉这条'],
+      itemColor: '#C8553D',
       success: (r) => {
-        if (!r.confirm) return
+        if (r.tapIndex !== 0) return
         const prev = this.data.memories
         this.setData({ memories: prev.filter((m) => m.id !== id) })
-        api.del('/api/memories/' + id).catch((err) => {
+        api.del('/api/memories/' + id).then(() => {
+          wx.showToast({ title: '已忘掉', icon: 'none' })
+        }).catch((err) => {
           this.setData({ memories: prev })
           wx.showToast({ title: err.message, icon: 'none' })
         })

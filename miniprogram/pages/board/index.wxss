@@ -1,76 +1,112 @@
-.count {
-  min-width: 40rpx;
-  padding: 0 8rpx;
-  border-radius: var(--radius-s);
-  background: var(--accent);
-  color: #FFFFFF;
-  font-size: 22rpx;
-  line-height: 40rpx;
-  text-align: center;
+/* ---------- 页头 ---------- */
+.hero {
+  display: flex;
+  align-items: center;
+  padding: 16rpx 8rpx 8rpx;
 }
-
-.card-pending {
-  background: var(--accent-soft);
-}
-
-.card-pending .grow,
-.card .grow {
-  margin-right: 16rpx;
-}
-
-.kind-tag {
-  margin-left: 16rpx;
-  vertical-align: middle;
-}
-
-.note {
+.hero-title {
   margin-top: 8rpx;
-  font-size: 26rpx;
-  color: var(--text);
-  word-break: break-all;
 }
-
-.is-busy {
-  opacity: 0.5;
+.hero-sk {
+  width: 360rpx;
+  height: 56rpx;
+  margin-top: 8rpx;
+  border-radius: var(--radius-m);
 }
-
-.recent {
-  padding-top: 8rpx;
-  padding-bottom: 8rpx;
-}
-
-.recent-item {
-  padding: 16rpx 0;
-  border-bottom: 1rpx solid var(--line);
-}
-
-.recent-item:last-child {
-  border-bottom: none;
-}
-
-.recent-title {
-  font-size: 28rpx;
-  word-break: break-all;
-}
-
-.status {
+.hero-mascot {
+  width: 112rpx;
+  height: 112rpx;
   flex: none;
-  margin-left: 16rpx;
-  font-size: 24rpx;
-  color: var(--text-2);
+  margin-left: 24rpx;
 }
 
-.status-confirmed,
-.status-done {
-  color: var(--ok);
+.sk-card {
+  height: 200rpx;
+  margin-top: 48rpx;
+}
+.sk-tall {
+  height: 320rpx;
+  margin-top: 24rpx;
 }
 
-.status-missed,
-.status-undelivered {
-  color: var(--warn);
+/* ---------- 待确认 ---------- */
+.pcard {
+  padding: 28rpx 32rpx 32rpx;
+  margin-bottom: 24rpx;
+}
+.pcard-body {
+  transition: opacity 160ms var(--ease);
+}
+.pcard-meta {
+  margin-left: 12rpx;
+}
+.pcard-nag {
+  margin-left: auto;
+  padding-left: 16rpx;
+}
+.pcard-title {
+  margin-top: 12rpx;
+}
+.pcard-actions {
+  display: flex;
+  margin-top: 24rpx;
+}
+.pcard-actions button.btn + button.btn {
+  margin-left: 16rpx !important;
 }
 
-.status-sent,
-.status-pending {
-  color: var(--accent);
+/* ---------- 接下来 ---------- */
+.day-label {
+  margin: 24rpx 8rpx 12rpx;
+}
+.section-label + .day-label {
+  margin-top: 0;
+}
+.up {
+  align-items: flex-start;
+}
+.up-clock {
+  width: 128rpx;
+  flex: none;
+  line-height: 1.45;
+}
+.up-title {
+  font-size: 30rpx;
+  font-weight: 500;
+  line-height: 1.45;
+}
+.up-meta {
+  margin-top: 4rpx;
+}
+.up-meta-icon {
+  margin-right: 8rpx;
+}
+.up-note {
+  margin-top: 4rpx;
+}
+.up .icon-btn {
+  margin-top: -20rpx;
+}
+
+/* ---------- 最近 7 天 ---------- */
+.recent {
+  margin-top: 48rpx;
+}
+.recent-head {
+  font-size: 30rpx;
+  font-weight: 500;
+}
+.chevron {
+  margin-left: 8rpx;
+  transition: transform 200ms var(--ease);
+}
+.chevron-open {
+  transform: rotate(90deg);
+}
+.recent-icon {
+  margin-right: 20rpx;
+}
+.recent-title {
+  font-size: 30rpx;
+  line-height: 1.45;
 }

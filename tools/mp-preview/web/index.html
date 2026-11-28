@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>小程序预览</title>
+<style>
+  html, body { margin: 0; background: #d8d4cc; font-family: -apple-system, "PingFang SC", "Helvetica Neue", sans-serif; }
+  #phone { width: 375px; height: 812px; margin: 0 auto; position: relative; overflow: hidden; display: flex; flex-direction: column; }
+  #statusbar { height: 44px; flex: none; display: flex; align-items: center; justify-content: space-between; padding: 0 26px 0 32px; font-size: 15px; font-weight: 600; box-sizing: border-box; }
+  #navbar { height: 44px; flex: none; display: flex; align-items: center; justify-content: center; position: relative; font-size: 17px; font-weight: 600; }
+  #back { position: absolute; left: 10px; width: 32px; height: 32px; display: none; align-items: center; justify-content: center; cursor: pointer; }
+  #back::before { content: ""; width: 11px; height: 11px; border-left: 2px solid currentColor; border-bottom: 2px solid currentColor; transform: rotate(45deg); margin-left: 6px; }
+  #capsule { position: absolute; right: 7px; width: 87px; height: 32px; border-radius: 16px; border: 0.5px solid rgba(0,0,0,.1); background: rgba(255,255,255,.55); box-sizing: border-box; display: flex; align-items: center; justify-content: space-around; }
+  #capsule .dots { display: flex; gap: 3px; } #capsule .dots i { width: 4px; height: 4px; border-radius: 2px; background: #222; display: block; }
+  #capsule .sep { width: 0.5px; height: 18px; background: rgba(0,0,0,.15); }
+  #capsule .ring { width: 14px; height: 14px; border-radius: 50%; border: 2px solid #222; box-sizing: border-box; position: relative; }
+  #capsule .ring::after { content: ""; position: absolute; inset: 3px; border-radius: 50%; background: #222; }
+  #pageframe { flex: 1; border: 0; width: 375px; display: block; }
+  #tabbar { flex: none; display: flex; padding: 6px 0 calc(34px); box-sizing: border-box; }
+  #tabbar .tab { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 3px; font-size: 10px; cursor: pointer; position: relative; }
+  #tabbar .tab img { width: 26px; height: 26px; }
+  #tabbar .badge { position: absolute; top: -2px; left: 50%; margin-left: 8px; background: #fa5151; color: #fff; font-size: 10px; line-height: 16px; min-width: 16px; padding: 0 4px; border-radius: 8px; box-sizing: border-box; text-align: center; }
+  #homebar { position: absolute; bottom: 8px; left: 50%; width: 134px; height: 5px; margin-left: -67px; border-radius: 3px; background: #111; z-index: 5; }
+  #toast { position: absolute; left: 50%; top: 45%; transform: translate(-50%, -50%); background: rgba(0,0,0,.75); color: #fff; padding: 10px 16px; border-radius: 8px; font-size: 14px; display: none; max-width: 240px; text-align: center; z-index: 10; }
+  #sheet { position: absolute; inset: 0; background: rgba(0,0,0,.4); display: none; align-items: flex-end; z-index: 9; }
+  #sheet .panel { width: 100%; background: #f2f2f2; border-radius: 12px 12px 0 0; overflow: hidden; padding-bottom: 34px; }
+  #sheet .item { background: #fff; text-align: center; padding: 16px; font-size: 17px; border-bottom: 0.5px solid #e5e5e5; cursor: pointer; }
+  #sheet .cancel { margin-top: 8px; border: 0; }
+</style>
+</head>
+<body>
+<div id="phone">
+  <div id="statusbar"><span>9:41</span><span style="font-size:13px">5G&nbsp;&nbsp;100%</span></div>
+  <div id="navbar"><span id="back" role="button" aria-label="返回"></span><span id="title"></span><span id="capsule"><span class="dots"><i></i><i></i><i></i></span><span class="sep"></span><span class="ring"></span></span></div>
+  <iframe id="pageframe" title="页面"></iframe>
+  <div id="tabbar"></div>
+  <div id="homebar"></div>
+  <div id="toast"></div>
+  <div id="sheet"><div class="panel"></div></div>
+</div>
+<script src="/runtime.js"></script>
+</body>
+</html>

@@ -132,7 +132,7 @@ async def deliver(s: AsyncSession, user: User, r: Reminder, occ: Occurrence, *, 
     elif await send_mp(s, user, _occ_page(occ), compose_mp(r, occ, nag, user.timezone)):
         channel = "mp"
     if channel:
-        s.add(Message(user_id=user.id, role="assistant", text=_plain(oa_text), channel="push"))
+        s.add(Message(user_id=user.id, role="assistant", text=_plain(oa_text), channel="push", occurrence_id=occ.id))
         await s.flush()
     return channel
 
