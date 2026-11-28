@@ -23,6 +23,11 @@
   margin-left: 4rpx;
   margin-right: -12rpx;
 }
+.cell-switch {
+  margin-left: 16rpx;
+  transform: scale(0.85);
+  transform-origin: right center;
+}
 .oa-icon {
   margin-right: 20rpx;
 }

@@ -46,7 +46,9 @@ function toArrayBuffer(data) {
  * handlers: { delta, action, blocked, done, error }，done / error 只会调用其中一个、只调一次。
  * 返回 { abort() }，abort 后不再回调。
  */
-function streamChat(text, handlers) {
+function streamChat(text, handlers, attachmentIds) {
+  const body = { text: text || '' }
+  if (attachmentIds && attachmentIds.length) body.attachment_ids = attachmentIds
   const app = getApp()
   let task = null
   let aborted = false
@@ -132,7 +134,7 @@ function streamChat(text, handlers) {
     const options = {
       url: config.API_BASE + '/api/chat',
       method: 'POST',
-      data: { text },
+      data: body,
       header: {
         'content-type': 'application/json',
         Accept: 'text/event-stream',

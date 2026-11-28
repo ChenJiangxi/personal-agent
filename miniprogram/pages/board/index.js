@@ -132,9 +132,9 @@ Page({
   },
 
   onMore(e) {
-    const id = e.currentTarget.dataset.id
+    const { id, kind } = e.currentTarget.dataset
     wx.showActionSheet({
-      itemList: ['删除这个提醒'],
+      itemList: [kind === 'followup' ? '不用来问了' : '删除这个提醒'],
       itemColor: '#C8553D',
       success: (r) => {
         if (r.tapIndex !== 0) return

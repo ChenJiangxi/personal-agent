@@ -4,6 +4,8 @@ const subscribe = require('../../utils/subscribe')
 const { formatTime, toEpoch, offsetOf, isoFromEpoch } = require('../../utils/time')
 const { reminderShort, clip, decorateOccurrence } = require('../../utils/format')
 const { updateBoardBadge } = require('../../utils/badge')
+const { upload, formatSize } = require('../../utils/upload')
+const { formatMoney } = require('../../utils/format')
 
 const PAGE_SIZE = 30
 const LOW_CREDITS = 3 // 额度少于这个数时，在新设的提醒下面露出「到点通知我」
@@ -11,15 +13,31 @@ const FLUSH_MS = 60
 const SEPARATOR_GAP = 15 * 60 * 1000 // 隔 15 分钟以上显示一行时间
 
 const SUGGESTIONS = [
-  '明早 8 点叫我起床',
   '每个工作日 8:55 提醒我打卡',
-  '记住：我对芒果过敏'
+  '帮我记一下：要买牛奶和鸡蛋',
+  '提醒我妈每天早上 8 点吃药'
 ]
+const MAX_ATTACHMENTS = 4
+const MAX_UPLOAD_BYTES = 20 * 1024 * 1024
+const MAX_RECORD_MS = 60000
+const MIN_RECORD_MS = 800
+const CANCEL_DISTANCE = 60 // 上滑超过这么多 px 算取消
+const SHARE_DEFAULT = { title: '小盯 · 住在微信里的私人助理', path: '/pages/chat/index' }
 
 let seq = 0
 function localKey(prefix) {
   seq += 1
   return prefix + Date.now().toString(36) + seq
+}
+
+function decorateAttachment(a) {
+  return {
+    id: a.id,
+    kind: a.kind === 'image' ? 'image' : 'file',
+    name: a.name || (a.kind === 'image' ? '图片' : '文件'),
+    sizeText: a.size ? formatSize(a.size) : '',
+    url: a.url || ''
+  }
 }
 
 function fromServer(m) {
@@ -31,9 +49,11 @@ function fromServer(m) {
     text: m.text || '',
     createdAt: m.created_at || '',
     occ: m.channel === 'push' && m.occurrence ? decorateOccurrence(m.occurrence) : null,
+    attachments: (m.attachments || []).map(decorateAttachment),
     status: 'done',
     errorText: '',
-    actions: []
+    // 服务端若在消息里存了当时的工具结果（和流式 action 事件同形），重新加载后小条和卡片还在
+    actions: (m.actions || []).map(actionChip).filter(Boolean)
   }
 }
 
@@ -67,27 +87,67 @@ function decorateList(messages, offset) {
   return messages
 }
 
+function listChangeText(a) {
+  const parts = []
+  if (a.added && a.added.length) parts.push('加了 ' + clip(a.added.join('、'), 14))
+  if (a.done && a.done.length) parts.push('勾掉 ' + clip(a.done.join('、'), 10))
+  if (a.removed && a.removed.length) parts.push('删了 ' + clip(a.removed.join('、'), 10))
+  return (a.list ? a.list + ' · ' : '') + (parts.join('，') || '清单有变动')
+}
+
+// 工具结果 → 气泡下的小条或卡片。link 表示点了去「记录」的哪一段
 function actionChip(a) {
   if (!a || !a.type) return null
   const r = a.reminder
   const o = a.occurrence
   const mem = a.memory
+  const chip = (label, extra) => Object.assign({ kind: 'chip', icon: 'check', label, canNotify: false, notified: false, link: '' }, extra || {})
   switch (a.type) {
     case 'reminder_created':
       // 前面已有勾号，不再写「已设提醒」，把位置留给事项和时间
-      return { label: clip(r && r.title, 10) + ' · ' + reminderShort(r), canNotify: true, notified: false }
+      return chip(clip(r && r.title, 10) + ' · ' + reminderShort(r), { canNotify: true })
     case 'reminder_updated':
-      return { label: '已改 · ' + clip(r && r.title, 10) + ' ' + reminderShort(r), canNotify: true, notified: false }
+      return chip('已改 · ' + clip(r && r.title, 10) + ' ' + reminderShort(r), { canNotify: true })
     case 'reminder_cancelled':
-      return { label: '已取消 · ' + clip(r && r.title, 14), canNotify: false }
+      return chip('已取消 · ' + clip(r && r.title, 14))
+    case 'followup_scheduled':
+      return chip('到时我来问你 · ' + formatTime(r && (r.next_fire_at || r.at)), { icon: 'sparkle', canNotify: true })
     case 'occurrence_confirmed':
-      return { label: '已完成 · ' + clip(o && o.title, 14), canNotify: false }
+      return chip('已完成 · ' + clip(o && o.title, 14))
     case 'occurrence_snoozed':
-      return { label: '稍后提醒 · ' + formatTime(o && o.scheduled_at), canNotify: true, notified: false }
+      return chip('稍后提醒 · ' + formatTime(o && o.scheduled_at), { canNotify: true })
     case 'memory_saved':
-      return { label: '记住了 · ' + clip(mem && mem.content, 16), canNotify: false }
+      return chip('记住了 · ' + clip(mem && mem.content, 16))
     case 'memory_forgotten':
-      return { label: '已忘掉 · ' + clip(mem && mem.content, 16), canNotify: false }
+      return chip('已忘掉 · ' + clip(mem && mem.content, 16))
+    case 'list_changed':
+      return chip(listChangeText(a), { link: 'lists' })
+    case 'expense_added': {
+      const e = a.expense || {}
+      return chip('记了一笔 · ' + (e.category || '其他') + ' ¥' + formatMoney(e.amount), { link: 'expenses' })
+    }
+    case 'habit_created': {
+      const h = a.habit || {}
+      return chip('新习惯 · ' + clip(h.name, 10) + (h.remind_time ? ' · 每天 ' + h.remind_time + ' 提醒' : ''), { link: 'habits', canNotify: !!h.remind_time })
+    }
+    case 'habit_checked': {
+      const h = a.habit || {}
+      return chip('打卡 · ' + clip(h.name, 10) + (h.streak ? ' · 连续 ' + h.streak + ' 天' : ''), { link: 'habits' })
+    }
+    case 'searched':
+      return chip('查了：' + clip(a.query, 18), { icon: 'sparkle' })
+    case 'invite_created': {
+      const inv = a.invite || {}
+      return {
+        kind: 'invite',
+        token: inv.token || '',
+        forLabel: inv.for_label || 'TA',
+        title: inv.title || '',
+        ruleText: inv.rule_text || '',
+        note: inv.note || '',
+        shareTitle: (inv.from_label || '家人') + '请小盯提醒你' + (inv.title || '')
+      }
+    }
     default:
       return null
   }
@@ -109,7 +169,13 @@ Page({
     templateId: '',
     lowCredits: false,
     suggestions: SUGGESTIONS,
-    next: null // { text, pending }
+    next: null, // { text, pending }
+    // 待发送的附件：{ key, kind, path, name, sizeText, progress, status: uploading|done|error, id, url }
+    pending: [],
+    canSend: false,
+    showMic: true,
+    // 录音：phase = recording | recognizing
+    rec: { active: false, phase: '', seconds: 0, cancel: false }
   },
 
   onLoad() {
@@ -133,6 +199,17 @@ Page({
   onUnload() {
     if (this.stream) this.stream.abort()
     clearTimeout(this.flushTimer)
+    clearInterval(this.recTimer)
+    Object.keys(this.uploads || {}).forEach((k) => this.uploads[k].abort())
+  },
+
+  // 分享：聊天里「发给 TA」按钮带着邀请；其他情况分享小盯本身
+  onShareAppMessage(e) {
+    const ds = e && e.from === 'button' && e.target && e.target.dataset
+    if (ds && ds.token) {
+      return { title: ds.title || SHARE_DEFAULT.title, path: '/pages/invite/index?token=' + ds.token }
+    }
+    return SHARE_DEFAULT
   },
 
   syncConfig() {
@@ -235,19 +312,43 @@ Page({
 
   onInput(e) {
     const value = e.detail.value
-    this.setData({ input: value, hasInput: !!value.trim() })
+    this.setData({ input: value, hasInput: !!value.trim() }, () => this.syncComposer())
   },
 
   onSuggest(e) {
     const text = e.currentTarget.dataset.text || ''
-    this.setData({ input: text, hasInput: !!text })
+    this.setData({ input: text, hasInput: !!text }, () => this.syncComposer())
+  },
+
+  // 输入栏右侧按钮：没字没附件时是麦克风，否则是发送；附件没传完不能发
+  syncComposer() {
+    const pending = this.data.pending
+    const uploading = pending.some((p) => p.status === 'uploading')
+    const ready = pending.some((p) => p.status === 'done')
+    this.setData({
+      canSend: !this.data.streaming && !uploading && (this.data.hasInput || ready),
+      showMic: !this.data.hasInput && !pending.length
+    })
   },
 
   onSend() {
-    const text = (this.data.input || '').trim()
-    if (!text || this.data.streaming) return
     subscribe.silentBank(this.data.templateId) // 必须在点击处理的第一步同步调用
-    this.startStream(text)
+    const text = (this.data.input || '').trim()
+    const ready = this.data.pending.filter((p) => p.status === 'done')
+    if (this.data.streaming || (!text && !ready.length)) return
+    if (this.data.pending.some((p) => p.status === 'uploading')) {
+      wx.showToast({ title: '附件还在上传', icon: 'none' })
+      return
+    }
+    const atts = ready.map((p) => ({
+      id: p.id,
+      kind: p.kind,
+      name: p.name,
+      sizeText: p.sizeText,
+      url: p.kind === 'image' ? p.path : (p.url || '') // 自己发的图片直接用本地路径显示
+    }))
+    this.setData({ pending: [] })
+    this.startStream(text, atts)
   },
 
   onRetry(e) {
@@ -259,14 +360,16 @@ Page({
     const prev = messages[index - 1]
     if (!failed || !prev || prev.role !== 'user') return
     const text = prev.text
+    const atts = prev.attachments || []
     messages.splice(index - 1, 2)
-    this.setData({ messages: decorateList(messages, this.offset) }, () => this.startStream(text))
+    this.setData({ messages: decorateList(messages, this.offset) }, () => this.startStream(text, atts))
   },
 
-  startStream(text) {
+  startStream(text, atts) {
+    const attachments = atts || []
     const now = Date.now()
-    const userMsg = { key: localKey('u'), id: null, role: 'user', channel: 'mp', text, ts: now, occ: null, status: 'done', errorText: '', actions: [] }
-    const botMsg = { key: localKey('a'), id: null, role: 'assistant', channel: 'mp', text: '', ts: now, occ: null, status: 'streaming', errorText: '', actions: [] }
+    const userMsg = { key: localKey('u'), id: null, role: 'user', channel: 'mp', text, ts: now, occ: null, attachments, status: 'done', errorText: '', actions: [] }
+    const botMsg = { key: localKey('a'), id: null, role: 'assistant', channel: 'mp', text: '', ts: now, occ: null, attachments: [], status: 'streaming', errorText: '', actions: [] }
     const messages = decorateList(this.data.messages.concat([userMsg, botMsg]), this.offset)
     this.botIndex = messages.length - 1
     this.botText = ''
@@ -276,7 +379,10 @@ Page({
       input: '',
       hasInput: false,
       streaming: true
-    }, () => this.scrollToBottom())
+    }, () => {
+      this.syncComposer()
+      this.scrollToBottom()
+    })
 
     this.stream = streamChat(text, {
       delta: (d) => {
@@ -290,7 +396,7 @@ Page({
       },
       done: (d) => this.finishStream(true, d),
       error: (e) => this.finishStream(false, e)
-    })
+    }, attachments.map((a) => a.id).filter(Boolean))
   },
 
   scheduleFlush() {
@@ -343,7 +449,10 @@ Page({
       update['messages[' + i + '].status'] = 'error'
       update['messages[' + i + '].errorText'] = (payload && payload.message) || '没有回复成功'
     }
-    this.setData(update, () => this.scrollToBottom())
+    this.setData(update, () => {
+      this.syncComposer()
+      this.scrollToBottom()
+    })
     if (this.actionsChanged) {
       this.actionsChanged = false
       this.loadNext()
@@ -365,6 +474,264 @@ Page({
         lowCredits: (credits || 0) < LOW_CREDITS
       })
     })
+  },
+
+  // 清单、账本、习惯的小条：点了去「记录」对应的那一段
+  onChipTap(e) {
+    const link = e.currentTarget.dataset.link
+    if (!link) return
+    getApp().globalData.recordsTab = link
+    wx.switchTab({ url: '/pages/records/index' })
+  },
+
+  onPreviewImage(e) {
+    const { msg, url } = e.currentTarget.dataset
+    const m = this.data.messages[msg]
+    const urls = ((m && m.attachments) || []).filter((a) => a.kind === 'image' && a.url).map((a) => a.url)
+    if (!urls.length) return
+    wx.previewImage({ current: url || urls[0], urls })
+  },
+
+  // ---------- 附件 ----------
+
+  onPlus() {
+    if (this.data.streaming) return
+    if (this.data.pending.length >= MAX_ATTACHMENTS) {
+      wx.showToast({ title: '一次最多 ' + MAX_ATTACHMENTS + ' 个附件', icon: 'none' })
+      return
+    }
+    wx.showActionSheet({
+      itemList: ['拍照或相册', '聊天记录里的文件'],
+      success: (r) => {
+        if (r.tapIndex === 0) this.chooseImages()
+        else if (r.tapIndex === 1) this.chooseFile()
+      }
+    })
+  },
+
+  chooseImages() {
+    const room = MAX_ATTACHMENTS - this.data.pending.length
+    wx.chooseMedia({
+      count: Math.min(3, room),
+      mediaType: ['image'],
+      sourceType: ['album', 'camera'],
+      sizeType: ['compressed'],
+      success: (res) => {
+        (res.tempFiles || []).forEach((f) => this.addPending('image', f.tempFilePath, '图片', f.size))
+      }
+    })
+  },
+
+  chooseFile() {
+    wx.chooseMessageFile({
+      count: 1,
+      type: 'all',
+      success: (res) => {
+        (res.tempFiles || []).forEach((f) => this.addPending(f.type === 'image' ? 'image' : 'file', f.path, f.name, f.size))
+      }
+    })
+  },
+
+  addPending(kind, path, name, size) {
+    if (!path) return
+    if (size && size > MAX_UPLOAD_BYTES) {
+      wx.showToast({ title: '文件太大了，最大 20MB', icon: 'none' })
+      return
+    }
+    if (this.data.pending.length >= MAX_ATTACHMENTS) return
+    const item = {
+      key: localKey('f'),
+      kind,
+      path,
+      name: name || (kind === 'image' ? '图片' : '文件'),
+      sizeText: size ? formatSize(size) : '',
+      progress: 0,
+      status: 'uploading',
+      id: null,
+      url: ''
+    }
+    this.setData({ pending: this.data.pending.concat([item]) }, () => {
+      this.syncComposer()
+      this.startUpload(item.key)
+    })
+  },
+
+  pendingIndex(key) {
+    return this.data.pending.findIndex((p) => p.key === key)
+  },
+
+  startUpload(key) {
+    const i = this.pendingIndex(key)
+    if (i < 0) return
+    const item = this.data.pending[i]
+    this.uploads = this.uploads || {}
+    let shown = 0
+    const job = upload('/api/upload', item.path, {
+      onProgress: (p) => {
+        // 进度每涨 10% 才刷新一次，少一点 setData
+        if (p - shown < 10 && p < 100) return
+        shown = p
+        const j = this.pendingIndex(key)
+        if (j >= 0) this.setData({ ['pending[' + j + '].progress']: p })
+      }
+    })
+    this.uploads[key] = job
+    job.then((res) => {
+      delete this.uploads[key]
+      const j = this.pendingIndex(key)
+      const att = (res && res.attachment) || {}
+      if (j < 0) return
+      this.setData({
+        ['pending[' + j + '].status']: 'done',
+        ['pending[' + j + '].progress']: 100,
+        ['pending[' + j + '].id']: att.id,
+        ['pending[' + j + '].url']: att.url || ''
+      }, () => this.syncComposer())
+    }).catch((err) => {
+      delete this.uploads[key]
+      const j = this.pendingIndex(key)
+      if (j < 0) return
+      this.setData({ ['pending[' + j + '].status']: 'error' }, () => this.syncComposer())
+      if (err && err.message !== '已取消') wx.showToast({ title: err.message, icon: 'none' })
+    })
+  },
+
+  onPendingTap(e) {
+    const key = e.currentTarget.dataset.key
+    const i = this.pendingIndex(key)
+    if (i < 0) return
+    if (this.data.pending[i].status === 'error') {
+      this.setData({ ['pending[' + i + '].status']: 'uploading', ['pending[' + i + '].progress']: 0 }, () => {
+        this.syncComposer()
+        this.startUpload(key)
+      })
+    }
+  },
+
+  onRemovePending(e) {
+    const key = e.currentTarget.dataset.key
+    if (this.uploads && this.uploads[key]) {
+      this.uploads[key].abort()
+      delete this.uploads[key]
+    }
+    this.setData({ pending: this.data.pending.filter((p) => p.key !== key) }, () => this.syncComposer())
+  },
+
+  // ---------- 按住说话 ----------
+
+  recorder() {
+    if (this._rm) return this._rm
+    const rm = wx.getRecorderManager()
+    rm.onStart(() => {
+      this.recStartedAt = Date.now()
+      if (this.recStopWanted) rm.stop()
+    })
+    rm.onStop((res) => this.onRecordStop(res))
+    rm.onError(() => {
+      this.endRecording()
+      wx.showToast({ title: '录音没成功，再试一次', icon: 'none' })
+    })
+    this._rm = rm
+    return rm
+  },
+
+  onMicStart(e) {
+    if (this.data.streaming || this.data.rec.active) return
+    const touch = e.touches && e.touches[0]
+    this.recStartY = touch ? touch.clientY : 0
+    this.recStopWanted = false
+    this.recCancelled = false
+    wx.getSetting({
+      success: (res) => {
+        const granted = res.authSetting && res.authSetting['scope.record']
+        if (granted === false) {
+          wx.showModal({
+            title: '需要麦克风权限',
+            content: '按住说话要用麦克风。去设置里打开后再试。',
+            confirmText: '去设置',
+            success: (m) => { if (m.confirm) wx.openSetting({}) }
+          })
+          return
+        }
+        if (granted !== true) {
+          // 第一次：先弹授权，手指此时多半已经松开，授权后请用户再按一次
+          wx.authorize({
+            scope: 'scope.record',
+            success: () => wx.showToast({ title: '好了，再按住说话', icon: 'none' }),
+            fail: () => wx.showToast({ title: '没有麦克风权限，可以打字告诉我', icon: 'none' })
+          })
+          return
+        }
+        if (this.recStopWanted) return // 手指已经松开了
+        this.beginRecording()
+      }
+    })
+  },
+
+  beginRecording() {
+    this.setData({ rec: { active: true, phase: 'recording', seconds: 0, cancel: false } })
+    this.recStartedAt = 0
+    this.recorder().start({
+      duration: MAX_RECORD_MS,
+      sampleRate: 16000,
+      numberOfChannels: 1,
+      encodeBitRate: 48000,
+      format: 'mp3'
+    })
+    clearInterval(this.recTimer)
+    this.recTimer = setInterval(() => {
+      this.setData({ 'rec.seconds': this.data.rec.seconds + 1 })
+    }, 1000)
+  },
+
+  onMicMove(e) {
+    if (!this.data.rec.active || this.data.rec.phase !== 'recording') return
+    const touch = e.touches && e.touches[0]
+    if (!touch) return
+    const cancel = this.recStartY - touch.clientY > CANCEL_DISTANCE
+    if (cancel !== this.data.rec.cancel) this.setData({ 'rec.cancel': cancel })
+  },
+
+  onMicEnd() {
+    this.recStopWanted = true
+    if (!this.data.rec.active || this.data.rec.phase !== 'recording') return
+    this.recCancelled = this.data.rec.cancel
+    clearInterval(this.recTimer)
+    if (this.recStartedAt) this.recorder().stop() // 还没真正开始的，onStart 里会立刻停
+  },
+
+  onRecordStop(res) {
+    clearInterval(this.recTimer)
+    const duration = (res && res.duration) || (this.recStartedAt ? Date.now() - this.recStartedAt : 0)
+    if (this.recCancelled) {
+      this.endRecording()
+      return
+    }
+    if (duration < MIN_RECORD_MS || !res || !res.tempFilePath) {
+      this.endRecording()
+      wx.showToast({ title: '说话时间太短', icon: 'none' })
+      return
+    }
+    this.setData({ 'rec.phase': 'recognizing', 'rec.cancel': false })
+    upload('/api/voice', res.tempFilePath).then((body) => {
+      const said = ((body && body.text) || '').trim()
+      this.endRecording()
+      if (!said) {
+        wx.showToast({ title: '没听清，再说一次？', icon: 'none' })
+        return
+      }
+      const input = this.data.input ? this.data.input + said : said
+      this.setData({ input, hasInput: true }, () => this.syncComposer())
+    }).catch((err) => {
+      this.endRecording()
+      wx.showToast({ title: err.message || '没识别出来', icon: 'none' })
+    })
+  },
+
+  endRecording() {
+    clearInterval(this.recTimer)
+    this.recStartedAt = 0
+    this.setData({ rec: { active: false, phase: '', seconds: 0, cancel: false } })
   },
 
   // ---------- 聊天里的提醒卡片 ----------

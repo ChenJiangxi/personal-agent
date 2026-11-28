@@ -14,10 +14,10 @@ from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from .. import db
+from .. import db, media
 from ..locks import spawn, user_lock
-from ..models import Message, Occurrence, Reminder, User
-from ..schemas import message_out, occurrence_out
+from ..models import Attachment, Message, Occurrence, Reminder, User
+from ..schemas import attachment_out, message_out, occurrence_out
 from ..services import chat
 from ..wechat import mp
 from .deps import current_user, get_session
@@ -30,7 +30,8 @@ BLOCKED_OUTPUT = "这个问题我回答不了，换个话题吧。"
 
 
 class ChatIn(BaseModel):
-    text: str = Field(min_length=1, max_length=2000)
+    text: str = Field(default="", max_length=2000)
+    attachment_ids: list[int] = Field(default_factory=list, max_length=6)
 
 
 def _sse(event: str, data: dict) -> str:
@@ -40,9 +41,10 @@ def _sse(event: str, data: dict) -> str:
 @router.post("/chat")
 async def post_chat(body: ChatIn, user: User = Depends(current_user)):
     text = body.text.strip()
-    if not text:
+    if not text and not body.attachment_ids:
         raise HTTPException(400, "消息不能为空")
     user_id = user.id
+    att_ids = list(dict.fromkeys(body.attachment_ids))
     queue: asyncio.Queue[str | None] = asyncio.Queue()
 
     async def work():
@@ -51,7 +53,20 @@ async def post_chat(body: ChatIn, user: User = Depends(current_user)):
                 u = await s.get(User, user_id)
                 async with user_lock(user_id):
                     await s.refresh(u)
-                    if u.mp_openid and await mp.msg_sec_check(u.mp_openid, text) == "risky":
+                    atts = []
+                    if att_ids:
+                        rows = (
+                            await s.execute(
+                                select(Attachment).where(Attachment.id.in_(att_ids), Attachment.user_id == user_id)
+                            )
+                        ).scalars().all()
+                        atts = sorted(rows, key=lambda a: att_ids.index(a.id))
+                        for a in atts:
+                            if not a.text:
+                                a.text = await media.extract(a)
+                        await s.commit()
+                    check_text = "\n".join([text] + [a.text for a in atts]).strip()
+                    if u.mp_openid and await mp.msg_sec_check(u.mp_openid, check_text) == "risky":
                         await queue.put(_sse("blocked", {"text": BLOCKED_INPUT}))
                         await queue.put(_sse("done", {"message_id": None, "user_message_id": None, "text": BLOCKED_INPUT}))
                         return
@@ -63,7 +78,7 @@ async def post_chat(body: ChatIn, user: User = Depends(current_user)):
                         await queue.put(_sse("action", a))
 
                     _result, asked, reply = await chat.handle(
-                        s, u, text, "mp", on_delta=on_delta, on_action=on_action
+                        s, u, text, "mp", on_delta=on_delta, on_action=on_action, attachments=atts
                     )
                     final = reply.text
                     if u.mp_openid and await mp.msg_sec_check(u.mp_openid, final) == "risky":
@@ -119,7 +134,19 @@ async def list_messages(
             )
         ).all()
         occs = {o.id: occurrence_out(o, r, user.timezone) for o, r in pairs}
+    att_ids = {i for m in rows for i in (m.attachment_ids or [])}
+    atts: dict[int, dict] = {}
+    if att_ids:
+        found = (
+            await s.execute(select(Attachment).where(Attachment.id.in_(att_ids), Attachment.user_id == user.id))
+        ).scalars().all()
+        atts = {a.id: attachment_out(a) for a in found}
     return {
-        "items": [message_out(m, user.timezone, occs.get(m.occurrence_id)) for m in rows],
+        "items": [
+            message_out(
+                m, user.timezone, occs.get(m.occurrence_id), [atts[i] for i in (m.attachment_ids or []) if i in atts]
+            )
+            for m in rows
+        ],
         "has_more": has_more,
     }

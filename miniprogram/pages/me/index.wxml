@@ -48,6 +48,28 @@
           <image class="icon-m cell-chevron" src="/assets/icons/chevron.svg" mode="aspectFit" />
         </view>
       </picker>
+      <view class="cell line" hover-class="pressed" hover-stay-time="80" bindtap="onCity" aria-role="button" aria-label="设置所在城市">
+        <view class="grow">
+          <view class="cell-label">城市</view>
+          <view class="t-caption c-2">查天气用</view>
+        </view>
+        <text class="t-caption {{user.city ? 'c-2' : 'c-3'}}">{{user.city || '没设置'}}</text>
+        <image class="icon-m cell-chevron" src="/assets/icons/chevron.svg" mode="aspectFit" />
+      </view>
+      <view class="cell line">
+        <view class="grow">
+          <view class="cell-label">主动跟进</view>
+          <view class="t-caption c-2">面试、看病这类事过后，小盯来问结果</view>
+        </view>
+        <switch class="cell-switch" checked="{{user.followups}}" color="#1F1C18" disabled="{{saving === 'followups'}}" bindchange="onFollowups" aria-label="主动跟进" />
+      </view>
+      <view class="cell line">
+        <view class="grow">
+          <view class="cell-label">每周预览</view>
+          <view class="t-caption c-2">周日晚上发下周要做的事</view>
+        </view>
+        <switch class="cell-switch" checked="{{user.weekly_preview}}" color="#1F1C18" disabled="{{saving === 'weekly_preview'}}" bindchange="onWeekly" aria-label="每周预览" />
+      </view>
       <view class="cell line">
         <view class="grow">
           <view class="cell-label">小程序通知</view>
@@ -68,6 +90,20 @@
         </view>
       </view>
     </view>
+
+    <block wx:if="{{invites.length}}">
+      <view class="section-label">帮家人设的提醒</view>
+      <view class="card">
+        <view wx:for="{{invites}}" wx:key="token" class="cell {{index ? 'line' : ''}}">
+          <view class="grow">
+            <view class="cell-label ellipsis">{{item.for_label}} · {{item.title}}</view>
+            <view class="t-caption num">
+              <text class="c-2">{{item.rule_text}} · </text><text class="{{item.tone}}">{{item.statusLine}}</text>
+            </view>
+          </view>
+        </view>
+      </view>
+    </block>
 
     <view class="section-label">记住的事</view>
     <view wx:if="{{memLoading}}" class="skeleton sk-card"></view>

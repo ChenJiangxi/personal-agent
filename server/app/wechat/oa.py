@@ -26,6 +26,11 @@ async def user_info(openid: str) -> dict:
     return await oa_app().call("GET", "/cgi-bin/user/info", params={"openid": openid, "lang": "zh_CN"})
 
 
+async def get_media(media_id: str) -> tuple[bytes, str]:
+    """下载用户发来的图片、语音等临时素材（3 天内有效）。"""
+    return await oa_app().get_bytes("/cgi-bin/media/get", {"media_id": media_id})
+
+
 async def create_menu(menu: dict) -> dict:
     return await oa_app().call("POST", "/cgi-bin/menu/create", body=menu)
 

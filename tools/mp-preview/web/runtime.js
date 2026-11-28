@@ -80,6 +80,11 @@
     wx-button[disabled] { opacity: .6; cursor: default; }
     textarea, input { font: inherit; color: inherit; border: 0; outline: 0; background: transparent; resize: none; padding: 0; margin: 0;
       width: 100%; box-sizing: border-box; display: block; overflow: hidden; }
+    wx-switch { display: inline-block; width: 52px; height: 32px; border-radius: 16px; background: #e5e5e5; position: relative;
+      transition: background .2s; cursor: pointer; vertical-align: middle; }
+    wx-switch::after { content: ""; position: absolute; top: 2px; left: 2px; width: 28px; height: 28px; border-radius: 50%;
+      background: #fff; box-shadow: 0 1px 3px rgba(0,0,0,.2); transition: transform .2s; }
+    wx-switch.on { background: var(--switch-on, #1F1C18); } wx-switch.on::after { transform: translateX(20px); }
     ::-webkit-scrollbar { display: none; }
   `
 
@@ -196,6 +201,14 @@
       el.addEventListener('pointerup', off); el.addEventListener('pointerleave', off)
     }
     if (tag === 'picker') attachPicker(el, attrs, events, ctx.page)
+    if (tag === 'switch') attachSwitch(el, attrs, events, ctx.page)
+    if (tag === 'button' && attrs['open-type'] === 'share') {
+      el.addEventListener('click', () => {
+        const fn = ctx.page.onShareAppMessage
+        const res = typeof fn === 'function' ? fn.call(ctx.page, { from: 'button', target: { dataset: el.__dataset } }) : null
+        toast('分享：' + ((res && res.title) || '（预览中不发送）'))
+      })
+    }
     events.forEach((ev) => attachEvent(el, ev, ctx.page))
     if (!native) renderChildren(node.childNodes, scope, el, ctx)
     if (tag === 'scroll-view') ctx.after.push(() => applyScroll(el, attrs, ctx))
@@ -228,10 +241,30 @@
     else if (ev.type === 'scrolltoupper') el.addEventListener('scroll', () => { if (el.scrollTop < 40) fire({}) })
     else if (ev.type === 'scroll') el.addEventListener('scroll', () => fire({ scrollTop: el.scrollTop }))
   }
+  function attachSwitch(el, attrs, events, page) {
+    const change = events.find((e) => e.type === 'change')
+    if (truthyAttr(attrs.checked)) el.classList.add('on')
+    if (attrs.color) el.style.setProperty('--switch-on', String(attrs.color))
+    el.setAttribute('role', 'switch')
+    el.addEventListener('click', () => {
+      if (truthyAttr(attrs.disabled)) return
+      const on = !el.classList.contains('on')
+      el.classList.toggle('on', on)
+      if (change && typeof page[change.handler] === 'function') page[change.handler](eventObj(el, 'change', { value: on }))
+    })
+  }
   function attachPicker(el, attrs, events, page) {
     const change = events.find((e) => e.type === 'change')
     el.addEventListener('click', () => {
       if (truthyAttr(attrs.disabled)) return
+      if (attrs.mode === 'time') {
+        const times = []
+        for (let h = 6; h <= 23; h++) for (const m of ['00', '30']) times.push(String(h).padStart(2, '0') + ':' + m)
+        showSheet(times, (i) => {
+          if (change && typeof page[change.handler] === 'function') page[change.handler](eventObj(el, 'change', { value: times[i] }))
+        })
+        return
+      }
       const range = attrs.range || []
       const key = attrs['range-key']
       const items = range.map((r) => (key ? r[key] : r))
@@ -420,7 +453,10 @@
     },
     showActionSheet: (o) => showSheet(o.itemList || [], (i) => o.success && o.success({ tapIndex: i }),
       () => o.fail && o.fail({ errMsg: 'showActionSheet:fail cancel' })),
-    getSetting: (o) => later(() => o.success && o.success({ subscriptionsSetting: { mainSwitch: true, itemSettings: {} } })),
+    getSetting: (o) => later(() => o.success && o.success({
+      authSetting: { 'scope.record': true },
+      subscriptionsSetting: { mainSwitch: true, itemSettings: {} }
+    })),
     requestSubscribeMessage: (o) => later(() => {
       const r = {}; (o.tmplIds || []).forEach((id) => { r[id] = 'accept' }); if (o.success) o.success(r)
     }),
@@ -445,11 +481,60 @@
     },
     nextTick: (f) => later(f),
     pageScrollTo: () => {},
+    authorize: (o) => later(() => o.success && o.success({})),
+    openSetting: (o) => later(() => o.success && o.success({ authSetting: { 'scope.record': true } })),
+    previewImage: (o) => toast('预览图片（' + ((o.urls || []).length) + ' 张）'),
+    chooseMedia: (o) => later(() => o.success && o.success({
+      type: 'image',
+      tempFiles: [{ tempFilePath: 'preview://通知截图.jpg', size: 182044, fileType: 'image' }]
+    })),
+    chooseImage: (o) => later(() => o.success && o.success({ tempFilePaths: ['preview://图片.jpg'] })),
+    chooseMessageFile: (o) => later(() => o.success && o.success({
+      tempFiles: [{ path: 'preview://体检通知.pdf', name: '体检通知.pdf', size: 230412, type: 'file' }]
+    })),
+    uploadFile: (o) => uploadFile(o),
+    getRecorderManager: () => recorder,
     getSystemInfoSync: () => ({ windowWidth: 375, windowHeight: frame.clientHeight, screenWidth: 375, screenHeight: 812,
       statusBarHeight: 44, pixelRatio: 3, platform: 'ios', safeArea: { top: 44, bottom: 778, left: 0, right: 375, width: 375, height: 734 } }),
     getWindowInfo: () => wx.getSystemInfoSync(),
     getMenuButtonBoundingClientRect: () => ({ top: 50, bottom: 82, left: 281, right: 368, width: 87, height: 32 }),
     request: (o) => request(o)
+  }
+
+  // 录音：预览里不真录，stop 时给一个假文件
+  const recorder = (() => {
+    const cbs = { start: [], stop: [], error: [] }
+    let startedAt = 0
+    return {
+      start: () => { startedAt = Date.now(); later(() => cbs.start.forEach((f) => f({}))) },
+      stop: () => later(() => cbs.stop.forEach((f) => f({ tempFilePath: 'preview://voice.mp3', duration: Date.now() - startedAt, fileSize: 24000 }))),
+      onStart: (f) => cbs.start.push(f),
+      onStop: (f) => cbs.stop.push(f),
+      onError: (f) => cbs.error.push(f),
+      onFrameRecorded: () => {}, onInterruptionBegin: () => {}, onInterruptionEnd: () => {}
+    }
+  })()
+
+  // 上传：预览里没有真文件，按文件名做一个小占位文件发给假后端
+  function uploadFile(o) {
+    const progressCbs = []
+    const task = { abort: () => {}, onProgressUpdate: (f) => progressCbs.push(f) }
+    const name = String(o.filePath || 'file').replace(/^preview:\/\//, '')
+    const form = new FormData()
+    form.append(o.name || 'file', new Blob(['preview'], { type: 'application/octet-stream' }), name)
+    Object.keys(o.formData || {}).forEach((k) => form.append(k, o.formData[k]))
+    let pct = 0
+    const timer = setInterval(() => { pct = Math.min(90, pct + 30); progressCbs.forEach((f) => f({ progress: pct })) }, 120)
+    fetch(String(o.url).replace(/^https?:\/\/[^/]+/, ''), { method: 'POST', body: form, headers: o.header || {} })
+      .then(async (res) => {
+        clearInterval(timer)
+        progressCbs.forEach((f) => f({ progress: 100 }))
+        const data = await res.text()
+        if (o.success) o.success({ statusCode: res.status, data })
+        if (o.complete) o.complete()
+      })
+      .catch((err) => { clearInterval(timer); if (o.fail) o.fail({ errMsg: 'uploadFile:fail ' + err.message }); if (o.complete) o.complete() })
+    return task
   }
 
   function request(o) {

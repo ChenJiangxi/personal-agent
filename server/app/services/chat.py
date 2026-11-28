@@ -7,7 +7,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from ..agent import runner
 from ..agent.llm import LLMError
 from ..config import get_settings
-from ..models import Message, User
+from .. import media
+from ..models import Attachment, Message, User
 
 log = logging.getLogger(__name__)
 
@@ -22,14 +23,20 @@ async def handle(
     *,
     on_delta: runner.OnDelta | None = None,
     on_action: runner.OnAction | None = None,
+    attachments: list[Attachment] | None = None,
 ) -> tuple[runner.AgentResult, Message, Message]:
-    """返回 (agent 结果, 存下的用户消息, 存下的回复)。"""
+    """返回 (agent 结果, 存下的用户消息, 存下的回复)。附件要已提取好文字（Attachment.text）。"""
     past = await runner.history(s, user.id, get_settings().history_limit)
-    asked = Message(user_id=user.id, role="user", text=text, channel=channel)
+    attachments = attachments or []
+    asked = Message(user_id=user.id, role="user", text=text, channel=channel,
+                    attachment_ids=[a.id for a in attachments] or None)
     s.add(asked)
     await s.commit()
+    model_text = text
+    if attachments:
+        model_text = (text + "\n\n" if text else "") + media.describe_for_model(attachments)
     try:
-        result = await runner.run(s, user, text, channel, past=past, on_delta=on_delta, on_action=on_action)
+        result = await runner.run(s, user, model_text, channel, past=past, on_delta=on_delta, on_action=on_action)
     except LLMError as e:
         log.error("模型调用失败：%s", e)
         result = runner.AgentResult(text=FAIL_TEXT)
@@ -38,7 +45,8 @@ async def handle(
         await s.rollback()
         await s.refresh(user)
         result = runner.AgentResult(text=FAIL_TEXT)
-    reply = Message(user_id=user.id, role="assistant", text=result.text or "嗯。", channel=channel)
+    reply = Message(user_id=user.id, role="assistant", text=result.text or "嗯。", channel=channel,
+                    actions=result.actions or None)
     s.add(reply)
     await s.commit()
     return result, asked, reply

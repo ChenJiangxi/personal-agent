@@ -49,11 +49,18 @@ function decorateOccurrence(o) {
   })
 }
 
-// 规则说明：图标 + 文字。AI 整理的用星芒；重复的用循环；一次性的显示备注
+// 规则说明：图标 + 文字。小盯会来问的、AI 整理的用星芒；重复的用循环；一次性的显示备注；
+// 别人帮你设的在后面注明是谁
 function decorateReminder(r) {
   let metaIcon = ''
   let metaText = ''
-  if (r.kind === 'agent') {
+  if (r.kind === 'followup') {
+    metaIcon = 'sparkle'
+    metaText = '小盯会来问'
+  } else if (r.kind === 'habit') {
+    metaIcon = 'repeat'
+    metaText = (ruleOnly(r.repeat_text) || '每天') + ' · 打卡'
+  } else if (r.kind === 'agent') {
     metaIcon = 'sparkle'
     metaText = r.repeat_text ? ruleOnly(r.repeat_text) + ' · AI 整理' : 'AI 整理'
   } else if (r.repeat) {
@@ -62,13 +69,14 @@ function decorateReminder(r) {
   } else {
     metaText = r.note || ''
   }
+  if (r.from_label) metaText = (metaText ? metaText + ' · ' : '') + r.from_label + '设的'
   return Object.assign({}, r, {
     clockText: formatClock(r.next_fire_at || r.at),
     timeText: formatTime(r.next_fire_at || r.at),
     shortText: reminderShort(r),
     metaIcon,
     metaText,
-    noteBelow: r.repeat || r.kind === 'agent' ? (r.note || '') : '',
+    noteBelow: r.repeat || r.kind === 'agent' || r.kind === 'followup' ? (r.note || '') : '',
     today: isToday(r.next_fire_at || r.at)
   })
 }
@@ -90,7 +98,15 @@ function groupByDay(reminders) {
   return groups
 }
 
+// 金额：32.5 → 32.50；1234 → 1,234.00
+function formatMoney(n) {
+  const v = Math.round((Number(n) || 0) * 100) / 100
+  const [int, dec] = Math.abs(v).toFixed(2).split('.')
+  return (v < 0 ? '-' : '') + int.replace(/\B(?=(\d{3})+(?!\d))/g, ',') + '.' + dec
+}
+
 module.exports = {
+  formatMoney,
   STATUS,
   statusText,
   clip,

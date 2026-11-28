@@ -1,9 +1,7 @@
 from fastapi import APIRouter
 
-from . import auth, board, chat, memories
+from . import auth, board, chat, files, invites, memories, records
 
 router = APIRouter(prefix="/api")
-router.include_router(auth.router)
-router.include_router(chat.router)
-router.include_router(board.router)
-router.include_router(memories.router)
+for module in (auth, chat, board, memories, files, records, invites):
+    router.include_router(module.router)

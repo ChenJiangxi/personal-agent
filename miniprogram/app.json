@@ -2,8 +2,10 @@
   "pages": [
     "pages/chat/index",
     "pages/board/index",
+    "pages/records/index",
     "pages/me/index",
-    "pages/occurrence/index"
+    "pages/occurrence/index",
+    "pages/invite/index"
   ],
   "window": {
     "navigationBarTitleText": "小盯",
@@ -31,6 +33,12 @@
         "text": "看板",
         "iconPath": "assets/tab/board.png",
         "selectedIconPath": "assets/tab/board-active.png"
+      },
+      {
+        "pagePath": "pages/records/index",
+        "text": "记录",
+        "iconPath": "assets/tab/records.png",
+        "selectedIconPath": "assets/tab/records-active.png"
       },
       {
         "pagePath": "pages/me/index",

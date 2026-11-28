@@ -94,6 +94,7 @@
               hover-class="pressed"
               hover-stay-time="80"
               data-id="{{item.id}}"
+              data-kind="{{item.kind}}"
               bindtap="onMore"
               aria-role="button"
               aria-label="更多操作：{{item.title}}"

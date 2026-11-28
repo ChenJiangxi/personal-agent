@@ -1,0 +1,79 @@
+.inv {
+  min-height: 100vh;
+  box-sizing: border-box;
+}
+.inv-main {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 96rpx 48rpx calc(48rpx + env(safe-area-inset-bottom));
+  text-align: center;
+}
+.inv-mascot {
+  width: 176rpx;
+  height: 176rpx;
+}
+.inv-title {
+  margin-top: 32rpx;
+}
+.inv-sub {
+  margin-top: 16rpx;
+  max-width: 560rpx;
+}
+.inv-card {
+  width: 100%;
+  margin-top: 48rpx;
+  padding: 32rpx;
+  box-sizing: border-box;
+  text-align: left;
+}
+.inv-card-title {
+  margin-top: 8rpx;
+}
+.inv-rule {
+  margin-top: 8rpx;
+}
+.inv-note {
+  margin-top: 16rpx;
+  padding-top: 16rpx;
+  border-top: 1rpx solid var(--line);
+}
+.inv-status {
+  margin-top: 32rpx;
+}
+.inv-actions {
+  width: 100%;
+  margin-top: 64rpx;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+.inv-hint {
+  margin-top: 24rpx;
+}
+.inv-link {
+  margin-top: 16rpx !important;
+}
+
+.sk-mascot {
+  width: 176rpx;
+  height: 176rpx;
+  border-radius: 999rpx;
+}
+.sk-title {
+  width: 360rpx;
+  height: 56rpx;
+  margin-top: 32rpx;
+  border-radius: var(--radius-m);
+}
+.sk-card {
+  width: 100%;
+  height: 200rpx;
+  margin-top: 48rpx;
+}
+
+/* 公共按钮样式把 margin 清零了，间距放在外层 */
+.inv-share {
+  width: 100%;
+  padding-top: 48rpx;
+}

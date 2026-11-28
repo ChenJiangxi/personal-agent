@@ -8,7 +8,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from ..models import Reminder, User
 from ..reminders.schedule import next_fire
 from ..schemas import config_out, user_out
-from ..services import users
+from ..services import settings, users
 from ..timeutil import utcnow
 from ..wechat import mp
 from ..wechat.client import WeChatAPIError
@@ -45,6 +45,9 @@ class MePatch(BaseModel):
     timezone: str | None = None
     nag_interval_min: int | None = Field(default=None, ge=1, le=240)
     nag_max: int | None = Field(default=None, ge=0, le=5)
+    city: str | None = Field(default=None, max_length=32)
+    followups: bool | None = None
+    weekly_preview: bool | None = None
 
 
 @router.patch("/me")
@@ -67,5 +70,14 @@ async def update_me(body: MePatch, user: User = Depends(current_user), s: AsyncS
         user.nag_interval_min = body.nag_interval_min
     if body.nag_max is not None:
         user.nag_max = body.nag_max
+    if body.city is not None:
+        if body.city.strip():
+            await settings.set_city(user, body.city)
+        else:
+            user.city = user.lat = user.lon = None
+    if body.followups is not None:
+        user.followups_enabled = body.followups
+    if body.weekly_preview is not None:
+        await settings.set_weekly_preview(s, user, body.weekly_preview)
     await s.commit()
     return {"user": user_out(user, await users.credits(s, user.id)), "config": config_out()}

@@ -13,7 +13,7 @@ from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import PlainTextResponse
 from sqlalchemy import select
 
-from .. import db
+from .. import db, media, voice
 from ..config import get_settings
 from ..locks import spawn, user_lock
 from ..models import Occurrence, Reminder
@@ -92,28 +92,48 @@ async def handle(msg: dict[str, str]) -> None:
             if mtype == "event":
                 await _event(s, user, msg)
                 return
-            text = None
-            if mtype == "text":
-                text = msg.get("Content", "").strip()
-            elif mtype == "voice":
-                # 新版推送里已经没有语音识别结果；有就用，没有就请用户打字
-                text = (msg.get("Recognition") or "").strip() or None
             # 用户发消息：打开 48 小时窗口
             user.oa_subscribed = True
             delivery.open_window(user)
             await s.commit()
-            if not text:
-                hint = "我还听不了语音，打字发我吧。" if mtype == "voice" else "现在我只看得懂文字消息。"
-                await delivery.send_oa(s, user, hint)
-                await s.commit()
-                return
             try:
                 await oa.send_typing(openid)
             except Exception:  # noqa: BLE001
                 pass
-            _result, _asked, reply = await chat.handle(s, user, text, "oa")
+
+            text, atts, hint = None, [], None
+            if mtype == "text":
+                text = msg.get("Content", "").strip()
+            elif mtype == "voice":
+                text, hint = await _voice_text(msg)
+            elif mtype == "image":
+                att = await _save_image(s, user, msg)
+                if att is None:
+                    hint = "这张图没收到，再发一次？"
+                else:
+                    atts, text = [att], ""
+            elif mtype == "link":
+                text = f"[分享链接] {msg.get('Title', '')}\n{msg.get('Description', '')}\n{msg.get('Url', '')}".strip()
+            elif mtype == "location":
+                await _set_location(s, user, msg)
+                return
+            else:
+                hint = "这种消息我还看不了，发文字、语音、图片或链接给我吧。"
+            if hint or (not text and not atts):
+                await delivery.send_oa(s, user, hint or "没听清，再说一次？")
+                await s.commit()
+                return
+            result, _asked, reply = await chat.handle(s, user, text, "oa", attachments=atts)
             more = delivery.mp_link("在小程序里看全文", "pages/chat/index")
-            await delivery.send_oa(s, user, delivery.fit_oa(reply.text, more))
+            out = delivery.fit_oa(reply.text, more)
+            # 帮家人设的提醒要在小程序里转发卡片，服务号回复里给一个直达入口
+            for a in result.actions:
+                if a.get("type") == "invite_created":
+                    inv = a["invite"]
+                    out += "\n" + delivery.mp_link(
+                        f"点这里把卡片发给{inv['for_label']}", f"pages/invite/index?token={inv['token']}"
+                    )
+            await delivery.send_oa(s, user, out)
             await s.commit()
 
 
@@ -176,3 +196,46 @@ async def _today_text(s, user) -> str:
         lines.append("现在没有提醒。想记点什么，直接发给我。")
     lines.append(delivery.mp_link("打开看板", "pages/board/index"))
     return "\n".join(lines)
+
+
+async def _voice_text(msg: dict[str, str]) -> tuple[str | None, str | None]:
+    """返回 (文字, 失败时给用户的提示)。"""
+    recognized = (msg.get("Recognition") or "").strip()
+    if recognized:
+        return recognized, None
+    if not voice.available():
+        return None, "我还听不了语音，打字发我吧。"
+    try:
+        data, _ctype = await oa.get_media(msg.get("MediaId", ""))
+        text = await voice.transcribe(data, msg.get("Format") or "amr")
+    except Exception as e:  # noqa: BLE001
+        log.warning("服务号语音识别失败：%s", e)
+        return None, "这段语音没听清，再说一次或者打字给我？"
+    return (text, None) if text else (None, "这段语音没听清，再说一次或者打字给我？")
+
+
+async def _save_image(s, user, msg: dict[str, str]):
+    try:
+        data, ctype = await oa.get_media(msg.get("MediaId", ""))
+    except Exception as e:  # noqa: BLE001
+        log.warning("下载服务号图片失败：%s", e)
+        return None
+    mime = (ctype or "image/jpeg").split(";")[0]
+    ext = {"image/png": ".png", "image/gif": ".gif", "image/webp": ".webp"}.get(mime, ".jpg")
+    att = await media.save(s, user.id, f"图片{ext}", data, mime, kind="image")
+    att.text = await media.extract(att)
+    await s.commit()
+    return att
+
+
+async def _set_location(s, user, msg: dict[str, str]) -> None:
+    """用户发来位置：记下坐标，查天气就按这里。"""
+    try:
+        user.lat, user.lon = float(msg.get("Location_X")), float(msg.get("Location_Y"))
+    except (TypeError, ValueError):
+        return
+    label = (msg.get("Label") or "").strip()
+    user.city = (label.split(" ")[0] or label)[:32] or user.city
+    await s.commit()
+    await delivery.send_oa(s, user, f"记下了，你在{label or '这附近'}。以后查天气就按这里。")
+    await s.commit()

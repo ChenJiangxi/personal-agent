@@ -1,0 +1,164 @@
+"""用户发来的图片和文件：保存、签名链接、提取文字、过期清理。
+
+提取出的文字存在 Attachment.text 里，拼进对话给模型看；原文件过了保留期删掉。
+"""
+
+import hashlib
+import hmac
+import io
+import logging
+import re
+import time
+import uuid
+import zipfile
+from datetime import timedelta
+from pathlib import Path
+
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from .agent import vision
+from .config import get_settings
+from .models import Attachment
+from .timeutil import utcnow
+
+log = logging.getLogger(__name__)
+
+TEXT_LIMIT = 6000
+IMAGE_MIMES = {"image/jpeg", "image/png", "image/webp", "image/gif", "image/heic"}
+IMAGE_EXTS = {".jpg", ".jpeg", ".png", ".webp", ".gif", ".heic"}
+
+
+def _root() -> Path:
+    p = Path(get_settings().upload_dir).resolve()
+    p.mkdir(parents=True, exist_ok=True)
+    return p
+
+
+def kind_of(name: str, mime: str) -> str:
+    ext = Path(name).suffix.lower()
+    return "image" if (mime in IMAGE_MIMES or ext in IMAGE_EXTS) else "file"
+
+
+async def save(s: AsyncSession, user_id: int, name: str, data: bytes, mime: str, kind: str | None = None) -> Attachment:
+    ext = Path(name).suffix.lower()[:10] or ""
+    folder = _root() / str(user_id)
+    folder.mkdir(parents=True, exist_ok=True)
+    path = folder / f"{uuid.uuid4().hex}{ext}"
+    path.write_bytes(data)
+    att = Attachment(
+        user_id=user_id,
+        kind=kind or kind_of(name, mime),
+        name=(name or path.name)[:255],
+        mime=mime or "",
+        size=len(data),
+        path=str(path),
+    )
+    s.add(att)
+    await s.flush()
+    return att
+
+
+def read_bytes(att: Attachment) -> bytes | None:
+    if not att.path:
+        return None
+    p = Path(att.path)
+    return p.read_bytes() if p.is_file() else None
+
+
+# ---------- 签名链接：<image src> 带不了登录头，用有时效的签名代替 ----------
+
+def _sig(att_id: int, exp: int) -> str:
+    key = get_settings().jwt_secret.encode()
+    return hmac.new(key, f"file:{att_id}:{exp}".encode(), hashlib.sha256).hexdigest()[:32]
+
+
+def signed_url(att: Attachment, ttl: int = 3600) -> str | None:
+    if not att.path:
+        return None
+    exp = int(time.time()) + ttl
+    base = get_settings().public_base_url.rstrip("/")
+    return f"{base}/api/files/{att.id}?exp={exp}&sig={_sig(att.id, exp)}"
+
+
+def check_sig(att_id: int, exp: int, sig: str) -> bool:
+    return exp >= time.time() and hmac.compare_digest(_sig(att_id, exp), sig or "")
+
+
+# ---------- 提取文字 ----------
+
+async def extract(att: Attachment) -> str:
+    """返回给模型看的内容；失败时返回一句说明，不抛错。"""
+    data = read_bytes(att)
+    if data is None:
+        return ""
+    ext = Path(att.name).suffix.lower()
+    try:
+        if att.kind == "image":
+            text = await vision.describe(data, att.mime or "image/jpeg")
+        elif ext == ".pdf" or att.mime == "application/pdf":
+            text = _pdf_text(data)
+        elif ext == ".docx":
+            text = _docx_text(data)
+        elif ext in (".txt", ".md", ".csv", ".json", ".log") or att.mime.startswith("text/"):
+            text = data.decode("utf-8", "replace")
+        else:
+            return f"（{att.name} 这种格式我还读不了）"
+    except vision.VisionUnavailable:
+        return "（还没配置看图模型，这张图我看不了）"
+    except Exception as e:  # noqa: BLE001
+        log.warning("提取附件 %s 失败：%s", att.id, e)
+        return f"（{att.name} 没读出来）"
+    text = re.sub(r"\n{3,}", "\n\n", text or "").strip()
+    if len(text) > TEXT_LIMIT:
+        text = text[:TEXT_LIMIT] + "\n……（后面省略）"
+    return text or f"（{att.name} 里没有可读的文字）"
+
+
+def _pdf_text(data: bytes) -> str:
+    from pypdf import PdfReader
+
+    reader = PdfReader(io.BytesIO(data))
+    parts = []
+    for page in reader.pages[:30]:
+        parts.append(page.extract_text() or "")
+        if sum(len(p) for p in parts) > TEXT_LIMIT:
+            break
+    return "\n".join(parts)
+
+
+def _docx_text(data: bytes) -> str:
+    with zipfile.ZipFile(io.BytesIO(data)) as z:
+        xml = z.read("word/document.xml").decode("utf-8", "replace")
+    xml = re.sub(r"</w:p>", "\n", xml)
+    return re.sub(r"<[^>]+>", "", xml)
+
+
+def describe_for_model(atts: list[Attachment]) -> str:
+    """拼进用户消息里的附件说明。"""
+    lines = []
+    for a in atts:
+        label = "图片" if a.kind == "image" else "文件"
+        lines.append(f"[用户发来{label}「{a.name}」，内容如下]\n{a.text or '（空）'}")
+    return "\n\n".join(lines)
+
+
+# ---------- 清理 ----------
+
+async def cleanup(s: AsyncSession) -> int:
+    """删掉超过保留期的原文件，返回删掉的个数。"""
+    cutoff = utcnow() - timedelta(days=get_settings().upload_retention_days)
+    rows = (
+        await s.execute(select(Attachment).where(Attachment.created_at < cutoff, Attachment.path.is_not(None)).limit(500))
+    ).scalars().all()
+    n = 0
+    for a in rows:
+        try:
+            Path(a.path).unlink(missing_ok=True)
+            n += 1
+        except OSError as e:
+            log.warning("删除过期附件 %s 失败：%s", a.id, e)
+            continue
+        a.path = None
+    await s.commit()
+    return n

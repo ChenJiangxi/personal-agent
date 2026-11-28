@@ -1,7 +1,7 @@
 """数据库对象 → 接口 JSON。字段含义见 docs/api.md。"""
 
 from .config import get_settings
-from .models import Memory, Message, Occurrence, Reminder, User
+from .models import Attachment, Memory, Message, Occurrence, Reminder, User
 from .reminders.schedule import repeat_text
 from .timeutil import iso_local
 
@@ -14,6 +14,9 @@ def user_out(u: User, credits: int) -> dict:
         "nag_interval_min": u.nag_interval_min,
         "nag_max": u.nag_max,
         "credits": credits,
+        "city": u.city or "",
+        "followups": u.followups_enabled,
+        "weekly_preview": u.weekly_preview,
     }
 
 
@@ -39,6 +42,7 @@ def reminder_out(r: Reminder) -> dict:
         "next_fire_at": iso_local(r.next_fire_at, tz) if r.status == "active" else None,
         "require_confirm": r.require_confirm,
         "status": r.status,
+        "from_label": r.from_label,
     }
 
 
@@ -56,7 +60,13 @@ def occurrence_out(o: Occurrence, r: Reminder, tz: str) -> dict:
     }
 
 
-def message_out(m: Message, tz: str, occurrence: dict | None = None) -> dict:
+def attachment_out(a: Attachment) -> dict:
+    from .media import signed_url
+
+    return {"id": a.id, "kind": a.kind, "name": a.name, "size": a.size, "url": signed_url(a)}
+
+
+def message_out(m: Message, tz: str, occurrence: dict | None = None, attachments: list[dict] | None = None) -> dict:
     return {
         "id": m.id,
         "role": m.role,
@@ -64,6 +74,8 @@ def message_out(m: Message, tz: str, occurrence: dict | None = None) -> dict:
         "channel": m.channel,
         "created_at": iso_local(m.created_at, tz),
         "occurrence": occurrence,
+        "attachments": attachments or [],
+        "actions": m.actions or [],
     }
 
 

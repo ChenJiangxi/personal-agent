@@ -99,13 +99,16 @@ def _occ_page(occ: Occurrence) -> str:
 
 def compose_oa(r: Reminder, occ: Occurrence, nag: bool) -> str:
     link = mp_link("点这里确认", _occ_page(occ))
-    if r.kind == "agent":
+    if r.kind in ("agent", "followup"):
         body = occ.content or r.title
         return fit_oa(body, mp_link("在小程序里看全文", _occ_page(occ)))
+    if r.kind == "habit" and not nag:
+        return f"今天的「{r.title}」打卡了吗？做完回我一句「打了」，或{link}"
     note = f"\n{r.note}" if r.note else ""
+    who = f"（{r.from_label}请我提醒你）" if r.from_label else ""
     if not nag:
         tail = f"\n\n做完回我一句「好了」，或{link}" if r.require_confirm else ""
-        return f"⏰ {r.title}{note}{tail}"
+        return f"⏰ {r.title}{who}{note}{tail}"
     if occ.nag_count == 0:
         return f"「{r.title}」还没确认，做完了吗？回我一句就行，或{link}"
     return f"再问一次：「{r.title}」搞定了吗？还要晚点的话，回我「十分钟后再提醒」。"
@@ -114,7 +117,11 @@ def compose_oa(r: Reminder, occ: Occurrence, nag: bool) -> str:
 def compose_mp(r: Reminder, occ: Occurrence, nag: bool, tz: str) -> dict[str, str]:
     local = to_local(occ.scheduled_at, tz)
     title = r.title if not nag else f"还没确认：{r.title}"
-    if r.kind == "agent":
+    if r.kind == "followup":
+        title, note = f"{get_settings().agent_name}想问问你", r.title
+    elif r.kind == "habit" and not nag:
+        title, note = f"今天{r.title}了吗", "打卡点这里"
+    elif r.kind == "agent":
         note = "内容已生成，点开查看"
     elif r.require_confirm:
         note = r.note or "做完点开确认"
@@ -133,6 +140,19 @@ async def deliver(s: AsyncSession, user: User, r: Reminder, occ: Occurrence, *, 
         channel = "mp"
     if channel:
         s.add(Message(user_id=user.id, role="assistant", text=_plain(oa_text), channel="push", occurrence_id=occ.id))
+        await s.flush()
+    return channel
+
+
+async def send_free(s: AsyncSession, user: User, oa_text: str, page: str, mp_values: dict[str, str]) -> str | None:
+    """发一条不属于某次提醒的主动消息（家人状态通知、跟进问题等），同样先服务号后订阅消息。"""
+    channel = None
+    if await send_oa(s, user, oa_text):
+        channel = "oa"
+    elif await send_mp(s, user, page, mp_values):
+        channel = "mp"
+    if channel:
+        s.add(Message(user_id=user.id, role="assistant", text=_plain(oa_text), channel="push"))
         await s.flush()
     return channel
 

@@ -1,0 +1,315 @@
+<view class="page records">
+  <!-- 三段切换 -->
+  <view class="seg" role="tablist">
+    <view
+      wx:for="{{tabs}}"
+      wx:key="key"
+      class="seg-item {{tab === item.key ? 'seg-on' : ''}}"
+      hover-class="{{tab === item.key ? 'none' : 'pressed-fade'}}"
+      hover-stay-time="80"
+      data-tab="{{item.key}}"
+      bindtap="onTab"
+      aria-role="tab"
+      aria-selected="{{tab === item.key}}"
+    >{{item.label}}</view>
+  </view>
+
+  <!-- ================= 清单 ================= -->
+  <block wx:if="{{tab === 'lists'}}">
+    <view wx:if="{{listsLoading}}">
+      <view class="skeleton sk-card"></view>
+      <view class="skeleton sk-card sk-short"></view>
+    </view>
+
+    <view wx:elif="{{listsError}}" class="state">
+      <view class="state-title">没加载出来</view>
+      <view class="state-text">{{listsError}}</view>
+      <button class="btn btn-soft btn-small" hover-class="btn-pressed" bindtap="loadLists">重试</button>
+    </view>
+
+    <view wx:elif="{{!lists.length}}" class="state">
+      <image class="state-mascot" src="/assets/mascot-happy.svg" mode="aspectFit" />
+      <view class="state-title">还没有清单</view>
+      <view class="state-text">在聊天里说「帮我记一下：要买牛奶和鸡蛋」，我就记进购物清单</view>
+      <button class="btn btn-ink" hover-class="btn-pressed" bindtap="onNewList">新建清单</button>
+    </view>
+
+    <block wx:else>
+      <block wx:for="{{lists}}" wx:for-item="list" wx:for-index="li" wx:key="name">
+        <view class="list-head row">
+          <text class="grow section-label list-name">{{list.name}}</text>
+          <text wx:if="{{list.open.length}}" class="t-micro c-3 num">{{list.open.length}} 项</text>
+        </view>
+        <view class="card">
+          <view wx:for="{{list.open}}" wx:key="id" class="cell item {{index ? 'line' : ''}}" bindlongpress="onItemMore" data-id="{{item.id}}">
+            <view
+              class="check"
+              hover-class="pressed-fade"
+              data-id="{{item.id}}"
+              bindtap="onToggleItem"
+              aria-role="checkbox"
+              aria-checked="false"
+              aria-label="勾掉 {{item.content}}"
+            ><view class="check-ring"></view></view>
+            <text class="grow item-text break">{{item.content}}</text>
+            <view class="icon-btn" hover-class="pressed" hover-stay-time="80" data-id="{{item.id}}" bindtap="onItemMore" aria-role="button" aria-label="更多操作：{{item.content}}">
+              <image class="icon-m" src="/assets/icons/more.svg" mode="aspectFit" />
+            </view>
+          </view>
+
+          <!-- 添加一项 -->
+          <view class="cell add {{list.open.length ? 'line' : ''}}">
+            <image class="icon-m add-icon" src="/assets/icons/plus.svg" mode="aspectFit" />
+            <input
+              class="grow add-input"
+              value="{{drafts[list.name]}}"
+              placeholder="添加到「{{list.name}}」"
+              placeholder-class="c-3"
+              confirm-type="done"
+              data-list="{{list.name}}"
+              bindinput="onDraft"
+              bindconfirm="onAddItem"
+            />
+            <view wx:if="{{drafts[list.name]}}" class="add-go t-caption" hover-class="pressed-fade" data-list="{{list.name}}" bindtap="onAddItem" aria-role="button">添加</view>
+          </view>
+
+          <!-- 已完成：折叠在组尾 -->
+          <block wx:if="{{list.done.length}}">
+            <view class="cell line" hover-class="pressed" hover-stay-time="80" data-index="{{li}}" bindtap="onToggleDone" aria-role="button" aria-label="{{list.showDone ? '收起' : '展开'}}已完成">
+              <text class="grow t-caption c-2 num">已完成 {{list.done.length}} 项</text>
+              <image class="icon-m chevron {{list.showDone ? 'chevron-open' : ''}}" src="/assets/icons/chevron.svg" mode="aspectFit" />
+            </view>
+            <block wx:if="{{list.showDone}}">
+              <view wx:for="{{list.done}}" wx:key="id" class="cell item line" bindlongpress="onItemMore" data-id="{{item.id}}">
+                <view
+                  class="check check-on"
+                  hover-class="pressed-fade"
+                  data-id="{{item.id}}"
+                  bindtap="onToggleItem"
+                  aria-role="checkbox"
+                  aria-checked="true"
+                  aria-label="取消勾选 {{item.content}}"
+                ><view class="check-ring"></view></view>
+                <text class="grow item-text item-done break">{{item.content}}</text>
+                <view class="icon-btn" hover-class="pressed" hover-stay-time="80" data-id="{{item.id}}" bindtap="onItemMore" aria-role="button" aria-label="更多操作：{{item.content}}">
+                  <image class="icon-m" src="/assets/icons/more.svg" mode="aspectFit" />
+                </view>
+              </view>
+            </block>
+          </block>
+        </view>
+      </block>
+
+      <view class="new-list">
+        <button class="btn btn-soft btn-small" hover-class="btn-pressed" bindtap="onNewList">新建清单</button>
+      </view>
+    </block>
+  </block>
+
+  <!-- ================= 账本 ================= -->
+  <block wx:elif="{{tab === 'expenses'}}">
+    <view class="exp-head">
+      <view class="row">
+        <view class="month-btn" hover-class="pressed" hover-stay-time="80" data-delta="-1" bindtap="onMonth" aria-role="button" aria-label="上个月">
+          <image class="icon-m flip" src="/assets/icons/chevron.svg" mode="aspectFit" />
+        </view>
+        <text class="t-caption c-2 month-text">{{monthText}}</text>
+        <view
+          class="month-btn {{isThisMonth ? 'month-off' : ''}}"
+          hover-class="{{isThisMonth ? 'none' : 'pressed'}}"
+          hover-stay-time="80"
+          data-delta="1"
+          bindtap="onMonth"
+          aria-role="button"
+          aria-label="下个月"
+          aria-disabled="{{isThisMonth}}"
+        >
+          <image class="icon-m" src="/assets/icons/chevron.svg" mode="aspectFit" />
+        </view>
+        <view class="grow"></view>
+        <button class="btn btn-ink btn-small" hover-class="btn-pressed" bindtap="openExpenseSheet">记一笔</button>
+      </view>
+      <view wx:if="{{exp}}" class="exp-total">
+        <text class="t-micro c-2">合计</text>
+        <view class="t-display num exp-total-num"><text class="exp-yen">¥</text>{{exp.totalText}}</view>
+      </view>
+      <view wx:else class="skeleton exp-total-sk"></view>
+    </view>
+
+    <view wx:if="{{expLoading}}" class="skeleton sk-card"></view>
+
+    <view wx:elif="{{expError}}" class="state">
+      <view class="state-title">没加载出来</view>
+      <view class="state-text">{{expError}}</view>
+      <button class="btn btn-soft btn-small" hover-class="btn-pressed" bindtap="loadExpenses">重试</button>
+    </view>
+
+    <view wx:elif="{{exp && !exp.count}}" class="state">
+      <image class="state-mascot" src="/assets/mascot-happy.svg" mode="aspectFit" />
+      <view class="state-title">{{monthText}}还没记账</view>
+      <view class="state-text">在聊天里说「午饭花了 32」就记上了，发票拍给我也行</view>
+    </view>
+
+    <block wx:elif="{{exp}}">
+      <!-- 分类占比 -->
+      <view class="card cat-card">
+        <view class="cat-bar">
+          <view wx:for="{{exp.bar}}" wx:key="category" class="cat-seg {{item.seg}}" style="width: {{item.pct}}%"></view>
+        </view>
+        <view class="cat-legend">
+          <view wx:for="{{exp.bar}}" wx:key="category" class="cat-row">
+            <view class="cat-dot {{item.seg}}"></view>
+            <text class="grow t-caption">{{item.category}}</text>
+            <text class="t-caption c-2 num">¥{{item.totalText}}</text>
+          </view>
+        </view>
+      </view>
+
+      <!-- 按天的流水 -->
+      <block wx:for="{{exp.groups}}" wx:for-item="g" wx:key="key">
+        <view class="day-head row">
+          <text class="grow t-micro c-2">{{g.label}}</text>
+          <text class="t-micro c-3 num">¥{{g.totalText}}</text>
+        </view>
+        <view class="card">
+          <view wx:for="{{g.items}}" wx:key="id" class="cell exp-row {{index ? 'line' : ''}}" bindlongpress="onExpenseMore" data-id="{{item.id}}">
+            <view class="grow">
+              <view class="exp-cat">{{item.category}}</view>
+              <view wx:if="{{item.note || item.clock}}" class="t-caption c-2 ellipsis num">{{item.clock}}{{item.note && item.clock ? ' · ' : ''}}{{item.note}}</view>
+            </view>
+            <text class="exp-amount num">¥{{item.amountText}}</text>
+            <view class="icon-btn" hover-class="pressed" hover-stay-time="80" data-id="{{item.id}}" bindtap="onExpenseMore" aria-role="button" aria-label="更多操作：{{item.category}} {{item.amountText}} 元">
+              <image class="icon-m" src="/assets/icons/more.svg" mode="aspectFit" />
+            </view>
+          </view>
+        </view>
+      </block>
+    </block>
+  </block>
+
+  <!-- ================= 习惯 ================= -->
+  <block wx:else>
+    <view wx:if="{{habitsLoading}}">
+      <view class="skeleton sk-card"></view>
+      <view class="skeleton sk-card"></view>
+    </view>
+
+    <view wx:elif="{{habitsError}}" class="state">
+      <view class="state-title">没加载出来</view>
+      <view class="state-text">{{habitsError}}</view>
+      <button class="btn btn-soft btn-small" hover-class="btn-pressed" bindtap="loadHabits">重试</button>
+    </view>
+
+    <view wx:elif="{{!habits.length}}" class="state">
+      <image class="state-mascot" src="/assets/mascot-happy.svg" mode="aspectFit" />
+      <view class="state-title">还没有习惯</view>
+      <view class="state-text">在聊天里说「我想每天早上 7 点跑步」，我每天提醒你打卡</view>
+      <button class="btn btn-ink" hover-class="btn-pressed" bindtap="openHabitSheet">新习惯</button>
+    </view>
+
+    <block wx:else>
+      <view wx:for="{{habits}}" wx:key="id" class="card habit" bindlongpress="onHabitMore" data-id="{{item.id}}">
+        <view class="row habit-top">
+          <view class="grow">
+            <view class="t-title break">{{item.name}}</view>
+            <view class="t-caption c-2 num">{{item.remind_time ? '每天 ' + item.remind_time + ' 提醒' : '不提醒'}} · 累计 {{item.total || 0}} 天</view>
+          </view>
+          <view class="icon-btn habit-more" hover-class="pressed" hover-stay-time="80" data-id="{{item.id}}" bindtap="onHabitMore" aria-role="button" aria-label="更多操作：{{item.name}}">
+            <image class="icon-m" src="/assets/icons/more.svg" mode="aspectFit" />
+          </view>
+        </view>
+        <view class="row habit-bottom">
+          <view class="streak">
+            <text class="streak-num num">{{item.streak || 0}}</text>
+            <text class="t-caption c-2">天连续</text>
+          </view>
+          <view class="grow dots" aria-label="最近 7 天">
+            <view wx:for="{{item.dots}}" wx:for-item="d" wx:for-index="di" wx:key="di" class="hdot {{d.on ? 'hdot-on' : ''}} {{d.today ? 'hdot-today' : ''}}"></view>
+          </view>
+          <view
+            class="checkin {{item.done_today ? 'checkin-done' : ''}}"
+            hover-class="{{item.done_today ? 'none' : 'btn-pressed'}}"
+            data-id="{{item.id}}"
+            catchtap="onCheckin"
+            aria-role="button"
+            aria-label="{{item.done_today ? '今天已打卡' : '打卡：' + item.name}}"
+          >
+            <image wx:if="{{item.done_today}}" class="checkin-icon" src="/assets/icons/check.svg" mode="aspectFit" />
+            <text wx:else class="checkin-text">打卡</text>
+          </view>
+        </view>
+      </view>
+      <view class="new-list">
+        <button class="btn btn-soft btn-small" hover-class="btn-pressed" bindtap="openHabitSheet">新习惯</button>
+      </view>
+    </block>
+  </block>
+
+  <!-- ================= 底部表单 ================= -->
+  <view wx:if="{{sheet}}" class="mask" bindtap="closeSheet">
+    <view class="sheet" catchtap="noop">
+      <block wx:if="{{sheet === 'expense'}}">
+        <view class="t-title">记一笔</view>
+        <view class="amount-row">
+          <text class="amount-yen">¥</text>
+          <input
+            class="amount-input num"
+            type="digit"
+            value="{{form.amount}}"
+            placeholder="0.00"
+            placeholder-class="c-3"
+            focus
+            data-field="amount"
+            bindinput="onFormInput"
+          />
+        </view>
+        <view class="cats">
+          <view
+            wx:for="{{categories}}"
+            wx:key="*this"
+            class="cat-chip {{form.category === item ? 'cat-chip-on' : ''}}"
+            hover-class="pressed-fade"
+            data-cat="{{item}}"
+            bindtap="onPickCategory"
+            aria-role="radio"
+            aria-checked="{{form.category === item}}"
+          >{{item}}</view>
+        </view>
+        <input
+          class="field"
+          value="{{form.note}}"
+          placeholder="备注（可不填）"
+          placeholder-class="c-3"
+          data-field="note"
+          bindinput="onFormInput"
+        />
+        <button class="btn btn-ink btn-large btn-block sheet-submit" hover-class="btn-pressed" disabled="{{saving}}" bindtap="submitExpense">{{saving ? '记录中…' : '记下'}}</button>
+      </block>
+
+      <block wx:else>
+        <view class="t-title">新习惯</view>
+        <input
+          class="field field-first"
+          value="{{form.name}}"
+          placeholder="比如：跑步、读书 20 分钟"
+          placeholder-class="c-3"
+          focus
+          data-field="name"
+          bindinput="onFormInput"
+        />
+        <view class="row remind-row">
+          <text class="grow">每天提醒我打卡</text>
+          <switch checked="{{form.remind}}" color="#1F1C18" bindchange="onRemindSwitch" />
+        </view>
+        <picker wx:if="{{form.remind}}" mode="time" value="{{form.time}}" bindchange="onPickTime">
+          <view class="row remind-row remind-time" hover-class="pressed-fade">
+            <text class="grow c-2">提醒时间</text>
+            <text class="num">{{form.time}}</text>
+            <image class="icon-m" src="/assets/icons/chevron.svg" mode="aspectFit" />
+          </view>
+        </picker>
+        <button class="btn btn-ink btn-large btn-block sheet-submit" hover-class="btn-pressed" disabled="{{saving}}" bindtap="submitHabit">{{saving ? '保存中…' : '开始打卡'}}</button>
+      </block>
+    </view>
+  </view>
+</view>

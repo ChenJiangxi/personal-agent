@@ -1,0 +1,185 @@
+"""联网信息：搜索、天气、读网页。都返回给模型看的简短文字或结构，出错时返回说明而不抛错。"""
+
+import asyncio
+import html
+import ipaddress
+import logging
+import re
+import socket
+from urllib.parse import urljoin, urlparse
+
+import httpx
+
+from ..config import get_settings
+
+log = logging.getLogger(__name__)
+
+UA = "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148"
+
+
+# ---------- 搜索 ----------
+
+async def web_search(query: str, count: int = 6) -> dict:
+    st = get_settings()
+    provider = (st.search_provider or "").lower()
+    if not provider or not st.search_api_key:
+        return {"ok": False, "error": "还没配置联网搜索"}
+    try:
+        async with httpx.AsyncClient(timeout=httpx.Timeout(20.0, connect=8.0)) as c:
+            if provider == "bocha":
+                resp = await c.post(
+                    "https://api.bochaai.com/v1/web-search",
+                    json={"query": query, "freshness": "noLimit", "summary": True, "count": count},
+                    headers={"Authorization": f"Bearer {st.search_api_key}"},
+                )
+                data = resp.json()
+                pages = (((data.get("data") or {}).get("webPages") or {}).get("value")) or []
+                results = [
+                    {
+                        "title": p.get("name", ""),
+                        "url": p.get("url", ""),
+                        "snippet": (p.get("summary") or p.get("snippet") or "")[:500],
+                        "date": p.get("datePublished") or "",
+                    }
+                    for p in pages[:count]
+                ]
+                return {"ok": True, "results": results}
+            if provider == "tavily":
+                resp = await c.post(
+                    "https://api.tavily.com/search",
+                    json={"api_key": st.search_api_key, "query": query, "max_results": count, "include_answer": True},
+                    headers={"Authorization": f"Bearer {st.search_api_key}"},
+                )
+                data = resp.json()
+                results = [
+                    {"title": r.get("title", ""), "url": r.get("url", ""), "snippet": (r.get("content") or "")[:500],
+                     "date": r.get("published_date") or ""}
+                    for r in (data.get("results") or [])[:count]
+                ]
+                return {"ok": True, "answer": data.get("answer") or "", "results": results}
+    except Exception as e:  # noqa: BLE001
+        log.warning("搜索失败：%s", e)
+        return {"ok": False, "error": "搜索服务暂时不可用"}
+    return {"ok": False, "error": f"不认识的搜索服务 {provider}"}
+
+
+# ---------- 天气（Open-Meteo，免费、无需密钥） ----------
+
+WMO = {
+    0: "晴", 1: "大部晴朗", 2: "多云", 3: "阴", 45: "雾", 48: "雾凇",
+    51: "小毛毛雨", 53: "毛毛雨", 55: "大毛毛雨", 56: "冻毛毛雨", 57: "冻毛毛雨",
+    61: "小雨", 63: "中雨", 65: "大雨", 66: "冻雨", 67: "冻雨",
+    71: "小雪", 73: "中雪", 75: "大雪", 77: "雪粒",
+    80: "阵雨", 81: "中阵雨", 82: "强阵雨", 85: "阵雪", 86: "大阵雪",
+    95: "雷阵雨", 96: "雷阵雨伴冰雹", 99: "强雷阵雨伴冰雹",
+}
+
+
+async def geocode(city: str) -> dict | None:
+    async with httpx.AsyncClient(timeout=httpx.Timeout(10.0, connect=5.0)) as c:
+        resp = await c.get(
+            "https://geocoding-api.open-meteo.com/v1/search",
+            params={"name": city, "count": 1, "language": "zh", "format": "json"},
+        )
+    results = resp.json().get("results") or []
+    if not results:
+        return None
+    r = results[0]
+    return {"name": r.get("name") or city, "lat": r["latitude"], "lon": r["longitude"]}
+
+
+async def weather(lat: float, lon: float, days: int = 3) -> dict:
+    params = {
+        "latitude": lat,
+        "longitude": lon,
+        "current": "temperature_2m,weather_code",
+        "daily": "weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max",
+        "timezone": "auto",
+        "forecast_days": max(1, min(7, days)),
+    }
+    async with httpx.AsyncClient(timeout=httpx.Timeout(10.0, connect=5.0)) as c:
+        resp = await c.get("https://api.open-meteo.com/v1/forecast", params=params)
+    d = resp.json()
+    cur = d.get("current") or {}
+    daily = d.get("daily") or {}
+    out_days = []
+    for i, day in enumerate(daily.get("time") or []):
+        out_days.append(
+            {
+                "date": day,
+                "weather": WMO.get((daily.get("weather_code") or [None])[i], "未知"),
+                "low": (daily.get("temperature_2m_min") or [None])[i],
+                "high": (daily.get("temperature_2m_max") or [None])[i],
+                "rain_chance": (daily.get("precipitation_probability_max") or [None])[i],
+            }
+        )
+    return {
+        "now": {"temp": cur.get("temperature_2m"), "weather": WMO.get(cur.get("weather_code"), "未知")},
+        "days": out_days,
+    }
+
+
+# ---------- 读网页 ----------
+
+def _public_host(host: str) -> bool:
+    """只允许访问公网地址，防止借读网页去探测服务器所在内网。"""
+    try:
+        infos = socket.getaddrinfo(host, None)
+    except socket.gaierror:
+        return False
+    for info in infos:
+        ip = ipaddress.ip_address(info[4][0])
+        if ip.is_private or ip.is_loopback or ip.is_link_local or ip.is_reserved or ip.is_multicast:
+            return False
+    return True
+
+
+async def read_webpage(url: str, limit: int = 6000) -> dict:
+    current = url.strip()
+    try:
+        async with httpx.AsyncClient(timeout=httpx.Timeout(15.0, connect=6.0), headers={"User-Agent": UA}) as c:
+            for _ in range(4):
+                u = urlparse(current)
+                if u.scheme not in ("http", "https") or not u.hostname:
+                    return {"ok": False, "error": "只能读 http/https 网页"}
+                if not await asyncio.to_thread(_public_host, u.hostname):
+                    return {"ok": False, "error": "这个地址不能访问"}
+                resp = await c.get(current, follow_redirects=False)
+                if resp.status_code in (301, 302, 303, 307, 308) and resp.headers.get("location"):
+                    current = urljoin(current, resp.headers["location"])
+                    continue
+                break
+            else:
+                return {"ok": False, "error": "跳转太多次"}
+        if resp.status_code != 200:
+            return {"ok": False, "error": f"网页返回 {resp.status_code}"}
+        ctype = resp.headers.get("content-type", "")
+        if "html" not in ctype and "text" not in ctype:
+            return {"ok": False, "error": "不是网页"}
+        raw = resp.text[:2_000_000]
+    except Exception as e:  # noqa: BLE001
+        log.warning("读网页失败 %s：%s", url, e)
+        return {"ok": False, "error": "打不开这个网页"}
+    title, text = _html_to_text(raw)
+    if len(text) > limit:
+        text = text[:limit] + "……"
+    return {"ok": True, "url": current, "title": title, "text": text}
+
+
+def _html_to_text(raw: str) -> tuple[str, str]:
+    m = re.search(r'<meta[^>]+property="og:title"[^>]+content="([^"]*)"', raw) or re.search(
+        r"<title[^>]*>(.*?)</title>", raw, re.S | re.I
+    )
+    title = html.unescape(m.group(1)).strip() if m else ""
+    # 公众号文章正文在 #js_content 里
+    body = raw
+    m = re.search(r'id="js_content"[^>]*>(.*?)</div>\s*<script', raw, re.S)
+    if m:
+        body = m.group(1)
+    body = re.sub(r"(?is)<(script|style|noscript|svg|head)[^>]*>.*?</\1>", " ", body)
+    body = re.sub(r"(?i)<br\s*/?>|</(p|div|li|h[1-6]|tr|section)>", "\n", body)
+    body = re.sub(r"<[^>]+>", " ", body)
+    body = html.unescape(body)
+    body = re.sub(r"[ \t　\xa0]+", " ", body)
+    body = re.sub(r"\n\s*\n+", "\n", body)
+    return title, body.strip()

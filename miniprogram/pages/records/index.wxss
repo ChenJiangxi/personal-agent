@@ -1,0 +1,368 @@
+/* ---------- 三段切换 ---------- */
+.seg {
+  display: flex;
+  padding: 6rpx;
+  margin: 8rpx 0 16rpx;
+  background: var(--sunk);
+  border-radius: 999rpx;
+}
+.seg-item {
+  flex: 1;
+  height: 64rpx;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 999rpx;
+  font-size: 28rpx;
+  font-weight: 500;
+  color: var(--ink-2);
+  transition: background-color 160ms var(--ease), color 160ms var(--ease);
+}
+.seg-on {
+  background: var(--card);
+  color: var(--ink);
+  font-weight: 600;
+  box-shadow: var(--shadow-1);
+}
+
+.sk-card {
+  height: 280rpx;
+  margin-top: 48rpx;
+}
+.sk-short {
+  height: 200rpx;
+  margin-top: 24rpx;
+}
+
+/* ---------- 清单 ---------- */
+.list-head {
+  margin: 48rpx 8rpx 16rpx;
+}
+.list-name {
+  margin: 0;
+}
+.item {
+  min-height: 96rpx;
+  padding-top: 16rpx;
+  padding-bottom: 16rpx;
+}
+.item-text {
+  font-size: 30rpx;
+  line-height: 1.45;
+}
+.item-done {
+  color: var(--ink-3);
+  text-decoration: line-through;
+}
+/* 勾选框：88rpx 的点击区，里面 40rpx 的圆 */
+.check {
+  width: 88rpx;
+  height: 88rpx;
+  margin: -16rpx 8rpx -16rpx -24rpx;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+}
+.check-ring {
+  position: relative;
+  width: 40rpx;
+  height: 40rpx;
+  border-radius: 999rpx;
+  box-shadow: inset 0 0 0 3rpx var(--ink-3);
+  box-sizing: border-box;
+  transition: background-color 160ms var(--ease), box-shadow 160ms var(--ease);
+}
+.check-on .check-ring {
+  background: var(--ink);
+  box-shadow: none;
+}
+/* 纸色的勾：两条边旋转 45° */
+.check-on .check-ring::after {
+  content: "";
+  position: absolute;
+  left: 14rpx;
+  top: 7rpx;
+  width: 9rpx;
+  height: 18rpx;
+  border-right: 3rpx solid var(--paper);
+  border-bottom: 3rpx solid var(--paper);
+  transform: rotate(45deg);
+}
+.add {
+  min-height: 96rpx;
+}
+.add-icon {
+  margin-right: 24rpx;
+  opacity: 0.5;
+}
+.add-input {
+  font-size: 30rpx;
+  height: 48rpx;
+  line-height: 48rpx;
+}
+.add-go {
+  margin-left: 16rpx;
+  padding: 8rpx 0 8rpx 16rpx;
+  font-weight: 600;
+  color: var(--accent-ink);
+}
+.chevron {
+  transition: transform 160ms var(--ease);
+}
+.chevron-open {
+  transform: rotate(90deg);
+}
+.new-list {
+  display: flex;
+  justify-content: center;
+  margin-top: 48rpx;
+}
+
+/* ---------- 账本 ---------- */
+.exp-head {
+  padding: 16rpx 8rpx 8rpx;
+}
+.month-btn {
+  width: 64rpx;
+  height: 64rpx;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 999rpx;
+}
+.month-off {
+  opacity: 0.3;
+}
+.flip {
+  transform: rotate(180deg);
+}
+.month-text {
+  min-width: 112rpx;
+  text-align: center;
+  font-weight: 500;
+}
+.exp-total {
+  margin-top: 32rpx;
+}
+.exp-total-num {
+  margin-top: 8rpx;
+}
+.exp-yen {
+  font-size: 44rpx;
+  margin-right: 8rpx;
+}
+.exp-total-sk {
+  width: 320rpx;
+  height: 96rpx;
+  margin-top: 40rpx;
+}
+
+.cat-card {
+  margin-top: 32rpx;
+  padding: 32rpx;
+}
+.cat-bar {
+  display: flex;
+  height: 20rpx;
+  border-radius: 999rpx;
+  overflow: hidden;
+  background: var(--sunk);
+}
+.cat-seg {
+  height: 100%;
+}
+.cat-seg + .cat-seg {
+  margin-left: 3rpx;
+}
+.cat-legend {
+  margin-top: 24rpx;
+}
+.cat-row {
+  display: flex;
+  align-items: center;
+  height: 56rpx;
+}
+.cat-dot {
+  width: 16rpx;
+  height: 16rpx;
+  border-radius: 999rpx;
+  margin-right: 16rpx;
+  flex: none;
+}
+/* 分类的明度阶梯：都由 --ink（31,28,24）按不透明度递减得到，同一色系，不用彩虹色 */
+.seg-0 { background: rgba(31, 28, 24, 0.92); }
+.seg-1 { background: rgba(31, 28, 24, 0.72); }
+.seg-2 { background: rgba(31, 28, 24, 0.54); }
+.seg-3 { background: rgba(31, 28, 24, 0.40); }
+.seg-4 { background: rgba(31, 28, 24, 0.28); }
+.seg-5 { background: rgba(31, 28, 24, 0.19); }
+.seg-6 { background: rgba(31, 28, 24, 0.12); }
+
+.day-head {
+  margin: 40rpx 8rpx 12rpx;
+}
+.exp-row {
+  min-height: 112rpx;
+}
+.exp-cat {
+  font-size: 30rpx;
+  line-height: 1.45;
+}
+.exp-amount {
+  font-size: 32rpx;
+  font-weight: 600;
+  margin-left: 24rpx;
+}
+
+/* ---------- 习惯 ---------- */
+.habit {
+  margin-top: 24rpx;
+  padding: 28rpx 32rpx 32rpx;
+}
+.habit-top {
+  align-items: flex-start;
+}
+.habit-more {
+  margin-top: -12rpx;
+}
+.habit-bottom {
+  margin-top: 24rpx;
+}
+.streak {
+  display: flex;
+  align-items: baseline;
+  /* 三位数连续天数也放得下，并和圆点留出间距 */
+  min-width: 168rpx;
+  flex: none;
+  margin-right: 24rpx;
+  white-space: nowrap;
+}
+.streak-num {
+  font-size: 64rpx;
+  font-weight: 600;
+  line-height: 1;
+  letter-spacing: -0.02em;
+  margin-right: 8rpx;
+}
+.dots {
+  display: flex;
+  align-items: center;
+}
+.hdot {
+  width: 20rpx;
+  height: 20rpx;
+  border-radius: 999rpx;
+  margin-right: 14rpx;
+  background: var(--sunk);
+}
+.hdot-on {
+  background: var(--ink);
+}
+.hdot-today {
+  box-shadow: 0 0 0 4rpx var(--card), 0 0 0 6rpx var(--ink-3);
+}
+.checkin {
+  width: 96rpx;
+  height: 96rpx;
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 999rpx;
+  background: var(--ink);
+  transition: background-color 160ms var(--ease), transform 160ms var(--ease);
+}
+.checkin-done {
+  background: var(--ok-soft);
+}
+.checkin-text {
+  color: var(--paper);
+  font-size: 26rpx;
+  font-weight: 600;
+}
+.checkin-icon {
+  width: 44rpx;
+  height: 44rpx;
+}
+
+/* ---------- 底部表单 ---------- */
+.mask {
+  position: fixed;
+  left: 0;
+  right: 0;
+  top: 0;
+  bottom: 0;
+  z-index: 10;
+  display: flex;
+  align-items: flex-end;
+  background: rgba(31, 28, 24, 0.32);
+}
+.sheet {
+  width: 100%;
+  padding: 40rpx 32rpx calc(32rpx + env(safe-area-inset-bottom));
+  background: var(--card);
+  border-radius: var(--radius-l) var(--radius-l) 0 0;
+  box-sizing: border-box;
+}
+.amount-row {
+  display: flex;
+  align-items: baseline;
+  margin-top: 32rpx;
+  padding-bottom: 16rpx;
+  border-bottom: 1rpx solid var(--line);
+}
+.amount-yen {
+  font-size: 44rpx;
+  font-weight: 600;
+  margin-right: 12rpx;
+}
+.amount-input {
+  flex: 1;
+  height: 96rpx;
+  font-size: 72rpx;
+  font-weight: 600;
+}
+.cats {
+  display: flex;
+  flex-wrap: wrap;
+  margin: 24rpx -8rpx 0;
+}
+.cat-chip {
+  margin: 8rpx;
+  padding: 12rpx 28rpx;
+  border-radius: 999rpx;
+  background: var(--sunk);
+  font-size: 28rpx;
+  color: var(--ink-2);
+  transition: background-color 160ms var(--ease), color 160ms var(--ease);
+}
+.cat-chip-on {
+  background: var(--ink);
+  color: var(--paper);
+  font-weight: 600;
+}
+.field {
+  margin-top: 24rpx;
+  height: 88rpx;
+  padding: 0 24rpx;
+  background: var(--sunk);
+  border-radius: var(--radius-m);
+  font-size: 30rpx;
+}
+.field-first {
+  margin-top: 32rpx;
+}
+.remind-row {
+  min-height: 96rpx;
+  font-size: 30rpx;
+}
+.remind-time {
+  border-top: 1rpx solid var(--line);
+}
+.remind-time .icon-m {
+  margin-left: 8rpx;
+}
+button.btn.sheet-submit {
+  margin-top: 40rpx !important;
+}

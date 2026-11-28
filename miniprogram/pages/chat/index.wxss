@@ -150,10 +150,64 @@
   flex: none;
   margin-left: 16rpx;
 }
+.chip-link {
+  transition: background-color 160ms var(--ease);
+}
+.chip-go {
+  margin-left: 8rpx;
+  margin-right: -8rpx;
+}
 .msg-error {
   display: flex;
   align-items: center;
   margin-top: 12rpx;
+}
+
+/* ---------- 用户发来的图片和文件 ---------- */
+.atts {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  max-width: 82%;
+  margin-bottom: 8rpx;
+}
+.att-img {
+  width: 360rpx;
+  border-radius: var(--radius-m);
+  background: var(--sunk);
+  margin-bottom: 8rpx;
+}
+.att-file {
+  display: flex;
+  align-items: center;
+  width: 400rpx;
+  max-width: 100%;
+  padding: 16rpx 24rpx;
+  margin-bottom: 8rpx;
+  background: var(--bubble);
+  border-radius: var(--radius-m);
+  box-sizing: border-box;
+}
+.att-file-text {
+  margin-left: 16rpx;
+}
+
+/* ---------- 帮家人设提醒的卡片 ---------- */
+.invite {
+  margin-top: 12rpx;
+  padding: 24rpx 28rpx 28rpx;
+}
+.invite-title {
+  margin: 8rpx 0 4rpx;
+}
+button.btn.invite-btn {
+  margin-top: 24rpx !important;
+}
+.invite-btn-icon {
+  margin-right: 8rpx;
+}
+.invite-hint {
+  margin-top: 16rpx;
 }
 
 /* ---------- 提醒卡片 ---------- */
@@ -257,8 +311,26 @@
 .composer {
   display: flex;
   align-items: flex-end;
-  padding: 12rpx 12rpx 12rpx 32rpx;
+  padding: 12rpx;
   border-radius: 48rpx;
+}
+.plus {
+  width: 72rpx;
+  height: 72rpx;
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 999rpx;
+  margin-right: 8rpx;
+  transition: background-color 160ms var(--ease);
+}
+.plus-off {
+  opacity: 0.4;
+}
+.plus-icon {
+  width: 44rpx;
+  height: 44rpx;
 }
 .composer-input {
   flex: 1;
@@ -292,4 +364,138 @@
 .send-icon {
   width: 40rpx;
   height: 40rpx;
+}
+/* 按住说话时按钮放大一点，告诉用户正在录 */
+.mic-on {
+  transform: scale(1.12);
+  background: var(--accent);
+}
+
+/* ---------- 待发送的附件 ---------- */
+.pend {
+  white-space: nowrap;
+  margin: 0 8rpx 12rpx;
+}
+.pend-item {
+  position: relative;
+  display: inline-block;
+  vertical-align: top;
+  margin-right: 16rpx;
+  border-radius: var(--radius-m);
+  overflow: hidden;
+  background: var(--sunk);
+}
+.pend-img {
+  width: 96rpx;
+  height: 96rpx;
+}
+.pend-thumb {
+  width: 96rpx;
+  height: 96rpx;
+  display: block;
+}
+.pend-file {
+  width: 320rpx;
+  height: 96rpx;
+}
+.pend-file-body {
+  height: 96rpx;
+  padding: 0 48rpx 0 20rpx;
+  box-sizing: border-box;
+}
+.pend-file-text {
+  flex: 1;
+  min-width: 0;
+  margin-left: 12rpx;
+}
+.pend-error {
+  box-shadow: inset 0 0 0 2rpx var(--warn);
+}
+.pend-retry {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  text-align: center;
+  color: var(--paper);
+  background: var(--warn);
+}
+.pend-progress {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 6rpx;
+  background: var(--line);
+}
+.pend-progress-bar {
+  height: 100%;
+  background: var(--ink);
+  transition: width 160ms var(--ease);
+}
+.pend-close {
+  position: absolute;
+  top: 4rpx;
+  right: 4rpx;
+  width: 36rpx;
+  height: 36rpx;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 999rpx;
+  background: var(--card);
+  box-shadow: var(--shadow-1);
+}
+.pend-close-icon {
+  width: 24rpx;
+  height: 24rpx;
+}
+
+/* ---------- 录音浮卡 ---------- */
+.rec {
+  margin: 0 8rpx 12rpx;
+  padding: 24rpx 32rpx;
+  transition: background-color 160ms var(--ease);
+}
+.rec-cancel {
+  background: var(--accent-soft);
+}
+.rec-dot {
+  width: 16rpx;
+  height: 16rpx;
+  border-radius: 999rpx;
+  background: var(--accent);
+  margin-right: 16rpx;
+  animation: rec-blink 1.2s var(--ease) infinite;
+}
+.rec-sec {
+  width: 72rpx;
+  font-weight: 600;
+}
+.rec-wave {
+  display: flex;
+  align-items: center;
+  height: 32rpx;
+  margin-right: 16rpx;
+}
+.rec-bar {
+  width: 6rpx;
+  height: 28rpx;
+  margin-right: 6rpx;
+  border-radius: 999rpx;
+  background: var(--ink-3);
+  animation: rec-bar 0.9s var(--ease) infinite;
+}
+.rec-bar:nth-child(2) { animation-delay: 0.15s; }
+.rec-bar:nth-child(3) { animation-delay: 0.3s; }
+@keyframes rec-blink {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.3; }
+}
+@keyframes rec-bar {
+  0%, 100% { transform: scaleY(0.4); }
+  50% { transform: scaleY(1); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .rec-dot, .rec-bar, .typing-dot { animation: none; }
 }

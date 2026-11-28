@@ -1,0 +1,255 @@
+"""清单、记账、习惯。模型工具和小程序接口共用这里的逻辑。"""
+
+from datetime import date, datetime, timedelta
+
+from sqlalchemy import func, select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from ..models import Expense, Habit, HabitCheckin, ListItem, Reminder, User
+from ..reminders.schedule import next_fire
+from ..timeutil import iso_local, local_to_utc, now_local, tzinfo, utcnow
+
+CATEGORIES = ["餐饮", "交通", "购物", "日用", "住房", "娱乐", "医疗", "学习", "人情", "其他"]
+
+
+# ---------- 清单 ----------
+
+def list_item_out(i: ListItem, tz: str) -> dict:
+    return {
+        "id": i.id,
+        "list": i.list_name,
+        "content": i.content,
+        "done": i.done,
+        "created_at": iso_local(i.created_at, tz),
+        "done_at": iso_local(i.done_at, tz),
+    }
+
+
+async def add_items(s: AsyncSession, user: User, list_name: str, contents: list[str]) -> list[ListItem]:
+    out = []
+    for c in contents:
+        c = (c or "").strip()[:200]
+        if not c:
+            continue
+        item = ListItem(user_id=user.id, list_name=list_name.strip()[:32] or "待办", content=c)
+        s.add(item)
+        out.append(item)
+    await s.flush()
+    return out
+
+
+async def find_items(s: AsyncSession, user: User, list_name: str | None, words: list[str], *, open_only=True):
+    q = select(ListItem).where(ListItem.user_id == user.id)
+    if list_name:
+        q = q.where(ListItem.list_name == list_name)
+    if open_only:
+        q = q.where(ListItem.done.is_(False))
+    items = (await s.execute(q)).scalars().all()
+    hits = []
+    for w in words:
+        w = (w or "").strip()
+        exact = [i for i in items if i.content == w]
+        hits += exact or [i for i in items if w and (w in i.content or i.content in w)][:1]
+    return list(dict.fromkeys(hits))
+
+
+async def lists_overview(s: AsyncSession, user: User, *, recent_done_days: int = 7) -> list[dict]:
+    cutoff = utcnow() - timedelta(days=recent_done_days)
+    rows = (
+        await s.execute(
+            select(ListItem)
+            .where(ListItem.user_id == user.id)
+            .where((ListItem.done.is_(False)) | (ListItem.done_at >= cutoff))
+            .order_by(ListItem.done, ListItem.created_at.desc())
+        )
+    ).scalars().all()
+    groups: dict[str, list] = {}
+    for i in rows:
+        groups.setdefault(i.list_name, []).append(list_item_out(i, user.timezone))
+    return [{"name": k, "items": v} for k, v in groups.items()]
+
+
+# ---------- 记账 ----------
+
+def expense_out(e: Expense, tz: str) -> dict:
+    return {
+        "id": e.id,
+        "amount": e.amount_cents / 100,
+        "category": e.category,
+        "note": e.note,
+        "spent_at": iso_local(e.spent_at, tz),
+    }
+
+
+async def add_expense(s, user: User, amount: float, category: str, note: str = "", spent_at: datetime | None = None):
+    cents = round(float(amount) * 100)
+    if cents <= 0 or cents > 100_000_000:
+        raise ValueError("金额不对")
+    e = Expense(
+        user_id=user.id,
+        amount_cents=cents,
+        category=category if category in CATEGORIES else "其他",
+        note=(note or "").strip()[:200],
+        spent_at=spent_at or utcnow(),
+    )
+    s.add(e)
+    await s.flush()
+    return e
+
+
+def month_range(user: User, month: str | None) -> tuple[str, datetime, datetime]:
+    """month 形如 2026-11；返回 (月份, 开始 UTC, 结束 UTC)。"""
+    today = now_local(user.timezone)
+    if month:
+        y, m = (int(x) for x in month.split("-")[:2])
+    else:
+        y, m = today.year, today.month
+    start = datetime(y, m, 1)
+    end = datetime(y + (m == 12), m % 12 + 1, 1)
+    return f"{y:04d}-{m:02d}", local_to_utc(start, user.timezone), local_to_utc(end, user.timezone)
+
+
+def period_range(user: User, period: str) -> tuple[str, datetime, datetime]:
+    today = now_local(user.timezone).replace(hour=0, minute=0, second=0, microsecond=0, tzinfo=None)
+    if period == "today":
+        return "今天", local_to_utc(today, user.timezone), local_to_utc(today + timedelta(days=1), user.timezone)
+    if period == "week":
+        start = today - timedelta(days=today.weekday())
+        return "本周", local_to_utc(start, user.timezone), local_to_utc(start + timedelta(days=7), user.timezone)
+    if period == "last_month":
+        first = today.replace(day=1)
+        prev = (first - timedelta(days=1)).replace(day=1)
+        _, a, b = month_range(user, f"{prev.year}-{prev.month}")
+        return "上个月", a, b
+    label, a, b = month_range(user, None)
+    return "本月", a, b
+
+
+async def expense_summary(s, user: User, start: datetime, end: datetime, *, with_items: bool = True) -> dict:
+    rows = (
+        await s.execute(
+            select(Expense)
+            .where(Expense.user_id == user.id, Expense.spent_at >= start, Expense.spent_at < end)
+            .order_by(Expense.spent_at.desc())
+        )
+    ).scalars().all()
+    by_cat: dict[str, int] = {}
+    for e in rows:
+        by_cat[e.category] = by_cat.get(e.category, 0) + e.amount_cents
+    out = {
+        "total": sum(by_cat.values()) / 100,
+        "by_category": [{"category": k, "total": v / 100} for k, v in sorted(by_cat.items(), key=lambda kv: -kv[1])],
+    }
+    if with_items:
+        out["items"] = [expense_out(e, user.timezone) for e in rows]
+    return out
+
+
+# ---------- 习惯 ----------
+
+def today_str(user: User) -> str:
+    return now_local(user.timezone).strftime("%Y-%m-%d")
+
+
+async def habit_out(s, user: User, h: Habit) -> dict:
+    days = set(
+        (await s.execute(select(HabitCheckin.day).where(HabitCheckin.habit_id == h.id))).scalars().all()
+    )
+    today = now_local(user.timezone).date()
+    last7 = [(today - timedelta(days=6 - i)).isoformat() in days for i in range(7)]
+    streak = 0
+    d: date = today if today.isoformat() in days else today - timedelta(days=1)
+    while d.isoformat() in days:
+        streak += 1
+        d -= timedelta(days=1)
+    return {
+        "id": h.id,
+        "name": h.name,
+        "remind_time": h.remind_time,
+        "streak": streak,
+        "total": len(days),
+        "done_today": today.isoformat() in days,
+        "last7": last7,
+    }
+
+
+async def find_habit(s, user: User, name: str) -> Habit | None:
+    habits = (
+        await s.execute(select(Habit).where(Habit.user_id == user.id, Habit.archived.is_(False)))
+    ).scalars().all()
+    name = (name or "").strip()
+    for h in habits:
+        if h.name == name:
+            return h
+    for h in habits:
+        if name and (name in h.name or h.name in name):
+            return h
+    return None
+
+
+async def create_habit(s, user: User, name: str, remind_time: str | None) -> Habit:
+    name = name.strip()[:32]
+    if not name:
+        raise ValueError("习惯要有名字")
+    existing = await find_habit(s, user, name)
+    if existing and existing.name == name:
+        return existing
+    h = Habit(user_id=user.id, name=name, remind_time=None)
+    s.add(h)
+    await s.flush()
+    if remind_time:
+        await set_habit_reminder(s, user, h, remind_time)
+    return h
+
+
+async def set_habit_reminder(s, user: User, h: Habit, remind_time: str | None) -> None:
+    """每天这个点问一句打卡没；今天已打过就不问。"""
+    old = (
+        await s.execute(select(Reminder).where(Reminder.habit_id == h.id, Reminder.status == "active"))
+    ).scalars().all()
+    for r in old:
+        r.status, r.next_fire_at = "cancelled", None
+    h.remind_time = None
+    if remind_time:
+        hh, mm = (int(x) for x in remind_time.split(":")[:2])
+        rule = {"freq": "daily", "time": f"{hh:02d}:{mm:02d}", "weekdays": None, "day": None}
+        h.remind_time = rule["time"]
+        s.add(
+            Reminder(
+                user_id=user.id, title=h.name, kind="habit", habit_id=h.id, repeat=rule, timezone=user.timezone,
+                next_fire_at=next_fire(rule, user.timezone, utcnow()), require_confirm=True,
+            )
+        )
+    await s.flush()
+
+
+async def checkin(s, user: User, h: Habit, day: str | None = None) -> bool:
+    """打卡；已打过返回 False。"""
+    day = day or today_str(user)
+    exists = (
+        await s.execute(select(func.count()).select_from(HabitCheckin).where(HabitCheckin.habit_id == h.id, HabitCheckin.day == day))
+    ).scalar_one()
+    if exists:
+        return False
+    s.add(HabitCheckin(habit_id=h.id, user_id=user.id, day=day))
+    await s.flush()
+    return True
+
+
+async def checked_today(s, user: User, habit_id: int) -> bool:
+    n = (
+        await s.execute(
+            select(func.count()).select_from(HabitCheckin).where(
+                HabitCheckin.habit_id == habit_id, HabitCheckin.day == today_str(user)
+            )
+        )
+    ).scalar_one()
+    return bool(n)
+
+
+def parse_local_day(text: str, user: User) -> str:
+    d = datetime.strptime(text.strip()[:10], "%Y-%m-%d")
+    if d.replace(tzinfo=tzinfo(user.timezone)) > now_local(user.timezone):
+        raise ValueError("不能给将来的日子打卡")
+    return d.strftime("%Y-%m-%d")
+

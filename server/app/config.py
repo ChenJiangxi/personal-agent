@@ -34,6 +34,29 @@ class Settings(BaseSettings):
     llm_temperature: float = 0.5
     llm_timeout: float = 60.0
 
+    # 看图（OpenAI 兼容、支持 image_url 的模型）；base/key 留空时沿用 llm_*
+    vision_model: str = ""
+    vision_base_url: str = ""
+    vision_api_key: str = ""
+
+    # 语音转文字（OpenAI 兼容 /audio/transcriptions）；服务号语音是 AMR，要用 ffmpeg 先转成 wav
+    asr_base_url: str = ""
+    asr_api_key: str = ""
+    asr_model: str = ""
+    ffmpeg_path: str = "ffmpeg"
+
+    # 联网搜索：bocha（博查）或 tavily；留空则不提供搜索
+    search_provider: str = ""
+    search_api_key: str = ""
+
+    # 上传的图片和文件
+    public_base_url: str = ""  # 服务端对外地址，如 https://api.example.com，用来拼图片链接
+    upload_dir: str = "./data/uploads"
+    upload_max_mb: int = 20
+    upload_retention_days: int = 30  # 原文件保留天数；提取出的文字一直保留
+
+    followup_daily_max: int = 2  # 每人每天最多主动跟进几次
+
     history_limit: int = 20
     memory_limit: int = 60
     worker_interval_sec: int = 15

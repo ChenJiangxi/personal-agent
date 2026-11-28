@@ -37,7 +37,9 @@ Page({
     memLoading: true,
     memError: '',
     memories: [],
-    activeCount: null
+    activeCount: null,
+    invLoading: true,
+    invites: []
   },
 
   onShow() {
@@ -45,10 +47,51 @@ Page({
     this.loadMe()
     this.loadMemories()
     this.loadCounts()
+    this.loadInvites()
   },
 
   onPullDownRefresh() {
-    Promise.all([this.loadMe(), this.loadMemories(), this.loadCounts()]).then(() => wx.stopPullDownRefresh())
+    Promise.all([this.loadMe(), this.loadMemories(), this.loadCounts(), this.loadInvites()]).then(() => wx.stopPullDownRefresh())
+  },
+
+  // 帮家人设的提醒：对方接受没有、最近一次确认了没有
+  loadInvites() {
+    return api.get('/api/invites').then((res) => {
+      const items = (res.items || []).map((i) => Object.assign({}, i, {
+        statusLine: i.status === 'pending'
+          ? '等对方接受'
+          : i.status === 'expired' ? '已失效' : (i.last_status || '已接受'),
+        tone: i.status === 'pending' ? 'c-2' : i.status === 'expired' ? 'c-3' : (/没|错过/.test(i.last_status || '') ? 'c-warn' : 'c-ok')
+      }))
+      this.setData({ invites: items, invLoading: false })
+    }).catch(() => {
+      this.setData({ invLoading: false })
+    })
+  },
+
+  onCity() {
+    const current = (this.data.user && this.data.user.city) || ''
+    wx.showModal({
+      title: '你在哪个城市',
+      content: current,
+      editable: true,
+      placeholderText: '比如：上海',
+      confirmText: '保存',
+      success: (r) => {
+        if (!r.confirm) return
+        const city = ((r.content || '').trim()).slice(0, 20)
+        if (city === current) return
+        this.save('city', city)
+      }
+    })
+  },
+
+  onFollowups(e) {
+    this.save('followups', !!e.detail.value)
+  },
+
+  onWeekly(e) {
+    this.save('weekly_preview', !!e.detail.value)
   },
 
   applyUser(user, config) {
@@ -99,6 +142,7 @@ Page({
     this.loadMe()
     this.loadMemories()
     this.loadCounts()
+    this.loadInvites()
   },
 
   // 改设置：先更新界面，失败再改回去

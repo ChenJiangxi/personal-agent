@@ -14,7 +14,10 @@
   "timezone": "Asia/Shanghai",
   "nag_interval_min": 10,      // 没确认时隔多久追问
   "nag_max": 2,                // 最多追问几次
-  "credits": 3                 // 还剩几次小程序订阅消息额度
+  "credits": 3,                // 还剩几次小程序订阅消息额度
+  "city": "上海",               // 查天气用的默认城市，可为空
+  "followups": true,           // 是否允许小盯主动跟进（事后来问结果）
+  "weekly_preview": false      // 每周日晚上发下周预览
 }
 
 // AppConfig（登录和 /me 都会返回）
@@ -29,7 +32,7 @@
   "id": 12,
   "title": "上班打卡",
   "note": "",
-  "kind": "notify",            // notify 普通提醒；agent 到点由 AI 生成内容（如每日简报）
+  "kind": "notify",            // notify 普通提醒；agent 到点由 AI 生成内容（如每日简报）；followup 小盯到点主动来问；habit 习惯打卡提醒
   "at": "2026-11-29T08:55:00+08:00",   // 一次性提醒的时间；重复提醒为 null
   "repeat": {                  // 一次性提醒为 null
     "freq": "weekly",          // daily | weekly | monthly
@@ -40,7 +43,8 @@
   "repeat_text": "工作日 08:55",     // 给人看的描述
   "next_fire_at": "2026-11-29T08:55:00+08:00",  // 已结束为 null
   "require_confirm": true,
-  "status": "active"           // active | finished | cancelled
+  "status": "active",          // active | finished | cancelled
+  "from_label": null           // 别人帮你设的提醒，写着是谁，如「儿子」；自己设的为 null
 }
 
 // Occurrence：某一次到点
@@ -63,7 +67,46 @@
   "text": "明天八点提醒我开会",
   "channel": "mp",             // mp 小程序 | oa 服务号 | push 主动推送
   "created_at": "2026-11-28T20:01:00+08:00",
-  "occurrence": null           // channel=push 且是提醒时为 Occurrence（当前状态），聊天里显示成提醒卡片
+  "occurrence": null,          // channel=push 且是提醒时为 Occurrence（当前状态），聊天里显示成提醒卡片
+  "attachments": [],           // 这条消息带的图片、文件（Attachment）
+  "actions": []                // 这条回复执行过的工具结果，形状同聊天流里的 action 事件（重新加载时还原小条和卡片）
+}
+
+// Attachment：用户发来的图片、文件
+{
+  "id": 7,
+  "kind": "image",             // image | file
+  "name": "体检通知.jpg",
+  "size": 182044,              // 字节
+  "url": "https://.../api/files/7?exp=...&sig=..."   // 带签名的临时地址，1 小时有效，可直接给 <image src>
+}
+
+// ListItem：清单里的一项（购物、想看、想读、待办……清单名随用户说）
+{ "id": 3, "list": "购物", "content": "牛奶", "done": false, "created_at": "...", "done_at": null }
+
+// Expense：一笔账，金额单位元
+{ "id": 9, "amount": 32.5, "category": "餐饮", "note": "午饭", "spent_at": "2026-11-28T12:30:00+08:00" }
+
+// Habit：习惯打卡
+{
+  "id": 2, "name": "跑步", "remind_time": "07:00",   // 没有每日提醒时为 null
+  "streak": 5,                 // 连续天数（截至今天或昨天）
+  "total": 23,                 // 累计打卡天数
+  "done_today": false,
+  "last7": [true, true, false, true, true, true, false]   // 最近 7 天，最后一个是今天
+}
+
+// Invite：帮家人设的提醒，对方点开分享卡片接受后才生效
+{
+  "token": "a1b2c3",
+  "title": "吃降压药",
+  "rule_text": "每天 08:00",   // 或一次性时间的描述
+  "note": "",
+  "for_label": "妈妈",         // 发起人怎么称呼对方
+  "from_label": "儿子",        // 对方看到的「谁帮你设的」
+  "status": "pending",         // pending | accepted | expired
+  "mine": true,                // 当前用户是不是发起人
+  "last_status": null          // 发起人视角：对方最近一次「已确认 08:12」「没确认」，没有则 null
 }
 ```
 
@@ -72,23 +115,41 @@
 - `POST /api/auth/login` `{ "code": "<wx.login 的 code>" }`
   → `{ "token": "...", "user": User, "config": AppConfig }`
 - `GET /api/me` → `{ "user": User, "config": AppConfig }`
-- `PATCH /api/me` `{ "timezone"?, "nag_interval_min"?, "nag_max"? }` → `{ "user": User, "config": AppConfig }`
+- `PATCH /api/me` `{ "timezone"?, "nag_interval_min"?, "nag_max"?, "city"?, "followups"?, "weekly_preview"? }` → `{ "user": User, "config": AppConfig }`
 
 ## 聊天
 
 - `GET /api/messages?before_id=<id>&limit=30`
   → `{ "items": [Message], "has_more": true }`，`items` 按 id 升序，是 `before_id` 之前最近的 `limit` 条。不带 `before_id` 取最新一页。
-- `POST /api/chat` `{ "text": "..." }` → `text/event-stream`，事件：
+- `POST /api/upload` 用 `wx.uploadFile`，文件字段名 `file`，最大 20MB → `{ "attachment": Attachment }`。
+  图片和文件先上传，拿到 id 再随消息发出。
+- `POST /api/voice` 用 `wx.uploadFile`，字段名 `file`（mp3 / aac / wav，60 秒内）→ `{ "text": "识别出的文字" }`。
+  前端按住说话，松手上传，把文字放进输入框或直接发出。
+- `POST /api/chat` `{ "text": "...", "attachment_ids"?: [7] }` → `text/event-stream`（有附件时 text 可以为空），事件：
 
   | event | data | 说明 |
   |---|---|---|
   | `delta` | `{"text": "片段"}` | 回复的增量文字，按顺序拼接 |
-  | `action` | `{"type": "...", "reminder"?: Reminder, "occurrence"?: Occurrence, "memory"?: {id, content}}` | 工具执行结果。type：`reminder_created` `reminder_updated` `reminder_cancelled` `occurrence_confirmed` `occurrence_snoozed` `memory_saved` `memory_forgotten` |
+  | `action` | `{"type": "...", ...}` | 工具执行结果，见下表 |
   | `blocked` | `{"text": "替换文字"}` | 内容安全检查不通过，前端用这段替换整条回复；后面一定跟着 `done` |
   | `done` | `{"message_id": 302, "user_message_id": 301, "text": "完整回复"}` | 结束。输入被拦截时两个 id 都是 null |
   | `error` | `{"message": "..."}` | 出错结束 |
 
   每个事件格式为 `event: <name>\ndata: <json>\n\n`。
+
+  `action` 的 type 和附带字段：
+
+  | type | 字段 | 前端显示 |
+  |---|---|---|
+  | `reminder_created` / `reminder_updated` / `reminder_cancelled` | `reminder` | 已设、已改、已取消 |
+  | `followup_scheduled` | `reminder`（kind=followup） | 「到时我来问你」 |
+  | `occurrence_confirmed` / `occurrence_snoozed` | `occurrence` | 已完成、稍后 |
+  | `memory_saved` / `memory_forgotten` | `memory: {id, content}` | 记住了、已忘掉 |
+  | `list_changed` | `list: "购物"`, `added: ["牛奶"]`, `done: []`, `removed: []` | 清单变动，点开记录页 |
+  | `expense_added` | `expense` | 记了一笔 |
+  | `habit_created` / `habit_checked` | `habit` | 新习惯、打卡成功 |
+  | `invite_created` | `invite` | 带「发给 TA」分享按钮的卡片 |
+  | `searched` | `query` | 「查了：xxx」（只做提示） |
 
 ## 看板
 
@@ -100,6 +161,27 @@
 - `POST /api/occurrences/{id}/confirm` → `Occurrence`
 - `POST /api/occurrences/{id}/snooze` `{ "minutes": 10 }` → `Occurrence`（重新进入 pending，到点再发）
 - `DELETE /api/reminders/{id}` → `{ "ok": true }`（状态改为 cancelled）
+
+## 记录：清单、账本、习惯
+
+- `GET /api/lists` → `{ "lists": [{ "name": "购物", "items": [ListItem] }] }`，未完成的在前
+- `POST /api/lists/items` `{ "list": "购物", "content": "牛奶" }` → `ListItem`
+- `PATCH /api/lists/items/{id}` `{ "done"?: true, "content"?: "..." }` → `ListItem`
+- `DELETE /api/lists/items/{id}` → `{ "ok": true }`
+- `GET /api/expenses?month=2026-11` → `{ "month": "2026-11", "total": 1234.5, "by_category": [{ "category": "餐饮", "total": 560 }], "items": [Expense] }`
+- `POST /api/expenses` `{ "amount": 32.5, "category": "餐饮", "note"?: "", "spent_at"?: ISO }` → `Expense`
+- `DELETE /api/expenses/{id}` → `{ "ok": true }`
+- `GET /api/habits` → `{ "items": [Habit] }`
+- `POST /api/habits` `{ "name": "跑步", "remind_time"?: "07:00" }` → `Habit`
+- `POST /api/habits/{id}/checkin` → `Habit`（今天已打过卡则原样返回）
+- `DELETE /api/habits/{id}` → `{ "ok": true }`
+
+## 帮家人设提醒
+
+- `GET /api/invites` → `{ "items": [Invite] }`（我发起的）
+- `GET /api/invites/{token}` → `Invite`
+- `POST /api/invites/{token}/accept` → `{ "reminder": Reminder }`
+- 分享卡片：页面 `onShareAppMessage` 返回 `{ title: "<from_label>请小盯提醒你<title>", path: "pages/invite/index?token=<token>" }`。
 
 ## 记忆
 
@@ -120,3 +202,5 @@
 - `pages/chat/index`
 - `pages/board/index`
 - `pages/occurrence/index?id=<occurrence_id>`
+- `pages/records/index`（记录页；`?tab=lists|expenses|habits`）
+- `pages/invite/index?token=<token>`

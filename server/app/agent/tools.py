@@ -110,10 +110,12 @@ TOOLS = [
     ),
     _fn(
         "update_settings",
-        "改追问设置。",
+        "改用户设置：追问间隔和次数、是否主动跟进、所在城市。",
         {
             "nag_interval_min": {"type": "integer", "minimum": 1, "maximum": 240, "description": "没确认时隔几分钟追问"},
             "nag_max": {"type": "integer", "minimum": 0, "maximum": 5, "description": "最多追问几次，0 为不追问"},
+            "followups": {"type": "boolean", "description": "是否允许你主动跟进；用户说「别老问我」时设 false"},
+            "city": {"type": "string", "description": "用户所在城市，查天气用"},
         },
         [],
     ),
@@ -212,12 +214,24 @@ async def cancel_reminder(s, user, args):
 
 
 async def confirm(s: AsyncSession, user: User, occ: Occurrence) -> Occurrence:
-    """确认一次提醒。小程序按钮和模型工具共用。"""
+    """确认一次提醒。小程序按钮和模型工具共用。习惯提醒顺带打卡；别人帮设的通知对方。"""
     if occ.status != "confirmed":
         occ.status = "confirmed"
         occ.confirmed_at = utcnow()
         occ.next_nag_at = None
         await s.flush()
+        r = await s.get(Reminder, occ.reminder_id)
+        if r is not None and r.habit_id:
+            from ..models import Habit
+            from ..services import records
+
+            h = await s.get(Habit, r.habit_id)
+            if h is not None:
+                await records.checkin(s, user, h)
+        if r is not None and r.watcher_user_id:
+            from ..services import invites
+
+            await invites.notify_watcher(s, r, occ, "confirmed")
     return occ
 
 
@@ -280,8 +294,18 @@ async def update_settings(s, user, args):
         user.nag_interval_min = max(1, min(240, int(args["nag_interval_min"])))
     if args.get("nag_max") is not None:
         user.nag_max = max(0, min(5, int(args["nag_max"])))
+    if args.get("followups") is not None:
+        user.followups_enabled = bool(args["followups"])
+    if args.get("city"):
+        from ..services.settings import set_city
+
+        try:
+            await set_city(user, str(args["city"]))
+        except ValueError as e:
+            raise ToolError(str(e)) from None
     await s.flush()
-    return {"ok": True, "nag_interval_min": user.nag_interval_min, "nag_max": user.nag_max}, None
+    return {"ok": True, "nag_interval_min": user.nag_interval_min, "nag_max": user.nag_max,
+            "followups": user.followups_enabled, "city": user.city}, None
 
 
 _EXECUTORS = {
@@ -294,6 +318,14 @@ _EXECUTORS = {
     "forget": forget,
     "update_settings": update_settings,
 }
+
+
+from . import tools_more  # noqa: E402  扩展工具，放在文件末尾避免循环导入
+
+TOOLS += tools_more.TOOLS
+_EXECUTORS.update(tools_more.EXECUTORS)
+# 定时生成内容（每日简报、跟进）时只给只读工具
+READONLY_TOOLS = [t for t in TOOLS if t["function"]["name"] in tools_more.READONLY]
 
 
 async def execute(s: AsyncSession, user: User, name: str, raw_args: str) -> tuple[dict, dict | None]:

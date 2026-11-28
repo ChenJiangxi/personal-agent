@@ -40,7 +40,8 @@ def next_weekday(hh, mm, weekdays):
     return NOW.isoformat()
 
 
-USER = {"id": 1, "has_oa": True, "timezone": "Asia/Shanghai", "nag_interval_min": 10, "nag_max": 2, "credits": 2}
+USER = {"id": 1, "has_oa": True, "timezone": "Asia/Shanghai", "nag_interval_min": 10, "nag_max": 2, "credits": 2,
+        "city": "上海", "followups": True, "weekly_preview": False}
 CONFIG = {"agent_name": "小盯", "oa_name": "小盯助理", "reminder_template_id": "tmpl_preview"}
 
 OCCURRENCES = {
@@ -55,8 +56,36 @@ OCCURRENCES = {
          "scheduled_at": at(-1, 21, 0), "status": "missed", "nag_count": 2, "confirmed_at": None},
 }
 
+# 消息带的附件。url 里的 {host} 在返回时换成请求的地址
+ATTACHMENTS = {
+    20: [{"id": 1, "kind": "image", "name": "家长会通知.jpg", "size": 182044, "url": "{host}/mp/assets/mascot.svg"}],
+    22: [{"id": 2, "kind": "file", "name": "体检预约单.pdf", "size": 96512, "url": ""}],
+}
+
+INVITE_MOM = {"token": "inv-mom", "title": "吃降压药", "rule_text": "每天 08:00", "note": "",
+              "for_label": "妈妈", "from_label": "儿子", "status": "accepted", "mine": True,
+              "last_status": "今天 08:12 已确认"}
+INVITES = {
+    "inv-mom": INVITE_MOM,
+    "inv-dad": {"token": "inv-dad", "title": "复查血压", "rule_text": "12月10日 09:00", "note": "带上次的化验单",
+                "for_label": "爸爸", "from_label": "儿子", "status": "pending", "mine": True, "last_status": None},
+    # 别人发给当前用户的：打开 ?page=pages/invite/index&token=inv-for-me 看接受页
+    "inv-for-me": {"token": "inv-for-me", "title": "晚上 10 点前睡觉", "rule_text": "每天 22:00",
+                   "note": "别熬夜了", "for_label": "爸爸", "from_label": "女儿", "status": "pending",
+                   "mine": False, "last_status": None},
+}
+
+# 提议给 Message 加的 actions 字段（和流式 action 事件同形），让聊天记录重新加载后卡片还在
+ACTIONS = {
+    25: [{"type": "invite_created", "invite": INVITE_MOM}],
+}
+
 # (id, role, text, channel, 天偏移, 时, 分, occurrence_id)
 MESSAGES = [
+    (20, "user", "", "mp", -1, 21, 30, None),
+    (21, "assistant", "看到了：下周四 19:00 开家长会，在三楼礼堂。已经设好下周四 18:30 提醒你出门。", "mp", -1, 21, 30, None),
+    (22, "user", "这个帮我看看", "mp", -1, 21, 40, None),
+    (23, "assistant", "体检约在 12月5日 09:30，要空腹、带身份证。提醒设好了，前一晚 21:00 我再提醒你别吃东西。", "mp", -1, 21, 40, None),
     (1, "user", "工作日早上 8:55 提醒我上班打卡", "oa", -1, 22, 10, None),
     (2, "assistant", "设好了：工作日（周一到周五）08:55 提醒你打卡，没确认我会追问。", "oa", -1, 22, 10, None),
     (3, "assistant", OCCURRENCES[79]["content"], "push", 0, 8, 0, 79),
@@ -69,13 +98,17 @@ MESSAGES = [
     (10, "assistant", "好，每天 08:00 我把当天的提醒整理成一条发给你。", "mp", 0, 19, 5, None),
     (11, "assistant", "⏰ 交房租\n转给房东 3200\n\n做完回我一句「好了」，或点这里确认", "push", 0, 20, 0, 88),
     (12, "assistant", "「交房租」还没确认，做完了吗？回我一句就行，或点这里确认", "push", 0, 20, 10, 88),
+    (24, "user", "提醒我妈每天早上 8 点吃降压药", "mp", 0, 20, 20, None),
+    (25, "assistant", "好，卡片在下面，点「发给妈妈」转给她，她点一下就生效。之后她确认了或者忘了，我都告诉你。", "mp", 0, 20, 20, None),
 ]
 
 
-def msg_out(m):
+def msg_out(m, host):
     mid, role, text, ch, d, hh, mm, occ = m
+    atts = [dict(a, url=a["url"].replace("{host}", host)) for a in ATTACHMENTS.get(mid, [])]
     return {"id": mid, "role": role, "text": text, "channel": ch, "created_at": at(d, hh, mm),
-            "occurrence": OCCURRENCES.get(occ) if occ else None}
+            "occurrence": OCCURRENCES.get(occ) if occ else None, "attachments": atts,
+            "actions": ACTIONS.get(mid, [])}
 
 
 REMINDERS = [
@@ -94,7 +127,76 @@ REMINDERS = [
      "repeat_text": "", "next_fire_at": at(1, 19, 0), "require_confirm": True, "status": "active"},
     {"id": 16, "title": "体检", "note": "空腹，带身份证", "kind": "notify", "at": at(7, 9, 30), "repeat": None,
      "repeat_text": "", "next_fire_at": at(7, 9, 30), "require_confirm": True, "status": "active"},
+    {"id": 20, "title": "面试结果", "note": "周三下午的二面", "kind": "followup", "at": next_weekday(20, 0, {3}),
+     "repeat": None, "repeat_text": "", "next_fire_at": next_weekday(20, 0, {3}), "require_confirm": False,
+     "status": "active"},
+    {"id": 21, "title": "喝水", "note": "", "kind": "notify", "at": None,
+     "repeat": {"freq": "daily", "time": "15:00", "weekdays": None, "day": None},
+     "repeat_text": "每天 15:00", "next_fire_at": at(1, 15, 0), "require_confirm": False, "status": "active",
+     "from_label": "老婆"},
+    {"id": 22, "title": "跑步", "note": "", "kind": "habit", "at": None,
+     "repeat": {"freq": "daily", "time": "07:00", "weekdays": None, "day": None},
+     "repeat_text": "每天 07:00", "next_fire_at": at(1, 7, 0), "require_confirm": True, "status": "active"},
 ]
+for _r in REMINDERS:
+    _r.setdefault("from_label", None)
+
+LIST_ITEMS = [
+    {"id": 1, "list": "购物", "content": "牛奶", "done": False, "created_at": at(0, 9, 10), "done_at": None},
+    {"id": 2, "list": "购物", "content": "鸡蛋", "done": False, "created_at": at(0, 9, 10), "done_at": None},
+    {"id": 3, "list": "购物", "content": "洗衣液", "done": False, "created_at": at(-1, 20, 0), "done_at": None},
+    {"id": 4, "list": "购物", "content": "五号电池", "done": True, "created_at": at(-2, 18, 0), "done_at": at(-1, 12, 0)},
+    {"id": 5, "list": "想看", "content": "《漫长的季节》", "done": False, "created_at": at(-4, 22, 0), "done_at": None},
+    {"id": 6, "list": "想看", "content": "《沙丘 2》", "done": False, "created_at": at(-6, 22, 0), "done_at": None},
+    {"id": 7, "list": "想看", "content": "《奥本海默》", "done": True, "created_at": at(-9, 22, 0), "done_at": at(-3, 23, 0)},
+]
+
+
+def _month_days():
+    """本月已过的每一天（最多 28 天），给示例账目用"""
+    return [d for d in range(0, min(NOW.day, 28))]
+
+
+EXPENSES = []
+_samples = [("餐饮", 32.5, "午饭"), ("交通", 45, "打车"), ("餐饮", 18, "咖啡"), ("购物", 199, "运动鞋打折"),
+            ("日用", 56.8, "洗衣液和纸巾"), ("娱乐", 88, "电影两张"), ("医疗", 36, "感冒药"), ("餐饮", 126, "和同事晚饭"),
+            ("交通", 6, "地铁"), ("餐饮", 24, "早饭")]
+for _i, _back in enumerate(_month_days()[::-1][:len(_samples)]):
+    _cat, _amt, _note = _samples[_i]
+    EXPENSES.append({"id": _i + 1, "amount": _amt, "category": _cat, "note": _note,
+                     "spent_at": at(-_back, 12 + _i % 8, 15)})
+
+HABITS = [
+    {"id": 1, "name": "跑步", "remind_time": "07:00", "streak": 5, "total": 23, "done_today": False,
+     "last7": [False, True, True, True, True, True, False]},
+    {"id": 2, "name": "读书 20 分钟", "remind_time": None, "streak": 12, "total": 40, "done_today": True,
+     "last7": [True, True, True, True, True, True, True]},
+    {"id": 3, "name": "不喝含糖饮料", "remind_time": "21:00", "streak": 0, "total": 9, "done_today": False,
+     "last7": [True, False, True, True, False, False, False]},
+]
+_next_id = {"item": 100, "expense": 100, "habit": 100, "att": 100}
+
+
+def _new_id(kind):
+    _next_id[kind] += 1
+    return _next_id[kind]
+
+
+def lists_out():
+    groups = {}
+    for it in LIST_ITEMS:
+        groups.setdefault(it["list"], []).append(it)
+    return [{"name": n, "items": sorted(items, key=lambda i: i["done"])} for n, items in groups.items()]
+
+
+def expenses_out(month):
+    items = sorted((e for e in EXPENSES if e["spent_at"][:7] == month), key=lambda e: e["spent_at"], reverse=True)
+    by = {}
+    for e in items:
+        by[e["category"]] = by.get(e["category"], 0) + e["amount"]
+    return {"month": month, "total": round(sum(e["amount"] for e in items), 2),
+            "by_category": [{"category": c, "total": round(t, 2)} for c, t in sorted(by.items(), key=lambda x: -x[1])],
+            "items": items}
 
 MEMORIES = [
     {"id": 4, "content": "女儿每周三 16:30 放学", "created_at": at(0, 19, 2)},
@@ -156,7 +258,21 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/api/messages":
             if "before_id" in query:
                 return self._json({"items": [], "has_more": False})
-            return self._json({"items": [msg_out(m) for m in MESSAGES], "has_more": False})
+            host = "http://" + (self.headers.get("Host") or f"127.0.0.1:{PORT}")
+            return self._json({"items": [msg_out(m, host) for m in MESSAGES], "has_more": False})
+        if path == "/api/lists":
+            return self._json({"lists": lists_out()})
+        if path == "/api/expenses":
+            m = re.search(r"month=(\d{4}-\d{2})", query)
+            return self._json(expenses_out(m.group(1) if m else NOW.strftime("%Y-%m")))
+        if path == "/api/habits":
+            return self._json({"items": HABITS})
+        if path == "/api/invites":
+            return self._json({"items": [i for i in INVITES.values() if i["mine"]]})
+        m = re.fullmatch(r"/api/invites/([\w-]+)", path)
+        if m:
+            inv = INVITES.get(m.group(1))
+            return self._json(inv) if inv else self._json({"detail": "邀请不存在或已失效"}, 404)
         if path == "/api/board":
             pending = [o for o in OCCURRENCES.values() if o["status"] in ("sent", "pending")]
             recent = sorted((o for o in OCCURRENCES.values() if o["status"] not in ("sent", "pending")),
@@ -189,20 +305,87 @@ class Handler(BaseHTTPRequestHandler):
                     timespec="seconds")
             return self._json(o)
         if path == "/api/chat":
-            return self._chat(body.get("text", ""))
+            return self._chat(body.get("text", ""), body.get("attachment_ids") or [])
+        if path == "/api/lists/items":
+            item = {"id": _new_id("item"), "list": body.get("list") or "待办", "content": body.get("content", ""),
+                    "done": False, "created_at": datetime.now(TZ).isoformat(timespec="seconds"), "done_at": None}
+            LIST_ITEMS.append(item)
+            return self._json(item)
+        if path == "/api/expenses":
+            e = {"id": _new_id("expense"), "amount": float(body.get("amount") or 0),
+                 "category": body.get("category") or "其他", "note": body.get("note") or "",
+                 "spent_at": body.get("spent_at") or datetime.now(TZ).isoformat(timespec="seconds")}
+            EXPENSES.append(e)
+            return self._json(e)
+        if path == "/api/habits":
+            h = {"id": _new_id("habit"), "name": body.get("name") or "新习惯", "remind_time": body.get("remind_time"),
+                 "streak": 0, "total": 0, "done_today": False, "last7": [False] * 7}
+            HABITS.append(h)
+            return self._json(h)
+        m = re.fullmatch(r"/api/habits/(\d+)/checkin", path)
+        if m:
+            h = next((x for x in HABITS if x["id"] == int(m.group(1))), None)
+            if not h:
+                return self._json({"detail": "找不到这个习惯"}, 404)
+            if not h["done_today"]:
+                h.update(done_today=True, streak=h["streak"] + 1, total=h["total"] + 1, last7=h["last7"][:-1] + [True])
+            return self._json(h)
+        m = re.fullmatch(r"/api/invites/([\w-]+)/accept", path)
+        if m:
+            inv = INVITES.get(m.group(1))
+            if not inv:
+                return self._json({"detail": "邀请不存在或已失效"}, 404)
+            inv["status"] = "accepted"
+            return self._json({"reminder": {"id": 30, "title": inv["title"], "note": inv["note"], "kind": "notify",
+                                            "at": None, "repeat": None, "repeat_text": inv["rule_text"],
+                                            "next_fire_at": at(1, 22, 0), "require_confirm": True,
+                                            "status": "active", "from_label": inv["from_label"]}})
+        if path in ("/api/upload", "/api/voice"):
+            return self._upload(path)
         return self._json({"detail": "not found"}, 404)
 
+    def _upload(self, path):
+        n = int(self.headers.get("Content-Length") or 0)
+        raw = self.rfile.read(n) if n else b""
+        if path == "/api/voice":
+            return self._json({"text": "明天下午三点提醒我去取快递"})
+        m = re.search(rb'filename="([^"]*)"', raw)
+        name = m.group(1).decode("utf-8", "replace") if m else "文件"
+        is_image = bool(re.search(r"\.(jpe?g|png|gif|webp|heic)$", name, re.I))
+        host = "http://" + (self.headers.get("Host") or f"127.0.0.1:{PORT}")
+        att = {"id": _new_id("att"), "kind": "image" if is_image else "file", "name": name or "文件",
+               "size": max(0, n - 300), "url": host + "/mp/assets/mascot.svg" if is_image else ""}
+        return self._json({"attachment": att})
+
     def do_PATCH(self):
+        path = self.path.partition("?")[0]
         body = self._body()
-        for k in ("timezone", "nag_interval_min", "nag_max"):
+        m = re.fullmatch(r"/api/lists/items/(\d+)", path)
+        if m:
+            it = next((x for x in LIST_ITEMS if x["id"] == int(m.group(1))), None)
+            if not it:
+                return self._json({"detail": "找不到这一项"}, 404)
+            if "done" in body:
+                it["done"] = bool(body["done"])
+                it["done_at"] = datetime.now(TZ).isoformat(timespec="seconds") if it["done"] else None
+            if body.get("content"):
+                it["content"] = body["content"]
+            return self._json(it)
+        for k in ("timezone", "nag_interval_min", "nag_max", "city", "followups", "weekly_preview"):
             if k in body:
                 USER[k] = body[k]
         return self._json({"user": USER, "config": CONFIG})
 
     def do_DELETE(self):
+        path = self.path.partition("?")[0]
+        for pattern, store in ((r"/api/lists/items/(\d+)", LIST_ITEMS), (r"/api/expenses/(\d+)", EXPENSES),
+                               (r"/api/habits/(\d+)", HABITS)):
+            m = re.fullmatch(pattern, path)
+            if m:
+                store[:] = [x for x in store if x["id"] != int(m.group(1))]
         return self._json({"ok": True})
 
-    def _chat(self, text):
+    def _chat(self, text, attachment_ids):
         self.send_response(200)
         self.send_header("Content-Type", "text/event-stream; charset=utf-8")
         self.send_header("Cache-Control", "no-cache")
@@ -214,12 +397,32 @@ class Handler(BaseHTTPRequestHandler):
             self.wfile.write(f"{len(payload):x}\r\n".encode() + payload + b"\r\n")
             self.wfile.flush()
 
-        reminder = {"id": 19, "title": "给妈妈打电话", "note": "", "kind": "notify", "at": at(1, 19, 0),
-                    "repeat": None, "repeat_text": "", "next_fire_at": at(1, 19, 0),
-                    "require_confirm": True, "status": "active"}
         time.sleep(0.4)
-        send("action", {"type": "reminder_created", "reminder": reminder})
-        reply = "设好了：明天（周日）19:00 提醒你给妈妈打电话，打完回我一声。"
+        if "妈" in text:
+            invite = dict(INVITE_MOM, token="inv-new", status="pending", last_status=None)
+            send("action", {"type": "invite_created", "invite": invite})
+            reply = "好，卡片在下面，点「发给妈妈」转给她，她点一下就生效。之后她确认了或者忘了，我都告诉你。"
+        elif "买" in text:
+            send("action", {"type": "list_changed", "list": "购物", "added": ["牛奶", "鸡蛋"], "done": [], "removed": []})
+            reply = "记进购物清单了：牛奶、鸡蛋。"
+        elif "花了" in text:
+            e = {"id": _new_id("expense"), "amount": 32.5, "category": "餐饮", "note": "午饭",
+                 "spent_at": datetime.now(TZ).isoformat(timespec="seconds")}
+            EXPENSES.append(e)
+            send("action", {"type": "expense_added", "expense": e})
+            reply = "记上了：餐饮 32.50 元。这个月吃饭一共花了 586 元。"
+        elif attachment_ids:
+            reminder = {"id": 23, "title": "家长会", "note": "三楼礼堂", "kind": "notify", "at": at(5, 18, 30),
+                        "repeat": None, "repeat_text": "", "next_fire_at": at(5, 18, 30),
+                        "require_confirm": True, "status": "active", "from_label": None}
+            send("action", {"type": "reminder_created", "reminder": reminder})
+            reply = "看到了：下周四 19:00 开家长会，在三楼礼堂。已经设好那天 18:30 提醒你出门。"
+        else:
+            reminder = {"id": 19, "title": "给妈妈打电话", "note": "", "kind": "notify", "at": at(1, 19, 0),
+                        "repeat": None, "repeat_text": "", "next_fire_at": at(1, 19, 0),
+                        "require_confirm": True, "status": "active", "from_label": None}
+            send("action", {"type": "reminder_created", "reminder": reminder})
+            reply = "设好了：明天（周日）19:00 提醒你给妈妈打电话，打完回我一声。"
         for i in range(0, len(reply), 3):
             send("delta", {"text": reply[i:i + 3]})
             time.sleep(0.04)

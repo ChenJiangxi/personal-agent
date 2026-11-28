@@ -9,12 +9,12 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ..config import get_settings
-from ..models import Message, User
+from ..models import Attachment, Message, User
 from . import llm, prompts, tools
 
 log = logging.getLogger(__name__)
 
-MAX_STEPS = 5
+MAX_STEPS = 6
 
 OnDelta = Callable[[str], Awaitable[None]]
 OnAction = Callable[[dict], Awaitable[None]]
@@ -32,34 +32,30 @@ async def history(s: AsyncSession, user_id: int, limit: int) -> list[dict]:
             select(Message).where(Message.user_id == user_id).order_by(Message.id.desc()).limit(limit)
         )
     ).scalars().all()
+    att_ids = {i for m in rows for i in (m.attachment_ids or [])}
+    atts = {}
+    if att_ids:
+        atts = {a.id: a for a in (await s.execute(select(Attachment).where(Attachment.id.in_(att_ids)))).scalars()}
     out = []
     for m in reversed(rows):
         text = m.text
         if m.channel == "push":
             text = f"（主动发出）{text}"
+        for i in m.attachment_ids or []:
+            a = atts.get(i)
+            if a:
+                # 历史里只留一段摘要，完整内容只在用户刚发来的那一轮给
+                text += f"\n[附{'图' if a.kind == 'image' else '件'}「{a.name}」：{(a.text or '')[:300]}]"
         out.append({"role": "assistant" if m.role == "assistant" else "user", "content": text})
     return out
 
 
-async def run(
-    s: AsyncSession,
-    user: User,
-    user_text: str,
-    channel: str,
-    *,
-    past: list[dict],
-    on_delta: OnDelta | None = None,
-    on_action: OnAction | None = None,
-) -> AgentResult:
-    messages = [{"role": "system", "content": await prompts.system_prompt(s, user, channel)}]
-    messages += past
-    messages.append({"role": "user", "content": user_text})
-
+async def _loop(s, user, messages, toolset, on_delta, on_action) -> AgentResult:
     texts: list[str] = []
     actions: list[dict] = []
     for _step in range(MAX_STEPS):
         content, calls = "", []
-        async for ev in llm.stream(messages, tools.TOOLS):
+        async for ev in llm.stream(messages, toolset):
             if ev["type"] == "delta":
                 if on_delta:
                     await on_delta(ev["text"])
@@ -79,9 +75,13 @@ async def run(
                 ],
             }
         )
+        allowed = {t["function"]["name"] for t in toolset}
         for c in calls:
-            result, action = await tools.execute(s, user, c["name"], c["arguments"])
-            log.info("工具 %s → %s", c["name"], result)
+            if c["name"] in allowed:
+                result, action = await tools.execute(s, user, c["name"], c["arguments"])
+            else:
+                result, action = {"ok": False, "error": "这里不能用这个工具"}, None
+            log.info("工具 %s → %s", c["name"], str(result)[:300])
             if action:
                 actions.append(action)
                 if on_action:
@@ -92,16 +92,32 @@ async def run(
             await on_delta("\n")
     else:
         texts.append("（这件事步骤有点多，我先停在这里，你再说一下要我做什么？）")
-
     return AgentResult(text="\n".join(texts).strip(), actions=actions)
 
 
+async def run(
+    s: AsyncSession,
+    user: User,
+    user_text: str,
+    channel: str,
+    *,
+    past: list[dict],
+    on_delta: OnDelta | None = None,
+    on_action: OnAction | None = None,
+) -> AgentResult:
+    messages = [{"role": "system", "content": await prompts.system_prompt(s, user, channel)}]
+    messages += past
+    messages.append({"role": "user", "content": user_text})
+    return await _loop(s, user, messages, tools.TOOLS, on_delta, on_action)
+
+
 async def generate_push(s: AsyncSession, user: User, task_prompt: str) -> str:
-    """kind=agent 的提醒到点时生成内容：不带工具，只看记忆和已设提醒。"""
+    """定时生成内容（每日简报、下周预览、主动跟进）：只给只读工具，可以查天气、搜索、看清单。"""
     st = get_settings()
     messages = [
         {"role": "system", "content": await prompts.system_prompt(s, user, "push")},
         *await history(s, user.id, min(10, st.history_limit)),
         {"role": "user", "content": f"（定时任务，不是用户此刻说的话）{task_prompt}"},
     ]
-    return await llm.complete(messages)
+    result = await _loop(s, user, messages, tools.READONLY_TOOLS, None, None)
+    return result.text

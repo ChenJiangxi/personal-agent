@@ -4,7 +4,8 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ..config import get_settings
-from ..models import Memory, Occurrence, Reminder, User
+from ..models import Habit, Memory, Occurrence, Reminder, User
+from ..services import records
 from ..reminders.schedule import repeat_text
 from ..timeutil import describe_now, human_time
 
@@ -59,11 +60,30 @@ async def system_prompt(s: AsyncSession, user: User, channel: str) -> str:
     lines = []
     for r in upcoming:
         rule = repeat_text(r.repeat) or "一次性"
-        extra = "，到点生成内容" if r.kind == "agent" else ""
+        extra = {"agent": "，到点生成内容", "followup": "，到时你来问", "habit": "，习惯打卡"}.get(r.kind, "")
+        if r.from_label:
+            extra += f"，{r.from_label}帮设的"
         lines.append(f"- [r{r.id}] {r.title} · {rule} · 下次 {human_time(r.next_fire_at, tz)}{extra}")
     parts.append("## 已设好的提醒\n\n" + ("\n".join(lines) or "- （没有）"))
 
+    groups = await records.lists_overview(s, user, recent_done_days=0)
+    if groups:
+        lines = [f"- {g['name']}：{len([i for i in g['items'] if not i['done']])} 项未完成" for g in groups]
+        parts.append("## 用户的清单\n\n" + "\n".join(lines))
+    habits = (
+        await s.execute(select(Habit).where(Habit.user_id == user.id, Habit.archived.is_(False)))
+    ).scalars().all()
+    if habits:
+        lines = []
+        for h in habits:
+            o = await records.habit_out(s, user, h)
+            lines.append(f"- {h.name}：连续 {o['streak']} 天，今天{'已' if o['done_today'] else '还没'}打卡")
+        parts.append("## 用户的习惯\n\n" + "\n".join(lines))
+
     parts.append(
-        f"## 用户设置\n\n- 没确认时每 {user.nag_interval_min} 分钟追问一次，最多 {user.nag_max} 次"
+        "## 用户设置\n\n"
+        f"- 没确认时每 {user.nag_interval_min} 分钟追问一次，最多 {user.nag_max} 次\n"
+        f"- 所在城市：{user.city or '不知道'}\n"
+        f"- 主动跟进：{'开' if user.followups_enabled else '关（不要约跟进）'}"
     )
     return "\n\n".join(parts)

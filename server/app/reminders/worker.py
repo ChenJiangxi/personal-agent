@@ -9,16 +9,18 @@
 
 import asyncio
 import logging
+import time
 from datetime import timedelta
 
 from sqlalchemy import select, update
 
-from .. import db
+from .. import db, media
 from ..agent import runner
 from ..config import get_settings
 from ..locks import user_lock
 from ..models import Occurrence, Reminder, User
 from ..timeutil import utcnow
+from ..services import invites, records
 from . import delivery
 from .schedule import next_fire
 
@@ -28,14 +30,27 @@ STALE_AFTER = timedelta(hours=6)  # 服务停机太久，过期太久的提醒�
 BATCH = 200
 
 
+CLEANUP_EVERY = 6 * 3600
+
+
 async def run(stop: asyncio.Event) -> None:
     interval = get_settings().worker_interval_sec
     log.info("提醒引擎启动，间隔 %s 秒", interval)
+    last_cleanup = 0.0
     while not stop.is_set():
         try:
             await tick()
         except Exception:  # noqa: BLE001
             log.exception("提醒引擎这一轮出错")
+        if time.time() - last_cleanup > CLEANUP_EVERY:
+            last_cleanup = time.time()
+            try:
+                async with db.session() as s:
+                    n = await media.cleanup(s)
+                if n:
+                    log.info("删掉了 %s 个过期的上传原文件", n)
+            except Exception:  # noqa: BLE001
+                log.exception("清理上传文件出错")
         try:
             await asyncio.wait_for(stop.wait(), timeout=interval)
         except TimeoutError:
@@ -137,6 +152,22 @@ async def _first(s, user: User, r: Reminder, occ: Occurrence, now) -> None:
     if now - occ.scheduled_at > STALE_AFTER:
         occ.status = "missed"
         return
+    if r.kind == "habit" and r.habit_id and await records.checked_today(s, user, r.habit_id):
+        occ.status = "done"  # 今天已经打过卡，不用再问
+        return
+    if r.kind == "followup":
+        if not user.followups_enabled:
+            occ.status = "done"
+            return
+        try:
+            occ.content = await runner.generate_push(
+                s, user,
+                f"到了约好跟进的时间。要跟进的事：{r.title}。背景和想问的：{r.prompt or '无'}。"
+                "像朋友一样自然地问一句，不重复原话，不超过 60 字。",
+            )
+        except Exception:  # noqa: BLE001
+            log.exception("生成跟进问题失败 reminder=%s", r.id)
+            occ.content = f"上次说的「{r.title}」，怎么样了？"
     if r.kind == "agent" and not occ.content:
         try:
             occ.content = await runner.generate_push(s, user, r.prompt or r.title)
@@ -161,6 +192,8 @@ async def _nag(s, user: User, r: Reminder, occ: Occurrence, now) -> None:
     if occ.nag_count >= user.nag_max:
         occ.status = "missed"
         occ.next_nag_at = None
+        if r.watcher_user_id:
+            await invites.notify_watcher(s, r, occ, "missed")
         return
     channel = await delivery.deliver(s, user, r, occ, nag=True)
     occ.nag_count += 1
