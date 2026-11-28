@@ -19,6 +19,7 @@ from ..locks import spawn, user_lock
 from ..models import Occurrence, Reminder
 from ..reminders import delivery
 from ..services import chat, users
+from ..schemas import agent_name_of
 from ..timeutil import human_time
 from . import crypto, oa
 
@@ -128,6 +129,10 @@ async def handle(msg: dict[str, str]) -> None:
             out = delivery.fit_oa(reply.text, more)
             # 帮家人设的提醒要在小程序里转发卡片，服务号回复里给一个直达入口
             for a in result.actions:
+                if a.get("type") == "proposal_created":
+                    prop = a["proposal"]
+                    lines = [f"{i + 1}. {it['label']}" for i, it in enumerate(prop["items"])]
+                    out += "\n\n" + "\n".join(lines) + "\n回「好」就都办，回「不用」就算了，也可以说只办第几项。"
                 if a.get("type") == "invite_created":
                     inv = a["invite"]
                     out += "\n" + delivery.mp_link(
@@ -139,7 +144,6 @@ async def handle(msg: dict[str, str]) -> None:
 
 async def _event(s, user, msg: dict[str, str]) -> None:
     """关注、扫码、点菜单之后 1 分钟内可以下发 3 条客服消息。"""
-    st = get_settings()
     event = msg.get("Event", "").lower()
     if event == "unsubscribe":
         user.oa_subscribed = False
@@ -152,7 +156,7 @@ async def _event(s, user, msg: dict[str, str]) -> None:
             board = delivery.mp_link("打开看板", "pages/board/index")
             await _send_now(
                 user,
-                f"我是{st.agent_name}。直接发消息告诉我要记什么、什么时候提醒你，比如「工作日早上 8:55 提醒我打卡」。"
+                f"我是{agent_name_of(user)}。直接发消息告诉我要记什么、什么时候提醒你，比如「工作日早上 8:55 提醒我打卡」。"
                 f"\n所有提醒都在这里：{board}",
             )
         return

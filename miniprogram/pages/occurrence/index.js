@@ -1,6 +1,7 @@
 const api = require('../../utils/api')
 const subscribe = require('../../utils/subscribe')
 const { decorateOccurrence } = require('../../utils/format')
+const { identity } = require('../../utils/avatar')
 
 const SNOOZES = [
   { minutes: 10, label: '10 分钟后' },
@@ -20,7 +21,10 @@ Page({
     error: '',
     occ: null,
     snoozes: SNOOZES,
-    busy: ''
+    busy: '',
+    agentName: '',
+    avatar: '/assets/avatars/persimmon.svg',
+    avatarHappy: '/assets/avatars/persimmon-happy.svg'
   },
 
   onLoad(query) {
@@ -35,6 +39,8 @@ Page({
 
   onShow() {
     subscribe.refresh()
+    this.setData(identity())
+    getApp().ensureLogin().then(() => this.setData(identity())).catch(() => {})
   },
 
   load() {

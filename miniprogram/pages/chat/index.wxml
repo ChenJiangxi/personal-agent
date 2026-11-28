@@ -1,19 +1,18 @@
 <view class="chat">
-  <view
-    wx:if="{{next}}"
-    class="next card"
-    hover-class="pressed"
-    hover-stay-time="80"
-    bindtap="openBoard"
-    aria-role="button"
-    aria-label="打开看板"
-  >
-    <view class="grow">
-      <view class="t-micro c-3">接下来</view>
-      <view class="next-text ellipsis num">{{next.text}}</view>
+  <!-- 自定义导航：头像、名字、它此刻在做什么。点一下进看板 -->
+  <view class="head" style="padding-top: {{headTop}}px">
+    <view
+      class="head-id"
+      hover-class="pressed-fade"
+      hover-stay-time="80"
+      bindtap="openBoard"
+      aria-role="button"
+      aria-label="{{agentName}}，{{statusText}}，打开看板"
+    >
+      <image class="head-avatar" src="{{avatar}}" mode="aspectFit" />
+      <view class="head-name ellipsis">{{agentName}}</view>
+      <view class="head-status t-micro num {{statusTone}} {{statusLive ? 'head-live' : ''}}" aria-live="polite">{{statusText}}</view>
     </view>
-    <view wx:if="{{next.pending}}" class="tag tag-accent next-tag">{{next.pending}} 件待确认</view>
-    <image wx:else class="icon-m" src="/assets/icons/chevron.svg" mode="aspectFit" />
   </view>
 
   <scroll-view
@@ -37,7 +36,7 @@
     </view>
 
     <view wx:elif="{{!messages.length}}" class="state welcome">
-      <image class="state-mascot" src="/assets/mascot.svg" mode="aspectFit" />
+      <image class="state-mascot" src="{{avatar}}" mode="aspectFit" />
       <view class="t-heading">我是{{agentName}}</view>
       <view class="state-text welcome-text">要记的事、要提醒的事，截图和文件，直接丢给我。</view>
       <view class="card suggest">
@@ -97,10 +96,10 @@
             <view wx:if="{{item.fromOa}}" class="from t-micro c-3">来自服务号</view>
           </view>
 
-          <!-- 小盯：主动推送的提醒卡片 -->
+          <!-- 助理：主动推送的提醒卡片 -->
           <view wx:elif="{{item.occ}}" class="msg msg-bot">
             <view class="avatar-col">
-              <image wx:if="{{item.showAvatar}}" class="avatar" src="/assets/mascot.svg" mode="aspectFit" />
+              <image wx:if="{{item.showAvatar}}" class="avatar" src="{{avatar}}" mode="aspectFit" aria-label="{{agentName}}" />
             </view>
             <view class="rcard card">
               <view class="rcard-head">
@@ -148,10 +147,10 @@
             </view>
           </view>
 
-          <!-- 小盯：普通回复 -->
+          <!-- 助理：普通回复 -->
           <view wx:else class="msg msg-bot">
             <view class="avatar-col">
-              <image wx:if="{{item.showAvatar}}" class="avatar" src="/assets/mascot.svg" mode="aspectFit" />
+              <image wx:if="{{item.showAvatar}}" class="avatar" src="{{avatar}}" mode="aspectFit" aria-label="{{agentName}}" />
             </view>
             <view class="bot-col">
               <view class="bubble bubble-bot card">
@@ -167,7 +166,7 @@
               <!-- 帮家人设提醒：带分享按钮的卡片 -->
               <view wx:if="{{act.kind === 'invite'}}" class="invite card">
                 <view class="t-micro c-2">帮家人设提醒</view>
-                <view class="t-title break invite-title">请小盯提醒{{act.forLabel}}</view>
+                <view class="t-title break invite-title">请{{agentName}}提醒{{act.forLabel}}</view>
                 <view class="t-caption c-2 num">{{act.ruleText}} · {{act.title}}</view>
                 <view wx:if="{{act.note}}" class="t-caption c-2 break">{{act.note}}</view>
                 <button
@@ -183,8 +182,58 @@
                 </button>
                 <view class="t-micro c-3 invite-hint">{{act.forLabel}}点开卡片、点「好，提醒我」就生效</view>
               </view>
+              <!-- 先问再做：确认卡片 -->
               <view
-                wx:else
+                wx:elif="{{act.kind === 'proposal' && !act.hidden}}"
+                class="prop card {{act.status === 'rejected' || act.status === 'expired' ? 'prop-closed' : ''}}"
+              >
+                <view class="t-micro {{act.status === 'pending' ? 'c-accent' : (act.status === 'approved' ? 'c-ok' : 'c-3')}}">{{act.headText}}</view>
+                <view class="prop-summary break">{{act.summary}}</view>
+                <view class="prop-items">
+                  <view
+                    wx:for="{{act.items}}"
+                    wx:for-item="it"
+                    wx:for-index="ii"
+                    wx:key="index"
+                    class="prop-item {{it.skipped ? 'prop-item-off' : ''}}"
+                    hover-class="{{act.status === 'pending' ? 'pressed' : 'none'}}"
+                    hover-stay-time="80"
+                    data-msg="{{index}}"
+                    data-act="{{ai}}"
+                    data-item="{{ii}}"
+                    bindtap="onProposalToggle"
+                    aria-role="{{act.status === 'pending' ? 'checkbox' : 'text'}}"
+                    aria-checked="{{it.checked}}"
+                    aria-label="{{it.text}}"
+                  >
+                    <view wx:if="{{act.status === 'pending'}}" class="check prop-check {{it.checked ? 'check-on' : ''}}"><view class="check-ring"></view></view>
+                    <image wx:elif="{{it.done}}" class="icon-m prop-icon" src="/assets/icons/check.svg" mode="aspectFit" />
+                    <image wx:elif="{{it.failed}}" class="icon-m prop-icon" src="/assets/icons/miss.svg" mode="aspectFit" />
+                    <view wx:else class="prop-icon prop-dash"></view>
+                    <text class="grow t-caption prop-text">{{it.text}}</text>
+                  </view>
+                </view>
+                <view wx:if="{{act.status === 'pending'}}" class="prop-actions">
+                  <button
+                    class="btn btn-soft btn-small"
+                    hover-class="btn-pressed"
+                    disabled="{{act.busy}}"
+                    data-msg="{{index}}"
+                    data-act="{{ai}}"
+                    bindtap="onProposalReject"
+                  >不用</button>
+                  <button
+                    class="btn btn-ink btn-small"
+                    hover-class="btn-pressed"
+                    disabled="{{act.busy || !act.anyChecked}}"
+                    data-msg="{{index}}"
+                    data-act="{{ai}}"
+                    bindtap="onProposalApprove"
+                  >好，办吧</button>
+                </view>
+              </view>
+              <view
+                wx:elif="{{act.kind === 'chip'}}"
                 class="chip {{act.link ? 'chip-link' : ''}}"
                 hover-class="{{act.link ? 'pressed' : 'none'}}"
                 hover-stay-time="80"

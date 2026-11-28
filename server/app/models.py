@@ -26,6 +26,11 @@ class User(Base):
     lon: Mapped[float | None] = mapped_column(Float)
     followups_enabled: Mapped[bool] = mapped_column(Boolean, default=True)
     weekly_preview: Mapped[bool] = mapped_column(Boolean, default=False)
+    # 用户给助理起的名字、性格、头像；onboarded=False 时小程序先走首次设置
+    agent_name: Mapped[str | None] = mapped_column(String(16))
+    agent_style: Mapped[str] = mapped_column(String(16), default="gentle")  # gentle | crisp | witty
+    avatar: Mapped[str] = mapped_column(String(16), default="persimmon")
+    onboarded: Mapped[bool] = mapped_column(Boolean, default=False)
 
     # 服务号客服消息窗口：用户发消息后 48 小时内最多下发 5 条
     oa_window_opened_at: Mapped[datetime | None] = mapped_column(DateTime)
@@ -98,6 +103,11 @@ class Reminder(Base):
     watcher_user_id: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
     from_label: Mapped[str | None] = mapped_column(String(32))
     watcher_label: Mapped[str | None] = mapped_column(String(32))  # 关心的人怎么称呼提醒的主人，如「妈妈」
+    # kind=watch：盯什么（prompt 里）、上次查到的情况、查到变化后是否停、盯到哪天
+    watch_state: Mapped[str] = mapped_column(Text, default="")
+    watch_checked_at: Mapped[datetime | None] = mapped_column(DateTime)
+    stop_after_notify: Mapped[bool] = mapped_column(Boolean, default=True)
+    ends_at: Mapped[datetime | None] = mapped_column(DateTime)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
     updated_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow, onupdate=utcnow)
 
@@ -203,3 +213,32 @@ class Invite(Base):
     reminder_id: Mapped[int | None] = mapped_column(ForeignKey("reminders.id", ondelete="SET NULL"))
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
     expires_at: Mapped[datetime] = mapped_column(DateTime)
+
+
+class Proposal(Base):
+    """先问再做：模型想办的几件事，等用户点头后逐项执行。"""
+
+    __tablename__ = "proposals"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    summary: Mapped[str] = mapped_column(Text)
+    items: Mapped[list] = mapped_column(JSON)  # [{tool, args, label}]
+    status: Mapped[str] = mapped_column(String(16), default="pending")  # pending | approved | rejected | expired
+    results: Mapped[list | None] = mapped_column(JSON)  # [{index, ok, label}]
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+    decided_at: Mapped[datetime | None] = mapped_column(DateTime)
+
+
+class Activity(Base):
+    """小盯做过的事，给用户看、能撤销。ref 记撤销要用的东西。"""
+
+    __tablename__ = "activities"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    kind: Mapped[str] = mapped_column(String(32))
+    label: Mapped[str] = mapped_column(String(300))
+    ref: Mapped[dict | None] = mapped_column(JSON)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow, index=True)
+    undone_at: Mapped[datetime | None] = mapped_column(DateTime)

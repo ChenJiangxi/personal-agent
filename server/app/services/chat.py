@@ -24,6 +24,7 @@ async def handle(
     on_delta: runner.OnDelta | None = None,
     on_action: runner.OnAction | None = None,
     attachments: list[Attachment] | None = None,
+    on_status: runner.OnStatus | None = None,
 ) -> tuple[runner.AgentResult, Message, Message]:
     """返回 (agent 结果, 存下的用户消息, 存下的回复)。附件要已提取好文字（Attachment.text）。"""
     past = await runner.history(s, user.id, get_settings().history_limit)
@@ -36,7 +37,11 @@ async def handle(
     if attachments:
         model_text = (text + "\n\n" if text else "") + media.describe_for_model(attachments)
     try:
-        result = await runner.run(s, user, model_text, channel, past=past, on_delta=on_delta, on_action=on_action)
+        # 来自图片或文件的事，改数据前必须先出确认卡片
+        result = await runner.run(
+            s, user, model_text, channel, past=past, on_delta=on_delta, on_action=on_action, on_status=on_status,
+            gate_writes=bool(attachments),
+        )
     except LLMError as e:
         log.error("模型调用失败：%s", e)
         result = runner.AgentResult(text=FAIL_TEXT)

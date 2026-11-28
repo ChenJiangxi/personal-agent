@@ -1,4 +1,5 @@
 const api = require('../../utils/api')
+const { identity } = require('../../utils/avatar')
 const subscribe = require('../../utils/subscribe')
 const { formatDayLong, formatClock, dayKey } = require('../../utils/time')
 const { formatMoney } = require('../../utils/format')
@@ -107,7 +108,8 @@ Page({
     sheet: '',
     categories: CATEGORIES,
     form: { amount: '', category: '餐饮', note: '', name: '', remind: false, time: '08:00' },
-    saving: false
+    saving: false,
+    avatarHappy: '/assets/avatars/persimmon-happy.svg'
   },
 
   onLoad(options) {
@@ -115,6 +117,8 @@ Page({
   },
 
   onShow() {
+    getApp().guardOnboarding()
+    this.setData({ avatarHappy: identity().avatarHappy })
     subscribe.refresh()
     const app = getApp()
     const wanted = app.globalData.recordsTab

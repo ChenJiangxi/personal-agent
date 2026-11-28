@@ -152,6 +152,9 @@ async def _first(s, user: User, r: Reminder, occ: Occurrence, now) -> None:
     if now - occ.scheduled_at > STALE_AFTER:
         occ.status = "missed"
         return
+    if r.kind == "watch":
+        await _watch(s, user, r, occ, now)
+        return
     if r.kind == "habit" and r.habit_id and await records.checked_today(s, user, r.habit_id):
         occ.status = "done"  # 今天已经打过卡，不用再问
         return
@@ -200,3 +203,29 @@ async def _nag(s, user: User, r: Reminder, occ: Occurrence, now) -> None:
     occ.next_nag_at = now + timedelta(minutes=user.nag_interval_min)
     if channel:
         occ.last_channel = channel
+
+
+async def _watch(s, user: User, r: Reminder, occ: Occurrence, now) -> None:
+    """帮你盯着：查一次；有变化才发，没变化只更新记录。"""
+    if r.ends_at and now > r.ends_at:
+        r.status, r.next_fire_at = "finished", None
+        occ.status = "done"
+        return
+    try:
+        notify, text = await runner.check_watch(s, user, r.title, r.prompt, r.watch_state)
+    except Exception:  # noqa: BLE001
+        log.exception("盯着的事检查失败 reminder=%s", r.id)
+        occ.status = "done"
+        return
+    r.watch_checked_at = now
+    occ.content = text
+    if not notify:
+        r.watch_state = text[:500]
+        occ.status = "done"  # 没变化，不打扰
+        return
+    r.watch_state = f"已通知：{text}"[:500]
+    channel = await delivery.deliver(s, user, r, occ, nag=False)
+    occ.status = "done" if channel else "undelivered"
+    occ.sent_at, occ.last_channel = (now, channel) if channel else (None, None)
+    if r.stop_after_notify:
+        r.status, r.next_fire_at = "finished", None

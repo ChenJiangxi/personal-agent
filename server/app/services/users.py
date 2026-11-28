@@ -12,8 +12,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from ..config import get_settings
 from ..models import (
-    Attachment, Expense, Habit, HabitCheckin, Invite, ListItem, Memory, Message, Occurrence, Reminder,
-    SubscriptionCredit, User,
+    Activity, Attachment, Expense, Habit, HabitCheckin, Invite, ListItem, Memory, Message, Occurrence, Proposal,
+    Reminder, SubscriptionCredit, User,
 )
 from ..wechat import oa
 
@@ -89,7 +89,8 @@ async def _attach_unionid(s: AsyncSession, user: User, unionid: str) -> User:
 async def merge(s: AsyncSession, primary: User, secondary: User) -> User:
     """把 secondary 的数据挪到 primary，然后删掉 secondary。"""
     log.info("合并用户 %s ← %s", primary.id, secondary.id)
-    for model in (Message, Memory, Reminder, Occurrence, Attachment, ListItem, Expense, Habit, HabitCheckin):
+    for model in (Message, Memory, Reminder, Occurrence, Attachment, ListItem, Expense, Habit, HabitCheckin, Proposal,
+                  Activity):
         await s.execute(update(model).where(model.user_id == secondary.id).values(user_id=primary.id))
     await s.execute(update(Reminder).where(Reminder.watcher_user_id == secondary.id).values(watcher_user_id=primary.id))
     await s.execute(update(Invite).where(Invite.from_user_id == secondary.id).values(from_user_id=primary.id))

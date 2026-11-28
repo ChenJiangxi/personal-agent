@@ -2,6 +2,7 @@ const api = require('../../utils/api')
 const subscribe = require('../../utils/subscribe')
 const { formatDay } = require('../../utils/time')
 const { updateBoardBadge } = require('../../utils/badge')
+const { identity } = require('../../utils/avatar')
 
 const INTERVALS = [5, 10, 15, 30]
 const MAX_NAGS = [0, 1, 2, 3]
@@ -39,10 +40,14 @@ Page({
     memories: [],
     activeCount: null,
     invLoading: true,
-    invites: []
+    invites: [],
+    agentName: '',
+    avatar: '/assets/avatars/persimmon.svg'
   },
 
   onShow() {
+    getApp().guardOnboarding()
+    this.setData(identity())
     subscribe.refresh()
     this.loadMe()
     this.loadMemories()
@@ -114,7 +119,7 @@ Page({
     return api.get('/api/me').then((res) => {
       getApp().setUser(res.user, res.config)
       this.applyUser(res.user, res.config)
-      this.setData({ error: '' })
+      this.setData(Object.assign({ error: '' }, identity()))
     }).catch((err) => {
       if (!this.data.user) this.setData({ error: err.message })
     })
@@ -173,6 +178,14 @@ Page({
   onTzChange(e) {
     const tz = this.data.timezones[+e.detail.value]
     if (tz) this.save('timezone', tz.value)
+  },
+
+  onEditIdentity() {
+    wx.navigateTo({ url: '/pages/onboarding/index?edit=1' })
+  },
+
+  openActivity() {
+    wx.navigateTo({ url: '/pages/activity/index' })
   },
 
   onAddCredit() {

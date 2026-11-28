@@ -18,7 +18,8 @@ _REPEAT_SCHEMA = {
     "type": "object",
     "description": "重复规则。一次性提醒不要填",
     "properties": {
-        "freq": {"type": "string", "enum": ["daily", "weekly", "monthly"]},
+        "freq": {"type": "string", "enum": ["daily", "weekly", "monthly", "hourly"]},
+        "every": {"type": "integer", "minimum": 1, "maximum": 24, "description": "freq=hourly 时必填：每几小时一次"},
         "time": {"type": "string", "description": "HH:MM，24 小时制"},
         "weekdays": {
             "type": "array",
@@ -326,12 +327,21 @@ TOOLS += tools_more.TOOLS
 _EXECUTORS.update(tools_more.EXECUTORS)
 # 定时生成内容（每日简报、跟进）时只给只读工具
 READONLY_TOOLS = [t for t in TOOLS if t["function"]["name"] in tools_more.READONLY]
+# 不改数据、也不需要确认的工具
+_FREE = tools_more.READONLY | {"propose_actions", "decide_proposal"}
+# 一定要先出确认卡片、用户点头后才能执行的工具（替你联系别人）
+GATED = {"create_invite"}
 
 
-async def execute(s: AsyncSession, user: User, name: str, raw_args: str) -> tuple[dict, dict | None]:
+async def execute(
+    s: AsyncSession, user: User, name: str, raw_args: str, *, confirmed: bool = False, gate_writes: bool = False
+) -> tuple[dict, dict | None]:
+    """confirmed：从确认卡片执行；gate_writes：这一轮的事来自图片或文件，改数据前必须先问。"""
     fn = _EXECUTORS.get(name)
     if fn is None:
         return {"ok": False, "error": f"没有 {name} 这个工具"}, None
+    if not confirmed and (name in GATED or (gate_writes and name not in _FREE)):
+        return {"ok": False, "error": "这件事要先用 propose_actions 列出来，等用户点头再办"}, None
     try:
         args = json.loads(raw_args or "{}")
         if not isinstance(args, dict):
@@ -340,6 +350,10 @@ async def execute(s: AsyncSession, user: User, name: str, raw_args: str) -> tupl
         return {"ok": False, "error": "参数不是合法的 JSON 对象"}, None
     try:
         result, action = await fn(s, user, args)
+        if action:
+            from ..services import activities
+
+            await activities.record(s, user, action)
         await s.commit()
         return result, action
     except ToolError as e:

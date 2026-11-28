@@ -1,3 +1,5 @@
 {
-  "navigationBarTitleText": "小盯"
+  "navigationStyle": "custom",
+  "navigationBarTextStyle": "black",
+  "navigationBarTitleText": "聊天"
 }

@@ -7,7 +7,7 @@
     </view>
     <image
       class="hero-mascot"
-      src="{{pending.length ? '/assets/mascot.svg' : '/assets/mascot-happy.svg'}}"
+      src="{{pending.length ? avatar : avatarHappy}}"
       mode="aspectFit"
     />
   </view>
@@ -23,8 +23,8 @@
     <button class="btn btn-soft btn-small" hover-class="btn-pressed" bindtap="onRetry">重试</button>
   </view>
 
-  <view wx:elif="{{!pending.length && !upcoming.length && !recent.length}}" class="state">
-    <image class="state-mascot" src="/assets/mascot-happy.svg" mode="aspectFit" />
+  <view wx:elif="{{!pending.length && !upcoming.length && !recent.length && !watches.length}}" class="state">
+    <image class="state-mascot" src="{{avatarHappy}}" mode="aspectFit" />
     <view class="state-title">还没有提醒</view>
     <view class="state-text">在聊天里说一句「明早 8 点叫我起床」就行</view>
     <button class="btn btn-ink" hover-class="btn-pressed" bindtap="goChat">去聊天</button>
@@ -69,6 +69,32 @@
             bindtap="onSnooze"
             aria-label="10 分钟后再提醒 {{item.title}}"
           >稍后</button>
+        </view>
+      </view>
+    </block>
+
+    <!-- 在盯着：有变化才通知 -->
+    <block wx:if="{{watches.length}}">
+      <view class="section-label">在盯着</view>
+      <view class="card">
+        <view wx:for="{{watches}}" wx:key="id" class="cell watch {{index ? 'line' : ''}}">
+          <image class="icon-m watch-icon" src="/assets/icons/sparkle.svg" mode="aspectFit" />
+          <view class="grow">
+            <view class="up-title break">{{item.title}}</view>
+            <view class="t-caption {{item.hasStatus ? 'c-2' : 'c-3'}} break watch-status">{{item.lastStatus}}</view>
+            <view wx:if="{{item.ruleText}}" class="t-micro c-3 num watch-rule">{{item.ruleText}}</view>
+          </view>
+          <view
+            class="icon-btn"
+            hover-class="pressed"
+            hover-stay-time="80"
+            data-id="{{item.id}}"
+            bindtap="onWatchMore"
+            aria-role="button"
+            aria-label="更多操作：{{item.title}}"
+          >
+            <image class="icon-m" src="/assets/icons/more.svg" mode="aspectFit" />
+          </view>
         </view>
       </view>
     </block>

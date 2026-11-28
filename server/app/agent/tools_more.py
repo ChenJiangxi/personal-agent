@@ -7,9 +7,9 @@ from datetime import timedelta
 
 from sqlalchemy import func, select
 
-from ..models import Expense, Reminder
+from ..models import Expense, Proposal, Reminder
 from ..schemas import reminder_out
-from ..services import invites, records
+from ..services import invites, proposals, records
 from ..timeutil import human_time, local_to_utc, parse_local, to_local, utcnow
 from . import info
 from .tools import _REPEAT_SCHEMA, ToolError, _fn, _when
@@ -100,7 +100,54 @@ TOOLS = [
     ),
 ]
 
+TOOLS += [
+    _fn(
+        "propose_actions",
+        "先问再做：把想替用户办的几件事列成一张确认卡片，等用户点头再执行。"
+        "从图片、文件、链接里看出来的事，以及替用户联系别人的事（create_invite），必须走这里。",
+        {
+            "summary": {"type": "string", "description": "一句话说明，如「从家长会通知里找到这些，要我办吗？」"},
+            "actions": {
+                "type": "array",
+                "items": {
+                    "type": "object",
+                    "properties": {
+                        "tool": {"type": "string", "description": "要执行的工具名，如 create_reminder"},
+                        "args": {"type": "object", "description": "那个工具的参数"},
+                        "label": {"type": "string", "description": "给用户看的一行，如「设提醒：12月3日 14:00 家长会」"},
+                    },
+                    "required": ["tool", "args", "label"],
+                },
+            },
+        },
+        ["summary", "actions"],
+    ),
+    _fn(
+        "decide_proposal",
+        "用户在聊天里回复了对确认卡片的意见（「好」「都办」「第二个不用」「不用了」）时调用。",
+        {
+            "proposal_id": {"type": "integer", "description": "即 [p5] 里的 5"},
+            "approve": {"type": "boolean"},
+            "indexes": {"type": "array", "items": {"type": "integer"}, "description": "只办其中几项时填（从 0 开始）；全办不填"},
+        },
+        ["proposal_id", "approve"],
+    ),
+    _fn(
+        "create_watch",
+        "帮用户盯着一件事：定时去查（搜索、读网页、查天气），有变化或满足条件才通知。如机票降价、公告更新、快递到了、明天要下雨。",
+        {
+            "what": {"type": "string", "description": "盯什么，10 字左右，如「上海到东京机票」"},
+            "check": {"type": "string", "description": "怎么查、什么情况算值得告诉用户，如「搜 12/20 上海到东京最低价，低于 1500 元就通知」"},
+            "every_hours": {"type": "integer", "minimum": 3, "maximum": 24, "description": "多久查一次，默认 6"},
+            "days": {"type": "integer", "minimum": 1, "maximum": 30, "description": "盯几天，默认 7"},
+            "stop_after_notify": {"type": "boolean", "description": "通知一次就停（默认 true）；持续关注的设 false"},
+        },
+        ["what", "check"],
+    ),
+]
+
 READONLY = {"show_lists", "expense_summary", "habit_stats", "web_search", "get_weather", "read_webpage"}
+WATCH_MAX = 5
 
 
 # ---------- 执行 ----------
@@ -134,8 +181,9 @@ async def schedule_followup(s, user, args):
     return {"ok": True, "when": human_time(when, user.timezone)}, {"type": "followup_scheduled", "reminder": reminder_out(r)}
 
 
-def _list_action(name, added=(), done=(), removed=()):
-    return {"type": "list_changed", "list": name, "added": list(added), "done": list(done), "removed": list(removed)}
+def _list_action(name, added=(), done=(), removed=(), added_ids=(), done_ids=()):
+    return {"type": "list_changed", "list": name, "added": list(added), "done": list(done), "removed": list(removed),
+            "added_ids": list(added_ids), "done_ids": list(done_ids)}
 
 
 async def add_list_items(s, user, args):
@@ -143,7 +191,8 @@ async def add_list_items(s, user, args):
     items = await records.add_items(s, user, name, args.get("items") or [])
     if not items:
         raise ToolError("没有要加的东西")
-    return {"ok": True, "list": name, "added": [i.content for i in items]}, _list_action(name, added=[i.content for i in items])
+    return {"ok": True, "list": name, "added": [i.content for i in items]}, _list_action(
+        name, added=[i.content for i in items], added_ids=[i.id for i in items])
 
 
 async def check_list_items(s, user, args):
@@ -154,7 +203,8 @@ async def check_list_items(s, user, args):
         i.done, i.done_at = True, utcnow()
     await s.flush()
     name = hits[0].list_name
-    return {"ok": True, "done": [i.content for i in hits]}, _list_action(name, done=[i.content for i in hits])
+    return {"ok": True, "done": [i.content for i in hits]}, _list_action(
+        name, done=[i.content for i in hits], done_ids=[i.id for i in hits])
 
 
 async def remove_list_items(s, user, args):
@@ -242,7 +292,8 @@ async def checkin_habit(s, user, args):
             raise ToolError(str(e)) from None
     new = await records.checkin(s, user, h, day)
     out = await records.habit_out(s, user, h)
-    return {"ok": True, "already": not new, "streak": out["streak"]}, {"type": "habit_checked", "habit": out}
+    action = {"type": "habit_checked", "habit": out, "day": day or records.today_str(user)} if new else None
+    return {"ok": True, "already": not new, "streak": out["streak"]}, action
 
 
 async def habit_stats(s, user, args):
@@ -299,6 +350,68 @@ async def create_invite(s, user, args):
         "type": "invite_created", "invite": out}
 
 
+async def propose_actions(s, user, args):
+    from .tools import _EXECUTORS
+
+    items = []
+    for a in args.get("actions") or []:
+        tool = (a or {}).get("tool")
+        if tool not in _EXECUTORS or tool in ("propose_actions", "decide_proposal") or tool in READONLY:
+            raise ToolError(f"{tool} 不能放进确认卡片")
+        if not isinstance(a.get("args"), dict):
+            raise ToolError("每一项都要有 args 对象")
+        items.append({"tool": tool, "args": a["args"], "label": (a.get("label") or tool)[:80]})
+    if not items:
+        raise ToolError("没有要办的事")
+    p = Proposal(user_id=user.id, summary=(args.get("summary") or "要我办这些吗？")[:300], items=items[:8])
+    s.add(p)
+    await s.flush()
+    return {"ok": True, "proposal_id": p.id,
+            "hint": "卡片已发出，等用户点头。服务号里请用户回「好」或「不用」，也可以只办其中几项"}, {
+        "type": "proposal_created", "proposal": proposals.proposal_out(p, user.timezone)}
+
+
+async def decide_proposal(s, user, args):
+    p = await s.get(Proposal, int(args.get("proposal_id") or 0))
+    if p is None or p.user_id != user.id:
+        raise ToolError("找不到这张确认卡片")
+    try:
+        done = await proposals.decide(s, user, p, bool(args.get("approve")), args.get("indexes"))
+    except ValueError as e:
+        raise ToolError(str(e)) from None
+    out = proposals.proposal_out(p, user.timezone)
+    return {"ok": True, "status": out["status"], "results": out["results"]}, {
+        "type": "proposal_decided", "proposal": out, "actions": done}
+
+
+async def create_watch(s, user, args):
+    n = (
+        await s.execute(
+            select(func.count()).select_from(Reminder).where(
+                Reminder.user_id == user.id, Reminder.kind == "watch", Reminder.status == "active"
+            )
+        )
+    ).scalar_one()
+    if n >= WATCH_MAX:
+        raise ToolError(f"已经在盯 {WATCH_MAX} 件事了，先停掉一件")
+    check = (args.get("check") or "").strip()
+    if not check:
+        raise ToolError("要说清楚盯什么、什么情况算变化")
+    every = max(3, min(24, int(args.get("every_hours") or 6)))
+    days = max(1, min(30, int(args.get("days") or 7)))
+    now_l = to_local(utcnow(), user.timezone)
+    rule = {"freq": "hourly", "every": every, "time": f"{now_l:%H:%M}", "weekdays": None, "day": None}
+    r = Reminder(
+        user_id=user.id, title=(args.get("what") or "盯着").strip()[:100], kind="watch", prompt=check, repeat=rule,
+        timezone=user.timezone, require_confirm=False, stop_after_notify=args.get("stop_after_notify", True) is not False,
+        ends_at=utcnow() + timedelta(days=days),
+        next_fire_at=utcnow() + timedelta(minutes=1),  # 先马上查一次，记下现在的情况
+    )
+    s.add(r)
+    await s.flush()  # 之后由提醒引擎按 rule 排下一次
+    return {"ok": True, "every_hours": every, "days": days}, {"type": "watch_created", "reminder": reminder_out(r)}
+
+
 EXECUTORS = {
     "schedule_followup": schedule_followup,
     "add_list_items": add_list_items,
@@ -315,4 +428,7 @@ EXECUTORS = {
     "get_weather": get_weather,
     "read_webpage": read_webpage,
     "create_invite": create_invite,
+    "propose_actions": propose_actions,
+    "decide_proposal": decide_proposal,
+    "create_watch": create_watch,
 }

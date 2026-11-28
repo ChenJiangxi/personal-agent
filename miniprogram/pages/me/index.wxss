@@ -13,6 +13,13 @@
 .me-sub {
   margin-top: 4rpx;
 }
+button.btn.me-edit {
+  flex: none;
+  margin-left: 16rpx !important;
+}
+.me-activity {
+  margin-top: 32rpx;
+}
 
 /* ---------- 行 ---------- */
 .cell-label {

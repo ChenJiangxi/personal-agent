@@ -1,0 +1,65 @@
+.timeline {
+  padding: 8rpx 0;
+}
+/* 一行：左边小圆点和竖线，中间文字，右边「撤销」 */
+.act {
+  display: flex;
+  align-items: flex-start;
+  padding: 0 24rpx 0 32rpx;
+}
+.act-rail {
+  position: relative;
+  width: 32rpx;
+  align-self: stretch;
+  flex: none;
+  margin-right: 16rpx;
+}
+.act-dot {
+  position: absolute;
+  top: 34rpx;
+  left: 8rpx;
+  width: 14rpx;
+  height: 14rpx;
+  border-radius: 999rpx;
+  background: var(--ink-3);
+}
+.act-line {
+  position: absolute;
+  top: 56rpx;
+  bottom: -16rpx;
+  left: 14rpx;
+  width: 2rpx;
+  background: var(--line);
+}
+.act-body {
+  padding: 20rpx 0;
+}
+.act-label {
+  font-size: 30rpx;
+  line-height: 1.5;
+}
+button.btn.act-undo {
+  margin-top: 16rpx !important;
+  flex: none;
+}
+
+/* 撤销后：整行变淡、文字加删除线 */
+.act-undone .act-label {
+  color: var(--ink-3);
+  text-decoration: line-through;
+}
+.act-undone .act-dot {
+  background: var(--sunk);
+}
+
+.more {
+  text-align: center;
+  padding: 32rpx 0 16rpx;
+}
+.sk-card {
+  height: 320rpx;
+  margin-top: 32rpx;
+}
+.sk-short {
+  height: 200rpx;
+}

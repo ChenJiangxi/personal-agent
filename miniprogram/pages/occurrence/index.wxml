@@ -16,9 +16,9 @@
     <view class="occ-main">
       <image
         class="occ-mascot"
-        src="{{occ.status === 'confirmed' ? '/assets/mascot-happy.svg' : '/assets/mascot.svg'}}"
+        src="{{occ.status === 'confirmed' ? avatarHappy : avatar}}"
         mode="aspectFit"
-        aria-label="小盯"
+        aria-label="{{agentName}}"
       />
       <view wx:if="{{occ.status !== 'confirmed'}}" class="tag {{occ.tone === 'accent' ? 'tag-accent' : occ.tone === 'ok' ? 'tag-ok' : occ.tone === 'warn' ? 'tag-warn' : ''}}">{{occ.statusText}}{{occ.nagText && occ.status === 'sent' ? ' · ' + occ.nagText : ''}}</view>
       <view class="t-display num occ-time">{{occ.clockText}}</view>

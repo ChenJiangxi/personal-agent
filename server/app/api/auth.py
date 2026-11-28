@@ -1,3 +1,4 @@
+from typing import Literal
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from fastapi import APIRouter, Depends, HTTPException
@@ -48,6 +49,10 @@ class MePatch(BaseModel):
     city: str | None = Field(default=None, max_length=32)
     followups: bool | None = None
     weekly_preview: bool | None = None
+    agent_name: str | None = Field(default=None, min_length=1, max_length=12)
+    agent_style: Literal["gentle", "crisp", "witty"] | None = None
+    avatar: Literal["persimmon", "greengage", "blueberry", "pomelo"] | None = None
+    onboarded: bool | None = None
 
 
 @router.patch("/me")
@@ -79,5 +84,13 @@ async def update_me(body: MePatch, user: User = Depends(current_user), s: AsyncS
         user.followups_enabled = body.followups
     if body.weekly_preview is not None:
         await settings.set_weekly_preview(s, user, body.weekly_preview)
+    if body.agent_name is not None:
+        user.agent_name = body.agent_name.strip()
+    if body.agent_style is not None:
+        user.agent_style = body.agent_style
+    if body.avatar is not None:
+        user.avatar = body.avatar
+    if body.onboarded is not None:
+        user.onboarded = body.onboarded
     await s.commit()
     return {"user": user_out(user, await users.credits(s, user.id)), "config": config_out()}

@@ -1,5 +1,6 @@
 const api = require('../../utils/api')
 const subscribe = require('../../utils/subscribe')
+const { identity, currentAgentName } = require('../../utils/avatar')
 
 function templateId() {
   const cfg = getApp().globalData.config
@@ -13,7 +14,10 @@ Page({
     error: '',
     invite: null,
     accepting: false,
-    accepted: false
+    accepted: false,
+    agentName: '',
+    avatar: '/assets/avatars/persimmon.svg',
+    avatarHappy: '/assets/avatars/persimmon-happy.svg'
   },
 
   onLoad(options) {
@@ -25,6 +29,18 @@ Page({
     }
     subscribe.refresh()
     this.load()
+  },
+
+  onShow() {
+    this.applyIdentity()
+    // 登录后才知道这个人给助理起的名字和样子
+    getApp().ensureLogin().then(() => this.applyIdentity()).catch(() => {})
+  },
+
+  applyIdentity() {
+    const id = identity()
+    this.setData(id)
+    wx.setNavigationBarTitle({ title: id.agentName })
   },
 
   load() {
@@ -60,10 +76,10 @@ Page({
     const inv = this.data.invite
     if (inv && inv.mine && inv.status === 'pending') {
       return {
-        title: inv.from_label + '请小盯提醒你' + inv.title,
+        title: inv.from_label + '请' + currentAgentName() + '提醒你' + inv.title,
         path: '/pages/invite/index?token=' + encodeURIComponent(inv.token)
       }
     }
-    return { title: '小盯 · 住在微信里的私人助理', path: '/pages/chat/index' }
+    return { title: currentAgentName() + ' · 住在微信里的私人助理', path: '/pages/chat/index' }
   }
 })

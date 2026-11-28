@@ -17,7 +17,15 @@ def user_out(u: User, credits: int) -> dict:
         "city": u.city or "",
         "followups": u.followups_enabled,
         "weekly_preview": u.weekly_preview,
+        "agent_name": agent_name_of(u),
+        "agent_style": u.agent_style or "gentle",
+        "avatar": u.avatar or "persimmon",
+        "onboarded": bool(u.onboarded),
     }
+
+
+def agent_name_of(u: User) -> str:
+    return u.agent_name or get_settings().agent_name
 
 
 def config_out() -> dict:
@@ -43,6 +51,13 @@ def reminder_out(r: Reminder) -> dict:
         "require_confirm": r.require_confirm,
         "status": r.status,
         "from_label": r.from_label,
+        "watch": {
+            "check": r.prompt,
+            "last_status": r.watch_state or None,
+            "checked_at": iso_local(r.watch_checked_at, tz),
+            "stop_after_notify": r.stop_after_notify,
+            "ends_at": iso_local(r.ends_at, tz),
+        } if r.kind == "watch" else None,
     }
 
 

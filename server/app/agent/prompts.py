@@ -4,12 +4,20 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ..config import get_settings
-from ..models import Habit, Memory, Occurrence, Reminder, User
+from ..models import Habit, Memory, Occurrence, Proposal, Reminder, User
+from ..schemas import agent_name_of
 from ..services import records
 from ..reminders.schedule import repeat_text
 from ..timeutil import describe_now, human_time
 
 _PERSONA = (Path(__file__).parent / "persona.md").read_text(encoding="utf-8")
+
+STYLES = {
+    "gentle": "你的性格：温柔体贴。多一点关心和鼓励，语气软一些，但不啰嗦、不肉麻。",
+    "crisp": "你的性格：干脆利落。像靠谱的助理，能一句话说完就不说两句，不寒暄。",
+    "witty": "你的性格：有点损。像认识多年的老朋友，说话带点幽默，催事时可以调侃两句，但不刻薄、不伤人，正事一点不含糊。",
+}
+
 
 CHANNEL_NOTES = {
     "oa": "这次对话发生在服务号里，你的回复会作为一条微信消息发出：控制在 200 字以内，不用 Markdown 标题、表格和加粗。",
@@ -21,7 +29,7 @@ CHANNEL_NOTES = {
 async def system_prompt(s: AsyncSession, user: User, channel: str) -> str:
     st = get_settings()
     tz = user.timezone
-    parts = [_PERSONA.replace("{agent_name}", st.agent_name)]
+    parts = [_PERSONA.replace("{agent_name}", agent_name_of(user)), STYLES.get(user.agent_style, STYLES["gentle"])]
 
     parts.append(f"## 现在\n\n- 当前时间：{describe_now(tz)}（用户时区 {tz}）\n- {CHANNEL_NOTES[channel]}")
 
@@ -61,10 +69,25 @@ async def system_prompt(s: AsyncSession, user: User, channel: str) -> str:
     for r in upcoming:
         rule = repeat_text(r.repeat) or "一次性"
         extra = {"agent": "，到点生成内容", "followup": "，到时你来问", "habit": "，习惯打卡"}.get(r.kind, "")
+        if r.kind == "watch":
+            extra = f"，在帮用户盯着（上次：{(r.watch_state or '还没查')[:60]}）"
         if r.from_label:
             extra += f"，{r.from_label}帮设的"
         lines.append(f"- [r{r.id}] {r.title} · {rule} · 下次 {human_time(r.next_fire_at, tz)}{extra}")
     parts.append("## 已设好的提醒\n\n" + ("\n".join(lines) or "- （没有）"))
+
+    props = (
+        await s.execute(
+            select(Proposal).where(Proposal.user_id == user.id, Proposal.status == "pending")
+            .order_by(Proposal.id.desc()).limit(3)
+        )
+    ).scalars().all()
+    if props:
+        lines = []
+        for p in props:
+            items = "；".join(f"{i}. {it.get('label', '')}" for i, it in enumerate(p.items or []))
+            lines.append(f"- [p{p.id}] {p.summary}：{items}")
+        parts.append("## 等用户点头的确认卡片（用户说好/不用时调用 decide_proposal）\n\n" + "\n".join(lines))
 
     groups = await records.lists_overview(s, user, recent_done_days=0)
     if groups:

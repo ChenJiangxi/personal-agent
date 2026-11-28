@@ -1,4 +1,5 @@
 const { formatTime, formatClock, formatDayLong, dayKey, isToday } = require('./time')
+const { currentAgentName } = require('./avatar')
 
 // 每种状态的文字和语义色调（accent 要你处理 / ok 完成 / warn 出问题 / plain 不需要处理）
 const STATUS = {
@@ -56,7 +57,10 @@ function decorateReminder(r) {
   let metaText = ''
   if (r.kind === 'followup') {
     metaIcon = 'sparkle'
-    metaText = '小盯会来问'
+    metaText = currentAgentName() + '会来问'
+  } else if (r.kind === 'watch') {
+    metaIcon = 'sparkle'
+    metaText = '在盯着 · ' + watchEvery(r)
   } else if (r.kind === 'habit') {
     metaIcon = 'repeat'
     metaText = (ruleOnly(r.repeat_text) || '每天') + ' · 打卡'
@@ -79,6 +83,59 @@ function decorateReminder(r) {
     noteBelow: r.repeat || r.kind === 'agent' || r.kind === 'followup' ? (r.note || '') : '',
     today: isToday(r.next_fire_at || r.at)
   })
+}
+
+// 「帮你盯着」多久查一次：每 6 小时 / 每天 09:00
+function watchEvery(r) {
+  const rep = r && r.repeat
+  if (rep && rep.freq === 'hourly' && rep.every) return '每 ' + rep.every + ' 小时'
+  return (r && r.repeat_text) || ''
+}
+
+function decorateWatch(r) {
+  const w = r.watch || {}
+  const every = watchEvery(r)
+  return Object.assign({}, r, {
+    lastStatus: w.last_status || '还没开始查',
+    hasStatus: !!w.last_status,
+    ruleText: [every ? every + '看一次' : '', w.checked_at ? formatTime(w.checked_at) + ' 查过' : '']
+      .filter(Boolean).join(' · ')
+  })
+}
+
+// 确认卡片：每项带勾选状态；办完后每项对上结果
+const PROPOSAL_HEAD = { pending: '需要你点头', approved: '办好了', rejected: '没办', expired: '已过期' }
+
+function decorateProposal(p, prev) {
+  if (!p) return null
+  const results = {}
+  ;(p.results || []).forEach((r) => { results[r.index] = r })
+  const prevChecked = {}
+  ;((prev && prev.items) || []).forEach((it) => { prevChecked[it.index] = it.checked })
+  const status = p.status || 'pending'
+  const items = (p.items || []).map((it) => {
+    const r = results[it.index]
+    return {
+      index: it.index,
+      label: it.label,
+      // 等待中保留用户已经点过的勾选；默认全选
+      checked: status === 'pending' ? prevChecked[it.index] !== false : !!r,
+      done: !!(r && r.ok),
+      failed: !!(r && !r.ok),
+      skipped: status === 'approved' && !r,
+      text: (r && r.label) || it.label
+    }
+  })
+  return {
+    kind: 'proposal',
+    id: p.id,
+    summary: p.summary || '',
+    status,
+    headText: PROPOSAL_HEAD[status] || '',
+    items,
+    anyChecked: items.some((it) => it.checked),
+    busy: false
+  }
 }
 
 // 按下一次触发的日期分组：[{ key, label, items }]，组内和组间都按时间先后
@@ -107,6 +164,9 @@ function formatMoney(n) {
 
 module.exports = {
   formatMoney,
+  watchEvery,
+  decorateWatch,
+  decorateProposal,
   STATUS,
   statusText,
   clip,

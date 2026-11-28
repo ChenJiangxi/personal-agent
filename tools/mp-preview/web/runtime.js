@@ -327,6 +327,18 @@
       doc.write('<!doctype html><html><head><meta charset="utf-8"><style id="base"></style><style id="app"></style><style id="page"></style></head><body></body></html>')
       doc.close()
       doc.__ready = true
+      // 页面滚到底：调用当前页的 onReachBottom（加载更多）
+      let reaching = false
+      doc.addEventListener('scroll', () => {
+        const el = doc.scrollingElement
+        const p = currentPage()
+        if (!p || typeof p.onReachBottom !== 'function' || reaching) return
+        if (el.scrollTop + el.clientHeight >= el.scrollHeight - 50) {
+          reaching = true
+          p.onReachBottom()
+          setTimeout(() => { reaching = false }, 600)
+        }
+      })
     }
     doc.getElementById('base').textContent = BASE_CSS
     doc.getElementById('app').textContent = convertCss(appCss, page.route)
@@ -344,6 +356,7 @@
 
   function paintChrome(page) {
     const win = Object.assign({}, appJson.window || {}, page.__json || {})
+    document.getElementById('phone').classList.toggle('custom-nav', win.navigationStyle === 'custom')
     const bg = win.navigationBarBackgroundColor || '#ffffff'
     const fg = win.navigationBarTextStyle === 'white' ? '#ffffff' : '#111111'
     for (const id of ['statusbar', 'navbar']) { const n = document.getElementById(id); n.style.background = bg; n.style.color = fg }
@@ -480,6 +493,7 @@
       if (p.onShow) p.onShow()
     },
     nextTick: (f) => later(f),
+    hideHomeButton: () => {},
     pageScrollTo: () => {},
     authorize: (o) => later(() => o.success && o.success({})),
     openSetting: (o) => later(() => o.success && o.success({ authSetting: { 'scope.record': true } })),

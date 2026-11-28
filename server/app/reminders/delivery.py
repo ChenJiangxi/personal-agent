@@ -99,6 +99,8 @@ def _occ_page(occ: Occurrence) -> str:
 
 def compose_oa(r: Reminder, occ: Occurrence, nag: bool) -> str:
     link = mp_link("点这里确认", _occ_page(occ))
+    if r.kind == "watch":
+        return fit_oa(f"👀 盯到了「{r.title}」：{occ.content}", mp_link("在小程序里看", "pages/board/index"))
     if r.kind in ("agent", "followup"):
         body = occ.content or r.title
         return fit_oa(body, mp_link("在小程序里看全文", _occ_page(occ)))
@@ -114,11 +116,15 @@ def compose_oa(r: Reminder, occ: Occurrence, nag: bool) -> str:
     return f"再问一次：「{r.title}」搞定了吗？还要晚点的话，回我「十分钟后再提醒」。"
 
 
-def compose_mp(r: Reminder, occ: Occurrence, nag: bool, tz: str) -> dict[str, str]:
-    local = to_local(occ.scheduled_at, tz)
+def compose_mp(r: Reminder, occ: Occurrence, nag: bool, user: User) -> dict[str, str]:
+    from ..schemas import agent_name_of
+
+    local = to_local(occ.scheduled_at, user.timezone)
     title = r.title if not nag else f"还没确认：{r.title}"
-    if r.kind == "followup":
-        title, note = f"{get_settings().agent_name}想问问你", r.title
+    if r.kind == "watch":
+        title, note = f"盯到了：{r.title}", (occ.content or "有变化，点开看")
+    elif r.kind == "followup":
+        title, note = f"{agent_name_of(user)}想问问你", r.title
     elif r.kind == "habit" and not nag:
         title, note = f"今天{r.title}了吗", "打卡点这里"
     elif r.kind == "agent":
@@ -136,7 +142,7 @@ async def deliver(s: AsyncSession, user: User, r: Reminder, occ: Occurrence, *, 
     channel = None
     if await send_oa(s, user, oa_text):
         channel = "oa"
-    elif await send_mp(s, user, _occ_page(occ), compose_mp(r, occ, nag, user.timezone)):
+    elif await send_mp(s, user, _occ_page(occ), compose_mp(r, occ, nag, user)):
         channel = "mp"
     if channel:
         s.add(Message(user_id=user.id, role="assistant", text=_plain(oa_text), channel="push", occurrence_id=occ.id))

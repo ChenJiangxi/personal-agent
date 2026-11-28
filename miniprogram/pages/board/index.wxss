@@ -110,3 +110,18 @@
   font-size: 30rpx;
   line-height: 1.45;
 }
+
+/* ---------- 在盯着 ---------- */
+.watch {
+  align-items: flex-start;
+}
+.watch-icon {
+  margin-top: 6rpx;
+  margin-right: 20rpx;
+}
+.watch-status {
+  margin-top: 4rpx;
+}
+.watch-rule {
+  margin-top: 4rpx;
+}

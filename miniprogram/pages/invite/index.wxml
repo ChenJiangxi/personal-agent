@@ -6,7 +6,7 @@
   </view>
 
   <view wx:elif="{{error}}" class="state">
-    <image class="state-mascot" src="/assets/mascot.svg" mode="aspectFit" />
+    <image class="state-mascot" src="{{avatar}}" mode="aspectFit" />
     <view class="state-title">打不开这个邀请</view>
     <view class="state-text">{{error}}</view>
     <button wx:if="{{token}}" class="btn btn-soft btn-small" hover-class="btn-pressed" bindtap="load">重试</button>
@@ -15,10 +15,10 @@
   <block wx:elif="{{invite}}">
     <!-- 自己发出的 -->
     <view wx:if="{{invite.mine}}" class="inv-main">
-      <image class="inv-mascot" src="/assets/mascot.svg" mode="aspectFit" />
+      <image class="inv-mascot" src="{{avatar}}" mode="aspectFit" />
       <view class="t-heading inv-title">这是你发出的邀请</view>
       <view class="card inv-card">
-        <view class="t-micro c-2">请小盯提醒{{invite.for_label}}</view>
+        <view class="t-micro c-2">请{{agentName}}提醒{{invite.for_label}}</view>
         <view class="t-title break inv-card-title">{{invite.title}}</view>
         <view class="t-caption c-2 num">{{invite.rule_text}}</view>
         <view wx:if="{{invite.note}}" class="t-caption c-2 break inv-note">{{invite.note}}</view>
@@ -36,26 +36,26 @@
 
     <!-- 已失效 -->
     <view wx:elif="{{invite.status === 'expired'}}" class="state">
-      <image class="state-mascot" src="/assets/mascot.svg" mode="aspectFit" />
+      <image class="state-mascot" src="{{avatar}}" mode="aspectFit" />
       <view class="state-title">这个邀请已经失效了</view>
       <view class="state-text">请{{invite.from_label || '对方'}}重新发一次</view>
-      <button class="btn btn-soft btn-small" hover-class="btn-pressed" bindtap="goChat">看看小盯能做什么</button>
+      <button class="btn btn-soft btn-small" hover-class="btn-pressed" bindtap="goChat">看看{{agentName}}能做什么</button>
     </view>
 
     <!-- 接受之后 -->
     <view wx:elif="{{accepted}}" class="inv-main">
-      <image class="inv-mascot" src="/assets/mascot-happy.svg" mode="aspectFit" />
+      <image class="inv-mascot" src="{{avatarHappy}}" mode="aspectFit" />
       <view class="t-heading inv-title">设好了</view>
       <view class="t-body c-2 inv-sub num">{{invite.rule_text}}，我来提醒你{{invite.title}}。做完点一下「完成」，{{invite.from_label || '对方'}}就知道了。</view>
       <view class="inv-actions">
-        <button class="btn btn-ink btn-large btn-block" hover-class="btn-pressed" bindtap="goChat">看看还能让小盯做什么</button>
+        <button class="btn btn-ink btn-large btn-block" hover-class="btn-pressed" bindtap="goChat">看看还能让{{agentName}}做什么</button>
         <button class="btn btn-text btn-small inv-link" hover-class="btn-pressed" bindtap="goBoard">去看板</button>
       </view>
     </view>
 
     <!-- 等接受 -->
     <view wx:else class="inv-main">
-      <image class="inv-mascot" src="/assets/mascot.svg" mode="aspectFit" />
+      <image class="inv-mascot" src="{{avatar}}" mode="aspectFit" />
       <view class="t-heading inv-title">{{invite.from_label || '家人'}}请我提醒你</view>
       <view class="card inv-card">
         <view class="t-title break">{{invite.title}}</view>

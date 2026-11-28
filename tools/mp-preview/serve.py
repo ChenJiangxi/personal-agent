@@ -41,7 +41,9 @@ def next_weekday(hh, mm, weekdays):
 
 
 USER = {"id": 1, "has_oa": True, "timezone": "Asia/Shanghai", "nag_interval_min": 10, "nag_max": 2, "credits": 2,
-        "city": "上海", "followups": True, "weekly_preview": False}
+        "city": "上海", "followups": True, "weekly_preview": False,
+        "agent_name": "小盯", "agent_style": "gentle", "avatar": "persimmon", "onboarded": True}
+# PATCH /api/me 会改这些；首次设置页可以直接打开 ?page=pages/onboarding/index 看
 CONFIG = {"agent_name": "小盯", "oa_name": "小盯助理", "reminder_template_id": "tmpl_preview"}
 
 OCCURRENCES = {
@@ -59,6 +61,7 @@ OCCURRENCES = {
 # 消息带的附件。url 里的 {host} 在返回时换成请求的地址
 ATTACHMENTS = {
     20: [{"id": 1, "kind": "image", "name": "家长会通知.jpg", "size": 182044, "url": "{host}/mp/assets/mascot.svg"}],
+    26: [{"id": 3, "kind": "image", "name": "通知.jpg", "size": 204800, "url": "{host}/mp/assets/avatars/pomelo.svg"}],
     22: [{"id": 2, "kind": "file", "name": "体检预约单.pdf", "size": 96512, "url": ""}],
 }
 
@@ -75,9 +78,10 @@ INVITES = {
                    "mine": False, "last_status": None},
 }
 
-# 提议给 Message 加的 actions 字段（和流式 action 事件同形），让聊天记录重新加载后卡片还在
+# Message.actions（和流式 action 事件同形），让聊天记录重新加载后卡片还在
 ACTIONS = {
     25: [{"type": "invite_created", "invite": INVITE_MOM}],
+    27: [{"type": "proposal_created", "proposal_id": 5}],
 }
 
 # (id, role, text, channel, 天偏移, 时, 分, occurrence_id)
@@ -100,15 +104,86 @@ MESSAGES = [
     (12, "assistant", "「交房租」还没确认，做完了吗？回我一句就行，或点这里确认", "push", 0, 20, 10, 88),
     (24, "user", "提醒我妈每天早上 8 点吃降压药", "mp", 0, 20, 20, None),
     (25, "assistant", "好，卡片在下面，点「发给妈妈」转给她，她点一下就生效。之后她确认了或者忘了，我都告诉你。", "mp", 0, 20, 20, None),
+    (26, "user", "这个帮我看看", "mp", 0, 20, 40, None),
+    (27, "assistant", "是学校发的家长会通知。我找到三件事，你看要我办哪些：", "mp", 0, 20, 40, None),
 ]
+
+PROPOSALS = {
+    5: {"id": 5, "summary": "从家长会通知里找到这些，要我办吗？",
+        "items": [{"index": 0, "label": "设提醒：12月3日（周三）14:00 家长会"},
+                  {"index": 1, "label": "前一天 20:00 提醒你签好回执"},
+                  {"index": 2, "label": "记进待办：带回执单"}],
+        "status": "pending", "results": [], "decided_at": None},
+}
+_PROPOSAL_RESULTS = {0: "已设提醒 · 12月3日 14:00", 1: "已设提醒 · 12月2日 20:00", 2: "已记进待办"}
+
+
+def proposal_actions(indexes):
+    """确认后真正执行的结果（和聊天流里的 action 事件同形）"""
+    out = []
+    if 0 in indexes:
+        out.append({"type": "reminder_created", "reminder": {
+            "id": 41, "title": "家长会", "note": "三楼礼堂", "kind": "notify", "at": at(5, 14, 0), "repeat": None,
+            "repeat_text": "", "next_fire_at": at(5, 14, 0), "require_confirm": True, "status": "active",
+            "from_label": None, "watch": None}})
+    if 1 in indexes:
+        out.append({"type": "reminder_created", "reminder": {
+            "id": 42, "title": "签家长会回执", "note": "", "kind": "notify", "at": at(4, 20, 0), "repeat": None,
+            "repeat_text": "", "next_fire_at": at(4, 20, 0), "require_confirm": True, "status": "active",
+            "from_label": None, "watch": None}})
+    if 2 in indexes:
+        out.append({"type": "list_changed", "list": "待办", "added": ["带回执单"], "done": [], "removed": []})
+    return out
+
+
+def decide_proposal(pid, approve, indexes=None):
+    p = PROPOSALS[pid]
+    if p["status"] != "pending":
+        return p, []
+    now = datetime.now(TZ).isoformat(timespec="seconds")
+    if not approve:
+        p.update(status="rejected", decided_at=now)
+        return p, []
+    idx = sorted(set(indexes if indexes is not None else [i["index"] for i in p["items"]]))
+    p.update(status="approved", decided_at=now,
+             results=[{"index": i, "ok": True, "label": _PROPOSAL_RESULTS.get(i, "办好了")} for i in idx])
+    for i in idx:
+        ACTIVITIES.insert(0, {"id": _new_id("activity"), "kind": "proposal_item",
+                              "label": _PROPOSAL_RESULTS.get(i, "办好了") + "（家长会通知）",
+                              "created_at": now, "undoable": True, "undone": False})
+    return p, proposal_actions(idx)
+
+
+WATCHES = [
+    {"id": 31, "title": "上海→东京 12/20 机票", "note": "", "kind": "watch", "at": None,
+     "repeat": {"freq": "hourly", "time": "09:00", "every": 6, "weekdays": None, "day": None},
+     "repeat_text": "每 6 小时", "next_fire_at": at(0, 23, 0), "require_confirm": False, "status": "active",
+     "from_label": None,
+     "watch": {"check": "上海飞东京 12 月 20 日的最低价，降到 1500 以下告诉我", "last_status": "上海→东京 12/20 最低 ¥1,860",
+               "checked_at": at(0, 15, 0), "stop_after_notify": True, "ends_at": at(21, 0, 0)}},
+    {"id": 32, "title": "学校通知", "note": "", "kind": "watch", "at": None,
+     "repeat": {"freq": "hourly", "time": "08:00", "every": 3, "weekdays": None, "day": None},
+     "repeat_text": "每 3 小时", "next_fire_at": at(0, 23, 0), "require_confirm": False, "status": "active",
+     "from_label": None,
+     "watch": {"check": "学校公众号有没有发停课、放假或家长会的新通知", "last_status": None,
+               "checked_at": None, "stop_after_notify": False, "ends_at": None}},
+]
+
+ACTIVITIES = []
 
 
 def msg_out(m, host):
     mid, role, text, ch, d, hh, mm, occ = m
     atts = [dict(a, url=a["url"].replace("{host}", host)) for a in ATTACHMENTS.get(mid, [])]
+    actions = []
+    for a in ACTIONS.get(mid, []):
+        if a.get("type") == "proposal_created":
+            # 确认卡片总是带当前状态
+            actions.append({"type": "proposal_created", "proposal": PROPOSALS[a["proposal_id"]]})
+        else:
+            actions.append(a)
     return {"id": mid, "role": role, "text": text, "channel": ch, "created_at": at(d, hh, mm),
-            "occurrence": OCCURRENCES.get(occ) if occ else None, "attachments": atts,
-            "actions": ACTIONS.get(mid, [])}
+            "occurrence": OCCURRENCES.get(occ) if occ else None, "attachments": atts, "actions": actions}
 
 
 REMINDERS = [
@@ -174,12 +249,33 @@ HABITS = [
     {"id": 3, "name": "不喝含糖饮料", "remind_time": "21:00", "streak": 0, "total": 9, "done_today": False,
      "last7": [True, False, True, True, False, False, False]},
 ]
-_next_id = {"item": 100, "expense": 100, "habit": 100, "att": 100}
+_next_id = {"item": 100, "expense": 100, "habit": 100, "att": 100, "activity": 100, "proposal": 100}
 
 
 def _new_id(kind):
     _next_id[kind] += 1
     return _next_id[kind]
+
+
+ACTIVITIES.extend([
+    {"id": 60, "kind": "invite_created", "label": "帮你给妈妈设提醒：每天 08:00 吃降压药（等她接受）",
+     "created_at": at(0, 20, 20), "undoable": True, "undone": False},
+    {"id": 59, "kind": "reminder_created", "label": "设了提醒：明天 19:00 给妈妈打电话",
+     "created_at": at(0, 19, 40), "undoable": True, "undone": False},
+    {"id": 58, "kind": "habit_checked", "label": "跑步打卡，连续 5 天", "created_at": at(0, 7, 20),
+     "undoable": False, "undone": False},
+    {"id": 57, "kind": "memory_saved", "label": "记住了：女儿每周三 16:30 放学", "created_at": at(0, 19, 2),
+     "undoable": True, "undone": False},
+    {"id": 56, "kind": "list_changed", "label": "购物清单加了：牛奶、鸡蛋", "created_at": at(0, 9, 10),
+     "undoable": True, "undone": False},
+    {"id": 55, "kind": "watch_created", "label": "开始盯着：上海→东京 12/20 机票，每 6 小时看一次",
+     "created_at": at(-1, 22, 30), "undoable": True, "undone": False},
+    {"id": 54, "kind": "expense_added", "label": "记了一笔：餐饮 ¥126.00 和同事晚饭", "created_at": at(-1, 21, 5),
+     "undoable": True, "undone": True},
+    {"id": 53, "kind": "reminder_created", "label": "设了提醒：工作日 08:55 上班打卡",
+     "created_at": at(-1, 22, 10), "undoable": True, "undone": False},
+])
+ACTIVITIES.sort(key=lambda a: a["created_at"], reverse=True)
 
 
 def lists_out():
@@ -278,7 +374,14 @@ class Handler(BaseHTTPRequestHandler):
             recent = sorted((o for o in OCCURRENCES.values() if o["status"] not in ("sent", "pending")),
                             key=lambda o: o["scheduled_at"], reverse=True)
             upcoming = sorted((r for r in REMINDERS if r["status"] == "active"), key=lambda r: r["next_fire_at"])
-            return self._json({"pending": pending, "upcoming": upcoming, "recent": recent})
+            return self._json({"pending": pending, "upcoming": upcoming, "recent": recent,
+                               "watches": [w for w in WATCHES if w["status"] == "active"]})
+        if path == "/api/activities":
+            m = re.search(r"before_id=(\d+)", query)
+            items = [a for a in ACTIVITIES if not m or a["id"] < int(m.group(1))]
+            lm = re.search(r"limit=(\d+)", query)
+            limit = int(lm.group(1)) if lm else 30
+            return self._json({"items": items[:limit], "has_more": len(items) > limit})
         m = re.fullmatch(r"/api/occurrences/(\d+)", path)
         if m and int(m.group(1)) in OCCURRENCES:
             return self._json(OCCURRENCES[int(m.group(1))])
@@ -340,6 +443,22 @@ class Handler(BaseHTTPRequestHandler):
                                             "at": None, "repeat": None, "repeat_text": inv["rule_text"],
                                             "next_fire_at": at(1, 22, 0), "require_confirm": True,
                                             "status": "active", "from_label": inv["from_label"]}})
+        m = re.fullmatch(r"/api/proposals/(\d+)/(approve|reject)", path)
+        if m:
+            pid = int(m.group(1))
+            if pid not in PROPOSALS:
+                return self._json({"detail": "这张卡片不存在"}, 404)
+            p, actions = decide_proposal(pid, m.group(2) == "approve", body.get("indexes"))
+            return self._json({"proposal": p, "actions": actions} if m.group(2) == "approve" else {"proposal": p})
+        m = re.fullmatch(r"/api/activities/(\d+)/undo", path)
+        if m:
+            a = next((x for x in ACTIVITIES if x["id"] == int(m.group(1))), None)
+            if not a:
+                return self._json({"detail": "找不到这条记录"}, 404)
+            if not a["undoable"]:
+                return self._json({"detail": "这件事撤销不了"}, 400)
+            a["undone"] = True
+            return self._json({"activity": a})
         if path in ("/api/upload", "/api/voice"):
             return self._upload(path)
         return self._json({"detail": "not found"}, 404)
@@ -371,13 +490,17 @@ class Handler(BaseHTTPRequestHandler):
             if body.get("content"):
                 it["content"] = body["content"]
             return self._json(it)
-        for k in ("timezone", "nag_interval_min", "nag_max", "city", "followups", "weekly_preview"):
+        for k in ("timezone", "nag_interval_min", "nag_max", "city", "followups", "weekly_preview",
+                  "agent_name", "agent_style", "avatar", "onboarded"):
             if k in body:
                 USER[k] = body[k]
         return self._json({"user": USER, "config": CONFIG})
 
     def do_DELETE(self):
         path = self.path.partition("?")[0]
+        m = re.fullmatch(r"/api/reminders/(\d+)", path)
+        if m:
+            WATCHES[:] = [w for w in WATCHES if w["id"] != int(m.group(1))]
         for pattern, store in ((r"/api/lists/items/(\d+)", LIST_ITEMS), (r"/api/expenses/(\d+)", EXPENSES),
                                (r"/api/habits/(\d+)", HABITS)):
             m = re.fullmatch(pattern, path)
@@ -397,8 +520,33 @@ class Handler(BaseHTTPRequestHandler):
             self.wfile.write(f"{len(payload):x}\r\n".encode() + payload + b"\r\n")
             self.wfile.flush()
 
+        send("status", {"text": "正在想…"})
         time.sleep(0.4)
-        if "妈" in text:
+        pending = next((p for p in PROPOSALS.values() if p["status"] == "pending"), None)
+        if text.strip() in ("好", "好的", "可以", "办吧") and pending:
+            send("status", {"text": "正在办…"})
+            time.sleep(0.5)
+            p, actions = decide_proposal(pending["id"], True)
+            send("action", {"type": "proposal_decided", "proposal": p})
+            for a in actions:
+                send("action", a)
+            reply = "都办好了：家长会和签回执都设了提醒，带回执单记进了待办。"
+        elif "天气" in text:
+            send("status", {"text": "正在查天气…"})
+            time.sleep(0.6)
+            reply = "上海明天小雨，12–16°C，早上出门记得带伞。"
+        elif "盯" in text:
+            send("status", {"text": "正在设置…"})
+            time.sleep(0.4)
+            w = {"id": 40, "title": "上海→东京 12/20 机票", "note": "", "kind": "watch", "at": None,
+                 "repeat": {"freq": "hourly", "time": "09:00", "every": 6, "weekdays": None, "day": None},
+                 "repeat_text": "每 6 小时", "next_fire_at": at(0, 23, 0), "require_confirm": False,
+                 "status": "active", "from_label": None,
+                 "watch": {"check": "最低价降到 1500 以下就告诉我", "last_status": None, "checked_at": None,
+                           "stop_after_notify": True, "ends_at": None}}
+            send("action", {"type": "watch_created", "reminder": w})
+            reply = "好，我每 6 小时看一次上海飞东京 12 月 20 日的价格，降到 1500 以下就告诉你。"
+        elif "妈" in text:
             invite = dict(INVITE_MOM, token="inv-new", status="pending", last_status=None)
             send("action", {"type": "invite_created", "invite": invite})
             reply = "好，卡片在下面，点「发给妈妈」转给她，她点一下就生效。之后她确认了或者忘了，我都告诉你。"
@@ -412,11 +560,16 @@ class Handler(BaseHTTPRequestHandler):
             send("action", {"type": "expense_added", "expense": e})
             reply = "记上了：餐饮 32.50 元。这个月吃饭一共花了 586 元。"
         elif attachment_ids:
-            reminder = {"id": 23, "title": "家长会", "note": "三楼礼堂", "kind": "notify", "at": at(5, 18, 30),
-                        "repeat": None, "repeat_text": "", "next_fire_at": at(5, 18, 30),
-                        "require_confirm": True, "status": "active", "from_label": None}
-            send("action", {"type": "reminder_created", "reminder": reminder})
-            reply = "看到了：下周四 19:00 开家长会，在三楼礼堂。已经设好那天 18:30 提醒你出门。"
+            send("status", {"text": "正在看你发的图…"})
+            time.sleep(0.8)
+            pid = _new_id("proposal")
+            PROPOSALS[pid] = {"id": pid, "summary": "从这张通知里找到这些，要我办吗？",
+                              "items": [{"index": 0, "label": "设提醒：12月3日（周三）14:00 家长会"},
+                                        {"index": 1, "label": "前一天 20:00 提醒你签好回执"},
+                                        {"index": 2, "label": "记进待办：带回执单"}],
+                              "status": "pending", "results": [], "decided_at": None}
+            send("action", {"type": "proposal_created", "proposal": PROPOSALS[pid]})
+            reply = "是学校发的家长会通知。我找到三件事，你看要我办哪些："
         else:
             reminder = {"id": 19, "title": "给妈妈打电话", "note": "", "kind": "notify", "at": at(1, 19, 0),
                         "repeat": None, "repeat_text": "", "next_fire_at": at(1, 19, 0),

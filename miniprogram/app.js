@@ -78,6 +78,23 @@ App({
     if (cfg) this.globalData.config = cfg
   },
 
+  // 还没走完首次设置（起名、选样子和性格）的，先去设置页。tab 页的 onShow 里调用。
+  // 只认明确的 false：老版本服务端没有这个字段时不拦。resolve 为 true 表示已经跳走。
+  guardOnboarding() {
+    return this.ensureLogin().then((g) => {
+      const u = g.user
+      if (!u || u.onboarded !== false) return false
+      if (!this._onboardingOpen) {
+        this._onboardingOpen = true
+        wx.reLaunch({
+          url: '/pages/onboarding/index',
+          complete: () => { this._onboardingOpen = false }
+        })
+      }
+      return true
+    }).catch(() => false)
+  },
+
   setCredits(credits) {
     if (this.globalData.user && typeof credits === 'number') {
       this.globalData.user.credits = credits

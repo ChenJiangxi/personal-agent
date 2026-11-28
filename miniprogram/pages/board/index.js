@@ -1,6 +1,7 @@
 const api = require('../../utils/api')
 const subscribe = require('../../utils/subscribe')
-const { decorateOccurrence, decorateReminder, groupByDay } = require('../../utils/format')
+const { decorateOccurrence, decorateReminder, decorateWatch, groupByDay } = require('../../utils/format')
+const { identity } = require('../../utils/avatar')
 const { todayText, offsetOf } = require('../../utils/time')
 const { updateBoardBadge } = require('../../utils/badge')
 
@@ -29,12 +30,17 @@ Page({
     upcoming: [],
     groups: [],
     recent: [],
+    watches: [],
     showRecent: false,
-    busyId: null
+    busyId: null,
+    avatar: '/assets/avatars/persimmon.svg',
+    avatarHappy: '/assets/avatars/persimmon-happy.svg'
   },
 
   onShow() {
+    getApp().guardOnboarding()
     subscribe.refresh()
+    this.setData(identity())
     this.load()
   },
 
@@ -52,6 +58,7 @@ Page({
         (res.pending && res.pending[0] && res.pending[0].scheduled_at)
       this.applyLists(pending, upcoming, (res.recent || []).map(decorateOccurrence))
       this.setData({
+        watches: (res.watches || []).map(decorateWatch),
         loading: false,
         loaded: true,
         error: '',
@@ -128,6 +135,26 @@ Page({
     }).catch((err) => {
       this.setData({ busyId: null })
       wx.showToast({ title: err.message, icon: 'none' })
+    })
+  },
+
+  // 在盯着的：停止
+  onWatchMore(e) {
+    const id = e.currentTarget.dataset.id
+    wx.showActionSheet({
+      itemList: ['停止盯着'],
+      itemColor: '#C8553D',
+      success: (r) => {
+        if (r.tapIndex !== 0) return
+        const prev = this.data.watches
+        this.setData({ watches: prev.filter((w) => w.id !== id) })
+        api.del('/api/reminders/' + id).then(() => {
+          wx.showToast({ title: '不盯了', icon: 'none' })
+        }).catch((err) => {
+          this.setData({ watches: prev })
+          wx.showToast({ title: err.message, icon: 'none' })
+        })
+      }
     })
   },
 

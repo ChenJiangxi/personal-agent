@@ -43,7 +43,8 @@ function toArrayBuffer(data) {
 }
 
 /**
- * handlers: { delta, action, blocked, done, error }，done / error 只会调用其中一个、只调一次。
+ * handlers: { delta, action, status, blocked, done, error }，done / error 只会调用其中一个、只调一次。
+ * status：{ text } 模型在查天气、看图时发来的进度，显示在聊天顶部名字下面。
  * 返回 { abort() }，abort 后不再回调。
  */
 function streamChat(text, handlers, attachmentIds) {

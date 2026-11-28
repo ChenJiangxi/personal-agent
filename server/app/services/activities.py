@@ -1,0 +1,164 @@
+"""小盯做过的事：每次工具产生 action 时记一条，给用户看、能撤销。"""
+
+import logging
+
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from ..models import Activity, Expense, Habit, HabitCheckin, Invite, ListItem, Memory, Reminder, User
+from ..reminders.schedule import next_fire
+from ..timeutil import iso_local, utcnow
+
+log = logging.getLogger(__name__)
+
+
+def _reminder_label(r: dict) -> str:
+    when = r.get("repeat_text") or (r.get("next_fire_at") or "")[5:16].replace("T", " ")
+    return f"{r.get('title', '')}（{when}）" if when else r.get("title", "")
+
+
+def describe(action: dict) -> tuple[str, str, dict | None] | None:
+    """action → (kind, 给人看的文字, 撤销用的 ref)；不记录的返回 None。"""
+    t = action.get("type")
+    r = action.get("reminder") or {}
+    o = action.get("occurrence") or {}
+    m = action.get("memory") or {}
+    if t == "reminder_created":
+        return t, f"设了提醒：{_reminder_label(r)}", {"reminder_id": r.get("id")}
+    if t == "reminder_updated":
+        return t, f"改了提醒：{_reminder_label(r)}", None
+    if t == "reminder_cancelled":
+        return t, f"取消了提醒：{r.get('title', '')}", {"reminder_id": r.get("id")}
+    if t == "followup_scheduled":
+        return t, f"约好到时来问：{r.get('title', '')}", {"reminder_id": r.get("id")}
+    if t == "watch_created":
+        return t, f"开始盯着：{r.get('title', '')}", {"reminder_id": r.get("id")}
+    if t == "occurrence_confirmed":
+        return t, f"记为已完成：{o.get('title', '')}", None
+    if t == "memory_saved":
+        return t, f"记住了：{m.get('content', '')}", {"memory_id": m.get("id")}
+    if t == "memory_forgotten":
+        return t, f"忘掉了：{m.get('content', '')}", {"content": m.get("content", "")}
+    if t == "list_changed":
+        name = action.get("list", "")
+        if action.get("added"):
+            return "list_added", f"加进「{name}」：{'、'.join(action['added'])}", {"item_ids": action.get("added_ids") or []}
+        if action.get("done"):
+            return "list_done", f"在「{name}」里勾掉：{'、'.join(action['done'])}", {"item_ids": action.get("done_ids") or []}
+        if action.get("removed"):
+            return "list_removed", f"从「{name}」删掉：{'、'.join(action['removed'])}", {"list": name, "contents": action["removed"]}
+        return None
+    if t == "expense_added":
+        e = action.get("expense") or {}
+        return t, f"记了一笔：{e.get('category', '')} {e.get('amount', 0):g} 元 {e.get('note', '')}".strip(), {"expense_id": e.get("id")}
+    if t == "habit_created":
+        h = action.get("habit") or {}
+        return t, f"新习惯：{h.get('name', '')}", {"habit_id": h.get("id")}
+    if t == "habit_checked":
+        h = action.get("habit") or {}
+        return t, f"打卡：{h.get('name', '')}", {"habit_id": h.get("id"), "day": action.get("day")}
+    if t == "invite_created":
+        i = action.get("invite") or {}
+        return t, f"帮你给{i.get('for_label', '')}设提醒：{i.get('title', '')}", {"token": i.get("token")}
+    return None
+
+
+async def record(s: AsyncSession, user: User, action: dict) -> None:
+    d = describe(action)
+    if d is None:
+        return
+    kind, label, ref = d
+    s.add(Activity(user_id=user.id, kind=kind, label=label[:300], ref=ref))
+    await s.flush()
+
+
+UNDOABLE = {
+    "reminder_created", "reminder_cancelled", "followup_scheduled", "watch_created", "memory_saved",
+    "memory_forgotten", "list_added", "list_done", "list_removed", "expense_added", "habit_created",
+    "habit_checked", "invite_created",
+}
+
+
+def activity_out(a: Activity, tz: str) -> dict:
+    return {
+        "id": a.id,
+        "kind": a.kind,
+        "label": a.label,
+        "created_at": iso_local(a.created_at, tz),
+        "undoable": a.kind in UNDOABLE and a.undone_at is None and bool(a.ref),
+        "undone": a.undone_at is not None,
+    }
+
+
+async def undo(s: AsyncSession, user: User, a: Activity) -> None:
+    """撤销；做不到时抛 ValueError（文字给用户看）。"""
+    if a.undone_at is not None:
+        return
+    if a.kind not in UNDOABLE or not a.ref:
+        raise ValueError("这件事撤销不了")
+    ref = a.ref
+
+    async def own(model, obj_id):
+        obj = await s.get(model, obj_id) if obj_id else None
+        if obj is None or getattr(obj, "user_id", None) != user.id:
+            raise ValueError("要撤销的东西已经不在了")
+        return obj
+
+    k = a.kind
+    if k in ("reminder_created", "followup_scheduled", "watch_created"):
+        r = await own(Reminder, ref.get("reminder_id"))
+        r.status, r.next_fire_at = "cancelled", None
+    elif k == "reminder_cancelled":
+        r = await own(Reminder, ref.get("reminder_id"))
+        if r.repeat:
+            r.status, r.next_fire_at = "active", next_fire(r.repeat, r.timezone, utcnow())
+        elif r.at and r.at > utcnow():
+            r.status, r.next_fire_at = "active", r.at
+        else:
+            raise ValueError("那个时间已经过了，恢复不了")
+    elif k == "memory_saved":
+        await s.delete(await own(Memory, ref.get("memory_id")))
+    elif k == "memory_forgotten":
+        s.add(Memory(user_id=user.id, content=ref.get("content", "")))
+    elif k == "list_added":
+        for i in ref.get("item_ids") or []:
+            item = await s.get(ListItem, i)
+            if item and item.user_id == user.id:
+                await s.delete(item)
+    elif k == "list_done":
+        for i in ref.get("item_ids") or []:
+            item = await s.get(ListItem, i)
+            if item and item.user_id == user.id:
+                item.done, item.done_at = False, None
+    elif k == "list_removed":
+        for c in ref.get("contents") or []:
+            s.add(ListItem(user_id=user.id, list_name=ref.get("list") or "待办", content=c))
+    elif k == "expense_added":
+        await s.delete(await own(Expense, ref.get("expense_id")))
+    elif k == "habit_created":
+        h = await own(Habit, ref.get("habit_id"))
+        h.archived = True
+        from . import records
+
+        await records.set_habit_reminder(s, user, h, None)
+    elif k == "habit_checked":
+        from sqlalchemy import delete
+
+        await s.execute(
+            delete(HabitCheckin).where(
+                HabitCheckin.habit_id == ref.get("habit_id"), HabitCheckin.user_id == user.id,
+                HabitCheckin.day == ref.get("day"),
+            )
+        )
+    elif k == "invite_created":
+        from sqlalchemy import select
+
+        inv = (await s.execute(select(Invite).where(Invite.token == ref.get("token")))).scalar_one_or_none()
+        if inv is None or inv.from_user_id != user.id:
+            raise ValueError("要撤销的东西已经不在了")
+        if inv.status == "accepted" and inv.reminder_id:
+            r = await s.get(Reminder, inv.reminder_id)
+            if r:
+                r.status, r.next_fire_at = "cancelled", None
+        inv.status = "expired"
+    a.undone_at = utcnow()
+    await s.flush()

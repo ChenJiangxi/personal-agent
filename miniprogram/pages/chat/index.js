@@ -2,10 +2,11 @@ const api = require('../../utils/api')
 const { streamChat } = require('../../utils/sse')
 const subscribe = require('../../utils/subscribe')
 const { formatTime, toEpoch, offsetOf, isoFromEpoch } = require('../../utils/time')
-const { reminderShort, clip, decorateOccurrence } = require('../../utils/format')
+const { reminderShort, clip, decorateOccurrence, decorateProposal, watchEvery } = require('../../utils/format')
 const { updateBoardBadge } = require('../../utils/badge')
 const { upload, formatSize } = require('../../utils/upload')
 const { formatMoney } = require('../../utils/format')
+const { identity, currentAgentName } = require('../../utils/avatar')
 
 const PAGE_SIZE = 30
 const LOW_CREDITS = 3 // 额度少于这个数时，在新设的提醒下面露出「到点通知我」
@@ -22,7 +23,23 @@ const MAX_UPLOAD_BYTES = 20 * 1024 * 1024
 const MAX_RECORD_MS = 60000
 const MIN_RECORD_MS = 800
 const CANCEL_DISTANCE = 60 // 上滑超过这么多 px 算取消
-const SHARE_DEFAULT = { title: '小盯 · 住在微信里的私人助理', path: '/pages/chat/index' }
+
+function shareDefault() {
+  return { title: currentAgentName() + ' · 住在微信里的私人助理', path: '/pages/chat/index' }
+}
+
+// 自定义导航：头像的中心对齐右上角胶囊按钮的中心
+function headerTop() {
+  let win = {}
+  try { win = (wx.getWindowInfo ? wx.getWindowInfo() : wx.getSystemInfoSync()) || {} } catch (e) { /* 用默认值 */ }
+  const statusBar = win.statusBarHeight || 20
+  const width = win.windowWidth || 375
+  let menu = null
+  try { menu = wx.getMenuButtonBoundingClientRect ? wx.getMenuButtonBoundingClientRect() : null } catch (e) { /* 用默认值 */ }
+  if (!menu || !menu.height) menu = { top: statusBar + 4, height: 32 }
+  const avatarPx = 72 * width / 750
+  return Math.max(statusBar, Math.round(menu.top + menu.height / 2 - avatarPx / 2))
+}
 
 let seq = 0
 function localKey(prefix) {
@@ -68,6 +85,7 @@ function decorateList(messages, offset) {
       seenOcc[m.occ.id] = true
     }
   }
+  mergeProposals(messages)
   let prevTs = 0
   let prevRole = ''
   let prevDay = ''
@@ -85,6 +103,28 @@ function decorateList(messages, offset) {
     prevDay = day
   })
   return messages
+}
+
+// 同一个确认卡片可能出现两次（提出时 + 在服务号或聊天里说「好」之后的回复），
+// 只在第一次出现的位置显示，状态取已有结果的那一份
+function mergeProposals(messages) {
+  const seen = {}
+  messages.forEach((m, mi) => {
+    (m.actions || []).forEach((a, ai) => {
+      if (!a || a.kind !== 'proposal') return
+      a.hidden = false
+      const loc = seen[a.id]
+      if (!loc) {
+        seen[a.id] = { mi, ai }
+        return
+      }
+      const first = messages[loc.mi].actions[loc.ai]
+      if (a.status !== 'pending' || first.status === 'pending') {
+        messages[loc.mi].actions[loc.ai] = Object.assign({}, a, { hidden: false })
+      }
+      a.hidden = true
+    })
+  })
 }
 
 function listChangeText(a) {
@@ -136,6 +176,13 @@ function actionChip(a) {
     }
     case 'searched':
       return chip('查了：' + clip(a.query, 18), { icon: 'sparkle' })
+    case 'watch_created': {
+      const every = watchEvery(r)
+      return chip('开始盯着：' + clip(r && r.title, 12) + (every ? ' · ' + every + '看一次' : ''), { icon: 'sparkle' })
+    }
+    case 'proposal_created':
+    case 'proposal_decided':
+      return decorateProposal(a.proposal)
     case 'invite_created': {
       const inv = a.invite || {}
       return {
@@ -145,7 +192,7 @@ function actionChip(a) {
         title: inv.title || '',
         ruleText: inv.rule_text || '',
         note: inv.note || '',
-        shareTitle: (inv.from_label || '家人') + '请小盯提醒你' + (inv.title || '')
+        shareTitle: (inv.from_label || '家人') + '请' + currentAgentName() + '提醒你' + (inv.title || '')
       }
     }
     default:
@@ -165,11 +212,16 @@ Page({
     streaming: false,
     scrollTop: 0,
     scrollIntoView: '',
-    agentName: '小盯',
+    agentName: '',
+    avatar: '/assets/avatars/persimmon.svg',
+    // 顶部：头像 + 名字 + 一行状态
+    headTop: 20,
+    statusText: '',
+    statusTone: 'c-2',
+    statusLive: false,
     templateId: '',
     lowCredits: false,
     suggestions: SUGGESTIONS,
-    next: null, // { text, pending }
     // 待发送的附件：{ key, kind, path, name, sizeText, progress, status: uploading|done|error, id, url }
     pending: [],
     canSend: false,
@@ -181,10 +233,15 @@ Page({
   onLoad() {
     this.offset = null
     this.skipNextShowRefresh = true
+    this.liveStatus = ''
+    this.idle = null
+    this.setData(Object.assign({ headTop: headerTop() }, identity()))
+    this.renderStatus()
     this.loadLatest()
   },
 
   onShow() {
+    getApp().guardOnboarding()
     subscribe.refresh()
     this.syncConfig()
     this.loadNext()
@@ -207,35 +264,55 @@ Page({
   onShareAppMessage(e) {
     const ds = e && e.from === 'button' && e.target && e.target.dataset
     if (ds && ds.token) {
-      return { title: ds.title || SHARE_DEFAULT.title, path: '/pages/invite/index?token=' + ds.token }
+      return { title: ds.title || shareDefault().title, path: '/pages/invite/index?token=' + ds.token }
     }
-    return SHARE_DEFAULT
+    return shareDefault()
   },
 
   syncConfig() {
     getApp().ensureLogin().then((g) => {
       const cfg = g.config || {}
       const user = g.user || {}
-      this.setData({
-        agentName: cfg.agent_name || '小盯',
+      this.setData(Object.assign({
         templateId: cfg.reminder_template_id || '',
         lowCredits: (user.credits || 0) < LOW_CREDITS
-      })
-      if (cfg.agent_name) wx.setNavigationBarTitle({ title: cfg.agent_name })
+      }, identity()))
     }).catch(() => {})
   },
 
-  // ---------- 顶部「接下来」 ----------
+  // ---------- 顶部状态 ----------
 
+  // 平时的状态来自看板：有待确认先说待确认，否则说下一件事
   loadNext() {
     api.get('/api/board').then((res) => {
       const pending = (res.pending || []).length
       const first = (res.upcoming || [])[0]
       if (first && this.offset === null) this.offset = offsetOf(first.next_fire_at)
-      const text = first ? formatTime(first.next_fire_at) + ' ' + first.title : ''
-      this.setData({ next: pending || text ? { text: text || '没有别的安排了', pending } : null })
+      this.idle = {
+        pending,
+        next: first ? formatTime(first.next_fire_at) + ' ' + first.title : ''
+      }
+      this.renderStatus()
       updateBoardBadge(pending)
     }).catch(() => {})
+  },
+
+  renderStatus() {
+    let text = '在线'
+    let tone = 'c-2'
+    let live = false
+    if (this.data.streaming) {
+      text = this.liveStatus || '正在想…'
+      live = true
+    } else if (this.idle && this.idle.pending) {
+      text = '有 ' + this.idle.pending + ' 件事等你确认'
+      tone = 'c-accent'
+    } else if (this.idle && this.idle.next) {
+      text = '下一件：' + this.idle.next
+    }
+    if (text !== this.data.statusText || tone !== this.data.statusTone || live !== this.data.statusLive) {
+      this.setData({ statusText: text, statusTone: tone, statusLive: live })
+    }
   },
 
   openBoard() {
@@ -374,6 +451,7 @@ Page({
     this.botIndex = messages.length - 1
     this.botText = ''
     this.blockedText = null
+    this.liveStatus = ''
     this.setData({
       messages,
       input: '',
@@ -383,8 +461,13 @@ Page({
       this.syncComposer()
       this.scrollToBottom()
     })
+    this.renderStatus()
 
     this.stream = streamChat(text, {
+      status: (st) => {
+        this.liveStatus = (st && st.text) || ''
+        this.renderStatus()
+      },
       delta: (d) => {
         this.botText += (d && d.text) || ''
         this.scheduleFlush()
@@ -421,6 +504,14 @@ Page({
   },
 
   addAction(a) {
+    if (a && a.type === 'proposal_decided' && a.proposal) {
+      const loc = this.locateProposal(a.proposal.id)
+      if (loc) {
+        this.updateProposal(loc.msg, loc.act, a.proposal)
+        this.actionsChanged = true
+        return
+      }
+    }
     const chip = actionChip(a)
     if (!chip) return
     const i = this.botIndex
@@ -449,10 +540,12 @@ Page({
       update['messages[' + i + '].status'] = 'error'
       update['messages[' + i + '].errorText'] = (payload && payload.message) || '没有回复成功'
     }
+    this.liveStatus = ''
     this.setData(update, () => {
       this.syncComposer()
       this.scrollToBottom()
     })
+    this.renderStatus()
     if (this.actionsChanged) {
       this.actionsChanged = false
       this.loadNext()
@@ -732,6 +825,82 @@ Page({
     clearInterval(this.recTimer)
     this.recStartedAt = 0
     this.setData({ rec: { active: false, phase: '', seconds: 0, cancel: false } })
+  },
+
+  // ---------- 确认卡片：先问再做 ----------
+
+  locateProposal(id) {
+    const messages = this.data.messages
+    for (let mi = 0; mi < messages.length; mi++) {
+      const acts = messages[mi].actions || []
+      for (let ai = 0; ai < acts.length; ai++) {
+        const a = acts[ai]
+        if (a && a.kind === 'proposal' && a.id === id && !a.hidden) return { msg: mi, act: ai }
+      }
+    }
+    return null
+  },
+
+  proposalAt(msg, act) {
+    const m = this.data.messages[msg]
+    const a = m && m.actions && m.actions[act]
+    return a && a.kind === 'proposal' ? a : null
+  },
+
+  updateProposal(msg, act, proposal) {
+    const next = decorateProposal(proposal, this.proposalAt(msg, act))
+    if (next) this.setData({ ['messages[' + msg + '].actions[' + act + ']']: next })
+  },
+
+  onProposalToggle(e) {
+    const { msg, act, item } = e.currentTarget.dataset
+    const card = this.proposalAt(msg, act)
+    if (!card || card.status !== 'pending' || card.busy) return
+    const items = card.items.map((it, k) => (k === item ? Object.assign({}, it, { checked: !it.checked }) : it))
+    const base = 'messages[' + msg + '].actions[' + act + ']'
+    this.setData({ [base + '.items']: items, [base + '.anyChecked']: items.some((it) => it.checked) })
+  },
+
+  onProposalReject(e) {
+    const { msg, act } = e.currentTarget.dataset
+    const card = this.proposalAt(msg, act)
+    if (!card || card.status !== 'pending' || card.busy) return
+    const base = 'messages[' + msg + '].actions[' + act + ']'
+    this.setData({ [base + '.busy']: true })
+    api.post('/api/proposals/' + card.id + '/reject').then((res) => {
+      this.updateProposal(msg, act, res && res.proposal)
+    }).catch((err) => {
+      this.setData({ [base + '.busy']: false })
+      wx.showToast({ title: err.message, icon: 'none' })
+    })
+  },
+
+  onProposalApprove(e) {
+    subscribe.askBank(this.data.templateId) // 必须在点击处理的第一步同步调用：办完多半会有提醒要发
+    const { msg, act } = e.currentTarget.dataset
+    const card = this.proposalAt(msg, act)
+    if (!card || card.status !== 'pending' || card.busy) return
+    const indexes = card.items.filter((it) => it.checked).map((it) => it.index)
+    if (!indexes.length) {
+      wx.showToast({ title: '至少勾一项', icon: 'none' })
+      return
+    }
+    const base = 'messages[' + msg + '].actions[' + act + ']'
+    this.setData({ [base + '.busy']: true })
+    api.post('/api/proposals/' + card.id + '/approve', { indexes }).then((res) => {
+      this.updateProposal(msg, act, res && res.proposal)
+      // 办完的结果（设了提醒、记了账……）跟在卡片下面
+      const chips = ((res && res.actions) || []).map(actionChip).filter((c) => c && c.kind !== 'proposal')
+      if (chips.length) {
+        const actions = this.data.messages[msg].actions.slice()
+        actions.splice(act + 1, 0, ...chips)
+        this.setData({ ['messages[' + msg + '].actions']: actions })
+      }
+      this.loadNext()
+    }).catch((err) => {
+      this.setData({ [base + '.busy']: false })
+      wx.showToast({ title: err.message, icon: 'none' })
+    })
   },
 
   // ---------- 聊天里的提醒卡片 ----------

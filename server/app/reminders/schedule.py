@@ -9,14 +9,14 @@ from datetime import date, datetime, timedelta
 
 from ..timeutil import UTC, WEEKDAY_CN, tzinfo
 
-FREQS = {"daily", "weekly", "monthly"}
+FREQS = {"daily", "weekly", "monthly", "hourly"}
 
 
 def normalize_repeat(repeat: dict) -> dict:
     """校验并整理模型给的 repeat；不合法时抛 ValueError（错误信息会回给模型）。"""
     freq = repeat.get("freq")
     if freq not in FREQS:
-        raise ValueError("repeat.freq 只能是 daily / weekly / monthly")
+        raise ValueError("repeat.freq 只能是 daily / weekly / monthly / hourly")
     t = str(repeat.get("time", "")).strip()
     try:
         hh, mm = (int(x) for x in t.split(":")[:2])
@@ -24,6 +24,11 @@ def normalize_repeat(repeat: dict) -> dict:
     except Exception:  # noqa: BLE001
         raise ValueError("repeat.time 要 HH:MM 格式") from None
     out = {"freq": freq, "time": f"{hh:02d}:{mm:02d}", "weekdays": None, "day": None}
+    if freq == "hourly":
+        every = int(repeat.get("every") or 0)
+        if not 1 <= every <= 24:
+            raise ValueError("hourly 需要 every，取值 1-24（小时）")
+        out["every"] = every
     if freq == "weekly":
         days = sorted({int(d) for d in (repeat.get("weekdays") or [])})
         if not days or any(d < 1 or d > 7 for d in days):
@@ -48,7 +53,15 @@ def next_fire(repeat: dict, tz: str, after_utc: datetime) -> datetime:
 
     start = after_local.date()
     freq = repeat["freq"]
-    if freq == "daily":
+    if freq == "hourly":
+        # 从前一天的 time 起，每 every 小时一次
+        cand = at(start - timedelta(days=1))
+        step = timedelta(hours=int(repeat["every"]))
+        for _ in range(0, 60):
+            if cand > after_local:
+                return _utc(cand)
+            cand = (cand.astimezone(UTC) + step).astimezone(zone)
+    elif freq == "daily":
         for i in range(0, 3):
             cand = at(start + timedelta(days=i))
             if cand > after_local:
@@ -83,6 +96,8 @@ def repeat_text(repeat: dict | None) -> str:
         return ""
     t = repeat["time"]
     freq = repeat["freq"]
+    if freq == "hourly":
+        return f"每 {repeat.get('every')} 小时"
     if freq == "daily":
         return f"每天 {t}"
     if freq == "monthly":

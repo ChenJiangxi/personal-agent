@@ -18,6 +18,33 @@ MAX_STEPS = 6
 
 OnDelta = Callable[[str], Awaitable[None]]
 OnAction = Callable[[dict], Awaitable[None]]
+OnStatus = Callable[[str], Awaitable[None]]
+
+# 调用工具时显示在聊天顶部的状态
+TOOL_STATUS = {
+    "get_weather": "正在查天气…",
+    "read_webpage": "正在读网页…",
+    "propose_actions": "正在整理要你确认的事…",
+    "decide_proposal": "正在办…",
+    "create_reminder": "正在设提醒…",
+    "update_reminder": "正在改提醒…",
+    "add_expense": "正在记账…",
+    "expense_summary": "正在算账…",
+    "add_list_items": "正在记到清单…",
+    "create_watch": "正在安排盯着…",
+    "create_invite": "正在准备卡片…",
+    "schedule_followup": "记下了，到时来问你…",
+}
+
+
+def _status_for(name: str, raw_args: str) -> str:
+    if name == "web_search":
+        try:
+            q = json.loads(raw_args or "{}").get("query", "")
+        except ValueError:
+            q = ""
+        return f"正在搜索：{q[:16]}…" if q else "正在搜索…"
+    return TOOL_STATUS.get(name, "正在处理…")
 
 
 @dataclass
@@ -50,7 +77,7 @@ async def history(s: AsyncSession, user_id: int, limit: int) -> list[dict]:
     return out
 
 
-async def _loop(s, user, messages, toolset, on_delta, on_action) -> AgentResult:
+async def _loop(s, user, messages, toolset, on_delta, on_action, on_status=None, gate_writes=False) -> AgentResult:
     texts: list[str] = []
     actions: list[dict] = []
     for _step in range(MAX_STEPS):
@@ -77,8 +104,10 @@ async def _loop(s, user, messages, toolset, on_delta, on_action) -> AgentResult:
         )
         allowed = {t["function"]["name"] for t in toolset}
         for c in calls:
+            if on_status:
+                await on_status(_status_for(c["name"], c["arguments"]))
             if c["name"] in allowed:
-                result, action = await tools.execute(s, user, c["name"], c["arguments"])
+                result, action = await tools.execute(s, user, c["name"], c["arguments"], gate_writes=gate_writes)
             else:
                 result, action = {"ok": False, "error": "这里不能用这个工具"}, None
             log.info("工具 %s → %s", c["name"], str(result)[:300])
@@ -104,11 +133,13 @@ async def run(
     past: list[dict],
     on_delta: OnDelta | None = None,
     on_action: OnAction | None = None,
+    on_status: OnStatus | None = None,
+    gate_writes: bool = False,
 ) -> AgentResult:
     messages = [{"role": "system", "content": await prompts.system_prompt(s, user, channel)}]
     messages += past
     messages.append({"role": "user", "content": user_text})
-    return await _loop(s, user, messages, tools.TOOLS, on_delta, on_action)
+    return await _loop(s, user, messages, tools.TOOLS, on_delta, on_action, on_status, gate_writes)
 
 
 async def generate_push(s: AsyncSession, user: User, task_prompt: str) -> str:
@@ -121,3 +152,22 @@ async def generate_push(s: AsyncSession, user: User, task_prompt: str) -> str:
     ]
     result = await _loop(s, user, messages, tools.READONLY_TOOLS, None, None)
     return result.text
+
+
+WATCH_PROMPT = (
+    "（定时任务：帮用户盯着「{title}」）\n要做的检查：{check}\n上次查到的情况：{last}\n"
+    "现在用工具查一下。然后只输出一段，按下面格式之一开头：\n"
+    "NOTIFY: 给用户的通知（有值得告诉用户的变化或满足了条件时；60 字以内，说清变化和来源）\n"
+    "SAME: 当前情况的一句话摘要（没有值得打扰用户的变化；这句不会发给用户）"
+)
+
+
+async def check_watch(s: AsyncSession, user: User, title: str, check: str, last: str) -> tuple[bool, str]:
+    """返回 (要不要通知, 文字)。模型没按格式回答时按「没变化」处理，宁可少打扰。"""
+    text = await generate_push(s, user, WATCH_PROMPT.format(title=title, check=check, last=last or "还没查过"))
+    text = text.strip()
+    if text.upper().startswith("NOTIFY"):
+        return True, text[len("NOTIFY"):].lstrip(" :：").strip()
+    if text.upper().startswith("SAME"):
+        return False, text[len("SAME"):].lstrip(" :：").strip()
+    return False, text[:200]

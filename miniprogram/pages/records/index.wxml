@@ -28,7 +28,7 @@
     </view>
 
     <view wx:elif="{{!lists.length}}" class="state">
-      <image class="state-mascot" src="/assets/mascot-happy.svg" mode="aspectFit" />
+      <image class="state-mascot" src="{{avatarHappy}}" mode="aspectFit" />
       <view class="state-title">还没有清单</view>
       <view class="state-text">在聊天里说「帮我记一下：要买牛奶和鸡蛋」，我就记进购物清单</view>
       <button class="btn btn-ink" hover-class="btn-pressed" bindtap="onNewList">新建清单</button>
@@ -145,7 +145,7 @@
     </view>
 
     <view wx:elif="{{exp && !exp.count}}" class="state">
-      <image class="state-mascot" src="/assets/mascot-happy.svg" mode="aspectFit" />
+      <image class="state-mascot" src="{{avatarHappy}}" mode="aspectFit" />
       <view class="state-title">{{monthText}}还没记账</view>
       <view class="state-text">在聊天里说「午饭花了 32」就记上了，发票拍给我也行</view>
     </view>
@@ -201,7 +201,7 @@
     </view>
 
     <view wx:elif="{{!habits.length}}" class="state">
-      <image class="state-mascot" src="/assets/mascot-happy.svg" mode="aspectFit" />
+      <image class="state-mascot" src="{{avatarHappy}}" mode="aspectFit" />
       <view class="state-title">还没有习惯</view>
       <view class="state-text">在聊天里说「我想每天早上 7 点跑步」，我每天提醒你打卡</view>
       <button class="btn btn-ink" hover-class="btn-pressed" bindtap="openHabitSheet">新习惯</button>

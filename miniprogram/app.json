@@ -5,7 +5,9 @@
     "pages/records/index",
     "pages/me/index",
     "pages/occurrence/index",
-    "pages/invite/index"
+    "pages/invite/index",
+    "pages/onboarding/index",
+    "pages/activity/index"
   ],
   "window": {
     "navigationBarTitleText": "小盯",

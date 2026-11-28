@@ -17,7 +17,9 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from .. import db, media
 from ..locks import spawn, user_lock
 from ..models import Attachment, Message, Occurrence, Reminder, User
+from ..models import Proposal
 from ..schemas import attachment_out, message_out, occurrence_out
+from ..services import proposals as proposal_svc
 from ..services import chat
 from ..wechat import mp
 from .deps import current_user, get_session
@@ -63,6 +65,8 @@ async def post_chat(body: ChatIn, user: User = Depends(current_user)):
                         atts = sorted(rows, key=lambda a: att_ids.index(a.id))
                         for a in atts:
                             if not a.text:
+                                tip = "正在看你发的图…" if a.kind == "image" else f"正在读「{a.name[:12]}」…"
+                                await queue.put(_sse("status", {"text": tip}))
                                 a.text = await media.extract(a)
                         await s.commit()
                     check_text = "\n".join([text] + [a.text for a in atts]).strip()
@@ -77,8 +81,11 @@ async def post_chat(body: ChatIn, user: User = Depends(current_user)):
                     async def on_action(a: dict):
                         await queue.put(_sse("action", a))
 
+                    async def on_status(t: str):
+                        await queue.put(_sse("status", {"text": t}))
+
                     _result, asked, reply = await chat.handle(
-                        s, u, text, "mp", on_delta=on_delta, on_action=on_action, attachments=atts
+                        s, u, text, "mp", on_delta=on_delta, on_action=on_action, attachments=atts, on_status=on_status
                     )
                     final = reply.text
                     if u.mp_openid and await mp.msg_sec_check(u.mp_openid, final) == "risky":
@@ -141,12 +148,24 @@ async def list_messages(
             await s.execute(select(Attachment).where(Attachment.id.in_(att_ids), Attachment.user_id == user.id))
         ).scalars().all()
         atts = {a.id: attachment_out(a) for a in found}
-    return {
-        "items": [
-            message_out(
-                m, user.timezone, occs.get(m.occurrence_id), [atts[i] for i in (m.attachment_ids or []) if i in atts]
-            )
-            for m in rows
-        ],
-        "has_more": has_more,
-    }
+    prop_ids = {
+        (a.get("proposal") or {}).get("id")
+        for m in rows for a in (m.actions or []) if a.get("type") in ("proposal_created", "proposal_decided")
+    } - {None}
+    props = {}
+    if prop_ids:
+        found = (
+            await s.execute(select(Proposal).where(Proposal.id.in_(prop_ids), Proposal.user_id == user.id))
+        ).scalars().all()
+        props = {p.id: proposal_svc.proposal_out(p, user.timezone) for p in found}
+    items = []
+    for m in rows:
+        out = message_out(
+            m, user.timezone, occs.get(m.occurrence_id), [atts[i] for i in (m.attachment_ids or []) if i in atts]
+        )
+        out["actions"] = [
+            {**a, "proposal": props.get((a.get("proposal") or {}).get("id"), a.get("proposal"))} if "proposal" in a else a
+            for a in out["actions"]
+        ]
+        items.append(out)
+    return {"items": items, "has_more": has_more}

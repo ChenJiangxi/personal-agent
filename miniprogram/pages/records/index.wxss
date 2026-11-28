@@ -54,41 +54,7 @@
   color: var(--ink-3);
   text-decoration: line-through;
 }
-/* 勾选框：88rpx 的点击区，里面 40rpx 的圆 */
-.check {
-  width: 88rpx;
-  height: 88rpx;
-  margin: -16rpx 8rpx -16rpx -24rpx;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  flex: none;
-}
-.check-ring {
-  position: relative;
-  width: 40rpx;
-  height: 40rpx;
-  border-radius: 999rpx;
-  box-shadow: inset 0 0 0 3rpx var(--ink-3);
-  box-sizing: border-box;
-  transition: background-color 160ms var(--ease), box-shadow 160ms var(--ease);
-}
-.check-on .check-ring {
-  background: var(--ink);
-  box-shadow: none;
-}
-/* 纸色的勾：两条边旋转 45° */
-.check-on .check-ring::after {
-  content: "";
-  position: absolute;
-  left: 14rpx;
-  top: 7rpx;
-  width: 9rpx;
-  height: 18rpx;
-  border-right: 3rpx solid var(--paper);
-  border-bottom: 3rpx solid var(--paper);
-  transform: rotate(45deg);
-}
+/* 勾选框 .check / .check-ring / .check-on 在 app.wxss，确认卡片也用 */
 .add {
   min-height: 96rpx;
 }

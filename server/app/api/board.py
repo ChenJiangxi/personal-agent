@@ -30,12 +30,13 @@ async def board(user: User = Depends(current_user), s: AsyncSession = Depends(ge
             base.where(
                 Occurrence.status.in_(("confirmed", "missed", "undelivered", "done")),
                 Occurrence.scheduled_at >= utcnow() - timedelta(days=7),
+                Reminder.kind != "watch",
             )
             .order_by(Occurrence.scheduled_at.desc())
             .limit(30)
         )
     ).all()
-    upcoming = (
+    active = (
         await s.execute(
             select(Reminder)
             .where(Reminder.user_id == user.id, Reminder.status == "active")
@@ -44,8 +45,9 @@ async def board(user: User = Depends(current_user), s: AsyncSession = Depends(ge
     ).scalars().all()
     return {
         "pending": [occurrence_out(o, r, tz) for o, r in pending],
-        "upcoming": [reminder_out(r) for r in upcoming],
+        "upcoming": [reminder_out(r) for r in active if r.kind != "watch"],
         "recent": [occurrence_out(o, r, tz) for o, r in recent],
+        "watches": [reminder_out(r) for r in active if r.kind == "watch"],
     }
 
 

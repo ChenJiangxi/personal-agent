@@ -1,0 +1,222 @@
+.ob {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+}
+
+/* ---------- 顶部：上一步 + 三段进度 ---------- */
+.ob-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 16rpx 32rpx 0;
+}
+.ob-back {
+  width: 128rpx;
+  padding: 16rpx 0;
+  font-size: 26rpx;
+  color: var(--ink-2);
+  transition: opacity 160ms var(--ease);
+}
+.ob-back-off {
+  visibility: hidden;
+}
+.steps {
+  display: flex;
+  align-items: center;
+}
+.step-bar {
+  width: 48rpx;
+  height: 8rpx;
+  margin: 0 6rpx;
+  border-radius: 999rpx;
+  background: var(--sunk);
+  transition: background-color 200ms var(--ease);
+}
+.step-on {
+  background: var(--ink);
+}
+
+/* ---------- 中间内容 ---------- */
+.ob-main {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 64rpx 48rpx 32rpx;
+  text-align: center;
+}
+.ob-center {
+  justify-content: center;
+}
+.ob-title {
+  margin-bottom: 16rpx;
+}
+.ob-sub {
+  margin-bottom: 64rpx;
+}
+.ob-hero {
+  width: 240rpx;
+  height: 240rpx;
+  margin-bottom: 48rpx;
+}
+.ob-done-title {
+  margin-bottom: 16rpx;
+}
+.ob-small {
+  width: 144rpx;
+  height: 144rpx;
+  margin: 32rpx 0 48rpx;
+}
+
+/* 选样子：选中的放大，其余缩小变淡 */
+.avs {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 240rpx;
+}
+.av {
+  width: 128rpx;
+  height: 128rpx;
+  margin: 0 12rpx;
+  opacity: 0.55;
+  transform: scale(0.9);
+  transition: transform 200ms var(--ease), opacity 200ms var(--ease);
+}
+.av-on {
+  opacity: 1;
+  transform: scale(1.4);
+  margin: 0 40rpx;
+}
+.av-img {
+  width: 128rpx;
+  height: 128rpx;
+  display: block;
+}
+.av-name {
+  margin-top: 24rpx;
+}
+
+/* 起名字 */
+.name-input {
+  width: 100%;
+  height: 112rpx;
+  font-size: 44rpx;
+  font-weight: 600;
+  text-align: center;
+  border-bottom: 2rpx solid var(--line);
+}
+.name-ph {
+  color: var(--ink-3);
+  font-weight: 400;
+}
+.ideas {
+  display: flex;
+  flex-wrap: wrap;
+  margin-top: 32rpx;
+}
+.ideas-center {
+  justify-content: center;
+}
+.tag.idea {
+  margin: 0 8rpx 16rpx;
+  padding: 12rpx 28rpx;
+  font-size: 26rpx;
+  transition: opacity 160ms var(--ease);
+}
+.tag.idea-on {
+  background: var(--ink);
+  color: var(--paper);
+}
+
+/* 选性格 */
+.styles {
+  width: 100%;
+  text-align: left;
+}
+.style-card {
+  display: flex;
+  align-items: center;
+  padding: 28rpx 32rpx;
+  margin-bottom: 24rpx;
+  text-align: left;
+  transition: box-shadow 160ms var(--ease), background-color 160ms var(--ease);
+}
+.style-on {
+  box-shadow: inset 0 0 0 4rpx var(--ink), var(--shadow-1);
+}
+.style-sample {
+  margin-top: 4rpx;
+}
+.style-check {
+  margin-left: 24rpx;
+  flex: none;
+}
+
+/* ---------- 底部主按钮 ---------- */
+.ob-foot {
+  flex: none;
+  padding: 24rpx 48rpx calc(48rpx + env(safe-area-inset-bottom));
+}
+
+/* ---------- 修改模式 ---------- */
+.ob-scroll {
+  flex: 1;
+  height: 0;
+}
+.avs-edit {
+  height: auto;
+  justify-content: space-between;
+  padding: 0 8rpx;
+}
+.av-cell {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  transition: opacity 160ms var(--ease);
+}
+.av-ring {
+  width: 128rpx;
+  height: 128rpx;
+  border-radius: 999rpx;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: box-shadow 160ms var(--ease);
+}
+.av-ring-on {
+  box-shadow: inset 0 0 0 4rpx var(--ink);
+}
+.av-img-edit {
+  width: 104rpx;
+  height: 104rpx;
+}
+.av-label {
+  margin-top: 8rpx;
+}
+.name-card {
+  padding: 0 32rpx;
+}
+.name-input-edit {
+  height: 104rpx;
+  font-size: 34rpx;
+  text-align: left;
+  border-bottom: none;
+}
+
+.sk-avatar {
+  width: 240rpx;
+  height: 240rpx;
+  border-radius: 999rpx;
+  margin-bottom: 32rpx;
+}
+.sk-line {
+  width: 320rpx;
+  height: 48rpx;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .av, .step-bar, .style-card { transition: none; }
+}

@@ -22,6 +22,11 @@
   #tabbar .tab img { width: 26px; height: 26px; }
   #tabbar .badge { position: absolute; top: -2px; left: 50%; margin-left: 8px; background: #fa5151; color: #fff; font-size: 10px; line-height: 16px; min-width: 16px; padding: 0 4px; border-radius: 8px; box-sizing: border-box; text-align: center; }
   #homebar { position: absolute; bottom: 8px; left: 50%; width: 134px; height: 5px; margin-left: -67px; border-radius: 3px; background: #111; z-index: 5; }
+  /* 自定义导航（navigationStyle: custom）：页面从屏幕顶端开始，状态栏和胶囊浮在上面 */
+  #phone.custom-nav #statusbar, #phone.custom-nav #navbar { position: absolute; left: 0; right: 0; background: transparent !important; z-index: 6; pointer-events: none; }
+  #phone.custom-nav #statusbar { top: 0; } #phone.custom-nav #navbar { top: 44px; }
+  #phone.custom-nav #title, #phone.custom-nav #back { display: none !important; }
+  #phone.custom-nav #capsule { pointer-events: auto; }
   #toast { position: absolute; left: 50%; top: 45%; transform: translate(-50%, -50%); background: rgba(0,0,0,.75); color: #fff; padding: 10px 16px; border-radius: 8px; font-size: 14px; display: none; max-width: 240px; text-align: center; z-index: 10; }
   #sheet { position: absolute; inset: 0; background: rgba(0,0,0,.4); display: none; align-items: flex-end; z-index: 9; }
   #sheet .panel { width: 100%; background: #f2f2f2; border-radius: 12px 12px 0 0; overflow: hidden; padding-bottom: 34px; }

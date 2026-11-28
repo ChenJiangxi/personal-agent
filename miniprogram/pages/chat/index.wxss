@@ -4,23 +4,48 @@
   flex-direction: column;
 }
 
-/* ---------- 顶部「接下来」 ---------- */
-.next {
+/* ---------- 顶部：头像 + 名字 + 状态（自定义导航） ---------- */
+.head {
   flex: none;
   display: flex;
+  justify-content: center;
+  padding-bottom: 12rpx;
+}
+.head-id {
+  display: flex;
+  flex-direction: column;
   align-items: center;
-  margin: 16rpx 24rpx 8rpx;
-  padding: 20rpx 32rpx;
-  transition: background-color 160ms var(--ease);
+  max-width: 72%;
+  padding: 0 24rpx 4rpx;
+  border-radius: var(--radius-m);
+  transition: opacity 160ms var(--ease);
 }
-.next-text {
-  font-size: 30rpx;
+.head-avatar {
+  width: 72rpx;
+  height: 72rpx;
+  display: block;
+}
+.head-name {
+  max-width: 100%;
+  margin-top: 4rpx;
+  font-size: 34rpx;
   font-weight: 600;
-  line-height: 1.45;
+  line-height: 1.3;
 }
-.next-tag {
-  margin-left: 16rpx;
-  flex: none;
+.head-status {
+  max-width: 100%;
+  margin-top: 2rpx;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+/* 正在回复时状态文字轻轻呼吸 */
+.head-live {
+  animation: head-pulse 1.6s var(--ease) infinite;
+}
+@keyframes head-pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.45; }
 }
 
 /* ---------- 列表 ---------- */
@@ -498,4 +523,76 @@ button.btn.invite-btn {
 }
 @media (prefers-reduced-motion: reduce) {
   .rec-dot, .rec-bar, .typing-dot { animation: none; }
+}
+
+/* ---------- 确认卡片：先问再做 ---------- */
+.prop {
+  align-self: stretch;
+  margin-top: 12rpx;
+  padding: 24rpx 28rpx 28rpx;
+}
+.prop-summary {
+  margin-top: 8rpx;
+  font-size: 30rpx;
+  line-height: 1.5;
+}
+.prop-items {
+  margin-top: 12rpx;
+}
+.prop-item {
+  display: flex;
+  align-items: center;
+  min-height: 72rpx;
+  margin: 0 -12rpx;
+  padding: 4rpx 12rpx;
+  border-radius: var(--radius-m);
+  transition: background-color 160ms var(--ease);
+}
+.check.prop-check {
+  width: 72rpx;
+  height: 72rpx;
+  margin: -8rpx 4rpx -8rpx -16rpx;
+}
+.prop-icon {
+  margin-right: 16rpx;
+}
+/* 没勾的项办完后：一条短横 */
+.prop-dash {
+  width: 40rpx;
+  height: 40rpx;
+  flex: none;
+  position: relative;
+}
+.prop-dash::after {
+  content: "";
+  position: absolute;
+  left: 10rpx;
+  right: 10rpx;
+  top: 19rpx;
+  height: 3rpx;
+  border-radius: 999rpx;
+  background: var(--ink-3);
+}
+.prop-text {
+  line-height: 1.45;
+}
+.prop-item-off .prop-text {
+  color: var(--ink-3);
+}
+.prop-actions {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 20rpx;
+}
+.prop-actions button.btn + button.btn {
+  margin-left: 16rpx !important;
+}
+/* 不用了 / 过期：整体变淡 */
+.prop-closed .prop-summary,
+.prop-closed .prop-text {
+  color: var(--ink-3);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .head-live, .typing-dot { animation: none; }
 }

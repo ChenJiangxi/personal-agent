@@ -18,10 +18,19 @@
 
   <block wx:else>
     <view class="me-head">
-      <image class="me-mascot" src="/assets/mascot.svg" mode="aspectFit" />
+      <image class="me-mascot" src="{{avatar}}" mode="aspectFit" />
       <view class="grow">
-        <view class="t-heading">{{config.agent_name || '小盯'}}</view>
+        <view class="t-heading ellipsis">{{agentName}}</view>
         <view class="t-caption c-2 num me-sub">记着你的 {{memories.length}} 件事<block wx:if="{{activeCount !== null}}"> · {{activeCount}} 个提醒在跑</block></view>
+      </view>
+      <button class="btn btn-text btn-small me-edit" hover-class="btn-pressed" bindtap="onEditIdentity" aria-label="改名字、样子和性格">改</button>
+    </view>
+
+    <view class="card me-activity">
+      <view class="cell" hover-class="pressed" hover-stay-time="80" bindtap="openActivity" aria-role="link" aria-label="{{agentName}}做过的事">
+        <text class="grow cell-label">{{agentName}}做过的事</text>
+        <text class="t-caption c-2">能撤销</text>
+        <image class="icon-m cell-chevron" src="/assets/icons/chevron.svg" mode="aspectFit" />
       </view>
     </view>
 
@@ -59,7 +68,7 @@
       <view class="cell line">
         <view class="grow">
           <view class="cell-label">主动跟进</view>
-          <view class="t-caption c-2">面试、看病这类事过后，小盯来问结果</view>
+          <view class="t-caption c-2">面试、看病这类事过后，{{agentName}}来问结果</view>
         </view>
         <switch class="cell-switch" checked="{{user.followups}}" color="#1F1C18" disabled="{{saving === 'followups'}}" bindchange="onFollowups" aria-label="主动跟进" />
       </view>

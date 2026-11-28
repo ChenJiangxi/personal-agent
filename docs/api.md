@@ -17,7 +17,11 @@
   "credits": 3,                // 还剩几次小程序订阅消息额度
   "city": "上海",               // 查天气用的默认城市，可为空
   "followups": true,           // 是否允许小盯主动跟进（事后来问结果）
-  "weekly_preview": false      // 每周日晚上发下周预览
+  "weekly_preview": false,     // 每周日晚上发下周预览
+  "agent_name": "小盯",         // 用户给助理起的名字
+  "agent_style": "gentle",     // 说话性格：gentle 温柔体贴 | crisp 干脆利落 | witty 有点损
+  "avatar": "persimmon",       // 头像：persimmon 柿子 | greengage 青梅 | blueberry 蓝莓 | pomelo 柚子
+  "onboarded": true            // 是否走完首次设置；false 时小程序先进 pages/onboarding
 }
 
 // AppConfig（登录和 /me 都会返回）
@@ -32,10 +36,10 @@
   "id": 12,
   "title": "上班打卡",
   "note": "",
-  "kind": "notify",            // notify 普通提醒；agent 到点由 AI 生成内容（如每日简报）；followup 小盯到点主动来问；habit 习惯打卡提醒
+  "kind": "notify",            // notify 普通提醒；agent 到点由 AI 生成内容（如每日简报）；followup 小盯到点主动来问；habit 习惯打卡提醒；watch 帮你盯着
   "at": "2026-11-29T08:55:00+08:00",   // 一次性提醒的时间；重复提醒为 null
   "repeat": {                  // 一次性提醒为 null
-    "freq": "weekly",          // daily | weekly | monthly
+    "freq": "weekly",          // daily | weekly | monthly | hourly（每 every 小时，从 time 起算）
     "time": "08:55",
     "weekdays": [1, 2, 3, 4, 5],   // weekly 时有，1=周一 … 7=周日
     "day": null                // monthly 时有，1-31
@@ -44,8 +48,22 @@
   "next_fire_at": "2026-11-29T08:55:00+08:00",  // 已结束为 null
   "require_confirm": true,
   "status": "active",          // active | finished | cancelled
-  "from_label": null           // 别人帮你设的提醒，写着是谁，如「儿子」；自己设的为 null
+  "from_label": null,          // 别人帮你设的提醒，写着是谁，如「儿子」；自己设的为 null
+  "watch": null                // kind=watch 时：{ "check": "盯什么、什么情况算有变化", "last_status": "上次查到的情况", "checked_at": ISO|null, "stop_after_notify": true, "ends_at": ISO|null }
 }
+
+// Proposal：先问再做的确认卡片（从图片文件里识别出的事、替你联系别人的事）
+{
+  "id": 5,
+  "summary": "从家长会通知里找到这些，要我办吗？",
+  "items": [{ "index": 0, "label": "设提醒：12月3日 14:00 家长会" }, { "index": 1, "label": "记进待办：带回执单" }],
+  "status": "pending",         // pending | approved | rejected | expired
+  "results": [],               // 办完后：[{ "index": 0, "ok": true, "label": "已设提醒" }]
+  "decided_at": null
+}
+
+// Activity：小盯做过的事
+{ "id": 31, "kind": "reminder_created", "label": "设了提醒：明天 19:00 给妈妈打电话", "created_at": "...", "undoable": true, "undone": false }
 
 // Occurrence：某一次到点
 {
@@ -115,7 +133,7 @@
 - `POST /api/auth/login` `{ "code": "<wx.login 的 code>" }`
   → `{ "token": "...", "user": User, "config": AppConfig }`
 - `GET /api/me` → `{ "user": User, "config": AppConfig }`
-- `PATCH /api/me` `{ "timezone"?, "nag_interval_min"?, "nag_max"?, "city"?, "followups"?, "weekly_preview"? }` → `{ "user": User, "config": AppConfig }`
+- `PATCH /api/me` `{ "timezone"?, "nag_interval_min"?, "nag_max"?, "city"?, "followups"?, "weekly_preview"?, "agent_name"?, "agent_style"?, "avatar"?, "onboarded"? }` → `{ "user": User, "config": AppConfig }`
 
 ## 聊天
 
@@ -150,10 +168,16 @@
   | `habit_created` / `habit_checked` | `habit` | 新习惯、打卡成功 |
   | `invite_created` | `invite` | 带「发给 TA」分享按钮的卡片 |
   | `searched` | `query` | 「查了：xxx」（只做提示） |
+  | `proposal_created` | `proposal` | 确认卡片，带「不用 / 好」，可以勾选其中几项 |
+  | `proposal_decided` | `proposal` | 确认卡片更新为已办或不用了 |
+  | `watch_created` | `reminder`（kind=watch） | 「开始盯着：xxx」 |
+
+  另有 `status` 事件 `{"text": "正在看你发的图…"}`：模型在调用工具或处理附件时发出，前端显示在聊天顶部名字下面；`done` 后恢复常态。
 
 ## 看板
 
-- `GET /api/board` → `{ "pending": [Occurrence], "upcoming": [Reminder], "recent": [Occurrence] }`
+- `GET /api/board` → `{ "pending": [Occurrence], "upcoming": [Reminder], "recent": [Occurrence], "watches": [Reminder] }`
+  - `watches`：kind=watch 且还在盯的，`upcoming` 里不再包含它们
   - `pending`：已发出等确认的（status=sent），以及稍后再提醒、还没到点的（status=pending）
   - `upcoming`：active 的提醒，按 next_fire_at 升序
   - `recent`：最近 7 天已确认 / 错过 / 未送达的，按时间倒序，最多 30 条
@@ -161,6 +185,17 @@
 - `POST /api/occurrences/{id}/confirm` → `Occurrence`
 - `POST /api/occurrences/{id}/snooze` `{ "minutes": 10 }` → `Occurrence`（重新进入 pending，到点再发）
 - `DELETE /api/reminders/{id}` → `{ "ok": true }`（状态改为 cancelled）
+
+## 确认卡片
+
+- `POST /api/proposals/{id}/approve` `{ "indexes"?: [0, 1] }`（不传就是全部）→ `{ "proposal": Proposal, "actions": [action 事件] }`
+- `POST /api/proposals/{id}/reject` → `{ "proposal": Proposal }`
+- 服务号里同样会出确认：回「好」就办，回「不用」就算了。
+
+## 小盯做过的事
+
+- `GET /api/activities?before_id=&limit=30` → `{ "items": [Activity], "has_more": false }`，新的在前
+- `POST /api/activities/{id}/undo` → `{ "activity": Activity }`（取消提醒、删账、删清单项、忘掉记忆、停止盯着、撤回邀请……）
 
 ## 记录：清单、账本、习惯
 
@@ -204,3 +239,5 @@
 - `pages/occurrence/index?id=<occurrence_id>`
 - `pages/records/index`（记录页；`?tab=lists|expenses|habits`）
 - `pages/invite/index?token=<token>`
+- `pages/onboarding/index`（首次设置；`?edit=1` 从「我的」进来修改）
+- `pages/activity/index`（小盯做过的事）

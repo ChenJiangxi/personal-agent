@@ -1,0 +1,198 @@
+<view class="ob">
+  <view wx:if="{{!ready}}" class="ob-main">
+    <view class="skeleton sk-avatar"></view>
+    <view class="skeleton sk-line"></view>
+  </view>
+
+  <!-- 设置完成 -->
+  <block wx:elif="{{done}}">
+    <view class="ob-main ob-center">
+      <image class="ob-hero" src="{{avatarHappy}}" mode="aspectFit" aria-label="{{savedName}}" />
+      <view class="t-heading ob-done-title">好，我是{{savedName}}。</view>
+      <view class="t-body c-2">有事直接跟我说。</view>
+    </view>
+    <view class="ob-foot">
+      <button class="btn btn-ink btn-large btn-block" hover-class="btn-pressed" bindtap="onStart">开始</button>
+    </view>
+  </block>
+
+  <!-- 从「我的」进来修改：三项放在一页 -->
+  <block wx:elif="{{edit}}">
+    <scroll-view class="ob-scroll" scroll-y>
+      <view class="page">
+        <view class="section-label">样子</view>
+        <view class="avs avs-edit">
+          <view
+            wx:for="{{avatars}}"
+            wx:key="key"
+            class="av-cell"
+            hover-class="pressed-fade"
+            hover-stay-time="80"
+            data-key="{{item.key}}"
+            bindtap="onPickAvatar"
+            aria-role="radio"
+            aria-checked="{{item.on}}"
+            aria-label="{{item.label}}"
+          >
+            <view class="av-ring {{item.on ? 'av-ring-on' : ''}}">
+              <image class="av-img-edit" src="{{item.src}}" mode="aspectFit" />
+            </view>
+            <view class="t-micro {{item.on ? '' : 'c-3'}} av-label">{{item.label}}</view>
+          </view>
+        </view>
+
+        <view class="section-label">名字</view>
+        <view class="card name-card">
+          <input
+            class="name-input name-input-edit"
+            value="{{name}}"
+            maxlength="12"
+            placeholder="比如：小盯"
+            placeholder-class="name-ph"
+            confirm-type="done"
+            bindinput="onName"
+            aria-label="名字"
+          />
+        </view>
+        <view class="ideas">
+          <view
+            wx:for="{{ideas}}"
+            wx:key="*this"
+            class="tag idea {{name === item ? 'idea-on' : ''}}"
+            hover-class="pressed-fade"
+            hover-stay-time="80"
+            data-name="{{item}}"
+            bindtap="onIdea"
+            aria-role="button"
+            aria-label="用这个名字：{{item}}"
+          >{{item}}</view>
+        </view>
+
+        <view class="section-label">性格</view>
+        <view
+          wx:for="{{styles}}"
+          wx:key="key"
+          class="card style-card {{style === item.key ? 'style-on' : ''}}"
+          hover-class="pressed"
+          hover-stay-time="80"
+          data-key="{{item.key}}"
+          bindtap="onPickStyle"
+          aria-role="radio"
+          aria-checked="{{style === item.key}}"
+          aria-label="{{item.label}}"
+        >
+          <view class="grow">
+            <view class="t-title">{{item.label}}</view>
+            <view class="t-caption c-2 style-sample">「{{item.sample}}」</view>
+          </view>
+          <view class="style-check {{style === item.key ? 'check-on' : ''}}"><view class="check-ring"></view></view>
+        </view>
+      </view>
+    </scroll-view>
+    <view class="ob-foot">
+      <button class="btn btn-ink btn-large btn-block" hover-class="btn-pressed" disabled="{{saving}}" bindtap="save">{{saving ? '保存中…' : '保存'}}</button>
+    </view>
+  </block>
+
+  <!-- 首次设置：一屏一步 -->
+  <block wx:else>
+    <view class="ob-top">
+      <view
+        class="ob-back {{step > 0 ? '' : 'ob-back-off'}}"
+        hover-class="{{step > 0 ? 'pressed-fade' : 'none'}}"
+        bindtap="onBack"
+        aria-role="button"
+        aria-label="上一步"
+        aria-hidden="{{step === 0}}"
+      >上一步</view>
+      <view class="steps" aria-label="第 {{step + 1}} 步，共 3 步">
+        <view class="step-bar {{step >= 0 ? 'step-on' : ''}}"></view>
+        <view class="step-bar {{step >= 1 ? 'step-on' : ''}}"></view>
+        <view class="step-bar {{step >= 2 ? 'step-on' : ''}}"></view>
+      </view>
+      <view class="ob-back ob-back-off" aria-hidden="true">上一步</view>
+    </view>
+
+    <view class="ob-main">
+      <view class="t-heading ob-title">{{stepTitle}}</view>
+
+      <!-- 1. 选样子 -->
+      <block wx:if="{{step === 0}}">
+        <view class="t-body c-2 ob-sub">以后它就住在你的微信里</view>
+        <view class="avs">
+          <view
+            wx:for="{{avatars}}"
+            wx:key="key"
+            class="av {{item.on ? 'av-on' : ''}}"
+            data-key="{{item.key}}"
+            bindtap="onPickAvatar"
+            aria-role="radio"
+            aria-checked="{{item.on}}"
+            aria-label="{{item.label}}"
+          >
+            <image class="av-img" src="{{item.src}}" mode="aspectFit" />
+          </view>
+        </view>
+        <view class="t-title av-name">{{avatarLabel}}</view>
+      </block>
+
+      <!-- 2. 起名字 -->
+      <block wx:elif="{{step === 1}}">
+        <image class="ob-small" src="{{avatarSrc}}" mode="aspectFit" />
+        <input
+          class="name-input"
+          value="{{name}}"
+          maxlength="12"
+          placeholder="比如：小盯"
+          placeholder-class="name-ph"
+          confirm-type="next"
+          bindinput="onName"
+          bindconfirm="onNext"
+          aria-label="名字"
+        />
+        <view class="ideas ideas-center">
+          <view
+            wx:for="{{ideas}}"
+            wx:key="*this"
+            class="tag idea {{name === item ? 'idea-on' : ''}}"
+            hover-class="pressed-fade"
+            hover-stay-time="80"
+            data-name="{{item}}"
+            bindtap="onIdea"
+            aria-role="button"
+            aria-label="用这个名字：{{item}}"
+          >{{item}}</view>
+        </view>
+      </block>
+
+      <!-- 3. 选性格 -->
+      <block wx:else>
+        <image class="ob-small" src="{{avatarSrc}}" mode="aspectFit" />
+        <view class="styles">
+          <view
+            wx:for="{{styles}}"
+            wx:key="key"
+            class="card style-card {{style === item.key ? 'style-on' : ''}}"
+            hover-class="pressed"
+            hover-stay-time="80"
+            data-key="{{item.key}}"
+            bindtap="onPickStyle"
+            aria-role="radio"
+            aria-checked="{{style === item.key}}"
+            aria-label="{{item.label}}"
+          >
+            <view class="grow">
+              <view class="t-title">{{item.label}}</view>
+              <view class="t-caption c-2 style-sample">「{{item.sample}}」</view>
+            </view>
+            <view class="style-check {{style === item.key ? 'check-on' : ''}}"><view class="check-ring"></view></view>
+          </view>
+        </view>
+      </block>
+    </view>
+
+    <view class="ob-foot">
+      <button class="btn btn-ink btn-large btn-block" hover-class="btn-pressed" disabled="{{saving}}" bindtap="onNext">{{saving ? '保存中…' : nextText}}</button>
+    </view>
+  </block>
+</view>
