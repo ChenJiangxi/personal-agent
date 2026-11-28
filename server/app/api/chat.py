@@ -158,14 +158,33 @@ async def list_messages(
             await s.execute(select(Proposal).where(Proposal.id.in_(prop_ids), Proposal.user_id == user.id))
         ).scalars().all()
         props = {p.id: proposal_svc.proposal_out(p, user.timezone) for p in found}
+    # 目标和文档之后可能在别处改过（勾了步骤、改了正文），历史里的卡片换成当前状态
+    from ..models import Document, Goal
+    from ..services import docs as docs_svc
+    from ..services import goals as goals_svc
+
+    def ids(key):
+        return {(a.get(key) or {}).get("id") for m in rows for a in (m.actions or []) if key in a} - {None}
+
+    goal_map, doc_map = {}, {}
+    if gids := ids("goal"):
+        for g in (await s.execute(select(Goal).where(Goal.id.in_(gids), Goal.user_id == user.id))).scalars():
+            goal_map[g.id] = await goals_svc.goal_out(s, user, g)
+    if dids := ids("doc"):
+        for d in (await s.execute(select(Document).where(Document.id.in_(dids), Document.user_id == user.id))).scalars():
+            doc_map[d.id] = docs_svc.doc_out(d, user.timezone)
+
+    def fresh(a: dict) -> dict:
+        for key, found in (("proposal", props), ("goal", goal_map), ("doc", doc_map)):
+            if key in a:
+                a = {**a, key: found.get((a.get(key) or {}).get("id"), a.get(key))}
+        return a
+
     items = []
     for m in rows:
         out = message_out(
             m, user.timezone, occs.get(m.occurrence_id), [atts[i] for i in (m.attachment_ids or []) if i in atts]
         )
-        out["actions"] = [
-            {**a, "proposal": props.get((a.get("proposal") or {}).get("id"), a.get("proposal"))} if "proposal" in a else a
-            for a in out["actions"]
-        ]
+        out["actions"] = [fresh(a) for a in out["actions"]]
         items.append(out)
     return {"items": items, "has_more": has_more}

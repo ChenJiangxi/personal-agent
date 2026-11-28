@@ -72,6 +72,22 @@ def describe(action: dict) -> tuple[str, str, dict | None] | None:
     if t == "invite_created":
         i = action.get("invite") or {}
         return t, f"帮你给{i.get('for_label', '')}设提醒：{i.get('title', '')}", {"token": i.get("token")}
+    if t == "goal_created":
+        g = action.get("goal") or {}
+        return t, f"定了目标：{g.get('title', '')}（{g.get('total', 0)} 步）", {"goal_id": g.get("id")}
+    if t == "goal_updated":
+        g = action.get("goal") or {}
+        if action.get("status_changed"):
+            word = {"done": "完成了", "dropped": "放弃了", "active": "重新开始"}.get(g.get("status"), "改了")
+            return t, f"目标{word}：{g.get('title', '')}", None
+        if action.get("done"):
+            return t, f"「{g.get('title', '')}」完成：{'、'.join(action['done'])}（{g.get('done')}/{g.get('total')}）", None
+        return None
+    if t == "doc_saved":
+        d = action.get("doc") or {}
+        if action.get("updated"):
+            return "doc_updated", f"改了文档：{d.get('title', '')}", {"doc_id": d.get("id"), **(action.get("_previous") or {})}
+        return "doc_created", f"写好文档：{d.get('title', '')}", {"doc_id": d.get("id")}
     if t == "mcp_called":
         tool = (action.get("tool") or "").removeprefix(f"mcp_{action.get('server', '')}_")
         return t, f"通过外部服务 {action.get('server', '')} 办了：{tool}", None
@@ -91,6 +107,7 @@ UNDOABLE = {
     "reminder_created", "reminder_cancelled", "followup_scheduled", "watch_created", "memory_saved",
     "memory_forgotten", "list_added", "list_done", "list_removed", "expense_added", "habit_created",
     "habit_checked", "invite_created", "profile_updated", "intent_created", "skill_saved", "task_started",
+    "goal_created", "doc_created", "doc_updated",
 }
 
 
@@ -189,6 +206,19 @@ async def undo(s: AsyncSession, user: User, a: Activity) -> None:
         t = await own(Task, ref.get("task_id"))
         if t.status in ("queued", "running"):
             t.status = "cancelled"
+    elif k == "goal_created":
+        from ..models import Goal
+
+        await s.delete(await own(Goal, ref.get("goal_id")))
+    elif k == "doc_created":
+        from ..models import Document
+
+        await s.delete(await own(Document, ref.get("doc_id")))
+    elif k == "doc_updated":
+        from ..models import Document
+
+        d = await own(Document, ref.get("doc_id"))
+        d.title, d.content, d.updated_at = ref.get("title") or d.title, ref.get("content") or d.content, utcnow()
     elif k == "invite_created":
         from sqlalchemy import select
 

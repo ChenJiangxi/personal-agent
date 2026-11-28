@@ -1,5 +1,5 @@
 <view class="page records">
-  <!-- 三段切换 -->
+  <!-- 分段切换：目标、清单、账本、习惯、文档 -->
   <view class="seg" role="tablist">
     <view
       wx:for="{{tabs}}"
@@ -14,8 +14,84 @@
     >{{item.label}}</view>
   </view>
 
+  <!-- ================= 目标 ================= -->
+  <block wx:if="{{tab === 'goals'}}">
+    <view wx:if="{{goalsLoading}}">
+      <view class="skeleton sk-card"></view>
+      <view class="skeleton sk-card sk-short"></view>
+    </view>
+
+    <view wx:elif="{{goalsError}}" class="state">
+      <view class="state-title">没加载出来</view>
+      <view class="state-text">{{goalsError}}</view>
+      <button class="btn btn-soft btn-small" hover-class="btn-pressed" bindtap="loadGoals">重试</button>
+    </view>
+
+    <view wx:elif="{{!goals.length && !closedGoals.length}}" class="state">
+      <image class="state-mascot" src="{{avatarHappy}}" mode="aspectFit" />
+      <view class="state-title">还没有目标</view>
+      <view class="state-text">在聊天里说「我想年底前考过 N2」，我帮你拆成几步，跟着进度提醒你</view>
+      <button class="btn btn-ink" hover-class="btn-pressed" bindtap="goChat">去聊天</button>
+    </view>
+
+    <block wx:else>
+      <view
+        wx:for="{{goals}}"
+        wx:key="id"
+        class="card goal"
+        hover-class="pressed"
+        hover-stay-time="80"
+        data-id="{{item.id}}"
+        bindtap="openGoal"
+        aria-role="link"
+        aria-label="目标：{{item.title}}，完成 {{item.progressText}}"
+      >
+        <view class="row goal-top">
+          <text class="grow t-title break">{{item.title}}</text>
+          <text class="t-caption c-2 num goal-count">{{item.progressText}}</text>
+        </view>
+        <view class="pbar goal-bar"><view class="pbar-fill" style="width: {{item.pct}}%"></view></view>
+        <!-- 下一步单独一行，日期放到下面一行，免得步骤名被挤得只剩几个字 -->
+        <view wx:if="{{item.nextText}}" class="goal-next t-caption ellipsis {{item.nextOverdue ? 'c-accent' : 'c-2'}}">下一步：{{item.nextText}}</view>
+        <view wx:elif="{{item.total}}" class="goal-next t-caption c-ok">步骤都做完了</view>
+        <view wx:if="{{item.nextDue || item.targetText}}" class="t-micro num goal-target">
+          <text wx:if="{{item.nextDue}}" class="{{item.nextOverdue ? 'c-accent' : 'c-3'}}">{{item.nextOverdue ? '这一步已过 ' : '这一步 '}}{{item.nextDue}}</text>
+          <text wx:if="{{item.nextDue && item.targetText}}" class="c-3"> · </text>
+          <text wx:if="{{item.targetText}}" class="c-3">{{item.targetText}}</text>
+        </view>
+      </view>
+
+      <view wx:if="{{!goals.length}}" class="goals-none t-caption c-2">现在没有进行中的目标</view>
+
+      <!-- 完成和放弃的：收在底部 -->
+      <view wx:if="{{closedGoals.length}}" class="card fold-card">
+        <view class="cell" hover-class="pressed" hover-stay-time="80" bindtap="toggleClosed" aria-role="button" aria-label="{{showClosed ? '收起' : '展开'}}已完成的目标">
+          <text class="grow t-caption c-2 num">已完成 {{closedGoals.length}} 个</text>
+          <image class="icon-m chevron {{showClosed ? 'chevron-open' : ''}}" src="/assets/icons/chevron.svg" mode="aspectFit" />
+        </view>
+        <block wx:if="{{showClosed}}">
+          <view
+            wx:for="{{closedGoals}}"
+            wx:key="id"
+            class="cell line"
+            hover-class="pressed"
+            hover-stay-time="80"
+            data-id="{{item.id}}"
+            bindtap="openGoal"
+          >
+            <image class="icon-m closed-icon" src="/assets/icons/{{item.status === 'done' ? 'check' : 'close'}}.svg" mode="aspectFit" />
+            <view class="grow">
+              <view class="closed-title ellipsis">{{item.title}}</view>
+              <view class="t-caption c-2 num">{{item.statusText}}{{item.finishedText ? ' · ' + item.finishedText : ''}} · {{item.progressText}}</view>
+            </view>
+          </view>
+        </block>
+      </view>
+    </block>
+  </block>
+
   <!-- ================= 清单 ================= -->
-  <block wx:if="{{tab === 'lists'}}">
+  <block wx:elif="{{tab === 'lists'}}">
     <view wx:if="{{listsLoading}}">
       <view class="skeleton sk-card"></view>
       <view class="skeleton sk-card sk-short"></view>
@@ -185,6 +261,47 @@
         </view>
       </block>
     </block>
+  </block>
+
+  <!-- ================= 文档 ================= -->
+  <block wx:elif="{{tab === 'docs'}}">
+    <view wx:if="{{docsLoading}}">
+      <view class="skeleton sk-card"></view>
+    </view>
+
+    <view wx:elif="{{docsError}}" class="state">
+      <view class="state-title">没加载出来</view>
+      <view class="state-text">{{docsError}}</view>
+      <button class="btn btn-soft btn-small" hover-class="btn-pressed" bindtap="loadDocs">重试</button>
+    </view>
+
+    <view wx:elif="{{!docs.length}}" class="state">
+      <image class="state-mascot" src="{{avatarHappy}}" mode="aspectFit" />
+      <view class="state-title">还没有文档</view>
+      <view class="state-text">在聊天里说「帮我写个请假条」，写好的东西都存在这里，能用 Word 打开转发</view>
+      <button class="btn btn-ink" hover-class="btn-pressed" bindtap="goChat">去聊天</button>
+    </view>
+
+    <view wx:else class="card docs">
+      <view
+        wx:for="{{docs}}"
+        wx:key="id"
+        class="cell doc-row {{index ? 'line' : ''}}"
+        hover-class="pressed"
+        hover-stay-time="80"
+        data-id="{{item.id}}"
+        bindtap="openDoc"
+        aria-role="link"
+        aria-label="{{item.kindText}}：{{item.title}}"
+      >
+        <view class="grow">
+          <view class="t-micro c-2 num">{{item.kindText}} · {{item.timeText}}</view>
+          <view class="doc-title ellipsis">{{item.title}}</view>
+          <view wx:if="{{item.preview}}" class="t-caption c-2 ellipsis">{{item.preview}}</view>
+        </view>
+        <image class="icon-m doc-go" src="/assets/icons/chevron.svg" mode="aspectFit" />
+      </view>
+    </view>
   </block>
 
   <!-- ================= 习惯 ================= -->

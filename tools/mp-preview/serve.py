@@ -12,6 +12,7 @@ import mimetypes
 import re
 import time
 from datetime import datetime, timedelta
+from urllib.parse import parse_qs, unquote
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from zoneinfo import ZoneInfo
@@ -101,10 +102,122 @@ TOKYO_RESULT = (
 )
 TASKS = [
     {"id": 4, "goal": "整理东京 12 月下旬的天气、穿衣和三天行程", "status": "done", "progress": "",
-     "result": TOKYO_RESULT, "created_at": at(0, 20, 50), "finished_at": at(0, 21, 10)},
+     "result": TOKYO_RESULT, "created_at": at(0, 20, 50), "finished_at": at(0, 21, 10), "doc_id": 104},
     {"id": 5, "goal": "比较一下上海到东京 12/20 的航班，直飞、晚上回来的", "status": "running",
-     "progress": "查了 3 个网页", "result": "", "created_at": at(0, 21, 30), "finished_at": None},
+     "progress": "查了 3 个网页", "result": "", "created_at": at(0, 21, 30), "finished_at": None, "doc_id": None},
 ]
+
+
+# ---------- 目标和文档（第六批） ----------
+
+WEEK_CN = "一二三四五六日"
+
+
+def ymd(days):
+    return (NOW + timedelta(days=days)).strftime("%Y-%m-%d")
+
+
+def due_text(d):
+    if not d:
+        return ""
+    dt = datetime.strptime(d, "%Y-%m-%d")
+    return f"{dt.month}月{dt.day}日（周{WEEK_CN[dt.weekday()]}）"
+
+
+def _step(sid, title, due=None, done_at=None):
+    return {"id": sid, "title": title, "due": due, "done": bool(done_at), "done_at": done_at}
+
+
+GOALS = [
+    {"id": 3, "title": "12 月考过 N2", "why": "明年想申请东京的工作，简历上要写 N2", "target_date": ymd(8),
+     "status": "active", "checkin_days": 7, "note": "词汇背到第 1200 个，语法第 3 单元有点吃力",
+     "created_at": at(-20, 21, 0), "updated_at": at(0, 21, 20), "finished_at": None,
+     "steps": [_step(13, "报名、打印准考证", ymd(-10), at(0, 21, 20)),
+               _step(15, "听力每天 20 分钟，坚持到考前", None, at(-3, 22, 0)),
+               _step(11, "背完 N2 核心词汇 2000 个", ymd(-1)),
+               _step(12, "语法书过一遍（15 个单元）", ymd(3)),
+               _step(14, "做两套真题，严格计时", ymd(6)),
+               _step(16, "考前一天：准备证件和文具，查好考场路线", ymd(7))]},
+    {"id": 4, "title": "年底前存够 3 万应急金", "why": "", "target_date": f"{NOW.year}-12-31",
+     "status": "active", "checkin_days": 14, "note": "",
+     "created_at": at(-1, 22, 30), "updated_at": at(-1, 22, 30), "finished_at": None,
+     "steps": [_step(21, "工资到账当天先转 5000 到余额宝", None, at(-1, 22, 40)),
+               _step(22, "停掉两个不用的视频会员", ymd(2)),
+               _step(23, "记一个月账，看看哪里能省", ymd(25)),
+               _step(24, "年终奖到账再转 8000", ymd(30))]},
+    {"id": 2, "title": "体重减到 65 公斤", "why": "体检说血脂偏高", "target_date": ymd(-20),
+     "status": "done", "checkin_days": 7, "note": "65.2，差不多了",
+     "created_at": at(-90, 20, 0), "updated_at": at(-18, 8, 0), "finished_at": at(-18, 8, 0),
+     "steps": [_step(31, "晚饭主食减半", None, at(-80, 20, 0)),
+               _step(32, "每周跑 3 次，每次 5 公里", None, at(-40, 20, 0)),
+               _step(33, "戒掉含糖饮料", None, at(-30, 20, 0))]},
+]
+
+
+def goal_out(g, with_steps=True):
+    today = NOW.strftime("%Y-%m-%d")
+    steps = [dict(st, due_text=due_text(st["due"]), overdue=bool(st["due"] and not st["done"] and st["due"] < today))
+             for st in g["steps"]]
+    nxt = next((st for st in steps if not st["done"]), None)
+    out = {k: v for k, v in g.items() if k != "steps"}
+    out.update(done=sum(1 for st in steps if st["done"]), total=len(steps), next_step=nxt)
+    if with_steps:
+        out["steps"] = steps
+    return out
+
+
+def _goal(gid):
+    return next((g for g in GOALS if g["id"] == gid), None)
+
+
+KIND_TEXT = {"letter": "信件", "note": "笔记", "plan": "计划", "report": "调研", "form": "表格", "other": "文档"}
+
+DOCS = [
+    {"id": 101, "title": "请假条（12月3日下午）", "kind": "letter", "source": "chat",
+     "created_at": at(0, 21, 25), "updated_at": at(0, 21, 25),
+     "content": "王经理：\n\n您好！我女儿学校 12 月 3 日（周三）下午 14:00 召开家长会，需要家长到场。"
+                "特申请当天下午请假半天（13:30–18:00），手头的周报会在当天上午完成并发给小林。\n\n"
+                "请批准，谢谢！\n\n张明\n12 月 1 日"},
+    {"id": 102, "title": "周会纪要 · 11 月 27 日", "kind": "note", "source": "chat",
+     "created_at": at(-1, 11, 0), "updated_at": at(-1, 11, 5),
+     "content": "# 周会纪要\n\n**时间**：11 月 27 日 10:00–10:40\n**参加**：王经理、小林、我\n\n"
+                "## 结论\n- 新版首页 12 月 10 日上线，**不再加需求**\n- 埋点方案由小林周五前给出\n\n"
+                "## 待办\n1. 我：周三前把设计稿终稿发群里\n2. 小林：周五前给埋点方案\n3. 王经理：确认上线公告的时间\n\n"
+                "---\n\n下次周会：12 月 4 日 10:00"},
+    {"id": 103, "title": "搬家清单", "kind": "plan", "source": "chat",
+     "created_at": at(-4, 22, 0), "updated_at": at(-2, 21, 30),
+     "content": "## 搬家前一周\n- 联系搬家公司，确认 12 月 14 日上午 9 点\n- 网上办宽带迁移\n"
+                "- 不穿的衣服捐掉或挂闲鱼\n\n## 搬家当天\n1. 抄水电燃气表，拍照留底\n2. 证件和贵重物品自己带\n"
+                "3. 新家先开窗通风"},
+    {"id": 104, "title": "东京 12 月下旬：天气、穿衣和三天行程", "kind": "report", "source": "task",
+     "created_at": at(0, 21, 10), "updated_at": at(0, 21, 10),
+     "content": "## 天气\n12 月下旬东京多晴，白天 9–13°C，早晚 3–5°C，基本不下雨，比上海干。\n\n"
+                "## 穿衣\n- 薄羽绒或厚大衣 + 毛衣\n- 围巾手套带上\n- 室内暖气足，里面别穿太厚\n\n"
+                "## 行程（3 天）\n1. **第 1 天**：浅草寺、隅田川散步，傍晚上晴空塔看夜景\n"
+                "2. **第 2 天**：上野公园和博物馆，下午秋叶原，晚上新宿\n"
+                "3. **第 3 天**：明治神宫、表参道，下午涩谷，晚上银座\n\n"
+                "## 小提示\n12/29 起很多店开始年末休息，购物尽量排在前两天；圣诞前后热门餐厅要提前约。\n\n"
+                "来源：日本气象厅往年 12 月数据、东京观光官网、两篇游记。"},
+]
+
+
+def _plain(text):
+    t = re.sub(r"^#{1,3}\s+|^[-*]\s+|^\d+[.、]\s*", "", text, flags=re.M).replace("**", "")
+    return re.sub(r"\s+", " ", t.replace("---", "")).strip()
+
+
+def doc_out(d, with_content=False):
+    out = {k: v for k, v in d.items() if k != "content"}
+    plain = _plain(d["content"])
+    out.update(kind_text=KIND_TEXT.get(d["kind"], "文档"), preview=plain[:80],
+               words=len(re.sub(r"\s", "", plain)))
+    if with_content:
+        out["content"] = d["content"]
+    return out
+
+
+def _doc(did):
+    return next((d for d in DOCS if d["id"] == did), None)
 
 INTENTS = [
     {"id": 2, "triggers": ["王总"], "note": "提到王总时提醒：他喜欢喝茶，别送酒", "fires": 1, "max_fires": 3,
@@ -141,6 +254,9 @@ ACTIONS = {
     27: [{"type": "proposal_created", "proposal_id": 5}],
     29: [{"type": "task_started", "task": dict(TASKS[0], status="running", progress="", result="", finished_at=None)}],
     30: [{"type": "task_done", "task": TASKS[0]}],
+    36: [{"type": "goal_created", "goal_id": 4}],
+    32: [{"type": "goal_updated", "goal_id": 3, "done": ["报名、打印准考证"], "status_changed": False}],
+    34: [{"type": "doc_saved", "doc_id": 101, "updated": False}],
 }
 
 # (id, role, text, channel, 天偏移, 时, 分, occurrence_id)
@@ -151,6 +267,8 @@ MESSAGES = [
     (23, "assistant", "体检约在 12月5日 09:30，要空腹、带身份证。提醒设好了，前一晚 21:00 我再提醒你别吃东西。", "mp", -1, 21, 40, None),
     (1, "user", "工作日早上 8:55 提醒我上班打卡", "oa", -1, 22, 10, None),
     (2, "assistant", "设好了：工作日（周一到周五）08:55 提醒你打卡，没确认我会追问。", "oa", -1, 22, 10, None),
+    (35, "user", "帮我定个目标：年底前存够 3 万应急金", "mp", -1, 22, 30, None),
+    (36, "assistant", "好，拆成了 4 步，每两周我来问一次进展。第一步今天就能做：工资到账先转 5000，要我每月 10 号提醒你吗？", "mp", -1, 22, 30, None),
     (3, "assistant", OCCURRENCES[79]["content"], "push", 0, 8, 0, 79),
     (4, "assistant", "⏰ 上班打卡\n\n做完回我一句「好了」，或点这里确认", "push", 0, 8, 55, 80),
     (5, "user", "好了", "oa", 0, 8, 58, None),
@@ -168,6 +286,10 @@ MESSAGES = [
     (28, "user", "帮我研究一下 12 月下旬去东京：天气、穿什么，再排个三天行程", "mp", 0, 20, 50, None),
     (29, "assistant", "好，这件事放到后台慢慢查，办好了告诉你。", "mp", 0, 20, 50, None),
     (30, "assistant", "东京的事整理好了，结果在下面。", "push", 0, 21, 10, None),
+    (31, "user", "N2 准考证打印好了，词汇背到 1200 了", "mp", 0, 21, 20, None),
+    (32, "assistant", "记上了。词汇比计划晚了一天，这周末补 800 个来得及，要我周六早上提醒你吗？", "mp", 0, 21, 20, None),
+    (33, "user", "帮我写个请假条，12月3日下午去开家长会", "mp", 0, 21, 25, None),
+    (34, "assistant", "写好了，你看下，要改哪里直接说。", "mp", 0, 21, 25, None),
 ]
 
 USAGE = {"calls": 37, "limit": 400}  # 今天调了几次模型 / 每天上限
@@ -249,6 +371,14 @@ def msg_out(m, host):
         if a.get("type") == "proposal_created":
             # 确认卡片总是带当前状态
             actions.append({"type": "proposal_created", "proposal": PROPOSALS[a["proposal_id"]]})
+        elif "goal_id" in a:
+            g = _goal(a["goal_id"])
+            if g:
+                actions.append(dict({k: v for k, v in a.items() if k != "goal_id"}, goal=goal_out(g)))
+        elif "doc_id" in a:
+            doc = _doc(a["doc_id"])
+            if doc:
+                actions.append(dict({k: v for k, v in a.items() if k != "doc_id"}, doc=doc_out(doc)))
         else:
             actions.append(a)
     return {"id": mid, "role": role, "text": text, "channel": ch, "created_at": at(d, hh, mm),
@@ -322,7 +452,8 @@ HABITS = [
     {"id": 3, "name": "不喝含糖饮料", "remind_time": "21:00", "streak": 0, "total": 9, "done_today": False,
      "last7": [True, False, True, True, False, False, False]},
 ]
-_next_id = {"item": 100, "expense": 100, "habit": 100, "att": 100, "activity": 100, "proposal": 100}
+_next_id = {"item": 100, "expense": 100, "habit": 100, "att": 100, "activity": 100, "proposal": 100,
+            "step": 100, "goal": 100, "doc": 200}
 
 
 def _new_id(kind):
@@ -464,7 +595,9 @@ class Handler(BaseHTTPRequestHandler):
                 "pending": pending,
                 "tasks": sorted(TASKS, key=lambda t: t["created_at"], reverse=True),
                 "watches": [w for w in WATCHES if w["status"] == "active"],
-                "upcoming": upcoming, "recent": recent, "usage": USAGE})
+                "upcoming": upcoming, "recent": recent, "usage": USAGE,
+                "goals": sorted((goal_out(g, False) for g in GOALS if g["status"] == "active"),
+                                key=lambda g: (g["next_step"] or {}).get("due") or "9999")[:5]})
         if path == "/api/activities":
             m = re.search(r"before_id=(\d+)", query)
             items = [a for a in ACTIVITIES if not m or a["id"] < int(m.group(1))]
@@ -482,6 +615,25 @@ class Handler(BaseHTTPRequestHandler):
             return self._json({"items": INTENTS})
         if path == "/api/skills":
             return self._json({"items": SKILLS})
+        if path == "/api/goals":
+            status = (parse_qs(query).get("status") or ["active"])[0]
+            items = [goal_out(g) for g in GOALS if status == "all" or g["status"] == status]
+            return self._json({"items": items})
+        m = re.fullmatch(r"/api/goals/(\d+)", path)
+        if m:
+            g = _goal(int(m.group(1)))
+            return self._json(goal_out(g)) if g else self._json({"detail": "找不到这个目标"}, 404)
+        if path == "/api/docs":
+            q = unquote((parse_qs(query).get("q") or [""])[0]).strip()
+            items = sorted((d for d in DOCS if not q or q in d["title"] or q in d["content"]),
+                           key=lambda d: d["updated_at"], reverse=True)
+            return self._json({"items": [doc_out(d) for d in items]})
+        m = re.fullmatch(r"/api/docs/(\d+)", path)
+        if m:
+            d = _doc(int(m.group(1)))
+            return self._json(doc_out(d, True)) if d else self._json({"detail": "这份文档找不到了"}, 404)
+        if re.fullmatch(r"/api/docs/(\d+)/file", path):
+            return self._json({"detail": "预览里不生成 Word 文件"}, 404)
         return self._json({"detail": "not found"}, 404)
 
     def do_POST(self):
@@ -554,6 +706,15 @@ class Handler(BaseHTTPRequestHandler):
                 return self._json({"detail": "这件事撤销不了"}, 400)
             a["undone"] = True
             return self._json({"activity": a})
+        m = re.fullmatch(r"/api/goals/(\d+)/steps", path)
+        if m:
+            g = _goal(int(m.group(1)))
+            title = (body.get("title") or "").strip()
+            if not g or not title:
+                return self._json({"detail": "找不到这个目标" if not g else "这一步要写点什么"}, 404 if not g else 400)
+            g["steps"].append(_step(_new_id("step"), title[:200], body.get("due")))
+            g["updated_at"] = datetime.now(TZ).isoformat(timespec="seconds")
+            return self._json(goal_out(g))
         if path in ("/api/upload", "/api/voice"):
             return self._upload(path)
         return self._json({"detail": "not found"}, 404)
@@ -582,6 +743,45 @@ class Handler(BaseHTTPRequestHandler):
                     PROFILE[k] = body[k] or ""
             PROFILE["updated_at"] = datetime.now(TZ).isoformat(timespec="seconds")
             return self._json(PROFILE)
+        now = datetime.now(TZ).isoformat(timespec="seconds")
+        m = re.fullmatch(r"/api/goals/(\d+)/steps/(\d+)", path)
+        if m:
+            g = _goal(int(m.group(1)))
+            st = g and next((x for x in g["steps"] if x["id"] == int(m.group(2))), None)
+            if not st:
+                return self._json({"detail": "找不到这一步"}, 404)
+            if "done" in body:
+                st["done"] = bool(body["done"])
+                st["done_at"] = now if st["done"] else None
+            if body.get("title"):
+                st["title"] = body["title"][:200]
+            if "due" in body:
+                st["due"] = body["due"]
+            g["updated_at"] = now
+            return self._json(goal_out(g))
+        m = re.fullmatch(r"/api/goals/(\d+)", path)
+        if m:
+            g = _goal(int(m.group(1)))
+            if not g:
+                return self._json({"detail": "找不到这个目标"}, 404)
+            for k in ("title", "why", "target_date", "checkin_days", "note"):
+                if k in body:
+                    g[k] = body[k]
+            if body.get("status") in ("active", "done", "dropped"):
+                g["status"] = body["status"]
+                g["finished_at"] = None if g["status"] == "active" else now
+            g["updated_at"] = now
+            return self._json(goal_out(g))
+        m = re.fullmatch(r"/api/docs/(\d+)", path)
+        if m:
+            d = _doc(int(m.group(1)))
+            if not d:
+                return self._json({"detail": "这份文档找不到了"}, 404)
+            for k in ("title", "content"):
+                if body.get(k):
+                    d[k] = body[k]
+            d["updated_at"] = now
+            return self._json(doc_out(d, True))
         m = re.fullmatch(r"/api/lists/items/(\d+)", path)
         if m:
             it = next((x for x in LIST_ITEMS if x["id"] == int(m.group(1))), None)
@@ -601,6 +801,18 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_DELETE(self):
         path = self.path.partition("?")[0]
+        m = re.fullmatch(r"/api/goals/(\d+)/steps/(\d+)", path)
+        if m:
+            g = _goal(int(m.group(1)))
+            if not g:
+                return self._json({"detail": "找不到这个目标"}, 404)
+            g["steps"] = [x for x in g["steps"] if x["id"] != int(m.group(2))]
+            return self._json(goal_out(g))
+        for pattern, store in ((r"/api/goals/(\d+)", GOALS), (r"/api/docs/(\d+)", DOCS)):
+            m = re.fullmatch(pattern, path)
+            if m:
+                store[:] = [x for x in store if x["id"] != int(m.group(1))]
+                return self._json({"ok": True})
         m = re.fullmatch(r"/api/reminders/(\d+)", path)
         if m:
             WATCHES[:] = [w for w in WATCHES if w["id"] != int(m.group(1))]
@@ -643,6 +855,28 @@ class Handler(BaseHTTPRequestHandler):
             for a in actions:
                 send("action", a)
             reply = "都办好了：家长会和签回执都设了提醒，带回执单记进了待办。"
+        elif "目标" in text or "考过" in text:
+            send("status", {"text": "正在拆步骤…"})
+            time.sleep(0.5)
+            now = datetime.now(TZ).isoformat(timespec="seconds")
+            g = {"id": _new_id("goal"), "title": "每周跑 3 次，坚持 12 周", "why": "", "target_date": ymd(84),
+                 "status": "active", "checkin_days": 7, "note": "", "created_at": now, "updated_at": now,
+                 "finished_at": None,
+                 "steps": [_step(_new_id("step"), "买一双合脚的跑鞋", ymd(2)),
+                           _step(_new_id("step"), "第 1–4 周：每次 3 公里，配速不管", ymd(28)),
+                           _step(_new_id("step"), "第 5–8 周：每次 5 公里", ymd(56)),
+                           _step(_new_id("step"), "第 9–12 周：周末一次 8 公里", ymd(84))]}
+            GOALS.append(g)
+            send("action", {"type": "goal_created", "goal": goal_out(g)})
+            reply = "好，拆成了 4 步，每周日晚上我来问一次进展。要给每周一、三、五早上设个跑步提醒吗？"
+        elif "请假" in text or "写" in text:
+            send("status", {"text": "正在写…"})
+            time.sleep(0.6)
+            now = datetime.now(TZ).isoformat(timespec="seconds")
+            d = dict(DOCS[0], id=_new_id("doc"), created_at=now, updated_at=now)
+            DOCS.append(d)
+            send("action", {"type": "doc_saved", "doc": doc_out(d), "updated": False})
+            reply = "写好了，你看下，要改哪里直接说。"
         elif "天气" in text:
             send("status", {"text": "正在查天气…"})
             time.sleep(0.6)

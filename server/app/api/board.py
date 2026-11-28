@@ -45,6 +45,7 @@ async def board(user: User = Depends(current_user), s: AsyncSession = Depends(ge
     ).scalars().all()
     from ..models import Proposal, Task
     from ..services import proposals as proposal_svc
+    from ..services import goals as goals_svc
     from ..services import usage
     from ..services.tasks import task_out
 
@@ -69,6 +70,7 @@ async def board(user: User = Depends(current_user), s: AsyncSession = Depends(ge
         "watches": [reminder_out(r) for r in active if r.kind == "watch"],
         "upcoming": [reminder_out(r) for r in active if r.kind != "watch"],
         "recent": [occurrence_out(o, r, tz) for o, r in recent],
+        "goals": await goals_svc.board(s, user),
         "usage": await usage.today(s, user),
     }
 

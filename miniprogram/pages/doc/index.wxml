@@ -1,0 +1,58 @@
+<view class="dp {{doc ? 'dp-has-bar' : ''}}">
+  <view class="page">
+    <view wx:if="{{loading}}">
+      <view class="skeleton sk-head"></view>
+      <view class="skeleton sk-body"></view>
+    </view>
+
+    <view wx:elif="{{error}}" class="state">
+      <view class="state-title">打不开这份文档</view>
+      <view class="state-text">{{error}}</view>
+      <button wx:if="{{id}}" class="btn btn-soft btn-small" hover-class="btn-pressed" bindtap="onRetry">重试</button>
+    </view>
+
+    <block wx:elif="{{doc}}">
+      <view class="dp-head row">
+        <view class="grow">
+          <view class="t-micro c-2 num">{{doc.kindText}}{{doc.wordsText ? ' · ' + doc.wordsText : ''}} · {{doc.timeText}}</view>
+          <view class="t-heading break dp-title">{{doc.title}}</view>
+        </view>
+        <view class="icon-btn dp-more" hover-class="pressed" hover-stay-time="80" bindtap="onMore" aria-role="button" aria-label="更多操作">
+          <image class="icon-m" src="/assets/icons/more.svg" mode="aspectFit" />
+        </view>
+      </view>
+
+      <!-- 正文：简单 Markdown 解析成块（utils/markdown.js） -->
+      <view class="card dp-body">
+        <block wx:for="{{blocks}}" wx:for-item="b" wx:for-index="bi" wx:key="bi">
+          <view wx:if="{{b.type === 'hr'}}" class="md-hr"></view>
+
+          <view wx:elif="{{b.type === 'ul'}}" class="md-list">
+            <view wx:for="{{b.items}}" wx:for-item="it" wx:for-index="ii" wx:key="ii" class="md-li">
+              <view class="md-dot"></view>
+              <text class="grow md-text" user-select="{{true}}"><block wx:for="{{it}}" wx:for-item="s" wx:for-index="si" wx:key="si"><text class="{{s.bold ? 'md-b' : ''}}">{{s.text}}</text></block></text>
+            </view>
+          </view>
+
+          <view wx:elif="{{b.type === 'ol'}}" class="md-list">
+            <view wx:for="{{b.items}}" wx:for-item="it" wx:for-index="ii" wx:key="ii" class="md-li">
+              <text class="md-num num">{{it.num}}.</text>
+              <text class="grow md-text" user-select="{{true}}"><block wx:for="{{it.spans}}" wx:for-item="s" wx:for-index="si" wx:key="si"><text class="{{s.bold ? 'md-b' : ''}}">{{s.text}}</text></block></text>
+            </view>
+          </view>
+
+          <text wx:else class="md-{{b.type}}" user-select="{{true}}"><block wx:for="{{b.spans}}" wx:for-item="s" wx:for-index="si" wx:key="si"><text class="{{s.bold ? 'md-b' : ''}}">{{s.text}}</text></block></text>
+        </block>
+      </view>
+    </block>
+  </view>
+
+  <!-- 底部固定：复制全文 / 用 Word 打开 -->
+  <view wx:if="{{doc}}" class="dp-bar">
+    <view class="row dp-btns">
+      <button class="btn btn-soft dp-btn" hover-class="btn-pressed" bindtap="onCopy">复制全文</button>
+      <button class="btn btn-ink dp-btn" hover-class="btn-pressed" bindtap="onWord">用 Word 打开</button>
+    </view>
+    <view class="t-micro c-3 dp-hint">打开后可以从右上角转发给朋友</view>
+  </view>
+</view>

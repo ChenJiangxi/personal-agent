@@ -8,7 +8,7 @@ from . import db, jobs, locks
 from .agent import llm, mcp_tools
 from .api import router as api_router
 from .config import get_settings
-from .reminders import worker
+from .reminders import holidays, worker
 from .wechat import client as wechat_client
 from .wechat.callback import router as oa_router
 
@@ -21,6 +21,7 @@ async def lifespan(_app: FastAPI):
     db.init(settings.database_url)
     if settings.auto_create_tables:
         await db.create_all()
+    holidays.load()
     try:
         await mcp_tools.refresh(force=True)
     except Exception:  # noqa: BLE001

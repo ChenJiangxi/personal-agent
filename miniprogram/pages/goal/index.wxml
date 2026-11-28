@@ -1,0 +1,85 @@
+<view class="page gp">
+  <view wx:if="{{loading}}">
+    <view class="skeleton sk-head"></view>
+    <view class="skeleton sk-steps"></view>
+  </view>
+
+  <view wx:elif="{{error}}" class="state">
+    <view class="state-title">打不开这个目标</view>
+    <view class="state-text">{{error}}</view>
+    <button wx:if="{{id}}" class="btn btn-soft btn-small" hover-class="btn-pressed" bindtap="onRetry">重试</button>
+  </view>
+
+  <block wx:elif="{{goal}}">
+    <view class="gp-head">
+      <view class="t-micro num {{goal.status === 'done' ? 'c-ok' : 'c-2'}}">{{goal.statusText}}{{goal.targetText ? ' · ' + goal.targetText : ''}}</view>
+      <view class="t-heading break gp-title">{{goal.title}}</view>
+      <view wx:if="{{goal.why}}" class="t-body c-2 break gp-why">{{goal.why}}</view>
+      <view class="row gp-progress">
+        <view class="grow pbar {{goal.status === 'done' ? 'pbar-done' : ''}}"><view class="pbar-fill" style="width: {{goal.pct}}%"></view></view>
+        <text class="t-caption c-2 num gp-count">{{goal.progressText}}</text>
+      </view>
+    </view>
+
+    <view wx:if="{{goal.note}}" class="gp-note">
+      <view class="t-micro c-2">最近进展</view>
+      <text class="t-body break" user-select="{{true}}">{{goal.note}}</text>
+    </view>
+
+    <view class="section-label">步骤</view>
+    <view class="card">
+      <view
+        wx:for="{{goal.steps}}"
+        wx:key="id"
+        class="cell gp-step {{index ? 'line' : ''}}"
+        bindlongpress="onStepMore"
+        data-id="{{item.id}}"
+      >
+        <view
+          class="check {{item.done ? 'check-on' : ''}}"
+          hover-class="pressed-fade"
+          data-id="{{item.id}}"
+          bindtap="onToggleStep"
+          aria-role="checkbox"
+          aria-checked="{{item.done}}"
+          aria-label="{{item.done ? '取消完成' : '完成'}}：{{item.title}}"
+        ><view class="check-ring"></view></view>
+        <view class="grow">
+          <view class="gp-step-title break {{item.done ? 'gp-step-done' : ''}}">{{item.title}}</view>
+          <view wx:if="{{item.dueText && !item.done}}" class="t-caption num {{item.overdue ? 'c-accent' : 'c-2'}}">{{item.overdue ? '已过 · ' : ''}}{{item.dueText}}</view>
+        </view>
+        <view class="icon-btn" hover-class="pressed" hover-stay-time="80" data-id="{{item.id}}" bindtap="onStepMore" aria-role="button" aria-label="更多操作：{{item.title}}">
+          <image class="icon-m" src="/assets/icons/more.svg" mode="aspectFit" />
+        </view>
+      </view>
+
+      <!-- 加一步 -->
+      <view class="cell gp-add {{goal.steps.length ? 'line' : ''}}">
+        <image class="icon-m gp-add-icon" src="/assets/icons/plus.svg" mode="aspectFit" />
+        <input
+          class="grow gp-add-input"
+          value="{{draft}}"
+          placeholder="加一步"
+          placeholder-class="c-3"
+          confirm-type="done"
+          bindinput="onDraft"
+          bindconfirm="onAddStep"
+        />
+        <view wx:if="{{draft}}" class="gp-add-go t-caption" hover-class="pressed-fade" bindtap="onAddStep" aria-role="button">{{adding ? '添加中' : '添加'}}</view>
+      </view>
+    </view>
+
+    <view wx:if="{{goal.status === 'active' && goal.checkin_days}}" class="t-caption c-2 gp-checkin">{{goal.checkin_days}} 天没进展，{{agentName}}会来问你</view>
+
+    <view class="gp-actions">
+      <block wx:if="{{goal.status === 'active'}}">
+        <button class="btn btn-soft" hover-class="btn-pressed" disabled="{{busy}}" bindtap="onDrop">放弃这个目标</button>
+        <button class="btn btn-ink" hover-class="btn-pressed" disabled="{{busy}}" bindtap="onComplete">标为完成</button>
+      </block>
+      <block wx:else>
+        <button class="btn btn-text" hover-class="btn-pressed" disabled="{{busy}}" bindtap="onDelete">删除</button>
+        <button class="btn btn-soft" hover-class="btn-pressed" disabled="{{busy}}" bindtap="onReopen">重新开始</button>
+      </block>
+    </view>
+  </block>
+</view>

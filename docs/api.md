@@ -42,12 +42,12 @@
   "kind": "notify",            // notify 普通提醒；agent 到点由 AI 生成内容（如每日简报）；followup 小盯到点主动来问；habit 习惯打卡提醒；watch 帮你盯着
   "at": "2026-11-29T08:55:00+08:00",   // 一次性提醒的时间；重复提醒为 null
   "repeat": {                  // 一次性提醒为 null
-    "freq": "weekly",          // daily | weekly | monthly | hourly（每 every 小时，从 time 起算）
+    "freq": "weekly",          // daily | weekly | monthly | hourly（每 every 小时，从 time 起算）| workdays（中国法定工作日：跳过法定节假日，调休上班的周末照常提醒）
     "time": "08:55",
     "weekdays": [1, 2, 3, 4, 5],   // weekly 时有，1=周一 … 7=周日
     "day": null                // monthly 时有，1-31
   },
-  "repeat_text": "工作日 08:55",     // 给人看的描述
+  "repeat_text": "工作日 08:55",     // 给人看的描述；freq=workdays 为「工作日 08:55」，weekly 周一到周五为「周一到周五 08:55」
   "next_fire_at": "2026-11-29T08:55:00+08:00",  // 已结束为 null
   "require_confirm": true,
   "status": "active",          // active | finished | cancelled
@@ -142,6 +142,55 @@
 }
 ```
 
+
+### 目标、文档（第六批）
+
+```jsonc
+// Goal：目标和拆好的步骤
+{
+  "id": 3,
+  "title": "年底前考过 N2",
+  "why": "明年想申请东京的工作",       // 可为空字符串
+  "target_date": "2026-12-06",        // 用户当地日期，可为 null
+  "status": "active",                 // active 进行中 | done 完成了 | dropped 放弃了
+  "checkin_days": 7,                  // 这么多天没进展，它会主动来问一次；0 表示不问
+  "note": "语法第 3 单元有点吃力",       // 最近一次进展说明，可为空字符串
+  "done": 2,
+  "total": 6,
+  "next_step": GoalStep | null,       // 第一个没完成的步骤
+  "steps": [GoalStep],                // 按顺序；看板里的 goals 不带这个字段
+  "created_at": ISO, "updated_at": ISO, "finished_at": ISO | null
+}
+
+// GoalStep
+{
+  "id": 11,
+  "title": "背完 N2 核心词汇 2000 个",
+  "due": "2026-12-01",                // 可为 null
+  "due_text": "12月1日（周二）",        // due 为 null 时为空字符串
+  "overdue": false,                   // 没完成且已过 due
+  "done": false,
+  "done_at": ISO | null
+}
+
+// Document：它替你写好的东西（请假条、邮件、纪要、行程、调研结果）
+{
+  "id": 7,
+  "title": "请假条（12月3日下午）",
+  "kind": "letter",                   // letter 信件邮件 | note 纪要笔记 | plan 计划行程 | report 调研结果 | form 表格 | other
+  "kind_text": "信件",
+  "preview": "王经理：您好！我因孩子学校召开家长会……",   // 正文前 80 字，去掉了格式符号
+  "content": "完整正文",                // 只有 GET /api/docs/{id} 和 PATCH 返回
+  "words": 320,                       // 字数
+  "source": "chat",                   // chat 聊天里写的 | task 后台任务的结果
+  "created_at": ISO, "updated_at": ISO
+}
+```
+
+`content` 是简单 Markdown，前端只需支持：`# / ## / ###` 标题、`- ` 或 `* ` 列表、`1. ` 编号、`**加粗**`、空行分段、`---` 分隔线。
+
+Task 增加 `doc_id`：后台任务办完后结果会存成一份文档，这里是它的 id；没有为 null。
+
 ## 登录与设置
 
 - `POST /api/auth/login` `{ "code": "<wx.login 的 code>" }`
@@ -153,6 +202,7 @@
 
 - `GET /api/messages?before_id=<id>&limit=30`
   → `{ "items": [Message], "has_more": true }`，`items` 按 id 升序，是 `before_id` 之前最近的 `limit` 条。不带 `before_id` 取最新一页。
+  `actions` 里的 `proposal`、`goal`、`doc` 会换成当前状态（已删掉的保留当时的样子），重新加载后卡片和实际一致。
 - `POST /api/upload` 用 `wx.uploadFile`，文件字段名 `file`，最大 20MB → `{ "attachment": Attachment }`。
   图片和文件先上传，拿到 id 再随消息发出。
 - `POST /api/voice` 用 `wx.uploadFile`，字段名 `file`（mp3 / aac / wav，60 秒内）→ `{ "text": "识别出的文字" }`。
@@ -186,16 +236,20 @@
   | `proposal_decided` | `proposal` | 确认卡片更新为已办或不用了 |
   | `watch_created` | `reminder`（kind=watch） | 「开始盯着：xxx」 |
   | `task_started` | `task` | 「后台在办：xxx」，点开看板 |
-  | `task_done` | `task` | 只出现在推送消息的 actions 里：任务结果卡片（标题 + 结果正文，可展开） |
+  | `task_done` | `task` | 只出现在推送消息的 actions 里：任务结果卡片（标题 + 结果正文，可展开）；`task.doc_id` 不为空时加「打开文档」 |
   | `intent_created` | `intent` | 「记下约定：提到王总时提醒你……」 |
   | `skill_saved` | `skill` | 「学会了：xxx」 |
   | `profile_updated` | `section`（directives / core） | 「更新了对你的了解」 |
+  | `goal_created` | `goal`（带 steps） | 目标卡片：标题、进度、前几步，点开目标页 |
+  | `goal_updated` | `goal`（带 steps）、`done: ["步骤标题"]`、`status_changed: bool` | 有 done 时出小条「完成：xxx · 2/6」；目标完成或放弃时出小条；其余只更新已有目标卡片 |
+  | `doc_saved` | `doc`（不带 content）、`updated: bool` | 文档卡片：类型、标题、两行预览，「打开」「用 Word 发出去」；updated=true 时标题前写「改好了」 |
 
   另有 `status` 事件 `{"text": "正在看你发的图…"}`：模型在调用工具或处理附件时发出，前端显示在聊天顶部名字下面；`done` 后恢复常态。
 
 ## 看板
 
-- `GET /api/board` → `{ "proposals": [Proposal], "pending": [Occurrence], "tasks": [Task], "watches": [Reminder], "upcoming": [Reminder], "recent": [Occurrence], "usage": { "calls": 37, "limit": 400 } }`
+- `GET /api/board` → `{ "proposals": [Proposal], "pending": [Occurrence], "tasks": [Task], "watches": [Reminder], "upcoming": [Reminder], "recent": [Occurrence], "goals": [Goal], "usage": { "calls": 37, "limit": 400 } }`
+  - `goals`：进行中的目标（不带 steps，带 next_step），下一步有截止日期且最近的排前面，最多 5 个
   - `proposals`：还在等你点头的确认卡片（status=pending），可在看板上直接「好，办吧 / 不用」
   - `tasks`：排队中、进行中，以及 24 小时内办完或失败的后台任务
   - `usage`：今天已经用了多少次模型调用、每天上限多少（超了会提示明天再来）
@@ -233,6 +287,24 @@
 - `POST /api/habits/{id}/checkin` → `Habit`（今天已打过卡则原样返回）
 - `DELETE /api/habits/{id}` → `{ "ok": true }`
 
+## 目标
+
+- `GET /api/goals?status=active` → `{ "items": [Goal] }`（status 可为 active / done / dropped / all，默认 active；带 steps）
+- `GET /api/goals/{id}` → `Goal`
+- `PATCH /api/goals/{id}` `{ "title"?, "why"?, "target_date"?: "2026-12-06" | null, "status"?: "active"|"done"|"dropped", "checkin_days"?: 0-30, "note"? }` → `Goal`
+- `DELETE /api/goals/{id}` → `{ "ok": true }`
+- `POST /api/goals/{id}/steps` `{ "title": "...", "due"?: "2026-12-01" }` → `Goal`（加在最后）
+- `PATCH /api/goals/{id}/steps/{step_id}` `{ "done"?: true, "title"?, "due"?: "..." | null }` → `Goal`
+- `DELETE /api/goals/{id}/steps/{step_id}` → `Goal`
+
+## 文档
+
+- `GET /api/docs?q=关键词` → `{ "items": [Document] }`（不带 content，按 updated_at 倒序，最多 100 个；q 可省略）
+- `GET /api/docs/{id}` → `Document`（带 content）
+- `PATCH /api/docs/{id}` `{ "title"?, "content"? }` → `Document`
+- `DELETE /api/docs/{id}` → `{ "ok": true }`
+- `GET /api/docs/{id}/file` → Word 文件（.docx）。小程序用 `wx.downloadFile`（header 带同样的 `Authorization: Bearer <token>`）下载后 `wx.openDocument({ fileType: "docx", showMenu: true })`，用户可以从右上角菜单转发给朋友
+
 ## 帮家人设提醒
 
 - `GET /api/invites` → `{ "items": [Invite] }`（我发起的）
@@ -268,7 +340,9 @@
 - `pages/chat/index`
 - `pages/board/index`
 - `pages/occurrence/index?id=<occurrence_id>`
-- `pages/records/index`（记录页；`?tab=lists|expenses|habits`）
+- `pages/records/index`（记录页；`?tab=goals|lists|expenses|habits|docs`）
+- `pages/goal/index?id=<goal_id>`（目标详情）
+- `pages/doc/index?id=<doc_id>`（文档详情）
 - `pages/invite/index?token=<token>`
 - `pages/onboarding/index`（首次设置；`?edit=1` 从「我的」进来修改）
 - `pages/activity/index`（小盯做过的事）

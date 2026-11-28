@@ -1,0 +1,132 @@
+"""目标和步骤：小程序里看进度、勾步骤、加减步骤、标完成或放弃。"""
+
+from fastapi import APIRouter, Depends, HTTPException
+from pydantic import BaseModel, Field
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from ..models import GoalStep, User
+from ..services import goals
+from .deps import current_user, get_session
+
+router = APIRouter()
+
+
+async def _goal(s, user, goal_id):
+    try:
+        return await goals.get_own(s, user, goal_id)
+    except LookupError as e:
+        raise HTTPException(404, str(e)) from None
+
+
+async def _step(s, g, step_id) -> GoalStep:
+    st = await s.get(GoalStep, step_id)
+    if st is None or st.goal_id != g.id:
+        raise HTTPException(404, "找不到这一步")
+    return st
+
+
+@router.get("/goals")
+async def list_goals(status: str = "active", user: User = Depends(current_user),
+                     s: AsyncSession = Depends(get_session)):
+    if status not in ("active", "done", "dropped", "all"):
+        raise HTTPException(400, "status 只能是 active / done / dropped / all")
+    return {"items": [await goals.goal_out(s, user, g) for g in await goals.list_goals(s, user, status)]}
+
+
+@router.get("/goals/{goal_id}")
+async def get_goal(goal_id: int, user: User = Depends(current_user), s: AsyncSession = Depends(get_session)):
+    return await goals.goal_out(s, user, await _goal(s, user, goal_id))
+
+
+class GoalPatch(BaseModel):
+    title: str | None = Field(default=None, max_length=100)
+    why: str | None = Field(default=None, max_length=500)
+    target_date: str | None = None
+    status: str | None = None
+    checkin_days: int | None = Field(default=None, ge=0, le=30)
+    note: str | None = Field(default=None, max_length=500)
+
+
+@router.patch("/goals/{goal_id}")
+async def patch_goal(goal_id: int, body: GoalPatch, user: User = Depends(current_user),
+                     s: AsyncSession = Depends(get_session)):
+    g = await _goal(s, user, goal_id)
+    fields = body.model_fields_set
+    try:
+        if "title" in fields and body.title and body.title.strip():
+            g.title = body.title.strip()
+        if "why" in fields:
+            g.why = (body.why or "").strip()
+        if "target_date" in fields:
+            g.target_date = goals.parse_day(body.target_date)
+        if "checkin_days" in fields and body.checkin_days is not None:
+            g.checkin_days = body.checkin_days
+        if "note" in fields:
+            g.note = (body.note or "").strip()
+        if "status" in fields and body.status:
+            goals.set_status(g, body.status)
+    except ValueError as e:
+        raise HTTPException(400, str(e)) from None
+    goals.touch(g)
+    await s.commit()
+    return await goals.goal_out(s, user, g)
+
+
+@router.delete("/goals/{goal_id}")
+async def delete_goal(goal_id: int, user: User = Depends(current_user), s: AsyncSession = Depends(get_session)):
+    await s.delete(await _goal(s, user, goal_id))
+    await s.commit()
+    return {"ok": True}
+
+
+class StepIn(BaseModel):
+    title: str = Field(min_length=1, max_length=200)
+    due: str | None = None
+
+
+@router.post("/goals/{goal_id}/steps")
+async def add_step(goal_id: int, body: StepIn, user: User = Depends(current_user),
+                   s: AsyncSession = Depends(get_session)):
+    g = await _goal(s, user, goal_id)
+    try:
+        await goals.add_step(s, user, g, body.title, body.due)
+    except ValueError as e:
+        raise HTTPException(400, str(e)) from None
+    await s.commit()
+    return await goals.goal_out(s, user, g)
+
+
+class StepPatch(BaseModel):
+    done: bool | None = None
+    title: str | None = Field(default=None, max_length=200)
+    due: str | None = None
+
+
+@router.patch("/goals/{goal_id}/steps/{step_id}")
+async def patch_step(goal_id: int, step_id: int, body: StepPatch, user: User = Depends(current_user),
+                     s: AsyncSession = Depends(get_session)):
+    g = await _goal(s, user, goal_id)
+    st = await _step(s, g, step_id)
+    fields = body.model_fields_set
+    try:
+        if "done" in fields and body.done is not None:
+            goals.set_step_done(g, st, body.done)
+        if "title" in fields and body.title and body.title.strip():
+            st.title = body.title.strip()
+        if "due" in fields:
+            st.due = goals.parse_day(body.due)
+    except ValueError as e:
+        raise HTTPException(400, str(e)) from None
+    goals.touch(g)
+    await s.commit()
+    return await goals.goal_out(s, user, g)
+
+
+@router.delete("/goals/{goal_id}/steps/{step_id}")
+async def delete_step(goal_id: int, step_id: int, user: User = Depends(current_user),
+                      s: AsyncSession = Depends(get_session)):
+    g = await _goal(s, user, goal_id)
+    await s.delete(await _step(s, g, step_id))
+    goals.touch(g)
+    await s.commit()
+    return await goals.goal_out(s, user, g)

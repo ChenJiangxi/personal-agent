@@ -23,7 +23,7 @@
     <button class="btn btn-soft btn-small" hover-class="btn-pressed" bindtap="onRetry">重试</button>
   </view>
 
-  <view wx:elif="{{!proposals.length && !pending.length && !upcoming.length && !recent.length && !watches.length && !tasks.length}}" class="state">
+  <view wx:elif="{{!proposals.length && !pending.length && !upcoming.length && !recent.length && !watches.length && !tasks.length && !goals.length}}" class="state">
     <image class="state-mascot" src="{{avatarHappy}}" mode="aspectFit" />
     <view class="state-title">今天还没有事</view>
     <view class="state-text">要提醒的、要查的、要盯着的，在聊天里说一句就行</view>
@@ -217,6 +217,35 @@
           >
             <image class="icon-m" src="/assets/icons/more.svg" mode="aspectFit" />
           </view>
+        </view>
+      </view>
+    </block>
+
+    <!-- 目标：进行中的前 3 个，进度和下一步 -->
+    <block wx:if="{{goals.length}}">
+      <view class="section-label">目标</view>
+      <view class="card">
+        <view
+          wx:for="{{goals}}"
+          wx:key="id"
+          class="cell goal-row {{index ? 'line' : ''}}"
+          hover-class="pressed"
+          hover-stay-time="80"
+          data-id="{{item.id}}"
+          bindtap="openGoal"
+          aria-role="link"
+          aria-label="目标：{{item.title}}，完成 {{item.progressText}}"
+        >
+          <view class="grow">
+            <view class="row">
+              <text class="grow goal-title ellipsis">{{item.title}}</text>
+              <text class="t-caption c-2 num goal-count">{{item.progressText}}</text>
+            </view>
+            <view class="pbar goal-bar"><view class="pbar-fill" style="width: {{item.pct}}%"></view></view>
+            <view wx:if="{{item.nextText}}" class="goal-next t-caption ellipsis {{item.nextOverdue ? 'c-accent' : 'c-2'}}">下一步：{{item.nextText}}</view>
+            <view wx:if="{{item.nextDue}}" class="t-micro num goal-due {{item.nextOverdue ? 'c-accent' : 'c-3'}}">{{item.nextOverdue ? '已过 ' : ''}}{{item.nextDue}}</view>
+          </view>
+          <image class="icon-m goal-go" src="/assets/icons/chevron.svg" mode="aspectFit" />
         </view>
       </view>
     </block>

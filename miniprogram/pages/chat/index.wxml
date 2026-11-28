@@ -250,6 +250,14 @@
                     aria-role="button"
                   >展开</text>
                   <text
+                    wx:if="{{act.docId}}"
+                    class="task-link t-caption"
+                    hover-class="pressed-fade"
+                    data-id="{{act.docId}}"
+                    bindtap="onDocOpen"
+                    aria-role="button"
+                  >打开文档</text>
+                  <text
                     class="task-link t-caption"
                     hover-class="pressed-fade"
                     data-goal="{{act.goal}}"
@@ -257,6 +265,62 @@
                     aria-role="button"
                     aria-label="接着聊：{{act.goal}}"
                   >接着聊</text>
+                </view>
+              </view>
+              <!-- 目标：标题、进度、前几步，点开目标页 -->
+              <view
+                wx:elif="{{act.kind === 'goal'}}"
+                class="goalc card"
+                hover-class="pressed"
+                hover-stay-time="80"
+                data-id="{{act.id}}"
+                bindtap="onGoalOpen"
+                aria-role="link"
+                aria-label="目标：{{act.title}}，完成 {{act.done}}/{{act.total}}"
+              >
+                <view class="t-micro num {{act.status === 'done' ? 'c-ok' : 'c-2'}}">{{act.head}}{{act.targetText ? ' · ' + act.targetText : ''}}</view>
+                <view class="t-title break goalc-title">{{act.title}}</view>
+                <view class="row goalc-progress">
+                  <view class="grow pbar {{act.status === 'done' ? 'pbar-done' : ''}}"><view class="pbar-fill" style="width: {{act.pct}}%"></view></view>
+                  <text class="t-caption c-2 num goalc-count">{{act.done}}/{{act.total}}</text>
+                </view>
+                <view wx:if="{{act.steps.length}}" class="goalc-steps">
+                  <view wx:for="{{act.steps}}" wx:for-item="st" wx:for-index="si" wx:key="id" class="goalc-step">
+                    <image wx:if="{{st.done}}" class="icon-s goalc-mark" src="/assets/icons/check.svg" mode="aspectFit" />
+                    <view wx:else class="goalc-mark goalc-ring"></view>
+                    <text class="grow t-caption goalc-step-text {{st.done ? 'c-3' : ''}}">{{st.title}}</text>
+                    <text wx:if="{{st.dueText && !st.done}}" class="t-micro num goalc-due {{st.overdue ? 'c-accent' : 'c-3'}}">{{st.dueText}}</text>
+                  </view>
+                  <view wx:if="{{act.more}}" class="t-caption c-3 goalc-more">还有 {{act.more}} 步</view>
+                </view>
+                <view class="goalc-actions"><text class="goalc-link t-caption">查看</text></view>
+              </view>
+              <!-- 文档：它写好的东西，能打开、能用 Word 转发 -->
+              <view wx:elif="{{act.kind === 'doc'}}" class="docc card">
+                <view class="row">
+                  <image class="icon-s" src="/assets/icons/file.svg" mode="aspectFit" />
+                  <text class="t-micro c-2 docc-kind">{{act.head}}</text>
+                </view>
+                <view class="t-title break docc-title">{{act.title}}</view>
+                <view wx:if="{{act.preview}}" class="t-caption c-2 docc-preview">{{act.preview}}</view>
+                <view class="docc-actions">
+                  <text
+                    class="docc-link t-caption"
+                    hover-class="pressed-fade"
+                    data-id="{{act.id}}"
+                    data-title="{{act.title}}"
+                    bindtap="onDocWord"
+                    aria-role="button"
+                    aria-label="用 Word 打开：{{act.title}}"
+                  >用 Word 发出去</text>
+                  <text
+                    class="docc-link t-caption"
+                    hover-class="pressed-fade"
+                    data-id="{{act.id}}"
+                    bindtap="onDocOpen"
+                    aria-role="button"
+                    aria-label="打开：{{act.title}}"
+                  >打开</text>
                 </view>
               </view>
               <view

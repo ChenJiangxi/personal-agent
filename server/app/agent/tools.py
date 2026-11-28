@@ -17,13 +17,14 @@ _REPEAT_SCHEMA = {
     "type": "object",
     "description": "重复规则。一次性提醒不要填",
     "properties": {
-        "freq": {"type": "string", "enum": ["daily", "weekly", "monthly", "hourly"]},
+        "freq": {"type": "string", "enum": ["daily", "weekly", "monthly", "hourly", "workdays"],
+                 "description": "workdays：中国法定工作日，自动跳过法定节假日、调休上班的周末照常提醒。用户说「工作日」就用它"},
         "every": {"type": "integer", "minimum": 1, "maximum": 24, "description": "freq=hourly 时必填：每几小时一次"},
         "time": {"type": "string", "description": "HH:MM，24 小时制"},
         "weekdays": {
             "type": "array",
             "items": {"type": "integer", "minimum": 1, "maximum": 7},
-            "description": "freq=weekly 时必填，1=周一 … 7=周日；工作日是 [1,2,3,4,5]",
+            "description": "freq=weekly 时必填，1=周一 … 7=周日。用户说「工作日」用 freq=workdays，不用 [1,2,3,4,5]",
         },
         "day": {"type": "integer", "minimum": 1, "maximum": 31, "description": "freq=monthly 时必填"},
     },
@@ -282,12 +283,13 @@ _EXECUTORS = {
 }
 
 
-from . import mcp_tools, tools_mind, tools_more  # noqa: E402  扩展工具，放在文件末尾避免循环导入
+from . import mcp_tools, tools_mind, tools_more, tools_work  # noqa: E402  扩展工具，放在文件末尾避免循环导入
 
-TOOLS += tools_more.TOOLS + tools_mind.TOOLS
+TOOLS += tools_more.TOOLS + tools_mind.TOOLS + tools_work.TOOLS
 _EXECUTORS.update(tools_more.EXECUTORS)
 _EXECUTORS.update(tools_mind.EXECUTORS)
-READONLY = tools_more.READONLY | tools_mind.READONLY
+_EXECUTORS.update(tools_work.EXECUTORS)
+READONLY = tools_more.READONLY | tools_mind.READONLY | tools_work.READONLY
 # 定时生成内容（每日简报、跟进、后台任务）时只给只读工具
 READONLY_TOOLS = [t for t in TOOLS if t["function"]["name"] in READONLY]
 # 后台回顾只能动记忆和技能
@@ -337,6 +339,8 @@ async def execute(
             from ..services import activities
 
             await activities.record(s, user, action)
+            # 以下划线开头的字段只给「做过的事」记撤销用（如改文档前的全文），不发给前端
+            action = {k: v for k, v in action.items() if not k.startswith("_")}
         await s.commit()
         return result, action
     except ToolError as e:

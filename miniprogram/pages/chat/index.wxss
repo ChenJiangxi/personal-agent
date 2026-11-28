@@ -576,6 +576,98 @@ button.btn.invite-btn {
   color: var(--accent-ink);
 }
 
+/* ---------- 目标卡片 ---------- */
+.goalc {
+  align-self: stretch;
+  margin-top: 12rpx;
+  padding: 24rpx 28rpx 20rpx;
+  transition: background-color 160ms var(--ease);
+}
+.goalc-title {
+  margin-top: 8rpx;
+}
+.goalc-progress {
+  margin-top: 20rpx;
+}
+.goalc-count {
+  margin-left: 20rpx;
+}
+.goalc-steps {
+  margin-top: 16rpx;
+}
+.goalc-step {
+  display: flex;
+  align-items: center;
+  min-height: 52rpx;
+}
+.goalc-mark {
+  margin-right: 16rpx;
+}
+/* 没做的一步：和图标一样大的空心圆 */
+.goalc-ring {
+  width: 22rpx;
+  height: 22rpx;
+  margin-left: 5rpx;
+  margin-right: 21rpx;
+  border-radius: 999rpx;
+  box-shadow: inset 0 0 0 3rpx var(--ink-3);
+  flex: none;
+}
+.goalc-step-text {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.goalc-due {
+  margin-left: 16rpx;
+  flex: none;
+}
+.goalc-more {
+  margin-top: 4rpx;
+  padding-left: 48rpx;
+}
+.goalc-actions {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 8rpx;
+}
+.goalc-link {
+  padding: 12rpx 0 12rpx 32rpx;
+  font-weight: 600;
+  color: var(--accent-ink);
+}
+
+/* ---------- 文档卡片 ---------- */
+.docc {
+  align-self: stretch;
+  margin-top: 12rpx;
+  padding: 24rpx 28rpx 20rpx;
+}
+.docc-kind {
+  margin-left: 8rpx;
+}
+.docc-title {
+  margin-top: 8rpx;
+}
+.docc-preview {
+  margin-top: 8rpx;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  word-break: break-word;
+}
+.docc-actions {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 8rpx;
+}
+.docc-link {
+  padding: 12rpx 0 12rpx 32rpx;
+  font-weight: 600;
+  color: var(--accent-ink);
+}
+
 /* ---------- 确认卡片：样式在 app.wxss，这里只管在气泡下的位置 ---------- */
 .prop {
   align-self: stretch;

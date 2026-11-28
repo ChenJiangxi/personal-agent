@@ -138,6 +138,11 @@ async def handle(msg: dict[str, str]) -> None:
                     out += "\n" + delivery.mp_link(
                         f"点这里把卡片发给{inv['for_label']}", f"pages/invite/index?token={inv['token']}"
                     )
+                # 文档和目标在服务号里看不全，给一个直达小程序的入口
+                if a.get("type") == "doc_saved":
+                    out += "\n" + delivery.mp_link(f"打开「{a['doc']['title'][:20]}」", f"pages/doc/index?id={a['doc']['id']}")
+                if a.get("type") == "goal_created":
+                    out += "\n" + delivery.mp_link("看完整计划", f"pages/goal/index?id={a['goal']['id']}")
             await delivery.send_oa(s, user, out)
             await s.commit()
 

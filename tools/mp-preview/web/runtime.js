@@ -461,6 +461,11 @@
     showLoading: (o) => toast((o && o.title) || '加载中', 60000),
     hideLoading: () => { document.getElementById('toast').style.display = 'none' },
     showModal: (o) => {
+      if (o.editable) {
+        const v = window.prompt(o.title || '', o.content || '')
+        later(() => o.success && o.success({ confirm: v !== null, cancel: v === null, content: v || '' }))
+        return
+      }
       const ok = window.confirm([o.title, o.content].filter(Boolean).join('\n'))
       later(() => o.success && o.success({ confirm: ok, cancel: !ok }))
     },
@@ -507,6 +512,19 @@
       tempFiles: [{ path: 'preview://体检通知.pdf', name: '体检通知.pdf', size: 230412, type: 'file' }]
     })),
     uploadFile: (o) => uploadFile(o),
+    env: { USER_DATA_PATH: 'preview://usr' },
+    // 下载：真的请求一次拿状态码；预览里没有文件系统，成功时给一个假路径
+    downloadFile: (o) => {
+      fetch(String(o.url).replace(/^https?:\/\/[^/]+/, ''), { headers: o.header || {} })
+        .then((res) => {
+          const r = { statusCode: res.status, tempFilePath: 'preview://download' }
+          if (o.filePath) r.filePath = o.filePath
+          if (o.success) o.success(r)
+        })
+        .catch((err) => o.fail && o.fail({ errMsg: 'downloadFile:fail ' + err.message }))
+      return { abort: () => {}, onProgressUpdate: () => {} }
+    },
+    openDocument: (o) => { toast('预览里打不开 Word 文件'); if (o.fail) later(() => o.fail({ errMsg: 'openDocument:fail preview' })) },
     getRecorderManager: () => recorder,
     getSystemInfoSync: () => ({ windowWidth: 375, windowHeight: frame.clientHeight, screenWidth: 375, screenHeight: 812,
       statusBarHeight: 44, pixelRatio: 3, platform: 'ios', safeArea: { top: 44, bottom: 778, left: 0, right: 375, width: 375, height: 734 } }),

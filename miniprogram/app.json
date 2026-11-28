@@ -10,7 +10,9 @@
     "pages/activity/index",
     "pages/memory/index",
     "pages/intents/index",
-    "pages/skills/index"
+    "pages/skills/index",
+    "pages/goal/index",
+    "pages/doc/index"
   ],
   "window": {
     "navigationBarTitleText": "小盯",

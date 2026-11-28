@@ -1,7 +1,7 @@
 const api = require('../../utils/api')
 const subscribe = require('../../utils/subscribe')
 const {
-  decorateOccurrence, decorateReminder, decorateWatch, decorateTask, decorateProposal, groupByDay
+  decorateOccurrence, decorateReminder, decorateWatch, decorateTask, decorateProposal, decorateGoal, groupByDay
 } = require('../../utils/format')
 const { identity } = require('../../utils/avatar')
 const { todayText, offsetOf, toEpoch } = require('../../utils/time')
@@ -10,6 +10,7 @@ const { updateBoardBadge } = require('../../utils/badge')
 const TASK_POLL_MS = 10000
 const TASK_RECENT_MS = 24 * 3600 * 1000
 const USAGE_HOT = 0.8
+const GOALS_SHOWN = 3
 
 // 后台任务：排队中、进行中的都显示；办完和没办成的只留 24 小时内的
 function visibleTasks(items, prevList) {
@@ -66,6 +67,7 @@ Page({
     laterGroups: [],
     laterCount: 0,
     recent: [],
+    goals: [],
     showLater: false,
     showRecent: false,
     busyId: null,
@@ -123,6 +125,7 @@ Page({
       })
       this.setData(Object.assign({
         watches: (res.watches || []).map(decorateWatch),
+        goals: (res.goals || []).slice(0, GOALS_SHOWN).map(decorateGoal),
         loading: false,
         loaded: true,
         error: '',
@@ -283,6 +286,11 @@ Page({
 
   goChat() {
     wx.switchTab({ url: '/pages/chat/index' })
+  },
+
+  openGoal(e) {
+    const id = e.currentTarget.dataset.id
+    if (id) wx.navigateTo({ url: '/pages/goal/index?id=' + id })
   },
 
   onConfirm(e) {

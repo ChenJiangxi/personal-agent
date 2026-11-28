@@ -1,4 +1,4 @@
-/* ---------- 三段切换 ---------- */
+/* ---------- 分段切换（五段） ---------- */
 .seg {
   display: flex;
   padding: 6rpx;
@@ -8,6 +8,7 @@
 }
 .seg-item {
   flex: 1;
+  min-width: 0;
   height: 64rpx;
   display: flex;
   align-items: center;
@@ -32,6 +33,64 @@
 .sk-short {
   height: 200rpx;
   margin-top: 24rpx;
+}
+
+/* ---------- 目标 ---------- */
+.goal {
+  margin-top: 24rpx;
+  padding: 28rpx 32rpx 28rpx;
+  transition: background-color 160ms var(--ease);
+}
+.seg + .goal {
+  margin-top: 32rpx;
+}
+.goal-top {
+  align-items: flex-start;
+}
+.goal-count {
+  margin-left: 24rpx;
+  line-height: 1.6;
+}
+.goal-bar {
+  margin-top: 20rpx;
+}
+.goal-next {
+  margin-top: 16rpx;
+}
+.goal-target {
+  margin-top: 8rpx;
+}
+.goals-none {
+  padding: 48rpx 8rpx 0;
+  text-align: center;
+}
+.fold-card {
+  margin-top: 48rpx;
+}
+.closed-icon {
+  margin-right: 24rpx;
+}
+.closed-title {
+  font-size: 30rpx;
+  line-height: 1.45;
+  color: var(--ink-2);
+}
+
+/* ---------- 文档 ---------- */
+.docs {
+  margin-top: 32rpx;
+}
+.doc-row {
+  min-height: 136rpx;
+}
+.doc-title {
+  margin: 4rpx 0 2rpx;
+  font-size: 30rpx;
+  font-weight: 500;
+  line-height: 1.45;
+}
+.doc-go {
+  margin-left: 16rpx;
 }
 
 /* ---------- 清单 ---------- */

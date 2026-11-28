@@ -348,6 +348,7 @@ class Task(Base):
     status: Mapped[str] = mapped_column(String(16), default="queued", index=True)  # queued | running | done | failed | cancelled
     progress: Mapped[str] = mapped_column(String(200), default="")
     result: Mapped[str] = mapped_column(Text, default="")
+    doc_id: Mapped[int | None] = mapped_column(Integer)  # 办完后结果存成的文档
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
     started_at: Mapped[datetime | None] = mapped_column(DateTime)
     finished_at: Mapped[datetime | None] = mapped_column(DateTime)
@@ -377,3 +378,51 @@ class UsageDaily(Base):
     calls: Mapped[int] = mapped_column(Integer, default=0)
     prompt_tokens: Mapped[int] = mapped_column(Integer, default=0)
     completion_tokens: Mapped[int] = mapped_column(Integer, default=0)
+
+
+class Goal(Base):
+    """用户想达成的事，拆成几步跟踪进度。很久没进展时主动检查会来问一次。"""
+
+    __tablename__ = "goals"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    title: Mapped[str] = mapped_column(String(100))
+    why: Mapped[str] = mapped_column(Text, default="")
+    target_date: Mapped[str | None] = mapped_column(String(10))  # 用户时区的 YYYY-MM-DD
+    status: Mapped[str] = mapped_column(String(16), default="active", index=True)  # active | done | dropped
+    checkin_days: Mapped[int] = mapped_column(Integer, default=7)  # 几天没进展就来问；0 不问
+    note: Mapped[str] = mapped_column(Text, default="")  # 最近一次进展说明
+    last_progress_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+    last_checkin_at: Mapped[datetime | None] = mapped_column(DateTime)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+    updated_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+    finished_at: Mapped[datetime | None] = mapped_column(DateTime)
+
+
+class GoalStep(Base):
+    __tablename__ = "goal_steps"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    goal_id: Mapped[int] = mapped_column(ForeignKey("goals.id", ondelete="CASCADE"), index=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    title: Mapped[str] = mapped_column(String(200))
+    due: Mapped[str | None] = mapped_column(String(10))  # 用户时区的 YYYY-MM-DD
+    position: Mapped[int] = mapped_column(Integer, default=0)
+    done: Mapped[bool] = mapped_column(Boolean, default=False)
+    done_at: Mapped[datetime | None] = mapped_column(DateTime)
+
+
+class Document(Base):
+    """它替用户写好的东西：请假条、邮件、纪要、行程、后台任务的调研结果。"""
+
+    __tablename__ = "documents"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    title: Mapped[str] = mapped_column(String(100))
+    kind: Mapped[str] = mapped_column(String(16), default="other")  # letter | note | plan | report | form | other
+    content: Mapped[str] = mapped_column(Text, default="")
+    source: Mapped[str] = mapped_column(String(16), default="chat")  # chat | task
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+    updated_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow, index=True)

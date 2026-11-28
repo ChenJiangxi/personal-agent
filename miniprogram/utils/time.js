@@ -131,7 +131,21 @@ function todayText(offsetMin) {
   return (d.getUTCMonth() + 1) + '月' + d.getUTCDate() + '日 周' + WEEK[d.getUTCDay()]
 }
 
+// 只有日期的「2026-12-06」→ 今天 / 明天 / 12月6日 / 2027年1月3日（目标的截止日期用）
+function formatDate(ymd) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(ymd || '')
+  if (!m) return ''
+  const y = +m[1]
+  const mo = +m[2]
+  const d = +m[3]
+  const diff = dayNumber(y, mo, d) - todayNumber(null)
+  if (diff === 0) return '今天'
+  if (diff === 1) return '明天'
+  const nowYear = new Date(Date.now() + deviceOffset() * 60000).getUTCFullYear()
+  return y === nowYear ? mo + '月' + d + '日' : y + '年' + mo + '月' + d + '日'
+}
+
 module.exports = {
-  formatTime, formatClock, formatDay, formatDayLong, parse,
+  formatTime, formatClock, formatDay, formatDayLong, formatDate, parse,
   toEpoch, offsetOf, isoFromEpoch, dayKey, isToday, todayText
 }

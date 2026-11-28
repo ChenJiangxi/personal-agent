@@ -1,7 +1,8 @@
 """主动检查：每隔几小时看看有没有值得主动跟用户说的事。
 
 两道关，宁可少打扰：
-1. 代码预检（不花模型）：快到点的提醒、等确认的、盯着的事有新结果、摘要里欠用户的回复、快到期的计划、发不出去的消息。都没有就跳过。
+1. 代码预检（不花模型）：快到点的提醒、等确认的、盯着的事有新结果、摘要里欠用户的回复、快到期的计划、
+   很久没进展或步骤逾期的目标、发不出去的消息。都没有就跳过。
 2. 模型起草一条或回答 NO_REPLY；再用一次短调用判断值不值得此刻打扰，不值得就不发。
 
 发送：服务号窗口里至少还剩 2 条才用（留 1 条给用户自己设的提醒），否则用订阅消息额度，都没有就放进「你不在时」。
@@ -15,7 +16,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from ..models import ConversationSummary, Memory, Message, Occurrence, Reminder, User
 from ..reminders import delivery
-from ..services import inbox
+from ..services import goals, inbox
 from ..timeutil import human_time, to_local, utcnow
 from . import llm
 from .runner import generate_push
@@ -81,6 +82,8 @@ async def signals(s: AsyncSession, user: User) -> list[str]:
     ).scalars().all()
     for m in plans:
         out.append(f"快到期的计划：{m.content}")
+    for _gid, text in await goals.stale(s, user):
+        out.append(text)
     summary = await s.get(ConversationSummary, user.id)
     if summary and "还欠用户的回复：" in summary.summary:
         owed = summary.summary.split("还欠用户的回复：", 1)[1].split("\n", 1)[0].strip()
@@ -96,9 +99,13 @@ async def check(s: AsyncSession, user: User) -> str:
     sig = await signals(s, user)
     if not sig:
         return "skipped"
+    # 很久没进展的目标这次拿去起草了，不管发没发，checkin_days 天内都不再拿它起草
+    await goals.mark_checked_in(s, user, [gid for gid, _ in await goals.stale(s, user)])
+    await s.commit()
     draft = await generate_push(
         s, user,
-        "主动检查：下面是代码发现的情况。判断此刻有没有一件值得主动跟用户说的事（提醒他准备、问一个欠着的问题、告诉他盯着的事的变化）。"
+        "主动检查：下面是代码发现的情况。判断此刻有没有一件值得主动跟用户说的事（提醒他准备、问一个欠着的问题、告诉他盯着的事的变化、"
+        "问问很久没动的目标进展到哪了）。"
         "有就写一条消息（像朋友发微信，60 字以内，一次只说一件最要紧的）；没有就只输出 NO_REPLY。\n" + "\n".join(f"- {x}" for x in sig),
     )
     if not draft or "NO_REPLY" in draft.upper():

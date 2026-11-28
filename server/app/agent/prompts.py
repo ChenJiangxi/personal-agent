@@ -5,7 +5,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from ..models import ConversationSummary, Habit, Occurrence, Proposal, Reminder, User
 from ..schemas import agent_name_of
-from ..services import memory, records, skills
+from ..services import goals, memory, records, skills
 from ..reminders.schedule import repeat_text
 from ..timeutil import describe_now, human_time
 from . import mcp_tools
@@ -115,6 +115,10 @@ async def system_prompt(
             items = "；".join(f"{i}. {it.get('label', '')}" for i, it in enumerate(p.items or []))
             lines.append(f"- [p{p.id}] {p.summary}：{items}")
         parts.append("## 等用户点头的确认卡片（用户说好/不用时调用 decide_proposal）\n\n" + "\n".join(lines))
+
+    goal_lines = await goals.render_for_prompt(s, user)
+    if goal_lines:
+        parts.append("## 用户的目标（用户说做完了哪步，用 update_goal 勾掉）\n\n" + goal_lines)
 
     groups = await records.lists_overview(s, user, recent_done_days=0)
     if groups:

@@ -1,0 +1,80 @@
+.sk-head {
+  height: 240rpx;
+  margin-top: 16rpx;
+}
+.sk-steps {
+  height: 360rpx;
+  margin-top: 48rpx;
+}
+
+/* ---------- 页头 ---------- */
+.gp-head {
+  padding: 16rpx 8rpx 0;
+}
+.gp-title {
+  margin-top: 8rpx;
+}
+.gp-why {
+  margin-top: 16rpx;
+}
+.gp-progress {
+  margin-top: 32rpx;
+}
+.gp-count {
+  margin-left: 24rpx;
+}
+
+/* 最近进展：纸上一块下沉的底 */
+.gp-note {
+  margin-top: 32rpx;
+  padding: 24rpx 28rpx;
+  border-radius: var(--radius-m);
+  background: var(--sunk);
+}
+
+/* ---------- 步骤 ---------- */
+.gp-step {
+  min-height: 112rpx;
+  padding-top: 16rpx;
+  padding-bottom: 16rpx;
+}
+.gp-step-title {
+  font-size: 30rpx;
+  line-height: 1.45;
+}
+.gp-step-done {
+  color: var(--ink-3);
+  text-decoration: line-through;
+}
+.gp-add {
+  min-height: 96rpx;
+}
+.gp-add-icon {
+  margin-right: 24rpx;
+  opacity: 0.5;
+}
+.gp-add-input {
+  font-size: 30rpx;
+  height: 48rpx;
+  line-height: 48rpx;
+}
+.gp-add-go {
+  margin-left: 16rpx;
+  padding: 8rpx 0 8rpx 16rpx;
+  font-weight: 600;
+  color: var(--accent-ink);
+}
+
+.gp-checkin {
+  margin: 24rpx 8rpx 0;
+}
+
+/* ---------- 底部：放弃 / 标为完成 ---------- */
+.gp-actions {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 64rpx;
+}
+.gp-actions button.btn + button.btn {
+  margin-left: 16rpx !important;
+}

@@ -35,6 +35,11 @@ TOOL_STATUS = {
     "create_watch": "正在安排盯着…",
     "create_invite": "正在准备卡片…",
     "schedule_followup": "记下了，到时来问你…",
+    "create_goal": "正在拆步骤…",
+    "update_goal": "正在记进展…",
+    "save_document": "正在写…",
+    "update_document": "正在改…",
+    "read_document": "正在翻文档…",
 }
 
 

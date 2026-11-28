@@ -209,3 +209,29 @@ button.btn.tcard-cancel {
 @media (prefers-reduced-motion: reduce) {
   .live-dot { animation: none; }
 }
+
+/* ---------- 目标 ---------- */
+.goal-row {
+  padding-top: 28rpx;
+  padding-bottom: 28rpx;
+}
+.goal-title {
+  font-size: 30rpx;
+  font-weight: 500;
+  line-height: 1.45;
+}
+.goal-count {
+  margin-left: 16rpx;
+}
+.goal-bar {
+  margin-top: 16rpx;
+}
+.goal-next {
+  margin-top: 12rpx;
+}
+.goal-due {
+  margin-top: 4rpx;
+}
+.goal-go {
+  margin-left: 16rpx;
+}

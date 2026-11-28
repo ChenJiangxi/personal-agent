@@ -8,7 +8,7 @@ App({
     token: '',
     user: null,
     config: null,
-    // 从聊天跳到「记录」时想打开哪一段（switchTab 不能带参数）：lists | expenses | habits
+    // 从聊天跳到「记录」时想打开哪一段（switchTab 不能带参数）：goals | lists | expenses | habits | docs
     recordsTab: ''
   },
 

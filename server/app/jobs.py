@@ -5,6 +5,7 @@
 - 主动检查：活跃时段、3 天内说过话、距上次检查够久、不在免打扰
 - 后台任务：排队的任务并发跑，做完推送结果卡片
 - 外部服务（MCP）：每 10 分钟刷新一次工具列表
+- 法定节假日：每天看一次今年和明年的安排公布了没有，拿到新数据就重算「工作日」提醒
 
 单实例运行；用户正在对话时（锁被占）跳过这个用户，下一轮再来。
 """
@@ -32,7 +33,7 @@ _running_tasks: set[int] = set()
 async def run(stop: asyncio.Event) -> None:
     log.info("后台作业启动")
     while not stop.is_set():
-        for step in (reviews, consolidations, proactive_checks, tasks, mcp_tools.refresh):
+        for step in (reviews, consolidations, proactive_checks, tasks, mcp_tools.refresh, holiday_refresh):
             try:
                 await step()
             except Exception:  # noqa: BLE001
@@ -41,6 +42,27 @@ async def run(stop: asyncio.Event) -> None:
             await asyncio.wait_for(stop.wait(), timeout=INTERVAL)
         except TimeoutError:
             pass
+
+
+async def holiday_refresh() -> None:
+    from .models import Reminder
+    from .reminders import holidays
+    from .reminders.schedule import next_fire
+
+    if not await holidays.refresh():
+        return
+    now = utcnow()
+    async with db.session() as s:
+        rows = (
+            await s.execute(select(Reminder).where(Reminder.status == "active", Reminder.repeat.isnot(None)))
+        ).scalars().all()
+        n = 0
+        for r in rows:
+            if (r.repeat or {}).get("freq") == "workdays":
+                r.next_fire_at = next_fire(r.repeat, r.timezone, now)
+                n += 1
+        await s.commit()
+    log.info("节假日数据更新，重算了 %s 个工作日提醒", n)
 
 
 async def _with_user(user_id: int, fn) -> None:
@@ -174,12 +196,19 @@ async def _run_task(task_id: int) -> None:
             if t.status == "cancelled":
                 return
             t.status, t.result, t.finished_at, t.progress = "done", result[:6000], utcnow(), "办完了"
+            # 结果存成一份文档：能在「记录 → 文档」里找回、导出 Word，之后也能接着改
+            from .services import docs
+
+            if result.strip():
+                doc = await docs.create(s, user, t.goal.strip().splitlines()[0][:60], result, "report", source="task")
+                t.doc_id = doc.id
             await s.commit()
             out = task_out(t, user.timezone)
+            page = f"pages/doc/index?id={t.doc_id}" if t.doc_id else "pages/board/index"
             text = f"后台任务办完了：{t.goal[:40]}\n\n{result[:500]}"
             channel = await delivery.send_free(
-                s, user, delivery.fit_oa(text, delivery.mp_link("在小程序里看完整结果", "pages/board/index")),
-                "pages/board/index",
+                s, user, delivery.fit_oa(text, delivery.mp_link("在小程序里看完整结果", page)),
+                page,
                 {"title": "后台任务办完了", "time": f"{to_local(utcnow(), user.timezone):%Y年%m月%d日 %H:%M}",
                  "note": t.goal[:20]},
                 actions=[{"type": "task_done", "task": out}], record_always=True,
@@ -187,7 +216,7 @@ async def _run_task(task_id: int) -> None:
             if channel is None:
                 from .services import inbox
 
-                await inbox.put(s, user, f"后台任务「{t.goal[:40]}」办完了，结果在「今天」页里。")
+                await inbox.put(s, user, f"后台任务「{t.goal[:40]}」办完了，结果存成了文档，在「记录 → 文档」里。")
             await s.commit()
     finally:
         _running_tasks.discard(task_id)

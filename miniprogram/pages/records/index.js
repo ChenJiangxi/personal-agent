@@ -2,12 +2,14 @@ const api = require('../../utils/api')
 const { identity } = require('../../utils/avatar')
 const subscribe = require('../../utils/subscribe')
 const { formatDayLong, formatClock, dayKey } = require('../../utils/time')
-const { formatMoney } = require('../../utils/format')
+const { formatMoney, decorateGoal, decorateDoc } = require('../../utils/format')
 
 const TABS = [
+  { key: 'goals', label: '目标' },
   { key: 'lists', label: '清单' },
   { key: 'expenses', label: '账本' },
-  { key: 'habits', label: '习惯' }
+  { key: 'habits', label: '习惯' },
+  { key: 'docs', label: '文档' }
 ]
 const CATEGORIES = ['餐饮', '交通', '购物', '日用', '娱乐', '医疗', '其他']
 const SEG_STEPS = 7 // 分类条的明度阶梯数，对应 wxss 里的 .seg-0 … .seg-6
@@ -82,10 +84,35 @@ function decorateHabit(h) {
   return Object.assign({}, h, { dots: last7.map((on, i) => ({ on, today: i === 6 })) })
 }
 
+// 目标：进行中的在上面（下一步有截止日期且更早的排前面），完成和放弃的收在底部
+function splitGoals(items) {
+  const all = (items || []).map(decorateGoal)
+  const active = all.filter((g) => g.status === 'active')
+  active.sort((a, b) => {
+    const da = (a.next_step && a.next_step.due) || '9999'
+    const db = (b.next_step && b.next_step.due) || '9999'
+    return da < db ? -1 : da > db ? 1 : 0
+  })
+  const closed = all.filter((g) => g.status !== 'active')
+  closed.sort((a, b) => ((b.finished_at || b.updated_at || '') > (a.finished_at || a.updated_at || '') ? 1 : -1))
+  return { active, closed }
+}
+
 Page({
   data: {
     tabs: TABS,
-    tab: 'lists',
+    tab: 'lists', // 默认清单：没有目标的人一进来不会看到空页面；目标从「今天」和聊天卡片也能直接进
+
+    // 目标
+    goalsLoading: true,
+    goalsError: '',
+    goals: [],
+    closedGoals: [],
+    showClosed: false,
+    // 文档
+    docsLoading: true,
+    docsError: '',
+    docs: [],
 
     // 清单
     listsLoading: true,
@@ -140,9 +167,52 @@ Page({
   },
 
   loadCurrent() {
-    if (this.data.tab === 'lists') return this.loadLists()
-    if (this.data.tab === 'expenses') return this.loadExpenses()
+    const tab = this.data.tab
+    if (tab === 'goals') return this.loadGoals()
+    if (tab === 'lists') return this.loadLists()
+    if (tab === 'expenses') return this.loadExpenses()
+    if (tab === 'docs') return this.loadDocs()
     return this.loadHabits()
+  },
+
+  // ---------- 目标 ----------
+
+  loadGoals() {
+    const empty = !this.data.goals.length && !this.data.closedGoals.length
+    if (empty) this.setData({ goalsLoading: true, goalsError: '' })
+    return api.get('/api/goals', { status: 'all' }).then((res) => {
+      const { active, closed } = splitGoals(res.items)
+      this.setData({ goals: active, closedGoals: closed, goalsLoading: false, goalsError: '' })
+    }).catch((err) => {
+      this.setData({ goalsLoading: false, goalsError: empty ? err.message : '' })
+      if (!empty) wx.showToast({ title: err.message, icon: 'none' })
+    })
+  },
+
+  toggleClosed() {
+    this.setData({ showClosed: !this.data.showClosed })
+  },
+
+  openGoal(e) {
+    const id = e.currentTarget.dataset.id
+    if (id) wx.navigateTo({ url: '/pages/goal/index?id=' + id })
+  },
+
+  // ---------- 文档 ----------
+
+  loadDocs() {
+    if (!this.data.docs.length) this.setData({ docsLoading: true, docsError: '' })
+    return api.get('/api/docs').then((res) => {
+      this.setData({ docs: (res.items || []).map(decorateDoc), docsLoading: false, docsError: '' })
+    }).catch((err) => {
+      this.setData({ docsLoading: false, docsError: this.data.docs.length ? '' : err.message })
+      if (this.data.docs.length) wx.showToast({ title: err.message, icon: 'none' })
+    })
+  },
+
+  openDoc(e) {
+    const id = e.currentTarget.dataset.id
+    if (id) wx.navigateTo({ url: '/pages/doc/index?id=' + id })
   },
 
   // ---------- 清单 ----------

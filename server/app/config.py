@@ -70,6 +70,8 @@ class Settings(BaseSettings):
     llm_stream_usage: bool = True  # 流式请求带 stream_options.include_usage，拿 token 数；服务商不支持时关掉
     # 外部工具服务（MCP，Streamable HTTP），JSON 数组：[{"name","url","headers"?,"read_only"?}]
     mcp_servers: str = ""
+    # 中国法定节假日数据，{year} 换成年份；格式同 holiday-cn。留空就只用仓库自带的年份
+    holiday_data_url: str = "https://cdn.jsdelivr.net/gh/NateScarlet/holiday-cn@master/{year}.json"
     proactive_every_hours: int = 3
     task_concurrency: int = 2
 

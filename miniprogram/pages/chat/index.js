@@ -2,7 +2,8 @@ const api = require('../../utils/api')
 const { streamChat } = require('../../utils/sse')
 const subscribe = require('../../utils/subscribe')
 const { formatTime, toEpoch, offsetOf, isoFromEpoch } = require('../../utils/time')
-const { reminderShort, clip, decorateOccurrence, decorateProposal, watchEvery, taskCard } = require('../../utils/format')
+const { reminderShort, clip, decorateOccurrence, decorateProposal, watchEvery, taskCard, goalCard, docCard } = require('../../utils/format')
+const { openDocx } = require('../../utils/docfile')
 const { updateBoardBadge } = require('../../utils/badge')
 const { upload, formatSize } = require('../../utils/upload')
 const { formatMoney } = require('../../utils/format')
@@ -89,6 +90,7 @@ function decorateList(messages, offset) {
     }
   }
   mergeProposals(messages)
+  mergeGoals(messages)
   let prevTs = 0
   let prevRole = ''
   let prevDay = ''
@@ -128,6 +130,52 @@ function mergeProposals(messages) {
       a.hidden = true
     })
   })
+}
+
+// 目标后来有了进展（goal_updated 带着最新的目标）：前面那张目标卡片显示最新状态
+function mergeGoals(messages) {
+  const latest = {}
+  messages.forEach((m) => {
+    (m.actions || []).forEach((a) => {
+      if (a && a.kind === 'goal') latest[a.id] = a
+      else if (a && a.goalSync) latest[a.goalSync.id] = a.goalSync
+    })
+  })
+  messages.forEach((m) => {
+    if (!m.actions || !m.actions.length) return
+    m.actions = m.actions.map((a) => (a && a.kind === 'goal' && latest[a.id] ? latest[a.id] : a))
+  })
+}
+
+// goal_updated：完成了哪几步、目标完成或放弃时出小条；没有可说的就只用来刷新卡片（kind=sync，不显示）
+function goalUpdate(a) {
+  const card = goalCard(a.goal)
+  if (!card) return null
+  const done = a.done || []
+  let label = ''
+  let icon = 'check'
+  if (a.status_changed) {
+    if (card.status === 'done') {
+      label = '目标完成了：' + clip(card.title, 14)
+    } else if (card.status === 'dropped') {
+      label = '放弃了目标：' + clip(card.title, 14)
+      icon = 'close'
+    } else {
+      label = '重新开始：' + clip(card.title, 14)
+      icon = 'repeat'
+    }
+  } else if (done.length) {
+    label = '完成：' + clip(done.join('、'), 14) + ' · ' + card.done + '/' + card.total
+  }
+  return {
+    kind: label ? 'chip' : 'sync',
+    icon,
+    label,
+    canNotify: false,
+    notified: false,
+    link: 'goal:' + card.id,
+    goalSync: card
+  }
 }
 
 function listChangeText(a) {
@@ -202,6 +250,12 @@ function actionChip(a) {
     case 'proposal_created':
     case 'proposal_decided':
       return decorateProposal(a.proposal)
+    case 'goal_created':
+      return goalCard(a.goal)
+    case 'goal_updated':
+      return goalUpdate(a)
+    case 'doc_saved':
+      return docCard(a.doc, !!a.updated)
     case 'invite_created': {
       const inv = a.invite || {}
       return {
@@ -549,6 +603,7 @@ Page({
     }
     const chip = actionChip(a)
     if (!chip) return
+    if (chip.goalSync) this.syncGoalCards(chip.goalSync)
     const i = this.botIndex
     const current = (this.data.messages[i] && this.data.messages[i].actions) || []
     this.setData({ ['messages[' + i + '].actions']: current.concat([chip]) }, () => this.scrollToBottom())
@@ -604,10 +659,15 @@ Page({
     })
   },
 
-  // 小条点了去哪：后台任务 → 看板；记忆、约定、技能 → 各自的页面；清单、账本、习惯 → 「记录」对应的那一段
+  // 小条点了去哪：后台任务 → 看板；目标、文档 → 详情页；记忆、约定、技能 → 各自的页面；清单、账本、习惯 → 「记录」对应的那一段
   onChipTap(e) {
     const link = e.currentTarget.dataset.link
     if (!link) return
+    const detail = /^(goal|doc):(\d+)$/.exec(link)
+    if (detail) {
+      wx.navigateTo({ url: '/pages/' + detail[1] + '/index?id=' + detail[2] })
+      return
+    }
     if (link === 'board') {
       wx.switchTab({ url: '/pages/board/index' })
       return
@@ -619,6 +679,34 @@ Page({
     }
     getApp().globalData.recordsTab = link
     wx.switchTab({ url: '/pages/records/index' })
+  },
+
+  // ---------- 目标和文档卡片 ----------
+
+  // 同一个目标在这段聊天里的所有卡片换成最新状态
+  syncGoalCards(card) {
+    const update = {}
+    this.data.messages.forEach((m, mi) => {
+      (m.actions || []).forEach((a, ai) => {
+        if (a && a.kind === 'goal' && a.id === card.id) update['messages[' + mi + '].actions[' + ai + ']'] = card
+      })
+    })
+    if (Object.keys(update).length) this.setData(update)
+  },
+
+  onGoalOpen(e) {
+    const id = e.currentTarget.dataset.id
+    if (id) wx.navigateTo({ url: '/pages/goal/index?id=' + id })
+  },
+
+  onDocOpen(e) {
+    const id = e.currentTarget.dataset.id
+    if (id) wx.navigateTo({ url: '/pages/doc/index?id=' + id })
+  },
+
+  onDocWord(e) {
+    const { id, title } = e.currentTarget.dataset
+    if (id) openDocx(id, title)
   },
 
   // 后台任务结果卡片：展开全文
@@ -949,6 +1037,7 @@ Page({
       this.updateProposal(msg, act, res && res.proposal)
       // 办完的结果（设了提醒、记了账……）跟在卡片下面
       const chips = ((res && res.actions) || []).map(actionChip).filter((c) => c && c.kind !== 'proposal')
+      chips.forEach((c) => { if (c.goalSync) this.syncGoalCards(c.goalSync) })
       if (chips.length) {
         const actions = this.data.messages[msg].actions.slice()
         actions.splice(act + 1, 0, ...chips)

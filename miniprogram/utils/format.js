@@ -1,4 +1,4 @@
-const { formatTime, formatClock, formatDayLong, dayKey, isToday } = require('./time')
+const { formatTime, formatClock, formatDayLong, formatDate, dayKey, isToday } = require('./time')
 const { currentAgentName } = require('./avatar')
 
 // 每种状态的文字和语义色调（accent 要你处理 / ok 完成 / warn 出问题 / plain 不需要处理）
@@ -188,7 +188,7 @@ function decorateTask(t, prev) {
   })
 }
 
-// 聊天里「后台任务办完了」的结果卡片：超过 8 行折叠
+// 聊天里「后台任务办完了」的结果卡片：超过 8 行折叠；结果存成了文档的带 docId
 function taskCard(t) {
   if (!t) return null
   return {
@@ -198,7 +198,88 @@ function taskCard(t) {
     result: t.result || '',
     failed: t.status === 'failed',
     long: isLong(t.result, 8, 200),
-    expanded: false
+    expanded: false,
+    docId: t.doc_id || null
+  }
+}
+
+// ---------- 目标 ----------
+
+const GOAL_STATUS = { active: '进行中', done: '完成了', dropped: '放弃了' }
+
+function decorateStep(st) {
+  return Object.assign({}, st, {
+    dueText: st.due_text || (st.due ? formatDate(st.due) : ''),
+    overdue: !!st.overdue && !st.done
+  })
+}
+
+// 进度、截止日期、下一步；steps 可能没有（「今天」页的 goals 不带 steps）
+function decorateGoal(g) {
+  if (!g) return null
+  const total = g.total || 0
+  const done = g.done || 0
+  const next = g.next_step ? decorateStep(g.next_step) : null
+  return Object.assign({}, g, {
+    steps: (g.steps || []).map(decorateStep),
+    pct: total ? Math.round((done / total) * 100) : 0,
+    progressText: done + '/' + total,
+    targetText: g.target_date ? formatDate(g.target_date) + '截止' : '',
+    statusText: GOAL_STATUS[g.status] || '',
+    nextText: next ? next.title : '',
+    nextDue: next ? next.dueText : '',
+    nextOverdue: !!(next && next.overdue),
+    finishedText: g.finished_at ? formatTime(g.finished_at) : ''
+  })
+}
+
+const GOAL_CARD_STEPS = 5
+
+// 聊天里的目标卡片：标题、进度、最多 5 步
+function goalCard(g) {
+  const d = decorateGoal(g)
+  if (!d) return null
+  return {
+    kind: 'goal',
+    id: d.id,
+    title: d.title || '',
+    status: d.status,
+    head: d.status === 'done' ? '目标完成了' : d.status === 'dropped' ? '目标放弃了' : '定了一个目标',
+    done: d.done || 0,
+    total: d.total || 0,
+    pct: d.pct,
+    targetText: d.targetText,
+    // 卡片窄：日期只写「11/30」，把位置留给步骤名；完整日期在目标页
+    steps: d.steps.slice(0, GOAL_CARD_STEPS).map((st) => Object.assign({}, st, {
+      dueText: st.due ? Number(st.due.slice(5, 7)) + '/' + Number(st.due.slice(8, 10)) : ''
+    })),
+    more: Math.max(0, d.steps.length - GOAL_CARD_STEPS)
+  }
+}
+
+// ---------- 文档 ----------
+
+function decorateDoc(d) {
+  if (!d) return null
+  return Object.assign({}, d, {
+    kindText: d.kind_text || '文档',
+    timeText: formatTime(d.updated_at || d.created_at),
+    wordsText: d.words ? d.words + ' 字' : '',
+    fromTask: d.source === 'task'
+  })
+}
+
+// 聊天里的文档卡片：类型、标题、两行预览
+function docCard(d, updated) {
+  const x = decorateDoc(d)
+  if (!x) return null
+  return {
+    kind: 'doc',
+    id: x.id,
+    title: x.title || '',
+    kindText: x.kindText,
+    preview: x.preview || '',
+    head: updated ? '改好了 · ' + x.kindText : x.kindText
   }
 }
 
@@ -212,6 +293,11 @@ function formatMoney(n) {
 module.exports = {
   decorateTask,
   taskCard,
+  decorateGoal,
+  decorateStep,
+  goalCard,
+  decorateDoc,
+  docCard,
   formatMoney,
   watchEvery,
   decorateWatch,

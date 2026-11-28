@@ -1,7 +1,9 @@
 """重复规则和下一次触发时间。
 
-repeat = {"freq": "daily" | "weekly" | "monthly", "time": "HH:MM",
+repeat = {"freq": "daily" | "weekly" | "monthly" | "hourly" | "workdays", "time": "HH:MM",
           "weekdays": [1..7]（weekly，1=周一）, "day": 1..31（monthly，超过当月天数按最后一天）}
+
+workdays 是中国法定工作日：跳过法定节假日，调休上班的周末照常（见 holidays.py）。
 """
 
 import calendar
@@ -9,14 +11,14 @@ from datetime import date, datetime, timedelta
 
 from ..timeutil import UTC, WEEKDAY_CN, tzinfo
 
-FREQS = {"daily", "weekly", "monthly", "hourly"}
+FREQS = {"daily", "weekly", "monthly", "hourly", "workdays"}
 
 
 def normalize_repeat(repeat: dict) -> dict:
     """校验并整理模型给的 repeat；不合法时抛 ValueError（错误信息会回给模型）。"""
     freq = repeat.get("freq")
     if freq not in FREQS:
-        raise ValueError("repeat.freq 只能是 daily / weekly / monthly / hourly")
+        raise ValueError("repeat.freq 只能是 daily / weekly / monthly / hourly / workdays")
     t = str(repeat.get("time", "")).strip()
     try:
         hh, mm = (int(x) for x in t.split(":")[:2])
@@ -66,6 +68,15 @@ def next_fire(repeat: dict, tz: str, after_utc: datetime) -> datetime:
             cand = at(start + timedelta(days=i))
             if cand > after_local:
                 return _utc(cand)
+    elif freq == "workdays":
+        from .holidays import is_workday
+
+        for i in range(0, 40):  # 春节连休加前后周末也不会超过这个天数
+            d = start + timedelta(days=i)
+            if is_workday(d):
+                cand = at(d)
+                if cand > after_local:
+                    return _utc(cand)
     elif freq == "weekly":
         days = set(repeat["weekdays"])
         for i in range(0, 15):
@@ -102,9 +113,11 @@ def repeat_text(repeat: dict | None) -> str:
         return f"每天 {t}"
     if freq == "monthly":
         return f"每月 {repeat['day']} 号 {t}"
+    if freq == "workdays":
+        return f"工作日 {t}"
     days = repeat["weekdays"]
     if days == [1, 2, 3, 4, 5]:
-        return f"工作日 {t}"
+        return f"周一到周五 {t}"
     if days == [6, 7]:
         return f"周末 {t}"
     if days == [1, 2, 3, 4, 5, 6, 7]:
