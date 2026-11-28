@@ -18,7 +18,12 @@
     "pages/saved/detail",
     "pages/people/index",
     "pages/person/index",
-    "pages/mail/index"
+    "pages/mail/index",
+    "pages/space/index",
+    "pages/money/index",
+    "pages/family/index",
+    "pages/family/join",
+    "pages/calendar/index"
   ],
   "window": {
     "navigationBarTitleText": "小盯",

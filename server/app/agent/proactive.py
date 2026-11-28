@@ -16,7 +16,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from ..models import ConversationSummary, Memory, Message, Occurrence, Reminder, User
 from ..reminders import delivery
-from ..services import goals, inbox, people
+from ..services import goals, inbox, money, people
 from ..timeutil import human_time, to_local, utcnow
 from . import llm
 from .runner import generate_push
@@ -86,6 +86,8 @@ async def signals(s: AsyncSession, user: User) -> list[str]:
         out.append(text)
     for _pid, _key, text in await people.signals(s, user):
         out.append(text)
+    for _b, _key, text in await money.budget_signals(s, user):
+        out.append(text)
     summary = await s.get(ConversationSummary, user.id)
     if summary and "还欠用户的回复：" in summary.summary:
         owed = summary.summary.split("还欠用户的回复：", 1)[1].split("\n", 1)[0].strip()
@@ -107,6 +109,9 @@ async def check(s: AsyncSession, user: User, *, only_people: bool = False) -> st
         await goals.mark_checked_in(s, user, [gid for gid, _ in await goals.stale(s, user)])
     # 日子一次只标最急的那个：起草时「一次只说一件」，没说到的下次检查再提
     await people.mark_reminded(s, user, (await people.signals(s, user))[:1])
+    if not only_people:
+        for b, key, _ in await money.budget_signals(s, user):
+            b.alerted = key  # 预算提醒每个月每档只提一次
     await s.commit()
     draft = await generate_push(
         s, user,

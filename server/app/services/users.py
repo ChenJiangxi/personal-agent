@@ -113,6 +113,7 @@ async def merge(s: AsyncSession, primary: User, secondary: User) -> User:
         row = await credit_row(s, primary.id, c.template_id)
         row.credits += c.credits
     await s.execute(delete(SubscriptionCredit).where(SubscriptionCredit.user_id == secondary.id))
+    await _merge_later_tables(s, primary, secondary)
 
     fields = {
         "unionid": secondary.unionid,
@@ -132,6 +133,56 @@ async def merge(s: AsyncSession, primary: User, secondary: User) -> User:
         primary.oa_window_opened_at, primary.oa_window_sent, primary.oa_subscribed = window
     await s.flush()
     return primary
+
+
+async def _merge_later_tables(s: AsyncSession, primary: User, secondary: User) -> None:
+    """后面几批加的表：目标、文档、收藏、身边的人、专属页面、固定支出、预算、邮箱、家庭、订阅日历。"""
+    from ..models import (
+        Bill, Budget, Document, Family, FamilyMember, Goal, GoalStep, MailAccount, Person, SavedItem, SharedList, Space,
+    )
+
+    for model in (Goal, GoalStep, Document, SavedItem, Person, Space, Bill):
+        await s.execute(update(model).where(model.user_id == secondary.id).values(user_id=primary.id))
+    # 预算按分类每人一行：主账号已有的分类丢掉次账号的
+    have = set((await s.execute(select(Budget.category).where(Budget.user_id == primary.id))).scalars())
+    await s.execute(delete(Budget).where(Budget.user_id == secondary.id, Budget.category.in_(have)))
+    await s.execute(update(Budget).where(Budget.user_id == secondary.id).values(user_id=primary.id))
+    # 邮箱每人一个
+    if (await s.execute(select(MailAccount.id).where(MailAccount.user_id == primary.id))).first():
+        await s.execute(delete(MailAccount).where(MailAccount.user_id == secondary.id))
+    else:
+        await s.execute(update(MailAccount).where(MailAccount.user_id == secondary.id).values(user_id=primary.id))
+    # 家庭：主账号没有家庭就接过次账号的成员身份；都有的话，次账号建的家庭交给里面最早加入的人，没人就解散
+    await s.execute(update(SharedList).where(SharedList.created_by == secondary.id).values(created_by=primary.id))
+    p_member = (await s.execute(select(FamilyMember).where(FamilyMember.user_id == primary.id))).scalar_one_or_none()
+    s_member = (await s.execute(select(FamilyMember).where(FamilyMember.user_id == secondary.id))).scalar_one_or_none()
+    if s_member is not None:
+        if p_member is None:
+            s_member.user_id = primary.id
+            await s.execute(update(Family).where(Family.owner_id == secondary.id).values(owner_id=primary.id))
+        else:
+            fam = await s.get(Family, s_member.family_id)
+            await s.delete(s_member)
+            await s.flush()
+            if fam is not None and fam.owner_id == secondary.id:
+                heir = (await s.execute(select(FamilyMember).where(FamilyMember.family_id == fam.id)
+                                        .order_by(FamilyMember.id))).scalars().first()
+                if heir is not None:
+                    fam.owner_id = heir.user_id
+                else:
+                    from ..models import ListItem
+
+                    lists = [sl.id for sl in (await s.execute(select(SharedList).where(SharedList.family_id == fam.id))).scalars()]
+                    if lists:
+                        await s.execute(update(ListItem).where(ListItem.shared_list_id.in_(lists)).values(shared_list_id=None))
+                    await s.delete(fam)
+    # 订阅日历链接：主账号没开过就沿用次账号的，已订阅的日历不用重新加
+    if secondary.calendar_token and not primary.calendar_token:
+        token = secondary.calendar_token
+        secondary.calendar_token = None
+        await s.flush()
+        primary.calendar_token = token
+    await s.flush()
 
 
 async def credit_row(s: AsyncSession, user_id: int, template_id: str) -> SubscriptionCredit:

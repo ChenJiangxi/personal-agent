@@ -100,6 +100,19 @@
 .list-name {
   margin: 0;
 }
+.list-shared {
+  margin-left: 12rpx;
+  flex: none;
+}
+.list-more {
+  width: 72rpx;
+  height: 72rpx;
+  margin: -20rpx -20rpx -20rpx 8rpx;
+}
+.item-by {
+  margin-left: 12rpx;
+  flex: none;
+}
 .item {
   min-height: 96rpx;
   padding-top: 16rpx;

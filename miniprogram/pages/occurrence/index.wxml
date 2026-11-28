@@ -25,6 +25,10 @@
       <view class="t-caption c-2">{{occ.dayText}}</view>
       <view class="t-heading break occ-title">{{occ.title}}</view>
       <view wx:if="{{occ.note}}" class="occ-note t-body c-2 break">{{occ.note}}</view>
+      <view wx:if="{{occ.status !== 'confirmed'}}" class="row occ-cal" hover-class="pressed-fade" bindtap="onCalendar" aria-role="button" aria-label="加到手机日历">
+        <image class="icon-s" src="/assets/icons/calendar.svg" mode="aspectFit" />
+        <text class="t-caption c-2 occ-cal-text">加到手机日历</text>
+      </view>
       <view wx:if="{{occ.content}}" class="card occ-content">
         <view class="row occ-content-head">
           <image class="icon-s" src="/assets/icons/sparkle.svg" mode="aspectFit" />

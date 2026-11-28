@@ -85,6 +85,14 @@ Page({
     wx.navigateTo({ url: '/pages/mail/index' })
   },
 
+  openCalendar() {
+    wx.navigateTo({ url: '/pages/calendar/index' })
+  },
+
+  openFamily() {
+    wx.navigateTo({ url: '/pages/family/index' })
+  },
+
   openMemory() {
     wx.navigateTo({ url: '/pages/memory/index' })
   },

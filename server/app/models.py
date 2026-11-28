@@ -31,6 +31,7 @@ class User(Base):
     agent_style: Mapped[str] = mapped_column(String(16), default="gentle")  # gentle | crisp | witty
     avatar: Mapped[str] = mapped_column(String(16), default="persimmon")
     onboarded: Mapped[bool] = mapped_column(Boolean, default=False)
+    calendar_token: Mapped[str | None] = mapped_column(String(40), unique=True)  # 订阅日历链接里的密钥；None 表示没开
     # 主动性
     proactive_enabled: Mapped[bool] = mapped_column(Boolean, default=True)
     quiet_start: Mapped[str] = mapped_column(String(5), default="23:00")
@@ -177,6 +178,8 @@ class ListItem(Base):
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
     list_name: Mapped[str] = mapped_column(String(32))
     content: Mapped[str] = mapped_column(String(200))
+    # 共享清单里的项：user_id 是谁加的，家人都能看能改
+    shared_list_id: Mapped[int | None] = mapped_column(ForeignKey("shared_lists.id", ondelete="SET NULL"), index=True)
     done: Mapped[bool] = mapped_column(Boolean, default=False)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
     done_at: Mapped[datetime | None] = mapped_column(DateTime)
@@ -486,6 +489,89 @@ class MailAccount(Base):
     last_checked_at: Mapped[datetime | None] = mapped_column(DateTime)
     digest: Mapped[bool] = mapped_column(Boolean, default=True)
     digest_time: Mapped[str] = mapped_column(String(5), default="08:30")
+    can_send: Mapped[bool] = mapped_column(Boolean, default=False)  # 默认只读；打开后才能在用户点头后发信
     last_digest_on: Mapped[str | None] = mapped_column(String(10))  # 用户时区的 YYYY-MM-DD
     last_seen_uid: Mapped[int] = mapped_column(Integer, default=0)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+
+
+class Space(Base):
+    """专属页面（参考 Muse Spaces）：它按用户的话搭的页面，静态块存在 blocks 里，live 块每次打开时实时取数。"""
+
+    __tablename__ = "spaces"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    title: Mapped[str] = mapped_column(String(40))
+    icon: Mapped[str] = mapped_column(String(16), default="star")
+    description: Mapped[str] = mapped_column(String(200), default="")
+    blocks: Mapped[list | None] = mapped_column(JSON)
+    pinned: Mapped[bool] = mapped_column(Boolean, default=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+    updated_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+
+
+class Budget(Base):
+    """每月预算。category 为「总」表示总预算。alerted 记这个月提醒过的档位，如 2026-11:80。"""
+
+    __tablename__ = "budgets"
+    __table_args__ = (UniqueConstraint("user_id", "category"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    category: Mapped[str] = mapped_column(String(16))
+    amount_cents: Mapped[int] = mapped_column(Integer)
+    alerted: Mapped[str] = mapped_column(String(16), default="")
+
+
+class Bill(Base):
+    """固定支出、会员订阅、账单：到期前提醒，自动续费的到期自动顺延并记账。"""
+
+    __tablename__ = "bills"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    name: Mapped[str] = mapped_column(String(32))
+    amount_cents: Mapped[int] = mapped_column(Integer)
+    category: Mapped[str] = mapped_column(String(16), default="其他")
+    cycle: Mapped[str] = mapped_column(String(8), default="monthly")  # monthly | yearly | weekly
+    next_due: Mapped[str] = mapped_column(String(10))  # 用户时区的 YYYY-MM-DD
+    anchor_day: Mapped[int] = mapped_column(Integer, default=1)  # 每月几号（顺延时用，避免 31 号被小月挤成 30 号后回不去）
+    auto_renew: Mapped[bool] = mapped_column(Boolean, default=False)
+    remind_days_before: Mapped[int] = mapped_column(Integer, default=1)
+    note: Mapped[str] = mapped_column(String(200), default="")
+    last_reminded: Mapped[str | None] = mapped_column(String(10))  # 提醒过的那一期的 next_due
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+
+
+class Family(Base):
+    """家庭：成员共享清单。每人最多属于一个家庭。"""
+
+    __tablename__ = "families"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    name: Mapped[str] = mapped_column(String(20), default="我们家")
+    owner_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    invite_token: Mapped[str] = mapped_column(String(32), unique=True, index=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+
+
+class FamilyMember(Base):
+    __tablename__ = "family_members"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    family_id: Mapped[int] = mapped_column(ForeignKey("families.id", ondelete="CASCADE"), index=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), unique=True)
+    label: Mapped[str] = mapped_column(String(16), default="")  # 家人怎么称呼这个人，如「老婆」
+    joined_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+
+
+class SharedList(Base):
+    __tablename__ = "shared_lists"
+    __table_args__ = (UniqueConstraint("family_id", "name"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    family_id: Mapped[int] = mapped_column(ForeignKey("families.id", ondelete="CASCADE"), index=True)
+    name: Mapped[str] = mapped_column(String(32))
+    created_by: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)

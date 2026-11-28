@@ -214,6 +214,7 @@ class MailIn(BaseModel):
     imap_port: int = Field(default=0, ge=0, le=65535)
     smtp_host: str = Field(default="", max_length=100)
     smtp_port: int = Field(default=0, ge=0, le=65535)
+    can_send: bool = False
 
 
 @router.post("/mail")
@@ -224,11 +225,13 @@ async def connect_mail(body: MailIn, user: User = Depends(current_user), s: Asyn
     except mail.MailError as e:
         await s.rollback()
         raise HTTPException(400, str(e)) from None
+    acc.can_send = body.can_send
     await s.commit()
     return {"account": mail.account_out(acc, user.timezone)}
 
 
 class MailPatch(BaseModel):
+    can_send: bool | None = None
     digest: bool | None = None
     digest_time: str | None = Field(default=None, pattern=r"^([01]\d|2[0-3]):[0-5]\d$")
 
@@ -240,6 +243,8 @@ async def patch_mail(body: MailPatch, user: User = Depends(current_user), s: Asy
         raise HTTPException(404, "还没连邮箱")
     if body.digest is not None:
         acc.digest = body.digest
+    if body.can_send is not None:
+        acc.can_send = body.can_send
     if body.digest_time:
         acc.digest_time = body.digest_time
     await s.commit()

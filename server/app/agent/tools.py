@@ -17,7 +17,7 @@ _REPEAT_SCHEMA = {
     "type": "object",
     "description": "重复规则。一次性提醒不要填",
     "properties": {
-        "freq": {"type": "string", "enum": ["daily", "weekly", "monthly", "hourly", "workdays"],
+        "freq": {"type": "string", "enum": ["daily", "weekly", "monthly", "hourly", "workdays", "yearly"],
                  "description": "workdays：中国法定工作日，自动跳过法定节假日、调休上班的周末照常提醒。用户说「工作日」就用它"},
         "every": {"type": "integer", "minimum": 1, "maximum": 24, "description": "freq=hourly 时必填：每几小时一次"},
         "time": {"type": "string", "description": "HH:MM，24 小时制"},
@@ -26,7 +26,8 @@ _REPEAT_SCHEMA = {
             "items": {"type": "integer", "minimum": 1, "maximum": 7},
             "description": "freq=weekly 时必填，1=周一 … 7=周日。用户说「工作日」用 freq=workdays，不用 [1,2,3,4,5]",
         },
-        "day": {"type": "integer", "minimum": 1, "maximum": 31, "description": "freq=monthly 时必填"},
+        "day": {"type": "integer", "minimum": 1, "maximum": 31, "description": "freq=monthly 或 yearly 时必填"},
+        "month": {"type": "integer", "minimum": 1, "maximum": 12, "description": "freq=yearly 时必填（每年几月）"},
     },
     "required": ["freq", "time"],
 }
@@ -283,12 +284,13 @@ _EXECUTORS = {
 }
 
 
-from . import mcp_tools, tools_life, tools_mind, tools_more, tools_work  # noqa: E402  扩展工具，放在文件末尾避免循环导入
+from . import mcp_tools, tools_home, tools_life, tools_mind, tools_more, tools_work  # noqa: E402  扩展工具，放在文件末尾避免循环导入
 
-TOOLS += tools_more.TOOLS + tools_mind.TOOLS + tools_work.TOOLS + tools_life.TOOLS
-for _m in (tools_more, tools_mind, tools_work, tools_life):
+TOOLS += tools_more.TOOLS + tools_mind.TOOLS + tools_work.TOOLS + tools_life.TOOLS + tools_home.TOOLS
+for _m in (tools_more, tools_mind, tools_work, tools_life, tools_home):
     _EXECUTORS.update(_m.EXECUTORS)
-READONLY = tools_more.READONLY | tools_mind.READONLY | tools_work.READONLY | tools_life.READONLY
+READONLY = (tools_more.READONLY | tools_mind.READONLY | tools_work.READONLY | tools_life.READONLY
+            | tools_home.READONLY)
 # 定时生成内容（每日简报、跟进、后台任务）时只给只读工具
 READONLY_TOOLS = [t for t in TOOLS if t["function"]["name"] in READONLY]
 # 后台回顾只能动记忆和技能

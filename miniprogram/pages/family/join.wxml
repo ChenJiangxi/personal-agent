@@ -1,0 +1,23 @@
+<view class="page fj">
+  <view wx:if="{{error}}" class="state">
+    <view class="state-title">打不开这张邀请</view>
+    <view class="state-text">{{error}}</view>
+  </view>
+
+  <view wx:elif="{{done}}" class="fj-box">
+    <view class="fj-icon"><image class="fj-img" src="/assets/icons/check.svg" mode="aspectFit" /></view>
+    <view class="t-heading fj-title">加入「{{familyName}}」了</view>
+    <view class="t-body c-2 fj-text">{{lists.length ? '共享的清单：' + lists.join('、') + '。在聊天里说「家庭购物加牛奶」就行。' : '以后共享出来的清单，你都能看到。'}}</view>
+    <button class="btn btn-ink btn-large btn-block fj-btn" hover-class="btn-pressed" bindtap="openFamily">看看家庭</button>
+    <button class="btn btn-text btn-block fj-btn2" hover-class="btn-pressed" bindtap="openChat">去聊天</button>
+  </view>
+
+  <view wx:else class="fj-box">
+    <view class="fj-icon"><image class="fj-img" src="/assets/icons/family.svg" mode="aspectFit" /></view>
+    <view class="t-heading fj-title">家人邀请你加入家庭</view>
+    <view class="t-body c-2 fj-text">加入后能看到、也能一起往共享清单里加东西。你的聊天、记忆和其他东西不会被看到。</view>
+    <view class="fj-label t-micro c-2">家人怎么叫你</view>
+    <input class="fj-input" value="{{label}}" maxlength="8" placeholder="比如：老婆、爸爸" placeholder-class="fj-ph" bindinput="onLabel" aria-label="家人怎么叫你" />
+    <button class="btn btn-ink btn-large btn-block fj-btn" hover-class="btn-pressed" disabled="{{busy}}" bindtap="onJoin">加入</button>
+  </view>
+</view>

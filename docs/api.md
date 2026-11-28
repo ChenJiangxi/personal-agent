@@ -252,6 +252,68 @@ Task 增加 `doc_id`：后台任务办完后结果会存成一份文档，这里
 { "uid": "1234", "from": "招商银行", "from_addr": "x@cmbchina.com", "subject": "11 月信用卡账单", "date": ISO, "snippet": "本期应还 3,215.40 元，到期还款日 12 月 8 日……", "unread": true }
 ```
 
+
+### 专属页面、日历、钱、家庭（第八批，参考 Muse 的 Spaces、日历、预算、家庭日历）
+
+```jsonc
+// Space：它按你的话搭的专属页面（搬家看板、孩子上学、装修、旅行、备孕……），数据会跟着更新
+{
+  "id": 3,
+  "title": "搬家",
+  "icon": "home",                 // home | travel | school | heart | money | list | star | work | health
+  "description": "12 月 20 日搬到浦东",   // 可为空字符串
+  "pinned": true,                 // 钉在「资料」页最上面
+  "blocks": [Block],              // 列表接口不带，详情带
+  "block_count": 7,
+  "updated_at": ISO
+}
+
+// Block：页面里的一块。type 决定其余字段；带 live 的是从别处实时取的数据
+{ "id": "b1", "type": "heading",   "text": "搬家前" }
+{ "id": "b2", "type": "text",      "text": "简单 Markdown" }
+{ "id": "b3", "type": "countdown", "title": "搬家", "date": "2026-12-20", "date_text": "12月20日（周日）", "days_left": 21 }
+{ "id": "b4", "type": "checklist", "title": "要办的事", "items": [ { "id": "i1", "text": "订搬家公司", "done": false } ] }
+{ "id": "b5", "type": "table",     "title": "搬家公司对比", "columns": ["公司", "报价", "电话"], "rows": [["蚂蚁", "1800", "400-..."]] }
+{ "id": "b6", "type": "contacts",  "title": "联系人", "items": [ { "name": "房东王先生", "phone": "13800000000", "note": "" } ] }
+{ "id": "b7", "type": "links",     "title": "链接", "items": [ { "title": "新家小区物业通知", "url": "https://..." } ] }
+{ "id": "b8", "type": "notes",     "title": "备注", "text": "用户自己能改的一段文字" }
+// 以下是实时数据（live: true），前端只展示，操作走原来的接口
+{ "id": "b9",  "type": "list",      "live": true, "title": "搬家要买的", "list": "搬家要买的", "items": [ListItem] }
+{ "id": "b10", "type": "reminders", "live": true, "title": "相关提醒", "keyword": "搬家", "items": [Reminder] }
+{ "id": "b11", "type": "goal",      "live": true, "goal": Goal | null }
+{ "id": "b12", "type": "dates",     "live": true, "title": "快到的日子", "items": [ { "person_id", "name", "label", "next_text", "days_left", "lunar" } ] }
+{ "id": "b13", "type": "saved",     "live": true, "title": "装修灵感", "tag": "装修", "items": [SavedItem] }
+{ "id": "b14", "type": "docs",      "live": true, "title": "相关文档", "keyword": "搬家", "items": [Document] }
+{ "id": "b15", "type": "money",     "live": true, "title": "这个月", "month_total": 6312.5, "budget": 8000 | null, "bills_due": [Bill] }
+
+// Budget：每月预算（category 为「总」表示总预算）
+{ "category": "餐饮", "amount": 2000, "spent": 1650.5, "pct": 83, "over": false }
+
+// Bill：固定支出、会员订阅、账单
+{
+  "id": 4, "name": "房租", "amount": 3200, "category": "住房",
+  "cycle": "monthly",             // monthly 每月 | yearly 每年 | weekly 每周
+  "cycle_text": "每月 5 号",
+  "next_due": "2026-12-05", "next_due_text": "12月5日（周六）", "days_left": 6,
+  "auto_renew": false,            // 会员自动续费 / 自动扣款（到期自动顺延并记一笔账）
+  "remind_days_before": 1,        // 提前几天提醒；0 当天提醒
+  "monthly_equiv": 3200,          // 折算成每月多少（年费 / 12）
+  "note": ""
+}
+
+// Family：家庭（每人最多一个）
+{
+  "id": 2, "name": "我们家",
+  "members": [ { "user_id": 1, "label": "我", "is_me": true, "role": "owner" }, { "user_id": 9, "label": "老婆", "is_me": false, "role": "member" } ],
+  "lists": ["家庭购物", "周末去哪"],     // 共享的清单名
+  "invite_token": "ab12…"              // 只有 owner 看得到；分享卡片打开 pages/family/join?token=
+}
+```
+
+ListItem 增加 `shared: bool`、`by: "老婆" | null`（共享清单里别人加的写是谁加的）。
+
+Reminder 的 repeat 多一种 `{"freq": "yearly", "time": "09:00", "month": 3, "day": 15}`，repeat_text 为「每年 3月15日 09:00」。
+
 ## 登录与设置
 
 - `POST /api/auth/login` `{ "code": "<wx.login 的 code>" }`
@@ -303,6 +365,10 @@ Task 增加 `doc_id`：后台任务办完后结果会存成一份文档，这里
   | `profile_updated` | `section`（directives / core） | 「更新了对你的了解」 |
   | `goal_created` | `goal`（带 steps） | 目标卡片：标题、进度、前几步，点开目标页 |
   | `goal_updated` | `goal`（带 steps）、`done: ["步骤标题"]`、`status_changed: bool` | 有 done 时出小条「完成：xxx · 2/6」；目标完成或放弃时出小条；其余只更新已有目标卡片 |
+  | `space_created` / `space_updated` | `space`（不带 blocks） | 专属页面卡片：图标、标题、说明、块数，「打开」→ pages/space/index?id= |
+  | `budget_set` | `budget`（Budget） | 小条「餐饮预算每月 2000」 |
+  | `bill_saved` | `bill`（Bill） | 小条「记下固定支出：房租 每月 5 号 3200」，点开「钱」页 |
+  | `list_shared` | `list`、`family` | 小条「「家庭购物」和家人共享了」 |
   | `item_saved` | `item`（SavedItem，不带 content） | 收藏卡片：类型 · 来源、标题、要点（最多 3 行）、标签，点开收藏详情 |
   | `person_saved` | `person`、`created: bool`、`changes: ["记下生日：农历十月初八", "喜欢喝普洱"]` | 小条「记在妈妈名下：喜欢喝普洱」，点开这个人 |
   | `image_created` | `attachment`（Attachment，kind=image）、`prompt` | 图片卡片：大图，点开预览（预览里长按可转发、保存），下面一行小字写 prompt 前 30 字 |
@@ -405,9 +471,46 @@ Task 增加 `doc_id`：后台任务办完后结果会存成一份文档，这里
 
 - `GET /api/mail` → `{ "account": MailAccount | null, "providers": [{ "id": "qq", "name": "QQ 邮箱", "domains": ["qq.com", "foxmail.com"], "help": "QQ 邮箱网页版 → 设置 → 账号 → 开启 IMAP/SMTP 服务，生成授权码" }] }`
 - `POST /api/mail` `{ "address": "me@qq.com", "secret": "授权码", "imap_host"?, "imap_port"?, "smtp_host"?, "smtp_port"? }` → `{ "account": MailAccount }`。会先试着登录一次，失败返回 400 和原因（如「授权码不对」）。常见邮箱按域名自动填服务器，其它邮箱要填 imap_host / smtp_host
-- `PATCH /api/mail` `{ "digest"?: bool, "digest_time"?: "08:30" }` → `{ "account": MailAccount }`
+- `PATCH /api/mail` `{ "digest"?: bool, "digest_time"?: "08:30", "can_send"?: bool }` → `{ "account": MailAccount }`
+- MailAccount 增加 `can_send: bool`（默认 false：只读，只能找信读信；打开后才能在你点头后替你发信）。`POST /api/mail` 也可以带 `can_send`。
 - `DELETE /api/mail` → `{ "ok": true }`（删掉授权码，断开）
 - 授权码加密保存，只用来收发这个邮箱；邮件内容只在你问到或每天整理时读取，不保存全文。
+
+## 专属页面
+
+- `GET /api/spaces` → `{ "items": [Space] }`（钉住的在前，再按更新时间）
+- `GET /api/spaces/{id}` → `Space`（带 blocks，live 块已经填好实时数据）
+- `PATCH /api/spaces/{id}` `{ "title"?, "pinned"?, "icon"?, "description"? }` → `Space`（带 blocks）
+- `DELETE /api/spaces/{id}` → `{ "ok": true }`
+- `POST /api/spaces/{id}/check` `{ "block_id": "b4", "item_id": "i1", "done": true }` → `Space`（带 blocks）
+- `PATCH /api/spaces/{id}/blocks/{block_id}` `{ "text": "..." }`（只用于 notes 块）→ `Space`（带 blocks）
+- 新建和大改走聊天：「帮我做个搬家看板」「在搬家页面里加一个搬家公司对比」。
+
+## 日历
+
+- 小程序里任何有时间的东西（提醒、某次到点、人的日子、目标步骤、账单）都可以「加到手机日历」：前端用 `wx.addPhoneCalendar`（一次性）或 `wx.addPhoneRepeatCalendar`（repeat 为 daily/weekly/monthly/yearly 时，repeatInterval 对应 day/week/month/year；workdays 和 hourly 只加下一次）。不需要服务端接口。
+- 订阅日历：`GET /api/calendar` → `{ "enabled": true, "url": "https://api.example.com/cal/xxxx.ics", "webcal": "webcal://api.example.com/cal/xxxx.ics" }`（没开时 url 为 null）；`POST /api/calendar` 开启或换新链接（旧链接立即失效）→ 同上；`DELETE /api/calendar` 关闭 → `{ "ok": true }`。日历里有接下来 60 天的提醒、一年内的生日纪念日、目标步骤和账单。
+
+## 钱
+
+- `GET /api/money?month=2026-11` → `{ "month": "2026-11", "total_spent": 6312.5, "budgets": [Budget], "bills": [Bill], "bills_monthly_total": 3456.0, "by_category": [{ "category": "餐饮", "total": 1650.5 }] }`
+- `PUT /api/budgets` `{ "category": "餐饮", "amount": 2000 }`（amount 为 0 删除）→ `{ "budgets": [Budget] }`
+- `POST /api/bills` `{ "name", "amount", "cycle", "next_due", "category"?, "auto_renew"?, "remind_days_before"?, "note"? }` → `Bill`
+- `PATCH /api/bills/{id}`（同上字段）→ `Bill`；`DELETE /api/bills/{id}` → `{ "ok": true }`
+- `POST /api/bills/{id}/paid` `{ "record_expense"?: true }` → `Bill`（顺延到下一期，默认同时记一笔账）
+- 账单到提醒那天早上 09:00 会推一条消息；自动续费的到期后自动顺延并记账。花到预算的 80% 和 100% 时，主动检查会提一次。
+
+## 家庭
+
+- `GET /api/family` → `{ "family": Family | null }`
+- `POST /api/family` `{ "name": "我们家" }` → `{ "family": Family }`（建一个，自己是 owner）
+- `POST /api/family/join` `{ "token": "...", "label"?: "老婆" }` → `{ "family": Family }`（label 是其他人怎么称呼你）
+- `PATCH /api/family/me` `{ "label": "老婆" }` → `{ "family": Family }`
+- `DELETE /api/family/me` → `{ "ok": true }`（退出；owner 退出时家庭解散，共享清单里的东西各自变回自己的）
+- `POST /api/family/lists` `{ "name": "家庭购物" }` → `{ "family": Family }`（把这个清单共享给家人，已有的项一起带过去）
+- `DELETE /api/family/lists/{name}` → `{ "family": Family }`（取消共享）
+- `POST /api/family/invite` → `{ "token": "…", "family": Family }`（owner 换一个新邀请码）
+- 共享清单里的项家人都能看、能勾、能删；`GET /api/lists` 会一起返回，`shared: true`。
 
 ## 帮家人设提醒
 
@@ -450,6 +553,10 @@ Task 增加 `doc_id`：后台任务办完后结果会存成一份文档，这里
 - `pages/saved/index`（收藏列表）、`pages/saved/detail?id=<id>`（收藏详情）
 - `pages/people/index`（人）、`pages/person/index?id=<id>`（某个人）
 - `pages/mail/index`（连接邮箱）
+- `pages/space/index?id=<id>`（专属页面）
+- `pages/money/index`（钱：预算、固定支出、本月花费）
+- `pages/family/index`（家庭）、`pages/family/join?token=<token>`（加入家庭）
+- `pages/calendar/index`（订阅日历）
 - `pages/doc/index?id=<doc_id>`（文档详情）
 - `pages/invite/index?token=<token>`
 - `pages/onboarding/index`（首次设置；`?edit=1` 从「我的」进来修改）

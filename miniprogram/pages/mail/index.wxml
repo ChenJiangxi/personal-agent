@@ -47,6 +47,17 @@
       </view>
     </view>
 
+    <view class="section-label">发信</view>
+    <view class="card">
+      <view class="cell">
+        <view class="grow">
+          <view class="t-body">允许替我发信</view>
+          <view class="t-caption c-2">{{account.can_send ? '它写好的回信，你在卡片上点头后才会发出' : '关着时只能找信、读信，不会发任何邮件'}}</view>
+        </view>
+        <switch class="ml-switch" checked="{{account.can_send}}" color="#1F1C18" disabled="{{saving}}" bindchange="onCanSend" aria-label="允许替我发信" />
+      </view>
+    </view>
+
     <view class="t-micro c-3 ml-fine">你问到或每天整理时，它才去读邮件，不保存全文。替你发邮件前，一定先出卡片问你。</view>
 
     <button class="btn btn-soft btn-block ml-off" hover-class="btn-pressed" disabled="{{saving}}" bindtap="onDisconnect">断开邮箱</button>
@@ -109,6 +120,16 @@
           <input class="ml-port num" type="number" value="{{form.smtp_port}}" placeholder="465" placeholder-class="ml-ph" bindinput="onField" data-field="smtp_port" aria-label="发信端口" />
         </view>
       </block>
+    </view>
+
+    <view class="card ml-send">
+      <view class="cell">
+        <view class="grow">
+          <view class="t-body">允许替我发信</view>
+          <view class="t-caption c-2">关着时只能找信、读信。以后也能在这里打开</view>
+        </view>
+        <switch class="ml-switch" checked="{{form.can_send}}" color="#1F1C18" bindchange="onFormCanSend" aria-label="允许替我发信" />
+      </view>
     </view>
 
     <view wx:if="{{helpText}}" class="ml-help t-caption c-2 break">

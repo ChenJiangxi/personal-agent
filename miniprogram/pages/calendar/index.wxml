@@ -1,0 +1,79 @@
+<view class="page cal">
+  <view wx:if="{{loading}}">
+    <view class="skeleton cal-sk"></view>
+    <view class="skeleton cal-sk"></view>
+  </view>
+
+  <view wx:elif="{{error}}" class="state">
+    <view class="state-title">没加载出来</view>
+    <view class="state-text">{{error}}</view>
+    <button class="btn btn-soft btn-small" hover-class="btn-pressed" bindtap="load">重试</button>
+  </view>
+
+  <block wx:else>
+    <view class="cal-head">
+      <view class="t-heading">在手机日历里看到它</view>
+      <view class="t-body c-2 cal-sub">订阅后，提醒、家人的生日、目标的截止日、要交的账单都会出现在你手机自带的日历里，跟着自动更新。</view>
+    </view>
+
+    <view class="card cal-switch">
+      <view class="cell">
+        <view class="grow">
+          <view class="t-body">订阅日历</view>
+          <view class="t-micro c-3">{{enabled ? '已开启，按下面的步骤加到手机' : '开启后会生成一个只有你知道的链接'}}</view>
+        </view>
+        <switch checked="{{enabled}}" disabled="{{busy}}" color="#1F1C18" bindchange="onToggle" aria-label="订阅日历" />
+      </view>
+    </view>
+
+    <block wx:if="{{enabled}}">
+      <view class="section-label">链接</view>
+      <view class="card">
+        <view class="cell" hover-class="pressed" hover-stay-time="80" data-which="webcal" bindtap="onCopy" aria-role="button" aria-label="复制 webcal 链接">
+          <view class="grow">
+            <view class="t-body">webcal 链接</view>
+            <view class="t-micro c-3 ellipsis cal-url">{{webcal}}</view>
+          </view>
+          <text class="t-caption cal-copy">复制</text>
+        </view>
+        <view class="cell line" hover-class="pressed" hover-stay-time="80" data-which="https" bindtap="onCopy" aria-role="button" aria-label="复制 https 链接">
+          <view class="grow">
+            <view class="t-body">https 链接</view>
+            <view class="t-micro c-3 ellipsis cal-url">{{url}}</view>
+          </view>
+          <text class="t-caption cal-copy">复制</text>
+        </view>
+      </view>
+
+      <view class="section-label">怎么加到手机</view>
+      <view class="cal-tabs">
+        <view
+          wx:for="{{guides}}"
+          wx:key="key"
+          class="cal-tab {{guide === item.key ? 'cal-tab-on' : ''}}"
+          data-key="{{item.key}}"
+          bindtap="onGuide"
+          aria-role="tab"
+          aria-selected="{{guide === item.key}}"
+        >{{item.name}}</view>
+      </view>
+      <view class="card cal-steps">
+        <block wx:for="{{guides}}" wx:key="key">
+          <block wx:if="{{guide === item.key}}">
+            <view wx:for="{{item.steps}}" wx:for-item="st" wx:for-index="si" wx:key="si" class="row cal-step">
+              <view class="cal-step-num num">{{si + 1}}</view>
+              <text class="grow t-body break">{{st}}</text>
+            </view>
+          </block>
+        </block>
+      </view>
+
+      <view class="t-micro c-3 cal-note">日历里有：接下来 60 天的提醒、一年内的生日和纪念日、目标步骤的截止日、固定支出的到期日。手机日历一般几小时刷新一次。</view>
+      <view class="row cal-reset" hover-class="pressed-fade" bindtap="onReset" aria-role="button">
+        <text class="t-caption c-2">链接给了别人？换一个新链接</text>
+      </view>
+    </block>
+
+    <view class="t-micro c-3 cal-note">只想加某一件事？在提醒、家人的日子、目标步骤、账单上点「…」→「加到手机日历」。</view>
+  </block>
+</view>

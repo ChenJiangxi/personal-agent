@@ -55,5 +55,6 @@ module.exports = {
   get: (path, query) => request('GET', path + buildQuery(query)),
   post: (path, data) => request('POST', path, data || {}),
   patch: (path, data) => request('PATCH', path, data || {}),
+  put: (path, data) => request('PUT', path, data || {}),
   del: (path) => request('DELETE', path)
 }

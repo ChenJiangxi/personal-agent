@@ -1,0 +1,151 @@
+<view class="mn">
+  <view class="page">
+    <view wx:if="{{loading}}">
+      <view class="skeleton mn-sk-head"></view>
+      <view class="skeleton mn-sk-block"></view>
+    </view>
+
+    <view wx:elif="{{error}}" class="state">
+      <view class="state-title">没加载出来</view>
+      <view class="state-text">{{error}}</view>
+      <button class="btn btn-soft btn-small" hover-class="btn-pressed" bindtap="load">重试</button>
+    </view>
+
+    <block wx:else>
+      <!-- 本月花了多少 + 总预算 -->
+      <view class="mn-hero">
+        <view class="t-micro c-2">{{monthText}}花了</view>
+        <view class="row mn-total">
+          <text class="t-title c-2 mn-yen">¥</text>
+          <text class="t-display num">{{totalText}}</text>
+        </view>
+        <view wx:if="{{total}}" class="mn-total-budget" hover-class="pressed-fade" bindtap="onTotalBudget" aria-role="button" aria-label="总预算 {{total.amountText}} 元，点一下修改">
+          <view class="pbar mn-bar {{total.over ? 'mn-bar-over' : (total.near ? 'mn-bar-near' : '')}}"><view class="pbar-fill" style="width: {{total.barPct}}%"></view></view>
+          <view class="row mn-total-meta">
+            <text class="grow t-caption num {{total.over ? 'c-accent' : 'c-2'}}">{{total.leftText}}</text>
+            <text class="t-caption c-2 num">预算 ¥{{total.amountText}} · {{total.pct}}%</text>
+          </view>
+        </view>
+        <view wx:else class="row mn-set-total">
+          <button class="btn btn-soft btn-small" hover-class="btn-pressed" bindtap="onTotalBudget">设一个每月总预算</button>
+          <text class="t-caption c-3 mn-set-hint">花到八成和超了的时候，它会提一句</text>
+        </view>
+      </view>
+
+      <!-- 分类预算 -->
+      <view class="section-label">分类预算</view>
+      <view class="card">
+        <view
+          wx:for="{{budgets}}"
+          wx:key="category"
+          class="cell mn-budget {{index ? 'line' : ''}}"
+          hover-class="pressed"
+          hover-stay-time="80"
+          data-index="{{index}}"
+          bindtap="onBudgetTap"
+          aria-role="button"
+          aria-label="{{item.category}}，花了 {{item.spentText}}，预算 {{item.amountText}}"
+        >
+          <view class="grow">
+            <view class="row">
+              <text class="grow t-body">{{item.category}}</text>
+              <text class="t-caption num {{item.over ? 'c-accent' : 'c-2'}}">¥{{item.spentText}} / ¥{{item.amountText}}</text>
+            </view>
+            <view class="pbar mn-bar-s {{item.over ? 'mn-bar-over' : (item.near ? 'mn-bar-near' : '')}}"><view class="pbar-fill" style="width: {{item.barPct}}%"></view></view>
+          </view>
+        </view>
+        <view class="cell {{budgets.length ? 'line' : ''}}" hover-class="pressed" hover-stay-time="80" bindtap="onAddBudget" aria-role="button">
+          <image class="icon-m mn-lead" src="/assets/icons/plus.svg" mode="aspectFit" />
+          <text class="t-body c-2">{{budgets.length ? '再加一个分类' : '给某一类设预算，比如餐饮'}}</text>
+        </view>
+      </view>
+
+      <!-- 固定支出 -->
+      <view class="row mn-section">
+        <text class="grow section-label mn-label">固定支出</text>
+        <text wx:if="{{bills.length}}" class="t-micro c-2 num mn-sum">每月合计 ¥{{billsTotalText}}</text>
+      </view>
+      <view class="card">
+        <view
+          wx:for="{{bills}}"
+          wx:key="id"
+          class="cell mn-bill {{index ? 'line' : ''}}"
+          hover-class="pressed"
+          hover-stay-time="80"
+          data-index="{{index}}"
+          bindtap="onBillTap"
+          aria-role="button"
+          aria-label="{{item.name}}，{{item.cycleText}} {{item.amountText}} 元，下次 {{item.next_due_text}}"
+        >
+          <view class="grow">
+            <view class="row">
+              <text class="t-body ellipsis mn-bill-name">{{item.name}}</text>
+              <text wx:if="{{item.auto_renew}}" class="tag mn-tag">自动续费</text>
+            </view>
+            <view class="t-micro c-3 num ellipsis">{{item.cycleText}} · 下次 {{item.next_due_text}}{{item.monthlyText ? ' · ' + item.monthlyText : ''}}</view>
+          </view>
+          <view class="mn-bill-right">
+            <view class="t-body num">¥{{item.amountText}}</view>
+            <view class="t-micro num {{item.soon ? 'c-accent' : 'c-3'}}">{{item.leftText}}</view>
+          </view>
+        </view>
+        <view class="cell {{bills.length ? 'line' : ''}}" hover-class="pressed" hover-stay-time="80" bindtap="onAddBill" aria-role="button">
+          <image class="icon-m mn-lead" src="/assets/icons/plus.svg" mode="aspectFit" />
+          <text class="t-body c-2">{{bills.length ? '添加固定支出' : '房租、会员、保险……记下来到期提醒你'}}</text>
+        </view>
+      </view>
+
+      <view class="row mn-detail" hover-class="pressed-fade" bindtap="openDetail" aria-role="link">
+        <text class="t-caption c-2">看每一笔明细</text>
+        <image class="icon-s" src="/assets/icons/chevron.svg" mode="aspectFit" />
+      </view>
+    </block>
+  </view>
+
+  <!-- 添加 / 修改固定支出 -->
+  <view wx:if="{{sheet}}" class="mn-mask" bindtap="closeForm"></view>
+  <view wx:if="{{sheet}}" class="mn-sheet">
+    <view class="t-title">{{form.id ? '修改固定支出' : '添加固定支出'}}</view>
+    <view class="mn-flabel t-micro c-2">是什么</view>
+    <input class="mn-input" value="{{form.name}}" maxlength="30" placeholder="比如：房租、视频会员" placeholder-class="mn-ph" bindinput="onName" aria-label="名称" />
+    <view class="mn-flabel t-micro c-2">多少钱</view>
+    <input class="mn-input num" type="digit" value="{{form.amount}}" placeholder="0.00" placeholder-class="mn-ph" bindinput="onAmount" aria-label="金额" />
+    <view class="mn-flabel t-micro c-2">多久一次</view>
+    <view class="mn-pills">
+      <view
+        wx:for="{{cycles}}"
+        wx:key="key"
+        class="mn-pill {{form.cycle === item.key ? 'mn-pill-on' : ''}}"
+        data-value="{{item.key}}"
+        bindtap="onCycle"
+        aria-role="radio"
+        aria-checked="{{form.cycle === item.key}}"
+      >{{item.label}}</view>
+    </view>
+    <view class="row mn-two">
+      <view class="grow">
+        <view class="mn-flabel t-micro c-2">下次什么时候</view>
+        <picker mode="date" value="{{form.next_due}}" bindchange="onDue">
+          <view class="mn-input num">{{form.next_due}}</view>
+        </picker>
+      </view>
+      <view class="grow mn-two-r">
+        <view class="mn-flabel t-micro c-2">提醒</view>
+        <picker mode="selector" range="{{reminds}}" range-key="label" value="{{form.remindIndex}}" bindchange="onRemind">
+          <view class="mn-input">{{reminds[form.remindIndex].label}}</view>
+        </picker>
+      </view>
+    </view>
+    <view class="row mn-auto">
+      <view class="grow">
+        <view class="t-body">自动续费 / 自动扣款</view>
+        <view class="t-micro c-3">到期自动顺延，并记一笔账</view>
+      </view>
+      <switch checked="{{form.auto_renew}}" color="#1F1C18" bindchange="onAuto" aria-label="自动续费" />
+    </view>
+    <view class="row mn-sheet-btns">
+      <button class="btn btn-soft mn-sheet-btn" hover-class="btn-pressed" bindtap="closeForm">取消</button>
+      <button class="btn btn-ink mn-sheet-btn" hover-class="btn-pressed" disabled="{{busy}}" bindtap="onSave">保存</button>
+    </view>
+  </view>
+</view>

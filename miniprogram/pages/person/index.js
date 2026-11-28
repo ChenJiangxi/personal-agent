@@ -1,4 +1,5 @@
 const api = require('../../utils/api')
+const cal = require('../../utils/calendar')
 const { decoratePerson } = require('../../utils/format')
 const { monthNames, dayNames, toDate } = require('../../utils/lunar')
 
@@ -184,10 +185,13 @@ Page({
     const d = this.data.p && this.data.p.dates[i]
     if (!d) return
     wx.showActionSheet({
-      itemList: ['删掉「' + d.label + '」'],
-      itemColor: '#C8553D',
+      itemList: ['加到手机日历', '删掉「' + d.label + '」'],
       success: (r) => {
-        if (r.tapIndex !== 0) return
+        if (r.tapIndex === 0) {
+          cal.addPersonDate(this.data.p.name, d)
+          return
+        }
+        if (r.tapIndex !== 1) return
         const dates = plainDates(this.raw.dates).filter((_, k) => k !== i)
         this.patch({ dates })
       }

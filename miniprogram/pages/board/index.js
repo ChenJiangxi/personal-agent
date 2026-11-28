@@ -1,4 +1,5 @@
 const api = require('../../utils/api')
+const cal = require('../../utils/calendar')
 const subscribe = require('../../utils/subscribe')
 const {
   decorateOccurrence, decorateReminder, decorateWatch, decorateTask, decorateProposal, decorateGoal, groupByDay
@@ -351,11 +352,15 @@ Page({
 
   onMore(e) {
     const { id, kind } = e.currentTarget.dataset
+    const reminder = (this.data.upcoming || []).find((u) => u.id === id)
     wx.showActionSheet({
-      itemList: [kind === 'followup' ? '不用来问了' : '删除这个提醒'],
-      itemColor: '#C8553D',
+      itemList: ['加到手机日历', kind === 'followup' ? '不用来问了' : '删除这个提醒'],
       success: (r) => {
-        if (r.tapIndex !== 0) return
+        if (r.tapIndex === 0) {
+          cal.addReminder(reminder)
+          return
+        }
+        if (r.tapIndex !== 1) return
         const prev = this.data.upcoming
         this.applyLists({ upcoming: prev.filter((u) => u.id !== id) })
         api.del('/api/reminders/' + id).then(() => {

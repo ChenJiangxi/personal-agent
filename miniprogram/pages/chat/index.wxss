@@ -668,6 +668,39 @@ button.btn.invite-btn {
   color: var(--accent-ink);
 }
 
+/* ---------- 专属页面卡片 ---------- */
+.spc {
+  align-self: stretch;
+  margin-top: 12rpx;
+  padding: 24rpx 28rpx 16rpx;
+  transition: background-color 160ms var(--ease);
+}
+.spc-icon {
+  width: 80rpx;
+  height: 80rpx;
+  margin-right: 20rpx;
+  border-radius: 24rpx;
+  background: var(--sunk);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+}
+.spc-title {
+  margin-top: 2rpx;
+}
+.spc-desc {
+  margin-top: 12rpx;
+}
+.spc-foot {
+  margin-top: 4rpx;
+}
+.spc-link {
+  padding: 12rpx 0 12rpx 32rpx;
+  font-weight: 600;
+  color: var(--accent-ink);
+}
+
 /* ---------- 收藏卡片 ---------- */
 .svc {
   align-self: stretch;

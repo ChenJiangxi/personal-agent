@@ -2,7 +2,7 @@ const api = require('../../utils/api')
 const { streamChat } = require('../../utils/sse')
 const subscribe = require('../../utils/subscribe')
 const { formatTime, toEpoch, offsetOf, isoFromEpoch } = require('../../utils/time')
-const { reminderShort, clip, decorateOccurrence, decorateProposal, watchEvery, taskCard, goalCard, docCard, savedCard, mailCard, digestCard, imageCard } = require('../../utils/format')
+const { reminderShort, clip, decorateOccurrence, decorateProposal, watchEvery, taskCard, goalCard, docCard, savedCard, mailCard, digestCard, imageCard, spaceCard } = require('../../utils/format')
 const { openDocx } = require('../../utils/docfile')
 const { updateBoardBadge } = require('../../utils/badge')
 const { upload, formatSize } = require('../../utils/upload')
@@ -186,6 +186,11 @@ function listChangeText(a) {
   return (a.list ? a.list + ' · ' : '') + (parts.join('，') || '清单有变动')
 }
 
+// 整数金额不带「.00」：2000 → 2,000；32.5 → 32.50
+function moneyShort(n) {
+  return formatMoney(n).replace(/\.00$/, '')
+}
+
 // 工具结果 → 气泡下的小条或卡片。link：board 去「今天」；goal:/doc:/person:/saved: 带 id 去详情；
 // memory/intents/skills 去各自页面；其余（lists/expenses/habits/goals/docs）是「记录」页的哪一段
 function actionChip(a) {
@@ -276,6 +281,20 @@ function actionChip(a) {
       return chip('邮件已发给 ' + clip(a.to, 14) + (a.subject ? '：' + clip(a.subject, 10) : ''), { icon: 'mail' })
     case 'email_digest':
       return digestCard(a)
+    case 'space_created':
+    case 'space_updated':
+      return spaceCard(a.space, a.type === 'space_updated')
+    case 'budget_set': {
+      const b = a.budget || {}
+      const what = b.category === '总' ? '每月总预算' : (b.category || '') + '预算每月'
+      return chip(b.amount ? what + ' ¥' + moneyShort(b.amount) : '不设' + (b.category === '总' ? '总' : b.category || '') + '预算了', { icon: 'wallet', link: 'money' })
+    }
+    case 'bill_saved': {
+      const b = a.bill || {}
+      return chip('记下固定支出：' + clip(b.name, 8) + (b.cycle_text ? ' · ' + b.cycle_text : '') + ' · ¥' + moneyShort(b.amount), { icon: 'wallet', link: 'money' })
+    }
+    case 'list_shared':
+      return chip('「' + clip(a.list, 8) + '」和家人共享了', { icon: 'family', link: 'family' })
     case 'invite_created': {
       const inv = a.invite || {}
       return {
@@ -693,9 +712,9 @@ Page({
   onChipTap(e) {
     const link = e.currentTarget.dataset.link
     if (!link) return
-    const detail = /^(goal|doc|person|saved):(\d+)$/.exec(link)
+    const detail = /^(goal|doc|person|saved|space):(\d+)$/.exec(link)
     if (detail) {
-      const page = { goal: '/pages/goal/index', doc: '/pages/doc/index', person: '/pages/person/index', saved: '/pages/saved/detail' }
+      const page = { goal: '/pages/goal/index', doc: '/pages/doc/index', person: '/pages/person/index', saved: '/pages/saved/detail', space: '/pages/space/index' }
       wx.navigateTo({ url: page[detail[1]] + '?id=' + detail[2] })
       return
     }
@@ -703,7 +722,13 @@ Page({
       wx.switchTab({ url: '/pages/board/index' })
       return
     }
-    const pages = { memory: '/pages/memory/index', intents: '/pages/intents/index', skills: '/pages/skills/index' }
+    const pages = {
+      memory: '/pages/memory/index',
+      intents: '/pages/intents/index',
+      skills: '/pages/skills/index',
+      money: '/pages/money/index',
+      family: '/pages/family/index'
+    }
     if (pages[link]) {
       wx.navigateTo({ url: pages[link] })
       return
@@ -727,6 +752,11 @@ Page({
   onGoalOpen(e) {
     const id = e.currentTarget.dataset.id
     if (id) wx.navigateTo({ url: '/pages/goal/index?id=' + id })
+  },
+
+  onSpaceOpen(e) {
+    const id = e.currentTarget.dataset.id
+    if (id) wx.navigateTo({ url: '/pages/space/index?id=' + id })
   },
 
   onDocOpen(e) {

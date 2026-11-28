@@ -49,6 +49,12 @@ TOOL_STATUS = {
     "email_read": "正在看邮件…",
     "email_send": "正在发邮件…",
     "create_image": "正在画…",
+    "space_create": "正在搭页面…",
+    "space_update": "正在改页面…",
+    "budget_set": "记下了…",
+    "bill_save": "记下了…",
+    "money_overview": "正在算账…",
+    "share_list": "正在共享…",
 }
 
 

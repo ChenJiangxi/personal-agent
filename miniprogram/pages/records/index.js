@@ -39,12 +39,13 @@ function monthLabel(month) {
   return y === new Date().getFullYear() ? m + '月' : y + '年' + m + '月'
 }
 
-// 清单：未完成在前，已完成折叠到组尾
-function decorateLists(lists, openDone) {
+// 清单：未完成在前，已完成折叠到组尾。sharedNames：家庭共享的清单名
+function decorateLists(lists, openDone, sharedNames) {
   return (lists || []).map((l) => {
-    const items = l.items || []
+    const items = (l.items || []).map((i) => (i.by ? Object.assign({}, i, { byText: i.by + '加的' }) : i))
     return {
       name: l.name,
+      shared: (sharedNames || []).indexOf(l.name) >= 0 || items.some((i) => i.shared),
       open: items.filter((i) => !i.done),
       done: items.filter((i) => i.done),
       showDone: !!(openDone && openDone[l.name])
@@ -219,9 +220,13 @@ Page({
 
   loadLists() {
     if (!this.data.lists.length) this.setData({ listsLoading: true, listsError: '' })
-    return api.get('/api/lists').then((res) => {
+    return Promise.all([
+      api.get('/api/lists'),
+      api.get('/api/family').catch(() => null)
+    ]).then(([res, fam]) => {
+      this.family = (fam && fam.family) || null
       // 本地新建、还没加东西的空清单保留着
-      const fresh = decorateLists(res.lists, this.openDoneMap())
+      const fresh = decorateLists(res.lists, this.openDoneMap(), this.family ? this.family.lists : [])
       const names = fresh.map((l) => l.name)
       const localEmpty = this.data.lists.filter((l) => !l.open.length && !l.done.length && names.indexOf(l.name) < 0)
       this.setData({ lists: fresh.concat(localEmpty), listsLoading: false, listsError: '' })
@@ -313,6 +318,34 @@ Page({
           this.setData({ lists: prev })
           wx.showToast({ title: err.message, icon: 'none' })
         })
+      }
+    })
+  },
+
+  // 清单组头部「…」：和家人共享 / 不共享了
+  onListMore(e) {
+    const name = e.currentTarget.dataset.name
+    const list = this.data.lists.find((l) => l.name === name)
+    if (!list) return
+    if (!this.family) {
+      wx.showActionSheet({
+        itemList: ['建个家庭，和家人共享这个清单'],
+        success: (r) => { if (r.tapIndex === 0) wx.navigateTo({ url: '/pages/family/index' }) }
+      })
+      return
+    }
+    wx.showActionSheet({
+      itemList: [list.shared ? '不和家人共享了' : '和家人共享'],
+      success: (r) => {
+        if (r.tapIndex !== 0) return
+        const req = list.shared
+          ? api.del('/api/family/lists/' + encodeURIComponent(name))
+          : api.post('/api/family/lists', { name })
+        req.then((res) => {
+          this.family = res.family || this.family
+          wx.showToast({ title: list.shared ? '不共享了' : '「' + name + '」家人都能看到了', icon: 'none' })
+          this.loadLists()
+        }).catch((err) => wx.showToast({ title: err.message, icon: 'none' }))
       }
     })
   },

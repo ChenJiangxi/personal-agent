@@ -4,6 +4,7 @@
 - 夜间整理：用户当地 03:00，当天活跃过的用户
 - 主动检查：活跃时段、3 天内说过话、距上次检查够久、不在免打扰
 - 后台任务：排队的任务并发跑，做完推送结果卡片
+- 固定支出：到提醒那天的 09:00 推一条；过了到期日自动顺延到下一期（自动续费的同时记一笔账）
 - 邮箱整理：连了邮箱、开了每天整理的用户，到设定时间（默认 08:30）挑出要处理的邮件推一条
 - 外部服务（MCP）：每 10 分钟刷新一次工具列表
 - 法定节假日：每天看一次今年和明年的安排公布了没有，拿到新数据就重算「工作日」提醒
@@ -34,7 +35,8 @@ _running_tasks: set[int] = set()
 async def run(stop: asyncio.Event) -> None:
     log.info("后台作业启动")
     while not stop.is_set():
-        for step in (reviews, consolidations, proactive_checks, tasks, mail_digests, mcp_tools.refresh, holiday_refresh):
+        for step in (reviews, consolidations, proactive_checks, tasks, mail_digests, bill_checks, mcp_tools.refresh,
+                     holiday_refresh):
             try:
                 await step()
             except Exception:  # noqa: BLE001
@@ -64,6 +66,75 @@ async def mail_digests() -> None:
         log.info("用户 %s 邮箱整理：%s", user.id, outcome)
 
     for uid in due[:5]:
+        await _with_user(uid, go)
+
+
+async def bill_checks() -> None:
+    from datetime import date, datetime
+
+    from .models import Bill
+
+    async with db.session() as s:
+        rows = (await s.execute(select(Bill.id, Bill.user_id, Bill.next_due, Bill.remind_days_before,
+                                       Bill.last_reminded))).all()
+        tzs = dict((await s.execute(select(User.id, User.timezone))).all()) if rows else {}
+    due_users = set()
+    for _bid, uid, next_due, before, reminded in rows:
+        local = to_local(utcnow(), tzs.get(uid, "Asia/Shanghai"))
+        left = (date.fromisoformat(next_due) - local.date()).days
+        if left < 0 or (local.hour >= 9 and left <= before and reminded != next_due):
+            due_users.add(uid)
+
+    async def go(s, user):
+        from .agent.proactive import in_quiet
+        from .services import inbox, money
+        from .timeutil import local_to_utc
+
+        from .models import Bill
+
+        today = to_local(utcnow(), user.timezone).date()
+        for bid in [b.id for b in await money.bills(s, user)]:
+            b = await s.get(Bill, bid)  # 每项单独取：前一项出错回滚后，旧对象会过期
+            if b is None:
+                continue
+            try:
+                due = date.fromisoformat(b.next_due)
+                if due < today:
+                    # 过了到期日：每轮只顺延一期；自动续费的按到期日记一笔账（金额为 0 的不记）
+                    spent_at = local_to_utc(datetime(due.year, due.month, due.day, 9), user.timezone)
+                    if b.auto_renew:
+                        await money.mark_paid(s, user, b, record_expense=True, spent_at=spent_at)
+                    else:
+                        money.advance(b)
+                    await s.commit()
+                    continue
+                left = (due - today).days
+                if (to_local(utcnow(), user.timezone).hour < 9 or left > b.remind_days_before
+                        or b.last_reminded == b.next_due or in_quiet(user)):
+                    continue
+                b.last_reminded = b.next_due
+                await s.commit()  # 先记下提醒过，推送后出错也不会下一分钟再推一次
+                o = money.bill_out(b, user)
+                when = "今天" if left == 0 else ("明天" if left == 1 else f"{left} 天后（{o['next_due_text']}）")
+                text = f"{when}{'会自动扣' if b.auto_renew else '要交'}{b.name} {o['amount']:g} 元。"
+                if b.auto_renew:
+                    text += "不想续了记得提前取消。"
+                channel = await delivery.send_free(
+                    s, user, delivery.fit_oa(text, delivery.mp_link("看固定支出", "pages/money/index")),
+                    "pages/money/index",
+                    {"title": f"{b.name} {o['amount']:g} 元"[:20], "time": f"{due:%Y年%m月%d日} 09:00",
+                     "note": "固定支出"},
+                    record_always=True,
+                )
+                if channel is None:
+                    await inbox.put(s, user, text)
+                await s.commit()
+            except Exception:  # noqa: BLE001  一项出错不影响别的账单和别的用户
+                log.exception("用户 %s 固定支出 %s 处理出错", user.id, bid)
+                await s.rollback()
+                await s.refresh(user)
+
+    for uid in list(due_users)[:20]:
         await _with_user(uid, go)
 
 

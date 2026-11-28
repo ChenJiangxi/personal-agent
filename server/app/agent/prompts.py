@@ -5,7 +5,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from ..models import ConversationSummary, Habit, Occurrence, Proposal, Reminder, User
 from ..schemas import agent_name_of
-from ..services import goals, images, mail, memory, people, records, saved, skills
+from ..services import family, goals, images, mail, memory, money, people, records, saved, skills, spaces
 from ..reminders.schedule import repeat_text
 from ..timeutil import describe_now, human_time
 from . import mcp_tools
@@ -52,18 +52,23 @@ async def system_prompt(
     catalog = await skills.render_for_prompt(s, user)
     if catalog:
         parts.append("## 技能（做对应的事之前先用 skill_view 看做法）\n\n" + catalog)
+    sp_lines = await spaces.render_for_prompt(s, user)
+    if sp_lines:
+        parts.append("## 专属页面（改之前先 space_read 看结构）\n\n" + sp_lines)
     ext = mcp_tools.prompt_note()
     if ext:
         parts.append("## 外部服务（工具名以 mcp_ 开头）\n\n" + ext)
     acc = await mail.get_account(s, user)
+    fam = await family.prompt_note(s, user)
     parts.append(
         "## 用户设置\n\n"
         f"- 用户时区：{tz}\n"
         f"- 没确认时每 {user.nag_interval_min} 分钟追问一次，最多 {user.nag_max} 次\n"
         f"- 所在城市：{user.city or '不知道'}\n"
         f"- 主动跟进：{'开' if user.followups_enabled else '关（不要约跟进）'}\n"
-        f"- 邮箱：{('已连 ' + acc.address + '（可以用 email_search 查）') if acc else '没连（用户想让你看邮件，就请他在小程序「资料 → 连接邮箱」里连上）'}\n"
-        f"- 做图：{'可以用 create_image' if images.available() else '还没开通，用户要图就直说'}"
+        f"- 邮箱：{('已连 ' + acc.address + ('（可以找信读信，也能在用户点头后发信）' if acc.can_send else '（只读：能找信读信，不能发；要发信请他在邮箱页打开「允许替我发信」）')) if acc else '没连（用户想让你看邮件，就请他在小程序「资料 → 连接邮箱」里连上）'}\n"
+        f"- 做图：{'可以用 create_image' if images.available() else '还没开通，用户要图就直说'}\n"
+        f"- 家庭：{fam or '还没有（想和家人共享清单，请他在小程序「资料 → 家庭」里建一个，把家人拉进来）'}"
     )
 
     # ---------- 每轮会变的后半段 ----------
@@ -136,6 +141,12 @@ async def system_prompt(
             o = await records.habit_out(s, user, h)
             lines.append(f"- {h.name}：连续 {o['streak']} 天，今天{'已' if o['done_today'] else '还没'}打卡")
         parts.append("## 用户的习惯\n\n" + "\n".join(lines))
+
+    due_bills = [b for b in await money.bills(s, user) if money.bill_out(b, user)["days_left"] <= 3]
+    if due_bills:
+        parts.append("## 快到期的固定支出\n\n" + "\n".join(
+            f"- {o['name']} {o['amount']:g} 元，{o['next_due_text']}" + ("（自动续费）" if o["auto_renew"] else "")
+            for o in (money.bill_out(b, user) for b in due_bills[:5])))
 
     soon = await people.upcoming(s, user, within_days=14, limit=3)
     if soon:

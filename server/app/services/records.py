@@ -14,24 +14,50 @@ CATEGORIES = ["餐饮", "交通", "购物", "日用", "住房", "娱乐", "医�
 
 # ---------- 清单 ----------
 
-def list_item_out(i: ListItem, tz: str) -> dict:
+def list_item_out(i: ListItem, tz: str, by: str | None = None) -> dict:
+    """by：共享清单里别人加的项，写是谁加的。"""
     return {
         "id": i.id,
         "list": i.list_name,
         "content": i.content,
         "done": i.done,
+        "shared": i.shared_list_id is not None,
+        "by": by,
         "created_at": iso_local(i.created_at, tz),
         "done_at": iso_local(i.done_at, tz),
     }
 
 
+async def _visible(s: AsyncSession, user: User):
+    """我能看到的清单项：自己的私人项 + 家庭共享清单里的项。返回 (条件, 共享清单 {id: 名字})。"""
+    from . import family
+
+    shared = await family.shared_ids(s, user)
+    cond = (ListItem.user_id == user.id) & ListItem.shared_list_id.is_(None)
+    if shared:
+        cond = cond | ListItem.shared_list_id.in_(list(shared))
+    return cond, shared
+
+
+async def can_edit(s: AsyncSession, user: User, item: ListItem) -> bool:
+    if item.shared_list_id is None:
+        return item.user_id == user.id
+    from . import family
+
+    return item.shared_list_id in await family.shared_ids(s, user)
+
+
 async def add_items(s: AsyncSession, user: User, list_name: str, contents: list[str]) -> list[ListItem]:
+    from . import family
+
+    name = list_name.strip()[:32] or "待办"
+    shared_id = next((sid for sid, n in (await family.shared_ids(s, user)).items() if n == name), None)
     out = []
     for c in contents:
         c = (c or "").strip()[:200]
         if not c:
             continue
-        item = ListItem(user_id=user.id, list_name=list_name.strip()[:32] or "待办", content=c)
+        item = ListItem(user_id=user.id, list_name=name, content=c, shared_list_id=shared_id)
         s.add(item)
         out.append(item)
     await s.flush()
@@ -39,7 +65,8 @@ async def add_items(s: AsyncSession, user: User, list_name: str, contents: list[
 
 
 async def find_items(s: AsyncSession, user: User, list_name: str | None, words: list[str], *, open_only=True):
-    q = select(ListItem).where(ListItem.user_id == user.id)
+    cond, _ = await _visible(s, user)
+    q = select(ListItem).where(cond)
     if list_name:
         q = q.where(ListItem.list_name == list_name)
     if open_only:
@@ -54,19 +81,32 @@ async def find_items(s: AsyncSession, user: User, list_name: str | None, words: 
 
 
 async def lists_overview(s: AsyncSession, user: User, *, recent_done_days: int = 7) -> list[dict]:
+    from . import family
+
     cutoff = utcnow() - timedelta(days=recent_done_days)
+    cond, shared = await _visible(s, user)
     rows = (
         await s.execute(
             select(ListItem)
-            .where(ListItem.user_id == user.id)
+            .where(cond)
             .where((ListItem.done.is_(False)) | (ListItem.done_at >= cutoff))
             .order_by(ListItem.done, ListItem.created_at.desc())
         )
     ).scalars().all()
+    names: dict[int, str] = {}
+    if shared:
+        m = await family.membership(s, user)
+        names = await family.labels(s, m.family_id) if m else {}
     groups: dict[str, list] = {}
+    shared_names = set(shared.values())
     for i in rows:
-        groups.setdefault(i.list_name, []).append(list_item_out(i, user.timezone))
-    return [{"name": k, "items": v} for k, v in groups.items()]
+        by = names.get(i.user_id) or "家人" if (i.shared_list_id and i.user_id != user.id) else None
+        # 和共享清单同名的私人项单独一组，免得以为家人也看得到
+        key = i.list_name if (i.shared_list_id or i.list_name not in shared_names) else f"{i.list_name}（只有我）"
+        groups.setdefault(key, []).append(list_item_out(i, user.timezone, by))
+    for name in shared_names:
+        groups.setdefault(name, [])  # 共享了但还空着的清单也列出来
+    return [{"name": k, "items": v, "shared": k in shared_names} for k, v in groups.items()]
 
 
 # ---------- 记账 ----------

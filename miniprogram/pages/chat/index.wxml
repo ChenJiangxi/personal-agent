@@ -296,6 +296,30 @@
                 <view class="goalc-actions"><text class="goalc-link t-caption">查看</text></view>
               </view>
               <!-- 文档：它写好的东西，能打开、能用 Word 转发 -->
+              <!-- 专属页面：它按你的话搭的页面 -->
+              <view
+                wx:elif="{{act.kind === 'space'}}"
+                class="spc card"
+                hover-class="pressed"
+                hover-stay-time="80"
+                data-id="{{act.id}}"
+                bindtap="onSpaceOpen"
+                aria-role="link"
+                aria-label="专属页面：{{act.title}}，点开看看"
+              >
+                <view class="row">
+                  <view class="spc-icon"><image class="icon-m" src="/assets/icons/{{act.iconFile}}.svg" mode="aspectFit" /></view>
+                  <view class="grow">
+                    <view class="t-micro c-2">{{act.head}}</view>
+                    <view class="t-title break spc-title">{{act.title}}</view>
+                  </view>
+                </view>
+                <view wx:if="{{act.description}}" class="t-caption c-2 break spc-desc">{{act.description}}</view>
+                <view class="row spc-foot">
+                  <text class="grow t-micro c-3 num">{{act.countText}}</text>
+                  <text class="spc-link t-caption">打开</text>
+                </view>
+              </view>
               <view wx:elif="{{act.kind === 'doc'}}" class="docc card">
                 <view class="row">
                   <image class="icon-s" src="/assets/icons/file.svg" mode="aspectFit" />

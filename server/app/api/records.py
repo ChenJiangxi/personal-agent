@@ -41,7 +41,7 @@ class ItemPatch(BaseModel):
 
 async def _item(s, user, item_id) -> ListItem:
     i = await s.get(ListItem, item_id)
-    if i is None or i.user_id != user.id:
+    if i is None or not await records.can_edit(s, user, i):
         raise HTTPException(404, "找不到这一项")
     return i
 

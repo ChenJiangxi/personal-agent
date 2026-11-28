@@ -11,14 +11,14 @@ from datetime import date, datetime, timedelta
 
 from ..timeutil import UTC, WEEKDAY_CN, tzinfo
 
-FREQS = {"daily", "weekly", "monthly", "hourly", "workdays"}
+FREQS = {"daily", "weekly", "monthly", "hourly", "workdays", "yearly"}
 
 
 def normalize_repeat(repeat: dict) -> dict:
     """校验并整理模型给的 repeat；不合法时抛 ValueError（错误信息会回给模型）。"""
     freq = repeat.get("freq")
     if freq not in FREQS:
-        raise ValueError("repeat.freq 只能是 daily / weekly / monthly / hourly / workdays")
+        raise ValueError("repeat.freq 只能是 daily / weekly / monthly / hourly / workdays / yearly")
     t = str(repeat.get("time", "")).strip()
     try:
         hh, mm = (int(x) for x in t.split(":")[:2])
@@ -41,6 +41,11 @@ def normalize_repeat(repeat: dict) -> dict:
         if not 1 <= day <= 31:
             raise ValueError("monthly 需要 day，取值 1-31")
         out["day"] = day
+    if freq == "yearly":
+        month, day = int(repeat.get("month") or 0), int(repeat.get("day") or 0)
+        if not (1 <= month <= 12 and 1 <= day <= 31):
+            raise ValueError("yearly 需要 month（1-12）和 day（1-31）")
+        out["month"], out["day"] = month, day
     return out
 
 
@@ -85,6 +90,12 @@ def next_fire(repeat: dict, tz: str, after_utc: datetime) -> datetime:
                 cand = at(d)
                 if cand > after_local:
                     return _utc(cand)
+    elif freq == "yearly":
+        for y in range(start.year, start.year + 3):
+            last = calendar.monthrange(y, repeat["month"])[1]  # 2 月 29 日在平年按 28 日
+            cand = at(date(y, repeat["month"], min(repeat["day"], last)))
+            if cand > after_local:
+                return _utc(cand)
     elif freq == "monthly":
         y, m = start.year, start.month
         for _ in range(0, 26):
@@ -115,6 +126,8 @@ def repeat_text(repeat: dict | None) -> str:
         return f"每月 {repeat['day']} 号 {t}"
     if freq == "workdays":
         return f"工作日 {t}"
+    if freq == "yearly":
+        return f"每年 {repeat['month']}月{repeat['day']}日 {t}"
     days = repeat["weekdays"]
     if days == [1, 2, 3, 4, 5]:
         return f"周一到周五 {t}"

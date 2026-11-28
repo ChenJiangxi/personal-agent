@@ -245,7 +245,11 @@ async def add_expense(s, user, args):
         raise ToolError(str(err)) from None
     label, start, end = records.month_range(user, None)
     month = await records.expense_summary(s, user, start, end, with_items=False)
-    return {"ok": True, "expense_id": e.id, "month_total": month["total"]}, {
+    from ..services import money
+
+    budget = await money.budget_status(s, user, e.category)
+    return {"ok": True, "expense_id": e.id, "month_total": month["total"], "budget": budget,
+            "hint": "预算用到 80% 以上就顺口提一句" if budget else ""}, {
         "type": "expense_added", "expense": records.expense_out(e, user.timezone)}
 
 

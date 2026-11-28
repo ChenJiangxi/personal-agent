@@ -48,7 +48,7 @@
 .occ-content-head .icon-s {
   margin-right: 8rpx;
 }
-.occ-link {
+button.btn.occ-link {
   margin-top: 32rpx !important;
 }
 
@@ -111,4 +111,12 @@
   height: 56rpx;
   margin-top: 48rpx;
   border-radius: var(--radius-m);
+}
+.occ-cal {
+  justify-content: center;
+  margin-top: 20rpx;
+  padding: 12rpx 24rpx;
+}
+.occ-cal-text {
+  margin-left: 8rpx;
 }

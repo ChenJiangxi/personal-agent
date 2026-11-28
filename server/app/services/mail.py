@@ -90,7 +90,8 @@ def account_out(acc: MailAccount | None, tz: str) -> dict | None:
     if acc is None:
         return None
     return {"address": acc.address, "provider": provider_name(acc), "status": acc.status, "last_error": acc.last_error,
-            "last_checked_at": iso_local(acc.last_checked_at, tz), "digest": acc.digest, "digest_time": acc.digest_time}
+            "last_checked_at": iso_local(acc.last_checked_at, tz), "digest": acc.digest, "digest_time": acc.digest_time,
+            "can_send": acc.can_send}
 
 
 def providers_out() -> list[dict]:
@@ -399,6 +400,8 @@ async def read(s: AsyncSession, user: User, uid: str) -> dict:
 
 async def send(s: AsyncSession, user: User, to: list[str], subject: str, body: str, reply_uid: str = "") -> None:
     acc = await require(s, user)
+    if not acc.can_send:
+        raise MailError("邮箱现在是只读的。要我替你发信，先在小程序「资料 → 邮箱」里打开「允许替我发信」")
     to = [a for _, a in getaddresses(to) if re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", a or "")]
     if not to:
         raise MailError("收件人地址不对")

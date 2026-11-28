@@ -113,8 +113,13 @@
     <block wx:else>
       <block wx:for="{{lists}}" wx:for-item="list" wx:for-index="li" wx:key="name">
         <view class="list-head row">
-          <text class="grow section-label list-name">{{list.name}}</text>
+          <text class="section-label list-name">{{list.name}}</text>
+          <text wx:if="{{list.shared}}" class="tag tag-ok list-shared">共享</text>
+          <view class="grow"></view>
           <text wx:if="{{list.open.length}}" class="t-micro c-3 num">{{list.open.length}} 项</text>
+          <view class="icon-btn list-more" hover-class="pressed" hover-stay-time="80" data-name="{{list.name}}" bindtap="onListMore" aria-role="button" aria-label="清单「{{list.name}}」更多操作">
+            <image class="icon-s" src="/assets/icons/more.svg" mode="aspectFit" />
+          </view>
         </view>
         <view class="card">
           <view wx:for="{{list.open}}" wx:key="id" class="cell item {{index ? 'line' : ''}}" bindlongpress="onItemMore" data-id="{{item.id}}">
@@ -128,6 +133,7 @@
               aria-label="勾掉 {{item.content}}"
             ><view class="check-ring"></view></view>
             <text class="grow item-text break">{{item.content}}</text>
+            <text wx:if="{{item.byText}}" class="t-micro c-3 item-by">{{item.byText}}</text>
             <view class="icon-btn" hover-class="pressed" hover-stay-time="80" data-id="{{item.id}}" bindtap="onItemMore" aria-role="button" aria-label="更多操作：{{item.content}}">
               <image class="icon-m" src="/assets/icons/more.svg" mode="aspectFit" />
             </view>

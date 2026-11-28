@@ -12,7 +12,7 @@ const FALLBACK_PROVIDERS = [
 const OTHER = { id: 'other', name: '其他', domains: [], help: '在邮箱网页版的设置里开启 IMAP/SMTP 服务，拿到授权码或应用密码；服务器地址一般在邮箱的帮助页能查到' }
 
 function emptyForm() {
-  return { address: '', secret: '', imap_host: '', imap_port: '993', smtp_host: '', smtp_port: '465' }
+  return { address: '', secret: '', imap_host: '', imap_port: '993', smtp_host: '', smtp_port: '465', can_send: false }
 }
 
 Page({
@@ -104,7 +104,7 @@ Page({
   onConnect() {
     if (!this.data.canConnect || this.data.connecting) return
     const f = this.data.form
-    const body = { address: f.address, secret: f.secret }
+    const body = { address: f.address, secret: f.secret, can_send: !!f.can_send }
     if (this.data.provider === 'other') {
       Object.assign(body, {
         imap_host: f.imap_host,
@@ -139,15 +139,28 @@ Page({
     return api.patch('/api/mail', body).then((res) => {
       this.setData({ saving: false })
       this.applyAccount(res.account)
+      return true
     }).catch((err) => {
       this.setData({ saving: false })
       this.applyAccount(this.data.account) // 开关弹回原来的状态
       wx.showToast({ title: err.message, icon: 'none' })
+      return false
     })
   },
 
   onDigest(e) {
     this.patch({ digest: !!e.detail.value })
+  },
+
+  onCanSend(e) {
+    const on = !!e.detail.value
+    this.patch({ can_send: on }).then((ok) => {
+      if (ok) wx.showToast({ title: on ? '可以发信了，每封都会先问你' : '改成只读了', icon: 'none' })
+    })
+  },
+
+  onFormCanSend(e) {
+    this.setData({ 'form.can_send': !!e.detail.value })
   },
 
   onDigestTime(e) {

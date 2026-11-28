@@ -1,0 +1,364 @@
+<view class="spg">
+  <view class="page">
+    <view wx:if="{{loading}}">
+      <view class="skeleton sp-sk-head"></view>
+      <view class="skeleton sp-sk-block"></view>
+      <view class="skeleton sp-sk-block"></view>
+    </view>
+
+    <view wx:elif="{{error}}" class="state">
+      <view class="state-title">打不开这个页面</view>
+      <view class="state-text">{{error}}</view>
+      <button wx:if="{{id}}" class="btn btn-soft btn-small" hover-class="btn-pressed" bindtap="onRetry">重试</button>
+    </view>
+
+    <block wx:elif="{{space}}">
+      <!-- 页头：图标、标题、说明 -->
+      <view class="row sp-head">
+        <view class="sp-icon">
+          <image class="icon-m" src="/assets/icons/{{space.iconFile}}.svg" mode="aspectFit" />
+        </view>
+        <view class="grow">
+          <view class="t-heading break">{{space.title}}</view>
+          <view wx:if="{{space.description}}" class="t-caption c-2 break sp-desc">{{space.description}}</view>
+        </view>
+        <view class="icon-btn sp-more" hover-class="pressed" hover-stay-time="80" bindtap="onMore" aria-role="button" aria-label="更多操作">
+          <image class="icon-m" src="/assets/icons/more.svg" mode="aspectFit" />
+        </view>
+      </view>
+
+      <view wx:if="{{!blocks.length}}" class="state">
+        <view class="state-text">这个页面还是空的。跟它说想放什么，比如「加一个倒计时」「放上搬家要买的清单」。</view>
+      </view>
+
+      <block wx:for="{{blocks}}" wx:for-item="b" wx:key="key">
+        <!-- 小标题 -->
+        <view wx:if="{{b.type === 'heading'}}" class="t-title break sp-heading">{{b.text}}</view>
+
+        <!-- 文字：简单 Markdown -->
+        <view wx:elif="{{b.type === 'text'}}" class="card sp-block sp-text">
+          <block wx:for="{{b.md}}" wx:for-item="m" wx:for-index="mi" wx:key="mi">
+            <view wx:if="{{m.type === 'hr'}}" class="md-hr"></view>
+            <view wx:elif="{{m.type === 'ul'}}" class="md-list">
+              <view wx:for="{{m.items}}" wx:for-item="it" wx:for-index="ii" wx:key="ii" class="md-li">
+                <view class="md-dot"></view>
+                <text class="grow md-text" user-select="{{true}}"><block wx:for="{{it}}" wx:for-item="s" wx:for-index="si" wx:key="si"><text class="{{s.bold ? 'md-b' : ''}}">{{s.text}}</text></block></text>
+              </view>
+            </view>
+            <view wx:elif="{{m.type === 'ol'}}" class="md-list">
+              <view wx:for="{{m.items}}" wx:for-item="it" wx:for-index="ii" wx:key="ii" class="md-li">
+                <text class="md-num num">{{it.num}}.</text>
+                <text class="grow md-text" user-select="{{true}}"><block wx:for="{{it.spans}}" wx:for-item="s" wx:for-index="si" wx:key="si"><text class="{{s.bold ? 'md-b' : ''}}">{{s.text}}</text></block></text>
+              </view>
+            </view>
+            <text wx:else class="md-{{m.type}}" user-select="{{true}}"><block wx:for="{{m.spans}}" wx:for-item="s" wx:for-index="si" wx:key="si"><text class="{{s.bold ? 'md-b' : ''}}">{{s.text}}</text></block></text>
+          </block>
+        </view>
+
+        <!-- 倒计时 -->
+        <view wx:elif="{{b.type === 'countdown'}}" class="card sp-block sp-count" aria-label="{{b.title}}，{{b.today ? '就是今天' : (b.past ? b.num + '天前' : '还有' + b.num + '天')}}">
+          <view class="grow">
+            <view class="t-micro c-2">{{b.past ? '已经过去' : '距离'}}</view>
+            <view class="t-title break sp-count-title">{{b.title}}</view>
+            <view class="t-caption c-2 num">{{b.date_text}}</view>
+          </view>
+          <view wx:if="{{b.today}}" class="sp-count-today c-accent">就是今天</view>
+          <view wx:else class="row sp-count-num">
+            <text class="t-display num {{b.num <= 7 && !b.past ? 'c-accent' : ''}}">{{b.num}}</text>
+            <text class="t-caption c-2 sp-count-unit">{{b.unit}}</text>
+          </view>
+        </view>
+
+        <!-- 待办 -->
+        <view wx:elif="{{b.type === 'checklist'}}" class="card sp-block">
+          <view class="row sp-block-head">
+            <text class="grow t-body sp-strong ellipsis">{{b.title || '待办'}}</text>
+            <text wx:if="{{b.countText}}" class="t-caption c-2 num">{{b.countText}}</text>
+          </view>
+          <view
+            wx:for="{{b.items}}"
+            wx:for-item="it"
+            wx:key="id"
+            class="cell line sp-row"
+            hover-class="pressed"
+            hover-stay-time="80"
+            data-block="{{b.id}}"
+            data-item="{{it.id}}"
+            bindtap="onCheck"
+            aria-role="checkbox"
+            aria-checked="{{it.done}}"
+            aria-label="{{it.text}}"
+          >
+            <view class="check {{it.done ? 'check-on' : ''}}"><view class="check-ring"></view></view>
+            <text class="grow t-body break {{it.done ? 'sp-done' : ''}}">{{it.text}}</text>
+          </view>
+        </view>
+
+        <!-- 表格：横向可滑 -->
+        <view wx:elif="{{b.type === 'table'}}" class="card sp-block sp-table-card">
+          <view wx:if="{{b.title}}" class="t-body sp-strong sp-table-title">{{b.title}}</view>
+          <scroll-view scroll-x enhanced show-scrollbar="{{false}}" class="sp-table-scroll">
+            <view class="sp-table">
+              <view class="sp-tr sp-th">
+                <view wx:for="{{b.columns}}" wx:for-item="c" wx:for-index="ci" wx:key="ci" class="sp-td t-micro c-2">{{c}}</view>
+              </view>
+              <view wx:for="{{b.rows}}" wx:for-item="r" wx:key="key" class="sp-tr">
+                <view wx:for="{{r.cells}}" wx:for-item="c" wx:key="key" class="sp-td t-caption num break" user-select="{{true}}">{{c.text}}</view>
+              </view>
+            </view>
+          </scroll-view>
+        </view>
+
+        <!-- 联系人：点电话直接拨 -->
+        <view wx:elif="{{b.type === 'contacts'}}" class="card sp-block">
+          <view class="row sp-block-head"><text class="grow t-body sp-strong">{{b.title || '联系人'}}</text></view>
+          <view
+            wx:for="{{b.items}}"
+            wx:for-item="it"
+            wx:key="key"
+            class="cell line sp-row"
+            hover-class="{{it.phone ? 'pressed' : 'none'}}"
+            hover-stay-time="80"
+            data-phone="{{it.phone}}"
+            bindtap="onCall"
+            aria-role="{{it.phone ? 'button' : 'text'}}"
+            aria-label="{{it.name}}{{it.phone ? '，打电话 ' + it.phone : ''}}"
+          >
+            <view class="grow">
+              <view class="t-body break">{{it.name}}</view>
+              <view wx:if="{{it.note}}" class="t-micro c-3 break">{{it.note}}</view>
+            </view>
+            <block wx:if="{{it.phone}}">
+              <text class="t-caption c-2 num sp-phone">{{it.phone}}</text>
+              <image class="icon-s sp-trail" src="/assets/icons/phone.svg" mode="aspectFit" />
+            </block>
+          </view>
+        </view>
+
+        <!-- 链接：小程序里打不开外部网页，点一下复制 -->
+        <view wx:elif="{{b.type === 'links'}}" class="card sp-block">
+          <view class="row sp-block-head"><text class="grow t-body sp-strong">{{b.title || '链接'}}</text></view>
+          <view
+            wx:for="{{b.items}}"
+            wx:for-item="it"
+            wx:key="key"
+            class="cell line sp-row"
+            hover-class="pressed"
+            hover-stay-time="80"
+            data-url="{{it.url}}"
+            bindtap="onLink"
+            aria-role="button"
+            aria-label="复制链接：{{it.title}}"
+          >
+            <image class="icon-m sp-lead" src="/assets/icons/link.svg" mode="aspectFit" />
+            <view class="grow">
+              <view class="t-body ellipsis">{{it.title || it.url}}</view>
+              <view wx:if="{{it.host}}" class="t-micro c-3 ellipsis">{{it.host}}</view>
+            </view>
+          </view>
+        </view>
+
+        <!-- 备注：自己能改，离开输入框就存 -->
+        <view wx:elif="{{b.type === 'notes'}}" class="card sp-block sp-notes">
+          <view class="t-body sp-strong">{{b.title || '备注'}}</view>
+          <textarea
+            class="t-body sp-note-input"
+            value="{{b.text}}"
+            auto-height
+            maxlength="2000"
+            placeholder="写点什么，离开这里就存好"
+            placeholder-class="c-3"
+            data-block="{{b.id}}"
+            bindblur="onNoteBlur"
+            aria-label="{{b.title || '备注'}}"
+          />
+        </view>
+
+        <!-- 实时清单 -->
+        <view wx:elif="{{b.type === 'list'}}" class="card sp-block">
+          <view class="row sp-block-head" hover-class="pressed-fade" bindtap="openLists" aria-role="link" aria-label="打开清单：{{b.list}}">
+            <text class="grow t-body sp-strong ellipsis">{{b.title || b.list}}</text>
+            <text class="t-caption c-2 num">{{b.openCount}} 项没做</text>
+            <image class="icon-s sp-trail" src="/assets/icons/chevron.svg" mode="aspectFit" />
+          </view>
+          <view
+            wx:for="{{b.items}}"
+            wx:for-item="it"
+            wx:key="id"
+            class="cell line sp-row"
+            hover-class="pressed"
+            hover-stay-time="80"
+            data-block="{{b.id}}"
+            data-id="{{it.id}}"
+            bindtap="onListCheck"
+            aria-role="checkbox"
+            aria-checked="{{it.done}}"
+            aria-label="{{it.content}}"
+          >
+            <view class="check {{it.done ? 'check-on' : ''}}"><view class="check-ring"></view></view>
+            <text class="grow t-body break {{it.done ? 'sp-done' : ''}}">{{it.content}}</text>
+            <text wx:if="{{it.byText}}" class="t-micro c-3 sp-by">{{it.byText}}</text>
+          </view>
+          <view wx:if="{{!b.items.length}}" class="cell line"><text class="t-caption c-3">清单里还没有东西</text></view>
+        </view>
+
+        <!-- 相关提醒 -->
+        <view wx:elif="{{b.type === 'reminders'}}" class="card sp-block">
+          <view class="row sp-block-head"><text class="grow t-body sp-strong">{{b.title || '提醒'}}</text></view>
+          <view
+            wx:for="{{b.items}}"
+            wx:for-item="it"
+            wx:key="id"
+            class="cell line sp-row"
+            hover-class="pressed"
+            hover-stay-time="80"
+            data-block="{{b.id}}"
+            data-index="{{index}}"
+            bindtap="onReminder"
+            aria-role="button"
+            aria-label="{{it.title}}，{{it.timeText}}"
+          >
+            <view class="grow">
+              <view class="t-body break">{{it.title}}</view>
+              <view class="t-micro c-3 num ellipsis">{{it.timeText}}{{it.metaText ? ' · ' + it.metaText : ''}}</view>
+            </view>
+            <image class="icon-s sp-trail" src="/assets/icons/calendar.svg" mode="aspectFit" />
+          </view>
+          <view wx:if="{{!b.items.length}}" class="cell line"><text class="t-caption c-3">还没有相关的提醒</text></view>
+        </view>
+
+        <!-- 目标 -->
+        <view wx:elif="{{b.type === 'goal'}}" class="card sp-block">
+          <block wx:if="{{b.goal}}">
+            <view class="row sp-block-head" hover-class="pressed-fade" data-id="{{b.goal.id}}" bindtap="openGoal" aria-role="link" aria-label="目标：{{b.goal.title}}">
+              <image class="icon-s sp-head-icon" src="/assets/icons/target.svg" mode="aspectFit" />
+              <text class="grow t-body sp-strong ellipsis">{{b.goal.title}}</text>
+              <text class="t-caption c-2 num">{{b.goal.progressText}}</text>
+              <image class="icon-s sp-trail" src="/assets/icons/chevron.svg" mode="aspectFit" />
+            </view>
+            <view class="pbar sp-goal-bar {{b.goal.done && b.goal.done === b.goal.total ? 'pbar-done' : ''}}"><view class="pbar-fill" style="width: {{b.goal.pct}}%"></view></view>
+            <view
+              wx:for="{{b.goal.steps}}"
+              wx:for-item="st"
+              wx:key="id"
+              class="cell line sp-row"
+              hover-class="pressed"
+              hover-stay-time="80"
+              data-block="{{b.id}}"
+              data-step="{{st.id}}"
+              bindtap="onStepCheck"
+              aria-role="checkbox"
+              aria-checked="{{st.done}}"
+              aria-label="{{st.title}}"
+            >
+              <view class="check {{st.done ? 'check-on' : ''}}"><view class="check-ring"></view></view>
+              <view class="grow">
+                <view class="t-body break {{st.done ? 'sp-done' : ''}}">{{st.title}}</view>
+                <view wx:if="{{st.dueText && !st.done}}" class="t-micro num {{st.overdue ? 'c-accent' : 'c-3'}}">{{st.overdue ? '已过 · ' : ''}}{{st.dueText}}</view>
+              </view>
+            </view>
+          </block>
+          <view wx:else class="cell"><text class="t-caption c-3">这个目标已经删掉了</text></view>
+        </view>
+
+        <!-- 快到的日子 -->
+        <view wx:elif="{{b.type === 'dates'}}" class="card sp-block">
+          <view class="row sp-block-head"><text class="grow t-body sp-strong">{{b.title || '快到的日子'}}</text></view>
+          <view
+            wx:for="{{b.items}}"
+            wx:for-item="it"
+            wx:key="key"
+            class="cell line sp-row"
+            hover-class="pressed"
+            hover-stay-time="80"
+            data-id="{{it.person_id}}"
+            bindtap="openPerson"
+            aria-role="link"
+            aria-label="{{it.name}}{{it.label}}，{{it.next_text}}，{{it.leftText}}"
+          >
+            <image class="icon-m sp-lead" src="/assets/icons/gift.svg" mode="aspectFit" />
+            <view class="grow">
+              <view class="t-body ellipsis">{{it.name}} · {{it.label}}</view>
+              <view class="t-micro c-3 num">{{it.next_text}}{{it.lunar ? ' · 农历' : ''}}</view>
+            </view>
+            <text class="t-caption num sp-left {{it.soon ? 'c-accent' : 'c-2'}}">{{it.leftText}}</text>
+          </view>
+          <view wx:if="{{!b.items.length}}" class="cell line"><text class="t-caption c-3">30 天内没有要记的日子</text></view>
+        </view>
+
+        <!-- 收藏 -->
+        <view wx:elif="{{b.type === 'saved'}}" class="card sp-block">
+          <view class="row sp-block-head"><text class="grow t-body sp-strong">{{b.title || '收藏'}}</text></view>
+          <view
+            wx:for="{{b.items}}"
+            wx:for-item="it"
+            wx:key="id"
+            class="cell line sp-row"
+            hover-class="pressed"
+            hover-stay-time="80"
+            data-id="{{it.id}}"
+            bindtap="openSaved"
+            aria-role="link"
+            aria-label="{{it.title}}"
+          >
+            <image class="icon-m sp-lead" src="/assets/icons/{{it.icon}}.svg" mode="aspectFit" />
+            <view class="grow">
+              <view class="t-body ellipsis">{{it.title}}</view>
+              <view class="t-micro c-3 ellipsis">{{it.firstPoint || it.metaText}}</view>
+            </view>
+          </view>
+          <view wx:if="{{!b.items.length}}" class="cell line"><text class="t-caption c-3">还没有带「{{b.tag}}」标签的收藏</text></view>
+        </view>
+
+        <!-- 文档 -->
+        <view wx:elif="{{b.type === 'docs'}}" class="card sp-block">
+          <view class="row sp-block-head"><text class="grow t-body sp-strong">{{b.title || '文档'}}</text></view>
+          <view
+            wx:for="{{b.items}}"
+            wx:for-item="it"
+            wx:key="id"
+            class="cell line sp-row"
+            hover-class="pressed"
+            hover-stay-time="80"
+            data-id="{{it.id}}"
+            bindtap="openDoc"
+            aria-role="link"
+            aria-label="{{it.title}}"
+          >
+            <image class="icon-m sp-lead" src="/assets/icons/file.svg" mode="aspectFit" />
+            <view class="grow">
+              <view class="t-body ellipsis">{{it.title}}</view>
+              <view class="t-micro c-3 num ellipsis">{{it.kindText}} · {{it.timeText}}</view>
+            </view>
+          </view>
+          <view wx:if="{{!b.items.length}}" class="cell line"><text class="t-caption c-3">还没有相关的文档</text></view>
+        </view>
+
+        <!-- 钱 -->
+        <view wx:elif="{{b.type === 'money'}}" class="card sp-block sp-money" hover-class="pressed" hover-stay-time="80" bindtap="openMoney" aria-role="link" aria-label="{{b.title || '这个月'}}，花了 {{b.totalText}} 元">
+          <view class="row">
+            <text class="grow t-micro c-2">{{b.title || '这个月'}}</text>
+            <image class="icon-s" src="/assets/icons/chevron.svg" mode="aspectFit" />
+          </view>
+          <view class="row sp-money-num">
+            <text class="t-caption c-2">¥</text>
+            <text class="t-heading num">{{b.totalText}}</text>
+            <text wx:if="{{b.budgetText}}" class="t-caption num sp-money-budget {{b.over ? 'c-accent' : 'c-2'}}">/ {{b.budgetText}}</text>
+          </view>
+          <view wx:if="{{b.budgetText}}" class="pbar sp-money-bar {{b.over ? 'sp-bar-over' : ''}}"><view class="pbar-fill" style="width: {{b.barPct}}%"></view></view>
+          <view wx:for="{{b.bills}}" wx:for-item="bl" wx:key="id" class="row sp-bill">
+            <text class="grow t-caption ellipsis">{{bl.name}}</text>
+            <text class="t-caption num c-2">¥{{bl.amountText}}</text>
+            <text class="t-micro num sp-bill-left {{bl.soon ? 'c-accent' : 'c-3'}}">{{bl.leftText}}</text>
+          </view>
+        </view>
+      </block>
+
+      <!-- 想加什么：回聊天说 -->
+      <view class="row sp-ask" hover-class="pressed-fade" bindtap="onAsk" aria-role="button" aria-label="想加什么，跟它说">
+        <image class="icon-s" src="/assets/icons/sparkle.svg" mode="aspectFit" />
+        <text class="t-caption c-2 sp-ask-text">想加什么，跟它说</text>
+      </view>
+    </block>
+  </view>
+</view>

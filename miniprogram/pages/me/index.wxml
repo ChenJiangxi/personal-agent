@@ -138,6 +138,22 @@
         </view>
         <image class="icon-m cell-chevron" src="/assets/icons/chevron.svg" mode="aspectFit" />
       </view>
+      <view class="cell line" hover-class="pressed" hover-stay-time="80" bindtap="openCalendar" aria-role="link" aria-label="订阅日历">
+        <image class="icon-m oa-icon" src="/assets/icons/calendar.svg" mode="aspectFit" />
+        <view class="grow">
+          <view class="cell-label">订阅日历</view>
+          <view class="t-caption c-3 ellipsis">提醒和生日同步到手机自带的日历</view>
+        </view>
+        <image class="icon-m cell-chevron" src="/assets/icons/chevron.svg" mode="aspectFit" />
+      </view>
+      <view class="cell line" hover-class="pressed" hover-stay-time="80" bindtap="openFamily" aria-role="link" aria-label="家庭">
+        <image class="icon-m oa-icon" src="/assets/icons/family.svg" mode="aspectFit" />
+        <view class="grow">
+          <view class="cell-label">家庭</view>
+          <view class="t-caption c-3 ellipsis">和家人共享清单</view>
+        </view>
+        <image class="icon-m cell-chevron" src="/assets/icons/chevron.svg" mode="aspectFit" />
+      </view>
     </view>
 
     <view class="section-label">服务号</view>

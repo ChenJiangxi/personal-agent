@@ -2,6 +2,7 @@ const api = require('../../utils/api')
 const subscribe = require('../../utils/subscribe')
 const { decorateOccurrence } = require('../../utils/format')
 const { identity } = require('../../utils/avatar')
+const cal = require('../../utils/calendar')
 
 const SNOOZES = [
   { minutes: 10, label: '10 分钟后' },
@@ -54,6 +55,10 @@ Page({
 
   onRetry() {
     this.load()
+  },
+
+  onCalendar() {
+    cal.addOccurrence(this.data.occ)
   },
 
   onConfirm() {

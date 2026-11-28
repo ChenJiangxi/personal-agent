@@ -20,6 +20,37 @@
       <view wx:else class="t-caption c-2 lib-summary">转发给它的文章、家人的生日、写好的文档，都在这里</view>
     </view>
 
+    <!-- 专属页面：横着滑，最后一张是「让它帮你搭一个」 -->
+    <view class="section-label">专属页面</view>
+    <scroll-view scroll-x enhanced show-scrollbar="{{false}}" class="lib-spaces">
+      <view class="lib-spaces-row">
+        <view
+          wx:for="{{spaces}}"
+          wx:key="id"
+          class="card lib-space"
+          hover-class="pressed"
+          hover-stay-time="80"
+          data-id="{{item.id}}"
+          bindtap="openSpace"
+          aria-role="link"
+          aria-label="专属页面：{{item.title}}"
+        >
+          <view class="row">
+            <image class="icon-m" src="/assets/icons/{{item.iconFile}}.svg" mode="aspectFit" />
+            <view class="grow"></view>
+            <view wx:if="{{item.pinned}}" class="lib-pin t-micro c-3">钉住</view>
+          </view>
+          <view class="t-body lib-strong lib-space-title ellipsis">{{item.title}}</view>
+          <view class="t-micro c-3 ellipsis">{{item.description || item.countText}}</view>
+        </view>
+        <view class="lib-space lib-space-new" hover-class="pressed" hover-stay-time="80" bindtap="onNewSpace" aria-role="button" aria-label="让它帮你搭一个专属页面">
+          <image class="icon-m" src="/assets/icons/plus.svg" mode="aspectFit" />
+          <view class="t-body lib-space-title">让它帮你搭一个</view>
+          <view class="t-micro c-3">搬家、装修、孩子上学……</view>
+        </view>
+      </view>
+    </scroll-view>
+
     <!-- 30 天内的日子 -->
     <block wx:if="{{dates.length}}">
       <view class="section-label">快到的日子</view>
@@ -60,7 +91,7 @@
       >
         <image class="icon-m" src="/assets/icons/{{item.icon}}.svg" mode="aspectFit" />
         <view class="t-body lib-strong lib-tile-name">{{item.name}}</view>
-        <view class="t-caption num {{item.empty ? 'c-3' : 'c-2'}} lib-tile-value ellipsis">{{item.valueText}}</view>
+        <view class="t-caption num {{item.over ? 'c-accent' : (item.empty ? 'c-3' : 'c-2')}} lib-tile-value ellipsis">{{item.valueText}}</view>
       </view>
     </view>
 
@@ -95,6 +126,21 @@
     <view class="card">
       <view
         class="cell"
+        hover-class="pressed"
+        hover-stay-time="80"
+        bindtap="openFamily"
+        aria-role="link"
+        aria-label="家庭，{{familyText}}"
+      >
+        <image class="icon-m lib-recent-icon" src="/assets/icons/family.svg" mode="aspectFit" />
+        <view class="grow">
+          <view class="t-body">家庭</view>
+          <view class="t-micro num ellipsis {{familyTone}}">{{familyText}}</view>
+        </view>
+        <image class="icon-s lib-go" src="/assets/icons/chevron.svg" mode="aspectFit" />
+      </view>
+      <view
+        class="cell line"
         hover-class="pressed"
         hover-stay-time="80"
         bindtap="openMail"

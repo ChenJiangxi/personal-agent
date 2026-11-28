@@ -407,6 +407,71 @@ function imageCard(a) {
   return { kind: 'image', id: att.id, url: att.url, prompt: clip(a.prompt || '', 30) }
 }
 
+// ---------- 专属页面 ----------
+
+const SPACE_ICONS = { home: 1, travel: 1, school: 1, heart: 1, money: 1, list: 1, star: 1, work: 1, health: 1 }
+
+// 图标名对到 assets/icons 里的文件（money 用钱包）
+function spaceIcon(icon) {
+  if (icon === 'money') return 'wallet'
+  return SPACE_ICONS[icon] ? icon : 'layout'
+}
+
+function decorateSpace(sp) {
+  if (!sp) return null
+  const count = typeof sp.block_count === 'number' ? sp.block_count : (sp.blocks || []).length
+  return Object.assign({}, sp, {
+    iconFile: spaceIcon(sp.icon),
+    countText: count ? count + ' 块' : '',
+    timeText: sp.updated_at ? formatTime(sp.updated_at) : ''
+  })
+}
+
+// 聊天里的专属页面卡片
+function spaceCard(sp, updated) {
+  const x = decorateSpace(sp)
+  if (!x) return null
+  return {
+    kind: 'space',
+    id: x.id,
+    title: x.title || '专属页面',
+    description: x.description || '',
+    iconFile: x.iconFile,
+    head: (updated ? '改好了' : '搭好了') + ' · 专属页面',
+    countText: x.countText
+  }
+}
+
+// ---------- 钱 ----------
+
+function decorateBudget(b) {
+  if (!b) return null
+  const pct = typeof b.pct === 'number' ? b.pct : (b.amount ? Math.round((b.spent || 0) / b.amount * 100) : 0)
+  return Object.assign({}, b, {
+    pct,
+    barPct: Math.min(100, pct),
+    over: !!b.over || pct >= 100,
+    near: pct >= 80 && pct < 100,
+    amountText: formatMoney(b.amount),
+    spentText: formatMoney(b.spent),
+    leftText: b.amount > (b.spent || 0) ? '还剩 ¥' + formatMoney(b.amount - (b.spent || 0)) : '超了 ¥' + formatMoney((b.spent || 0) - b.amount)
+  })
+}
+
+const CYCLE_TEXT = { monthly: '每月', yearly: '每年', weekly: '每周' }
+
+function decorateBill(b) {
+  if (!b) return null
+  const n = b.days_left
+  return Object.assign({}, b, {
+    amountText: formatMoney(b.amount),
+    cycleText: b.cycle_text || CYCLE_TEXT[b.cycle] || '',
+    leftText: typeof n === 'number' ? (n < 0 ? '过期 ' + (-n) + ' 天' : daysLeftText(n)) : '',
+    soon: typeof n === 'number' && n <= 3,
+    monthlyText: b.cycle !== 'monthly' && b.monthly_equiv ? '折合每月 ¥' + formatMoney(b.monthly_equiv) : ''
+  })
+}
+
 // 金额：32.5 → 32.50；1234 → 1,234.00
 function formatMoney(n) {
   const v = Math.round((Number(n) || 0) * 100) / 100
@@ -415,6 +480,11 @@ function formatMoney(n) {
 }
 
 module.exports = {
+  decorateSpace,
+  spaceCard,
+  spaceIcon,
+  decorateBudget,
+  decorateBill,
   decorateSaved,
   savedCard,
   points,

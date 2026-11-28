@@ -1,0 +1,238 @@
+.sp-sk-head {
+  height: 120rpx;
+  margin-top: 16rpx;
+}
+.sp-sk-block {
+  height: 280rpx;
+  margin-top: 32rpx;
+}
+
+/* ---------- 页头 ---------- */
+.sp-head {
+  align-items: flex-start;
+  padding: 16rpx 8rpx 8rpx;
+}
+.sp-icon {
+  width: 88rpx;
+  height: 88rpx;
+  margin-right: 24rpx;
+  border-radius: 28rpx;
+  background: var(--card);
+  box-shadow: var(--shadow-1);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+}
+.sp-desc {
+  margin-top: 4rpx;
+}
+.sp-more {
+  margin-left: 16rpx;
+}
+
+/* ---------- 块 ---------- */
+.sp-heading {
+  margin: 48rpx 8rpx 0;
+}
+.sp-block {
+  margin-top: 24rpx;
+}
+.sp-heading + .sp-block {
+  margin-top: 16rpx;
+}
+.sp-block-head {
+  min-height: 88rpx;
+  padding: 20rpx 32rpx 12rpx;
+  box-sizing: border-box;
+}
+.sp-strong {
+  font-weight: 600;
+}
+.sp-head-icon {
+  margin-right: 12rpx;
+}
+.sp-row {
+  min-height: 96rpx;
+}
+.sp-lead {
+  margin-right: 24rpx;
+}
+.sp-trail {
+  margin-left: 12rpx;
+}
+.sp-left {
+  margin-left: 16rpx;
+  flex: none;
+}
+.sp-done {
+  color: var(--ink-3);
+  text-decoration: line-through;
+}
+.sp-by {
+  margin-left: 16rpx;
+  flex: none;
+}
+.sp-phone {
+  margin-left: 16rpx;
+  flex: none;
+}
+
+/* 文字块：和文档页同一套排版 */
+.sp-text {
+  padding: 32rpx 32rpx 12rpx;
+}
+.md-h1,
+.md-h2,
+.md-h3,
+.md-p {
+  display: block;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+.md-h1 { margin: 24rpx 0 12rpx; font-size: 38rpx; font-weight: 600; line-height: 1.3; }
+.md-h2 { margin: 24rpx 0 12rpx; font-size: 34rpx; font-weight: 600; line-height: 1.35; }
+.md-h3 { margin: 16rpx 0 8rpx; font-size: 30rpx; font-weight: 600; line-height: 1.45; }
+.md-p { margin: 0 0 20rpx; font-size: 30rpx; line-height: 1.7; }
+.md-b { font-weight: 600; }
+.md-list { margin: 0 0 20rpx; }
+.md-li { display: flex; align-items: flex-start; margin-bottom: 8rpx; }
+.md-dot {
+  width: 10rpx;
+  height: 10rpx;
+  margin: 21rpx 20rpx 0 8rpx;
+  border-radius: 999rpx;
+  background: var(--ink-2);
+  flex: none;
+}
+.md-num { width: 48rpx; flex: none; font-size: 30rpx; line-height: 1.7; color: var(--ink-2); }
+.md-text { font-size: 30rpx; line-height: 1.7; word-break: break-word; }
+.md-hr { height: 1rpx; margin: 24rpx 0; background: var(--line); }
+.sp-text > .md-h1:first-child,
+.sp-text > .md-h2:first-child,
+.sp-text > .md-h3:first-child {
+  margin-top: 0;
+}
+
+/* 倒计时 */
+.sp-count {
+  display: flex;
+  align-items: center;
+  padding: 32rpx 36rpx;
+}
+.sp-count-title {
+  margin: 4rpx 0 2rpx;
+}
+.sp-count-num {
+  align-items: baseline;
+  margin-left: 24rpx;
+  flex: none;
+}
+.sp-count-unit {
+  margin-left: 8rpx;
+}
+.sp-count-today {
+  margin-left: 24rpx;
+  font-size: 40rpx;
+  font-weight: 600;
+  flex: none;
+}
+
+/* 表格 */
+.sp-table-card {
+  padding-bottom: 16rpx;
+}
+.sp-table-title {
+  padding: 24rpx 32rpx 8rpx;
+}
+.sp-table-scroll {
+  width: 100%;
+  white-space: nowrap;
+}
+.sp-table {
+  display: inline-block;
+  min-width: 100%;
+  padding: 0 16rpx;
+  box-sizing: border-box;
+}
+.sp-tr {
+  display: flex;
+  border-top: 1rpx solid var(--line);
+}
+.sp-th {
+  border-top: none;
+}
+.sp-td {
+  width: 220rpx;
+  min-width: 220rpx;
+  padding: 18rpx 16rpx;
+  box-sizing: border-box;
+  white-space: normal;
+}
+.sp-td:first-child {
+  font-weight: 600;
+}
+.sp-th .sp-td:first-child {
+  font-weight: 500;
+}
+
+/* 备注 */
+.sp-notes {
+  padding: 24rpx 32rpx 28rpx;
+}
+.sp-note-input {
+  width: 100%;
+  min-height: 120rpx;
+  margin-top: 12rpx;
+  padding: 16rpx 20rpx;
+  border-radius: var(--radius-m);
+  background: var(--paper);
+  box-sizing: border-box;
+  line-height: 1.6;
+}
+
+/* 目标 */
+.sp-goal-bar {
+  margin: 0 32rpx 16rpx;
+}
+
+/* 钱 */
+.sp-money {
+  padding: 24rpx 32rpx 28rpx;
+  transition: background-color 160ms var(--ease);
+}
+.sp-money-num {
+  align-items: baseline;
+  margin-top: 8rpx;
+}
+.sp-money-num .t-heading {
+  margin-left: 4rpx;
+}
+.sp-money-budget {
+  margin-left: 12rpx;
+}
+.sp-money-bar {
+  margin: 16rpx 0 8rpx;
+}
+.sp-bar-over .pbar-fill {
+  background: var(--accent);
+}
+.sp-bill {
+  margin-top: 12rpx;
+}
+.sp-bill-left {
+  width: 140rpx;
+  margin-left: 16rpx;
+  text-align: right;
+  flex: none;
+}
+
+/* 想加什么 */
+.sp-ask {
+  justify-content: center;
+  margin-top: 48rpx;
+  padding: 24rpx;
+}
+.sp-ask-text {
+  margin-left: 8rpx;
+}

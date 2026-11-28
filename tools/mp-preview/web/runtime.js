@@ -525,6 +525,13 @@
         .catch((err) => o.fail && o.fail({ errMsg: 'downloadFile:fail ' + err.message }))
       return { abort: () => {}, onProgressUpdate: () => {} }
     },
+    // 手机日历、打电话：预览里没有系统能力，提示一下当作成功
+    addPhoneCalendar: (o) => { toast('已加到手机日历（预览）：' + (o.title || '')); if (o.success) later(() => o.success({})) },
+    addPhoneRepeatCalendar: (o) => {
+      toast('已加到手机日历，' + ({ day: '每天', week: '每周', month: '每月', year: '每年' }[o.repeatInterval] || '') + '重复（预览）')
+      if (o.success) later(() => o.success({}))
+    },
+    makePhoneCall: (o) => toast('拨打 ' + (o.phoneNumber || '') + '（预览）'),
     openDocument: (o) => { toast('预览里打不开 Word 文件'); if (o.fail) later(() => o.fail({ errMsg: 'openDocument:fail preview' })) },
     getRecorderManager: () => recorder,
     getSystemInfoSync: () => ({ windowWidth: 375, windowHeight: frame.clientHeight, screenWidth: 375, screenHeight: 812,

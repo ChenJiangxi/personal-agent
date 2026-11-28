@@ -1,0 +1,98 @@
+.fam-sk {
+  height: 220rpx;
+  margin-top: 32rpx;
+}
+
+/* ---------- 还没有家庭 ---------- */
+.fam-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 80rpx 24rpx 0;
+  text-align: center;
+}
+.fam-empty-icon {
+  width: 144rpx;
+  height: 144rpx;
+  border-radius: 44rpx;
+  background: var(--card);
+  box-shadow: var(--shadow-1);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.fam-empty-img {
+  width: 72rpx;
+  height: 72rpx;
+}
+.fam-empty-title {
+  margin-top: 40rpx;
+}
+.fam-empty-text {
+  margin-top: 16rpx;
+}
+button.btn.fam-empty-btn {
+  margin-top: 56rpx !important;
+}
+.fam-empty-note {
+  margin-top: 24rpx;
+}
+
+/* ---------- 有家庭 ---------- */
+.fam-head {
+  padding: 16rpx 8rpx 0;
+}
+.fam-avatar {
+  width: 72rpx;
+  height: 72rpx;
+  margin-right: 24rpx;
+  border-radius: 999rpx;
+  background: var(--sunk);
+  color: var(--ink-2);
+  font-size: 30rpx;
+  font-weight: 600;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+}
+.fam-avatar-me {
+  background: var(--ink);
+  color: var(--paper);
+}
+.fam-tag {
+  margin-left: 16rpx;
+  flex: none;
+}
+.fam-go {
+  margin-left: 12rpx;
+}
+.fam-lead {
+  margin-right: 24rpx;
+}
+/* 分享按钮做成一行 */
+button.fam-invite {
+  margin: 0;
+  width: 100%;
+  border-radius: 0;
+  background: transparent;
+  text-align: left;
+  font-size: 30rpx;
+  line-height: 1.6;
+  font-weight: 400;
+  color: var(--ink);
+}
+button.fam-invite::after {
+  border: none;
+}
+.fam-invite-text {
+  font-weight: 600;
+}
+.fam-note {
+  margin: 16rpx 8rpx 0;
+}
+/* 全局 button.btn / button.btn-soft 也带 !important，这里要更具体才压得住 */
+button.btn.fam-leave {
+  margin-top: 64rpx !important;
+  color: var(--warn) !important;
+}

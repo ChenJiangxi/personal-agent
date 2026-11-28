@@ -1,0 +1,156 @@
+.mn-sk-head {
+  height: 220rpx;
+  margin-top: 16rpx;
+}
+.mn-sk-block {
+  height: 320rpx;
+  margin-top: 40rpx;
+}
+
+/* ---------- 本月 ---------- */
+.mn-hero {
+  padding: 16rpx 8rpx 0;
+}
+.mn-total {
+  align-items: baseline;
+  margin-top: 8rpx;
+}
+.mn-yen {
+  margin-right: 8rpx;
+}
+.mn-total-budget {
+  margin-top: 24rpx;
+}
+.mn-bar {
+  height: 14rpx;
+}
+.mn-bar-s {
+  margin-top: 14rpx;
+}
+.mn-bar-near .pbar-fill {
+  background: var(--accent);
+  opacity: 0.6;
+}
+.mn-bar-over .pbar-fill {
+  background: var(--accent);
+}
+.mn-total-meta {
+  margin-top: 12rpx;
+}
+.mn-set-total {
+  margin-top: 24rpx;
+}
+.mn-set-hint {
+  margin-left: 20rpx;
+}
+
+/* ---------- 列表 ---------- */
+.mn-budget {
+  padding-top: 28rpx;
+  padding-bottom: 28rpx;
+}
+.mn-lead {
+  margin-right: 24rpx;
+}
+.mn-section {
+  align-items: flex-end;
+}
+.mn-label {
+  margin-right: 0;
+}
+.mn-sum {
+  margin: 0 8rpx 16rpx 0;
+}
+.mn-bill-name {
+  min-width: 0;
+}
+.mn-tag {
+  margin-left: 12rpx;
+  flex: none;
+}
+.mn-bill-right {
+  margin-left: 24rpx;
+  text-align: right;
+  flex: none;
+}
+.mn-detail {
+  justify-content: center;
+  margin-top: 40rpx;
+  padding: 20rpx;
+}
+
+/* ---------- 底部弹层 ---------- */
+.mn-mask {
+  position: fixed;
+  left: 0;
+  right: 0;
+  top: 0;
+  bottom: 0;
+  background: rgba(31, 28, 24, 0.32);
+  z-index: 10;
+}
+.mn-sheet {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 11;
+  padding: 40rpx 32rpx calc(32rpx + env(safe-area-inset-bottom));
+  border-radius: var(--radius-l) var(--radius-l) 0 0;
+  background: var(--card);
+}
+.mn-flabel {
+  margin: 28rpx 0 12rpx;
+}
+.mn-input {
+  height: 88rpx;
+  padding: 0 24rpx;
+  border-radius: var(--radius-m);
+  background: var(--sunk);
+  font-size: 30rpx;
+  line-height: 88rpx;
+  box-sizing: border-box;
+}
+.mn-ph {
+  color: var(--ink-3);
+}
+.mn-pills {
+  display: flex;
+}
+.mn-pill {
+  height: 64rpx;
+  padding: 0 32rpx;
+  margin-right: 12rpx;
+  display: flex;
+  align-items: center;
+  border-radius: 999rpx;
+  font-size: 26rpx;
+  font-weight: 500;
+  color: var(--ink-2);
+  background: var(--sunk);
+}
+.mn-pill-on {
+  background: var(--ink);
+  color: var(--paper);
+  font-weight: 600;
+}
+.mn-two {
+  align-items: flex-start;
+}
+.mn-two-r {
+  margin-left: 16rpx;
+}
+.mn-auto {
+  margin-top: 32rpx;
+}
+.mn-sheet-btns {
+  margin-top: 40rpx;
+}
+.mn-sheet-btns button.btn.mn-sheet-btn {
+  flex: 1;
+  width: 0 !important;
+  height: 96rpx;
+}
+.mn-sheet-btns button.btn.mn-sheet-btn + button.btn.mn-sheet-btn {
+  margin-left: 16rpx !important;
+}

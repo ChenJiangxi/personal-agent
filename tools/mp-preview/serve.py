@@ -387,6 +387,14 @@ def msg_out(m, host):
             p = _person(a["person_id"])
             if p:
                 actions.append(dict({k: v for k, v in a.items() if k != "person_id"}, person=person_out(p)))
+        elif "space_id" in a:
+            sp = _space(a["space_id"])
+            if sp:
+                actions.append({"type": a["type"], "space": space_out(sp, host, False)})
+        elif "bill_id" in a:
+            b = next((x for x in BILLS if x["id"] == a["bill_id"]), None)
+            if b:
+                actions.append({"type": a["type"], "bill": bill_out(b)})
         elif a.get("type") == "image_created":
             att = dict(a["attachment"], url=a["attachment"]["url"].replace("{host}", host))
             actions.append(dict(a, attachment=att))
@@ -464,7 +472,7 @@ HABITS = [
      "last7": [True, False, True, True, False, False, False]},
 ]
 _next_id = {"item": 100, "expense": 100, "habit": 100, "att": 100, "activity": 100, "proposal": 100,
-            "step": 100, "goal": 100, "doc": 200, "person": 100, "saved": 100}
+            "step": 100, "goal": 100, "doc": 200, "person": 100, "saved": 100, "bill": 100}
 
 
 def _new_id(kind):
@@ -670,7 +678,7 @@ MAIL_PROVIDERS = [
      "help": "微软账户 → 安全 → 高级安全选项 → 应用密码（需要先开两步验证）"},
 ]
 MAIL = {"account": {"address": "me@qq.com", "provider": "QQ 邮箱", "status": "ok", "last_error": "",
-                    "last_checked_at": at(0, 8, 30), "digest": True, "digest_time": "08:30"}}
+                    "last_checked_at": at(0, 8, 30), "digest": True, "digest_time": "08:30", "can_send": False}}
 
 EMAILS = [
     {"uid": "1201", "from": "招商银行信用卡", "from_addr": "ccsvc@message.cmbchina.com", "subject": "您的 11 月电子账单",
@@ -781,6 +789,183 @@ MEMORIES = [
 ]
 
 
+# ---------- 第八批：专属页面、钱、家庭、日历 ----------
+
+def _next_month_day(day):
+    """下个月（或本月还没到的）某号"""
+    y, m = NOW.year, NOW.month
+    if NOW.day >= day:
+        m += 1
+        if m > 12:
+            y, m = y + 1, 1
+    return f"{y:04d}-{m:02d}-{day:02d}"
+
+
+BUDGETS = [{"category": "总", "amount": 8000}, {"category": "餐饮", "amount": 2000}, {"category": "购物", "amount": 600}]
+BILLS = [
+    {"id": 1, "name": "房租", "amount": 3200, "category": "住房", "cycle": "monthly", "next_due": _next_month_day(5),
+     "auto_renew": False, "remind_days_before": 1, "note": "转给房东王先生"},
+    {"id": 2, "name": "视频会员年费", "amount": 248, "category": "娱乐", "cycle": "yearly", "next_due": ymd(12),
+     "auto_renew": True, "remind_days_before": 3, "note": ""},
+    {"id": 3, "name": "宽带", "amount": 199, "category": "住房", "cycle": "monthly", "next_due": _next_month_day(15),
+     "auto_renew": True, "remind_days_before": 0, "note": ""},
+    {"id": 4, "name": "重疾险", "amount": 3600, "category": "保险", "cycle": "yearly", "next_due": ymd(64),
+     "auto_renew": False, "remind_days_before": 7, "note": ""},
+]
+
+
+def bill_out(b):
+    d = datetime.strptime(b["next_due"], "%Y-%m-%d").date()
+    left = (d - NOW.date()).days
+    cyc = {"monthly": f"每月 {d.day} 号", "yearly": f"每年 {d.month}月{d.day}日",
+           "weekly": "每周" + WEEK_CN[d.weekday()]}.get(b["cycle"], "")
+    monthly = b["amount"] if b["cycle"] == "monthly" else (b["amount"] / 12 if b["cycle"] == "yearly" else b["amount"] * 52 / 12)
+    return dict(b, cycle_text=cyc, next_due_text=due_text(b["next_due"]), days_left=left, monthly_equiv=round(monthly, 2))
+
+
+def _month_spent(category=None):
+    month = NOW.strftime("%Y-%m")
+    return round(sum(e["amount"] for e in EXPENSES if e["spent_at"][:7] == month
+                     and (category is None or e["category"] == category)), 2)
+
+
+def money_out():
+    budgets = []
+    for b in BUDGETS:
+        spent = _month_spent(None if b["category"] == "总" else b["category"])
+        pct = round(spent / b["amount"] * 100) if b["amount"] else 0
+        budgets.append(dict(b, spent=spent, pct=pct, over=spent > b["amount"]))
+    bills = sorted((bill_out(b) for b in BILLS), key=lambda x: x["next_due"])
+    exp = expenses_out(NOW.strftime("%Y-%m"))
+    return {"month": NOW.strftime("%Y-%m"), "total_spent": _month_spent(), "budgets": budgets, "bills": bills,
+            "bills_monthly_total": round(sum(b["monthly_equiv"] for b in bills), 2), "by_category": exp["by_category"]}
+
+
+FAMILY = {"family": {"id": 2, "name": "我们家",
+                     "members": [{"user_id": 1, "label": "我", "is_me": True, "role": "owner"},
+                                 {"user_id": 9, "label": "老婆", "is_me": False, "role": "member"}],
+                     "lists": ["家庭购物"], "invite_token": "fam-7f3a9c"}}
+CALENDAR = {"enabled": True, "url": "https://api.example.com/cal/u1-9f2c4e7b.ics",
+            "webcal": "webcal://api.example.com/cal/u1-9f2c4e7b.ics"}
+
+LIST_ITEMS.extend([
+    {"id": 31, "list": "家庭购物", "content": "酱油", "done": False, "created_at": at(0, 8, 40), "done_at": None,
+     "shared": True, "by": "老婆"},
+    {"id": 32, "list": "家庭购物", "content": "朵朵的牛奶", "done": False, "created_at": at(0, 8, 41), "done_at": None,
+     "shared": True, "by": "老婆"},
+    {"id": 33, "list": "家庭购物", "content": "卷纸", "done": False, "created_at": at(-1, 21, 0), "done_at": None,
+     "shared": True, "by": None},
+    {"id": 34, "list": "搬家要买的", "content": "大号收纳箱 ×6", "done": False, "created_at": at(-2, 20, 0), "done_at": None},
+    {"id": 35, "list": "搬家要买的", "content": "封箱胶带和记号笔", "done": True, "created_at": at(-2, 20, 0),
+     "done_at": at(-1, 19, 0)},
+    {"id": 36, "list": "搬家要买的", "content": "新家的窗帘", "done": False, "created_at": at(-1, 22, 0), "done_at": None},
+])
+REMINDERS.append({"id": 26, "title": "确认搬家公司上门时间", "note": "蚂蚁搬家 400-xxx", "kind": "notify", "at": at(3, 10, 0),
+                  "repeat": None, "repeat_text": "", "next_fire_at": at(3, 10, 0), "require_confirm": True,
+                  "status": "active"})
+SAVED.append({"id": 27, "kind": "link", "title": "幼升小：这 5 份材料提前准备好", "url": "https://mp.weixin.qq.com/s/school-demo",
+              "source": "上海教育", "tags": ["上学"], "note": "", "image": None, "created_at": at(-4, 21, 0),
+              "summary": "- 户口本、房产证原件和复印件\n- 预防接种证要先去社区查验\n- 报名一般在 4 月，材料 3 月备齐",
+              "content": "幼升小报名材料清单……"})
+
+SPACES = [
+    {"id": 3, "title": "搬家", "icon": "home", "description": "12 月 20 日搬到浦东，周末前订好搬家公司", "pinned": True,
+     "updated_at": at(0, 22, 10), "blocks": [
+         {"id": "b1", "type": "countdown", "title": "搬家", "date": ymd(21)},
+         {"id": "b2", "type": "heading", "text": "搬家前"},
+         {"id": "b3", "type": "checklist", "title": "要办的事", "items": [
+             {"id": "i1", "text": "比较三家搬家公司，订好时间", "done": True},
+             {"id": "i2", "text": "跟物业预约电梯和停车位", "done": False},
+             {"id": "i3", "text": "宽带移机（提前 7 天打电话）", "done": False},
+             {"id": "i4", "text": "书和冬衣先打包", "done": False}]},
+         {"id": "b4", "type": "table", "title": "搬家公司对比", "columns": ["公司", "报价", "车型", "电话"],
+          "rows": [["蚂蚁搬家", "1,800", "4.2 米厢货", "400-xxx-1234"], ["货拉拉", "1,450", "3.8 米", "App 下单"],
+                   ["好邻居", "2,100", "4.2 米 + 拆装", "138xxxx5678"]]},
+         {"id": "b5", "type": "list", "live": True, "title": "搬家要买的", "list": "搬家要买的"},
+         {"id": "b6", "type": "reminders", "live": True, "title": "相关提醒", "keyword": "搬家"},
+         {"id": "b7", "type": "contacts", "title": "联系人", "items": [
+             {"name": "房东王先生", "phone": "13800000000", "note": "退押金找他"},
+             {"name": "新小区物业", "phone": "021-5000xxxx", "note": "预约电梯"},
+             {"name": "蚂蚁搬家 李师傅", "phone": "13900000000", "note": ""}]},
+         {"id": "b8", "type": "money", "live": True, "title": "这个月"},
+         {"id": "b9", "type": "links", "title": "链接", "items": [
+             {"title": "新小区装修和搬家须知", "url": "https://mp.weixin.qq.com/s/move-demo"},
+             {"title": "宽带移机办理", "url": "https://www.10086.cn/broadband"}]},
+         {"id": "b10", "type": "text", "text": "## 搬家当天\n- 先搬**易碎品**，自己开车带\n- 冰箱提前 1 天断电\n- 抄好水电燃气表数"},
+         {"id": "b11", "type": "notes", "title": "备注", "text": "旧房子钥匙 3 把，交房时一起给房东。"},
+     ]},
+    {"id": 4, "title": "朵朵上小学", "icon": "school", "description": "明年 9 月入学，3 月前备齐材料", "pinned": False,
+     "updated_at": at(-2, 21, 30), "blocks": [
+         {"id": "c1", "type": "checklist", "title": "入学材料", "items": [
+             {"id": "j1", "text": "户口本复印件", "done": True},
+             {"id": "j2", "text": "预防接种证查验", "done": False},
+             {"id": "j3", "text": "体检表", "done": False},
+             {"id": "j4", "text": "一寸照片 4 张", "done": False}]},
+         {"id": "c2", "type": "dates", "live": True, "title": "快到的日子"},
+         {"id": "c3", "type": "saved", "live": True, "title": "存下的文章", "tag": "上学"},
+         {"id": "c4", "type": "docs", "live": True, "title": "相关文档", "keyword": "请假"},
+         {"id": "c5", "type": "text", "text": "报名一般在 **4 月**，先在「一网通办」上填信息。"},
+     ]},
+]
+
+
+def _space(sid):
+    return next((x for x in SPACES if x["id"] == sid), None)
+
+
+def space_block_out(b, host):
+    b = dict(b)
+    t = b["type"]
+    if t == "countdown":
+        b["date_text"] = due_text(b["date"])
+        b["days_left"] = (datetime.strptime(b["date"], "%Y-%m-%d").date() - NOW.date()).days
+    elif t == "list":
+        b["items"] = sorted((dict({"shared": False, "by": None}, **i) for i in LIST_ITEMS if i["list"] == b["list"]),
+                            key=lambda i: i["done"])
+    elif t == "reminders":
+        b["items"] = [r for r in REMINDERS if b.get("keyword", "") in r["title"] and r["status"] == "active"]
+    elif t == "goal":
+        g = _goal(b.get("goal_id"))
+        b["goal"] = goal_out(g) if g else None
+    elif t == "dates":
+        b["items"] = [i for i in library_out(host)["upcoming_dates"]]
+    elif t == "saved":
+        b["items"] = [saved_out(x, host) for x in SAVED if b.get("tag") in x["tags"]]
+    elif t == "docs":
+        b["items"] = [doc_out(d) for d in DOCS if b.get("keyword", "") in d["title"]][:5]
+    elif t == "money":
+        total = next((x["amount"] for x in BUDGETS if x["category"] == "总"), None)
+        b.update(month_total=_month_spent(), budget=total,
+                 bills_due=[bill_out(x) for x in sorted(BILLS, key=lambda x: x["next_due"]) if bill_out(x)["days_left"] <= 14])
+    return b
+
+
+def space_out(sp, host, with_blocks=True):
+    out = {k: v for k, v in sp.items() if k != "blocks"}
+    out["block_count"] = len(sp["blocks"])
+    if with_blocks:
+        out["blocks"] = [space_block_out(b, host) for b in sp["blocks"]]
+    return out
+
+
+def lists_with_share():
+    groups = {}
+    for it in LIST_ITEMS:
+        groups.setdefault(it["list"], []).append(dict({"shared": False, "by": None}, **it))
+    return [{"name": n, "items": sorted(items, key=lambda i: i["done"])} for n, items in groups.items()]
+
+
+ACTIONS.update({
+    46: [{"type": "space_created", "space_id": 3}],
+    48: [{"type": "bill_saved", "bill_id": 2}],
+})
+MESSAGES.extend([
+    (45, "user", "帮我做一个搬家的看板，12 月 20 号搬", "mp", 0, 22, 8, None),
+    (46, "assistant", "搭好了：倒计时、要办的事、搬家公司对比、联系人都在上面，「搬家要买的」清单也放进去了。钉在资料页最上面了。", "mp", 0, 22, 10, None),
+    (47, "user", "视频会员每年 248，12 月续费", "mp", 0, 22, 15, None),
+    (48, "assistant", "记下了，续费前 3 天提醒你。要是不怎么看了，到时候可以先取消自动续费。", "mp", 0, 22, 15, None),
+])
+
 class Handler(BaseHTTPRequestHandler):
     protocol_version = "HTTP/1.1"
 
@@ -836,7 +1021,7 @@ class Handler(BaseHTTPRequestHandler):
             host = "http://" + (self.headers.get("Host") or f"127.0.0.1:{PORT}")
             return self._json({"items": [msg_out(m, host) for m in MESSAGES], "has_more": False})
         if path == "/api/lists":
-            return self._json({"lists": lists_out()})
+            return self._json({"lists": lists_with_share()})
         if path == "/api/expenses":
             m = re.search(r"month=(\d{4}-\d{2})", query)
             return self._json(expenses_out(m.group(1) if m else NOW.strftime("%Y-%m")))
@@ -924,6 +1109,21 @@ class Handler(BaseHTTPRequestHandler):
             return self._json(person_out(p)) if p else self._json({"detail": "找不到这个人"}, 404)
         if path == "/api/mail":
             return self._json({"account": MAIL["account"], "providers": MAIL_PROVIDERS})
+        if path == "/api/spaces":
+            items = sorted(SPACES, key=lambda x: (not x["pinned"], x["updated_at"]), reverse=False)
+            items = sorted(items, key=lambda x: x["updated_at"], reverse=True)
+            items = sorted(items, key=lambda x: not x["pinned"])
+            return self._json({"items": [space_out(x, host, False) for x in items]})
+        m = re.fullmatch(r"/api/spaces/(\d+)", path)
+        if m:
+            sp = _space(int(m.group(1)))
+            return self._json(space_out(sp, host)) if sp else self._json({"detail": "这个页面找不到了"}, 404)
+        if path == "/api/money":
+            return self._json(money_out())
+        if path == "/api/family":
+            return self._json(FAMILY)
+        if path == "/api/calendar":
+            return self._json(CALENDAR if CALENDAR["enabled"] else {"enabled": False, "url": None, "webcal": None})
         return self._json({"detail": "not found"}, 404)
 
     def _raw(self, body, ctype):
@@ -959,7 +1159,7 @@ class Handler(BaseHTTPRequestHandler):
             prov = next((x["name"] for x in MAIL_PROVIDERS if domain in x["domains"]), "邮箱")
             MAIL["account"] = {"address": addr, "provider": prov, "status": "ok", "last_error": "",
                                "last_checked_at": datetime.now(TZ).isoformat(timespec="seconds"),
-                               "digest": True, "digest_time": "08:30"}
+                               "digest": True, "digest_time": "08:30", "can_send": bool(body.get("can_send"))}
             return self._json({"account": MAIL["account"]})
         if path == "/api/subscriptions":
             USER["credits"] += 1
@@ -1035,6 +1235,71 @@ class Handler(BaseHTTPRequestHandler):
             g["steps"].append(_step(_new_id("step"), title[:200], body.get("due")))
             g["updated_at"] = datetime.now(TZ).isoformat(timespec="seconds")
             return self._json(goal_out(g))
+        host = "http://" + (self.headers.get("Host") or f"127.0.0.1:{PORT}")
+        m = re.fullmatch(r"/api/spaces/(\d+)/check", path)
+        if m:
+            sp = _space(int(m.group(1)))
+            if not sp:
+                return self._json({"detail": "这个页面找不到了"}, 404)
+            for b in sp["blocks"]:
+                if b["id"] == body.get("block_id"):
+                    for it in b.get("items") or []:
+                        if it["id"] == body.get("item_id"):
+                            it["done"] = bool(body.get("done"))
+            sp["updated_at"] = datetime.now(TZ).isoformat(timespec="seconds")
+            return self._json(space_out(sp, host))
+        if path == "/api/bills":
+            b = {"id": _new_id("bill"), "name": body.get("name") or "固定支出", "amount": float(body.get("amount") or 0),
+                 "category": body.get("category") or "其他", "cycle": body.get("cycle") or "monthly",
+                 "next_due": body.get("next_due") or ymd(30), "auto_renew": bool(body.get("auto_renew")),
+                 "remind_days_before": int(body.get("remind_days_before") or 0), "note": body.get("note") or ""}
+            BILLS.append(b)
+            return self._json(bill_out(b))
+        m = re.fullmatch(r"/api/bills/(\d+)/paid", path)
+        if m:
+            b = next((x for x in BILLS if x["id"] == int(m.group(1))), None)
+            if not b:
+                return self._json({"detail": "找不到这笔固定支出"}, 404)
+            d = datetime.strptime(b["next_due"], "%Y-%m-%d")
+            if b["cycle"] == "yearly":
+                d = d.replace(year=d.year + 1)
+            elif b["cycle"] == "weekly":
+                d = d + timedelta(days=7)
+            else:
+                d = d.replace(year=d.year + (d.month == 12), month=d.month % 12 + 1)
+            b["next_due"] = d.strftime("%Y-%m-%d")
+            if body.get("record_expense", True):
+                EXPENSES.append({"id": _new_id("expense"), "amount": b["amount"], "category": b["category"],
+                                 "note": b["name"], "spent_at": datetime.now(TZ).isoformat(timespec="seconds")})
+            return self._json(bill_out(b))
+        if path == "/api/family":
+            FAMILY["family"] = {"id": 3, "name": (body.get("name") or "我们家")[:16],
+                                "members": [{"user_id": 1, "label": "我", "is_me": True, "role": "owner"}],
+                                "lists": [], "invite_token": "fam-new"}
+            return self._json(FAMILY)
+        if path == "/api/family/join":
+            f = FAMILY["family"] or {"id": 2, "name": "我们家", "members": [], "lists": ["家庭购物"], "invite_token": None}
+            return self._json({"family": dict(f, invite_token=None)})
+        if path == "/api/family/lists":
+            f = FAMILY["family"]
+            if not f:
+                return self._json({"detail": "还没有家庭"}, 400)
+            name = (body.get("name") or "").strip()
+            if name and name not in f["lists"]:
+                f["lists"].append(name)
+                for it in LIST_ITEMS:
+                    if it["list"] == name:
+                        it["shared"] = True
+            return self._json(FAMILY)
+        if path == "/api/family/invite":
+            f = FAMILY["family"]
+            if f:
+                f["invite_token"] = "fam-" + str(_new_id("bill"))
+            return self._json({"token": f and f["invite_token"], "family": f})
+        if path == "/api/calendar":
+            CALENDAR.update(enabled=True, url=f"https://api.example.com/cal/u1-{_new_id('bill'):x}a9.ics")
+            CALENDAR["webcal"] = CALENDAR["url"].replace("https://", "webcal://")
+            return self._json(CALENDAR)
         if path in ("/api/upload", "/api/voice"):
             return self._upload(path)
         return self._json({"detail": "not found"}, 404)
@@ -1077,11 +1342,46 @@ class Handler(BaseHTTPRequestHandler):
                     it[k] = body[k]
             host = "http://" + (self.headers.get("Host") or f"127.0.0.1:{PORT}")
             return self._json(saved_out(it, host, True))
+        host = "http://" + (self.headers.get("Host") or f"127.0.0.1:{PORT}")
+        m = re.fullmatch(r"/api/spaces/(\d+)/blocks/(\w+)", path)
+        if m:
+            sp = _space(int(m.group(1)))
+            blk = sp and next((b for b in sp["blocks"] if b["id"] == m.group(2)), None)
+            if not blk:
+                return self._json({"detail": "找不到这一块"}, 404)
+            blk["text"] = body.get("text") or ""
+            return self._json(space_out(sp, host))
+        m = re.fullmatch(r"/api/spaces/(\d+)", path)
+        if m:
+            sp = _space(int(m.group(1)))
+            if not sp:
+                return self._json({"detail": "这个页面找不到了"}, 404)
+            for k in ("title", "pinned", "icon", "description"):
+                if k in body:
+                    sp[k] = body[k]
+            return self._json(space_out(sp, host))
+        m = re.fullmatch(r"/api/bills/(\d+)", path)
+        if m:
+            b = next((x for x in BILLS if x["id"] == int(m.group(1))), None)
+            if not b:
+                return self._json({"detail": "找不到这笔固定支出"}, 404)
+            for k in ("name", "amount", "category", "cycle", "next_due", "auto_renew", "remind_days_before", "note"):
+                if k in body:
+                    b[k] = body[k]
+            return self._json(bill_out(b))
+        if path == "/api/family/me":
+            f = FAMILY["family"]
+            if not f:
+                return self._json({"detail": "还没有家庭"}, 400)
+            for mem in f["members"]:
+                if mem["is_me"]:
+                    mem["label"] = (body.get("label") or "我")[:8]
+            return self._json(FAMILY)
         if path == "/api/mail":
             acc = MAIL["account"]
             if not acc:
                 return self._json({"detail": "还没连邮箱"}, 404)
-            for k in ("digest", "digest_time"):
+            for k in ("digest", "digest_time", "can_send"):
                 if k in body:
                     acc[k] = body[k]
             return self._json({"account": acc})
@@ -1149,10 +1449,48 @@ class Handler(BaseHTTPRequestHandler):
                 USER[k] = body[k]
         return self._json({"user": USER, "config": CONFIG})
 
-    def do_DELETE(self):
+    def do_PUT(self):
         path = self.path.partition("?")[0]
+        body = self._body()
+        if path == "/api/budgets":
+            cat = body.get("category") or "总"
+            amount = float(body.get("amount") or 0)
+            BUDGETS[:] = [b for b in BUDGETS if b["category"] != cat]
+            if amount > 0:
+                BUDGETS.append({"category": cat, "amount": amount})
+                BUDGETS.sort(key=lambda b: b["category"] != "总")
+            return self._json({"budgets": money_out()["budgets"]})
+        return self._json({"detail": "not found"}, 404)
+
+    def do_DELETE(self):
+        path = unquote(self.path.partition("?")[0])
         if path == "/api/mail":
             MAIL["account"] = None
+            return self._json({"ok": True})
+        m = re.fullmatch(r"/api/spaces/(\d+)", path)
+        if m:
+            SPACES[:] = [x for x in SPACES if x["id"] != int(m.group(1))]
+            return self._json({"ok": True})
+        m = re.fullmatch(r"/api/bills/(\d+)", path)
+        if m:
+            BILLS[:] = [x for x in BILLS if x["id"] != int(m.group(1))]
+            return self._json({"ok": True})
+        if path == "/api/family/me":
+            FAMILY["family"] = None
+            for it in LIST_ITEMS:
+                it.pop("shared", None)
+            return self._json({"ok": True})
+        m = re.fullmatch(r"/api/family/lists/(.+)", path)
+        if m:
+            f = FAMILY["family"]
+            if f:
+                f["lists"] = [n for n in f["lists"] if n != m.group(1)]
+                for it in LIST_ITEMS:
+                    if it["list"] == m.group(1):
+                        it["shared"] = False
+            return self._json(FAMILY)
+        if path == "/api/calendar":
+            CALENDAR.update(enabled=False)
             return self._json({"ok": True})
         for pattern, store in ((r"/api/saved/(\d+)", SAVED), (r"/api/people/(\d+)", PEOPLE)):
             m = re.fullmatch(pattern, path)
@@ -1220,6 +1558,25 @@ class Handler(BaseHTTPRequestHandler):
             att = dict(CARD_ATTACHMENT, id=_new_id("att"), url=CARD_ATTACHMENT["url"].replace("{host}", host))
             send("action", {"type": "image_created", "attachment": att, "prompt": "暖色、手绘风的生日贺卡，写「妈妈生日快乐」"})
             reply = "做好了，点开大图长按就能转发给妈妈。想换个风格或改字跟我说。"
+        elif "页面" in text or "看板" in text:
+            send("status", {"text": "正在搭页面…"})
+            time.sleep(0.8)
+            host = "http://" + (self.headers.get("Host") or f"127.0.0.1:{PORT}")
+            send("action", {"type": "space_created", "space": space_out(SPACES[0], host, False)})
+            reply = "搭好了：倒计时、要办的事、搬家公司对比、联系人都在上面，「搬家要买的」清单也放进去了。"
+        elif "预算" in text:
+            send("status", {"text": "正在记…"})
+            time.sleep(0.3)
+            BUDGETS[:] = [b for b in BUDGETS if b["category"] != "餐饮"] + [{"category": "餐饮", "amount": 2000}]
+            b = next(x for x in money_out()["budgets"] if x["category"] == "餐饮")
+            send("action", {"type": "budget_set", "budget": b})
+            reply = f"好，餐饮每月 2000。这个月已经花了 {b['spent']:.0f}，用了 {b['pct']}%，花到八成我提醒你。"
+        elif "房租" in text or "会员" in text:
+            send("status", {"text": "正在记…"})
+            time.sleep(0.3)
+            b = BILLS[0] if "房租" in text else BILLS[1]
+            send("action", {"type": "bill_saved", "bill": bill_out(b)})
+            reply = "记下了，到期前提醒你。所有固定支出在「资料 → 钱」里。"
         elif "邮件" in text or "邮箱" in text or "账单" in text:
             send("status", {"text": "正在翻邮箱…"})
             time.sleep(0.6)

@@ -1,4 +1,5 @@
 const api = require('../../utils/api')
+const cal = require('../../utils/calendar')
 const { decorateGoal } = require('../../utils/format')
 const { identity } = require('../../utils/avatar')
 
@@ -87,11 +88,15 @@ Page({
     const stepId = e.currentTarget.dataset.id
     const step = this.raw && (this.raw.steps || []).find((s) => s.id === stepId)
     if (!step) return
+    // 有日期的步骤可以加到手机日历
+    const items = step.due ? ['改一下', '加到手机日历', '删除这一步'] : ['改一下', '删除这一步']
     wx.showActionSheet({
-      itemList: ['改一下', '删除这一步'],
+      itemList: items,
       success: (r) => {
-        if (r.tapIndex === 0) this.renameStep(step)
-        else if (r.tapIndex === 1) this.deleteStep(step)
+        const what = items[r.tapIndex]
+        if (what === '改一下') this.renameStep(step)
+        else if (what === '加到手机日历') cal.addStep(this.raw.title, step)
+        else if (what === '删除这一步') this.deleteStep(step)
       }
     })
   },

@@ -7,6 +7,7 @@ from fastapi import FastAPI
 from . import db, jobs, locks
 from .agent import llm, mcp_tools
 from .api import router as api_router
+from .api.calendar_feed import router as calendar_router
 from .config import get_settings
 from .reminders import holidays, worker
 from .wechat import client as wechat_client
@@ -44,6 +45,7 @@ async def lifespan(_app: FastAPI):
 app = FastAPI(title="personal-agent", lifespan=lifespan, docs_url=None, redoc_url=None)
 app.include_router(oa_router)
 app.include_router(api_router)
+app.include_router(calendar_router)
 
 
 @app.get("/healthz")

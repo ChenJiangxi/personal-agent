@@ -88,6 +88,25 @@ def describe(action: dict) -> tuple[str, str, dict | None] | None:
         if action.get("updated"):
             return "doc_updated", f"改了文档：{d.get('title', '')}", {"doc_id": d.get("id"), **(action.get("_previous") or {})}
         return "doc_created", f"写好文档：{d.get('title', '')}", {"doc_id": d.get("id")}
+    if t == "space_created":
+        sp = action.get("space") or {}
+        return t, f"搭了专属页面：{sp.get('title', '')}", {"space_id": sp.get("id")}
+    if t == "space_updated":
+        sp = action.get("space") or {}
+        ch = "；".join(action.get("changes") or [])
+        return t, f"改了「{sp.get('title', '')}」页面" + (f"：{ch}" if ch else ""), None
+    if t == "budget_set":
+        b = action.get("budget") or {}
+        name = "总预算" if b.get("category") == "总" else f"{b.get('category', '')}预算"
+        return t, f"设了{name}：每月 {b.get('amount', 0):g} 元", None
+    if t == "bill_saved":
+        b = action.get("bill") or {}
+        text = f"{b.get('name', '')} {b.get('cycle_text', '')} {b.get('amount', 0):g} 元"
+        if action.get("created"):
+            return "bill_created", f"记下固定支出：{text}", {"bill_id": b.get("id")}
+        return t, f"改了固定支出：{text}", None
+    if t == "list_shared":
+        return t, f"「{action.get('list', '')}」和家人共享了", None
     if t == "item_saved":
         it = action.get("item") or {}
         return t, f"存进收藏：{it.get('title', '')}", {"item_id": it.get("id")}
@@ -121,7 +140,7 @@ UNDOABLE = {
     "reminder_created", "reminder_cancelled", "followup_scheduled", "watch_created", "memory_saved",
     "memory_forgotten", "list_added", "list_done", "list_removed", "expense_added", "habit_created",
     "habit_checked", "invite_created", "profile_updated", "intent_created", "skill_saved", "task_started",
-    "goal_created", "doc_created", "doc_updated", "item_saved", "person_created",
+    "goal_created", "doc_created", "doc_updated", "item_saved", "person_created", "space_created", "bill_created",
 }
 
 
@@ -166,19 +185,22 @@ async def undo(s: AsyncSession, user: User, a: Activity) -> None:
         await s.delete(await own(Memory, ref.get("memory_id")))
     elif k == "memory_forgotten":
         s.add(Memory(user_id=user.id, content=ref.get("content", "")))
-    elif k == "list_added":
+    elif k in ("list_added", "list_done"):
+        from . import records
+
         for i in ref.get("item_ids") or []:
             item = await s.get(ListItem, i)
-            if item and item.user_id == user.id:
+            if item is None or not await records.can_edit(s, user, item):
+                continue  # 已经不在了，或者已经退出了那个家庭
+            if k == "list_added":
                 await s.delete(item)
-    elif k == "list_done":
-        for i in ref.get("item_ids") or []:
-            item = await s.get(ListItem, i)
-            if item and item.user_id == user.id:
+            else:
                 item.done, item.done_at = False, None
     elif k == "list_removed":
-        for c in ref.get("contents") or []:
-            s.add(ListItem(user_id=user.id, list_name=ref.get("list") or "待办", content=c))
+        from . import records
+
+        # 按清单名加回去：那是共享清单的话会自动回到共享清单里
+        await records.add_items(s, user, ref.get("list") or "待办", ref.get("contents") or [])
     elif k == "expense_added":
         await s.delete(await own(Expense, ref.get("expense_id")))
     elif k == "habit_created":
@@ -220,6 +242,14 @@ async def undo(s: AsyncSession, user: User, a: Activity) -> None:
         t = await own(Task, ref.get("task_id"))
         if t.status in ("queued", "running"):
             t.status = "cancelled"
+    elif k == "space_created":
+        from ..models import Space
+
+        await s.delete(await own(Space, ref.get("space_id")))
+    elif k == "bill_created":
+        from ..models import Bill
+
+        await s.delete(await own(Bill, ref.get("bill_id")))
     elif k == "item_saved":
         from ..models import SavedItem
 
