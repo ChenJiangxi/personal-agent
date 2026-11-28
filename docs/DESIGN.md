@@ -55,7 +55,7 @@
 
 ## 素材（`miniprogram/assets/`）
 
-- `mascot.svg` 小盯睁眼（默认、聊天头像、有待确认时）；`mascot-happy.svg` 眯眼笑（全部完成、空状态）。
+- 头像 `avatars/{persimmon|greengage|blueberry|pomelo}.png`（320×320，透明底）和 `-happy.png` 笑眼版。四个角色造型各不相同：方墩柿子（圆眼盯着你）、眯眼青梅（安静）、星冠蓝莓（活泼）、梨形柚子（叉腰坏笑）。软陶毛绒质感，由图像生成后抠图压缩。
 - `icons/*.svg`，24 格、1.75 描边、圆角线头，颜色已写死在文件里：
   - `send.svg` 纸色上箭头（墨色圆按钮里）
   - `bell.svg` 橙色铃（待确认提醒）
@@ -116,7 +116,7 @@
 
 配色不变，借鉴的是结构和交互。
 
-- **头像**：四种配色的小盯，`assets/avatars/{persimmon|greengage|blueberry|pomelo}.svg`，各有 `-happy.svg` 笑眼版。所有出现小盯的地方都用用户选的那一个（`utils/avatar.js`）。
+- **头像**：四个不同造型的角色，`assets/avatars/{persimmon|greengage|blueberry|pomelo}.png`，各有 `-happy.png` 笑眼版。所有出现小盯的地方都用用户选的那一个（`utils/avatar.js`）。
 - **首次设置** `pages/onboarding`：三步，一屏一步，底部墨色主按钮「下一步」。
   1. 选样子：四个头像大图横排，选中的放大并在下方显示名字（柿子 / 青梅 / 蓝莓 / 柚子）。
   2. 起名字：大号输入框，下面三个可点的建议名。

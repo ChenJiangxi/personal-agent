@@ -213,7 +213,7 @@ Page({
     scrollTop: 0,
     scrollIntoView: '',
     agentName: '',
-    avatar: '/assets/avatars/persimmon.svg',
+    avatar: '/assets/avatars/persimmon.png',
     // 顶部：头像 + 名字 + 一行状态
     headTop: 20,
     statusText: '',

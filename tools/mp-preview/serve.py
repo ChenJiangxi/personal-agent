@@ -60,8 +60,8 @@ OCCURRENCES = {
 
 # 消息带的附件。url 里的 {host} 在返回时换成请求的地址
 ATTACHMENTS = {
-    20: [{"id": 1, "kind": "image", "name": "家长会通知.jpg", "size": 182044, "url": "{host}/mp/assets/mascot.svg"}],
-    26: [{"id": 3, "kind": "image", "name": "通知.jpg", "size": 204800, "url": "{host}/mp/assets/avatars/pomelo.svg"}],
+    20: [{"id": 1, "kind": "file", "name": "家长会通知.pdf", "size": 182044, "url": ""}],
+    26: [{"id": 3, "kind": "file", "name": "家长会通知.pdf", "size": 204800, "url": ""}],
     22: [{"id": 2, "kind": "file", "name": "体检预约单.pdf", "size": 96512, "url": ""}],
 }
 
@@ -473,7 +473,7 @@ class Handler(BaseHTTPRequestHandler):
         is_image = bool(re.search(r"\.(jpe?g|png|gif|webp|heic)$", name, re.I))
         host = "http://" + (self.headers.get("Host") or f"127.0.0.1:{PORT}")
         att = {"id": _new_id("att"), "kind": "image" if is_image else "file", "name": name or "文件",
-               "size": max(0, n - 300), "url": host + "/mp/assets/mascot.svg" if is_image else ""}
+               "size": max(0, n - 300), "url": host + "/mp/assets/avatars/persimmon.png" if is_image else ""}
         return self._json({"attachment": att})
 
     def do_PATCH(self):

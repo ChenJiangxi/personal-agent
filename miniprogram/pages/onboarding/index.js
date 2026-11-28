@@ -32,6 +32,7 @@ Page({
     avatarSrc: avatarSrc('persimmon'),
     avatarHappy: avatarSrc('persimmon', true),
     avatarLabel: '柿子',
+    avatarDesc: '圆眼睛一直盯着你的事',
     ideas: NAME_IDEAS.persimmon,
     name: '',
     styles: STYLES,
@@ -71,6 +72,7 @@ Page({
       avatarSrc: avatarSrc(a.key),
       avatarHappy: avatarSrc(a.key, true),
       avatarLabel: a.label,
+      avatarDesc: a.desc || '',
       ideas: NAME_IDEAS[a.key] || NAME_IDEAS.persimmon
     })
   },

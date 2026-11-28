@@ -109,7 +109,7 @@ Page({
     categories: CATEGORIES,
     form: { amount: '', category: '餐饮', note: '', name: '', remind: false, time: '08:00' },
     saving: false,
-    avatarHappy: '/assets/avatars/persimmon-happy.svg'
+    avatarHappy: '/assets/avatars/persimmon-happy.png'
   },
 
   onLoad(options) {

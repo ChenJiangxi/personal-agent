@@ -119,21 +119,28 @@
       <!-- 1. 选样子 -->
       <block wx:if="{{step === 0}}">
         <view class="t-body c-2 ob-sub">以后它就住在你的微信里</view>
-        <view class="avs">
+        <!-- 选中的角色放大展示，下面四个都完整可见，选中的加描边 -->
+        <image class="av-hero" src="{{avatarSrc}}" mode="aspectFit" aria-label="{{avatarLabel}}" />
+        <view class="t-title av-name">{{avatarLabel}}</view>
+        <view class="t-caption c-2 av-desc">{{avatarDesc}}</view>
+        <view class="avs avs-pick">
           <view
             wx:for="{{avatars}}"
             wx:key="key"
-            class="av {{item.on ? 'av-on' : ''}}"
+            class="av-cell"
+            hover-class="pressed-fade"
+            hover-stay-time="80"
             data-key="{{item.key}}"
             bindtap="onPickAvatar"
             aria-role="radio"
             aria-checked="{{item.on}}"
             aria-label="{{item.label}}"
           >
-            <image class="av-img" src="{{item.src}}" mode="aspectFit" />
+            <view class="av-ring {{item.on ? 'av-ring-on' : ''}}">
+              <image class="av-img-edit" src="{{item.src}}" mode="aspectFit" />
+            </view>
           </view>
         </view>
-        <view class="t-title av-name">{{avatarLabel}}</view>
       </block>
 
       <!-- 2. 起名字 -->

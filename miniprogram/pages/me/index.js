@@ -42,7 +42,7 @@ Page({
     invLoading: true,
     invites: [],
     agentName: '',
-    avatar: '/assets/avatars/persimmon.svg'
+    avatar: '/assets/avatars/persimmon.png'
   },
 
   onShow() {

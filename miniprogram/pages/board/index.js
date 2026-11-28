@@ -33,8 +33,8 @@ Page({
     watches: [],
     showRecent: false,
     busyId: null,
-    avatar: '/assets/avatars/persimmon.svg',
-    avatarHappy: '/assets/avatars/persimmon-happy.svg'
+    avatar: '/assets/avatars/persimmon.png',
+    avatarHappy: '/assets/avatars/persimmon-happy.png'
   },
 
   onShow() {

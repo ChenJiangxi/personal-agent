@@ -70,33 +70,29 @@
   margin: 32rpx 0 48rpx;
 }
 
-/* 选样子：选中的放大，其余缩小变淡 */
+/* 选样子：上面是选中角色的大图和性格，下面四个都清楚可见 */
 .avs {
   display: flex;
   align-items: center;
   justify-content: center;
-  height: 240rpx;
 }
-.av {
-  width: 128rpx;
-  height: 128rpx;
-  margin: 0 12rpx;
-  opacity: 0.55;
-  transform: scale(0.9);
-  transition: transform 200ms var(--ease), opacity 200ms var(--ease);
-}
-.av-on {
-  opacity: 1;
-  transform: scale(1.4);
-  margin: 0 40rpx;
-}
-.av-img {
-  width: 128rpx;
-  height: 128rpx;
-  display: block;
+.av-hero {
+  width: 320rpx;
+  height: 320rpx;
+  margin-top: 16rpx;
 }
 .av-name {
-  margin-top: 24rpx;
+  margin-top: 16rpx;
+}
+.av-desc {
+  margin-top: 8rpx;
+}
+.avs-pick {
+  width: 100%;
+  justify-content: space-between;
+  margin-top: 64rpx;
+  padding: 0 16rpx;
+  box-sizing: border-box;
 }
 
 /* 起名字 */

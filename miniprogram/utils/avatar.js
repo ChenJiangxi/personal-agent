@@ -1,9 +1,9 @@
 // 用户给助理选的样子和名字。所有出现小盯头像和名字的地方都从这里取。
 const AVATARS = [
-  { key: 'persimmon', label: '柿子' },
-  { key: 'greengage', label: '青梅' },
-  { key: 'blueberry', label: '蓝莓' },
-  { key: 'pomelo', label: '柚子' }
+  { key: 'persimmon', label: '柿子', desc: '圆眼睛一直盯着你的事' },
+  { key: 'greengage', label: '青梅', desc: '安安静静，不催你也不慌' },
+  { key: 'blueberry', label: '蓝莓', desc: '手脚麻利，说办就办' },
+  { key: 'pomelo', label: '柚子', desc: '嘴上有点损，事一件不落' }
 ]
 const DEFAULT_KEY = 'persimmon'
 const DEFAULT_NAME = '小盯'
@@ -14,7 +14,7 @@ function validKey(key) {
 
 // happy：笑眼版（全部做完、空状态、完成时）
 function avatarSrc(key, happy) {
-  return '/assets/avatars/' + validKey(key) + (happy ? '-happy' : '') + '.svg'
+  return '/assets/avatars/' + validKey(key) + (happy ? '-happy' : '') + '.png'
 }
 
 function agentNameOf(globalData) {
