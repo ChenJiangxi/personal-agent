@@ -166,7 +166,17 @@ async def list_messages(
     def ids(key):
         return {(a.get(key) or {}).get("id") for m in rows for a in (m.actions or []) if key in a} - {None}
 
-    goal_map, doc_map = {}, {}
+    goal_map, doc_map, item_map, att_map = {}, {}, {}, {}
+    if vids := ids("item"):
+        from ..models import SavedItem
+        from ..services import saved as saved_svc
+
+        found_items = (await s.execute(select(SavedItem).where(SavedItem.id.in_(vids), SavedItem.user_id == user.id))).scalars().all()
+        item_map = {o["id"]: o for o in await saved_svc.out_many(s, user, list(found_items))}
+    if aids := ids("attachment"):
+        # 图片链接是 1 小时有效的签名链接，重新加载时要换新的
+        for a in (await s.execute(select(Attachment).where(Attachment.id.in_(aids), Attachment.user_id == user.id))).scalars():
+            att_map[a.id] = attachment_out(a)
     if gids := ids("goal"):
         for g in (await s.execute(select(Goal).where(Goal.id.in_(gids), Goal.user_id == user.id))).scalars():
             goal_map[g.id] = await goals_svc.goal_out(s, user, g)
@@ -175,7 +185,8 @@ async def list_messages(
             doc_map[d.id] = docs_svc.doc_out(d, user.timezone)
 
     def fresh(a: dict) -> dict:
-        for key, found in (("proposal", props), ("goal", goal_map), ("doc", doc_map)):
+        for key, found in (("proposal", props), ("goal", goal_map), ("doc", doc_map), ("item", item_map),
+                           ("attachment", att_map)):
             if key in a:
                 a = {**a, key: found.get((a.get(key) or {}).get("id"), a.get(key))}
         return a

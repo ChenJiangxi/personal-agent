@@ -283,21 +283,20 @@ _EXECUTORS = {
 }
 
 
-from . import mcp_tools, tools_mind, tools_more, tools_work  # noqa: E402  扩展工具，放在文件末尾避免循环导入
+from . import mcp_tools, tools_life, tools_mind, tools_more, tools_work  # noqa: E402  扩展工具，放在文件末尾避免循环导入
 
-TOOLS += tools_more.TOOLS + tools_mind.TOOLS + tools_work.TOOLS
-_EXECUTORS.update(tools_more.EXECUTORS)
-_EXECUTORS.update(tools_mind.EXECUTORS)
-_EXECUTORS.update(tools_work.EXECUTORS)
-READONLY = tools_more.READONLY | tools_mind.READONLY | tools_work.READONLY
+TOOLS += tools_more.TOOLS + tools_mind.TOOLS + tools_work.TOOLS + tools_life.TOOLS
+for _m in (tools_more, tools_mind, tools_work, tools_life):
+    _EXECUTORS.update(_m.EXECUTORS)
+READONLY = tools_more.READONLY | tools_mind.READONLY | tools_work.READONLY | tools_life.READONLY
 # 定时生成内容（每日简报、跟进、后台任务）时只给只读工具
 READONLY_TOOLS = [t for t in TOOLS if t["function"]["name"] in READONLY]
 # 后台回顾只能动记忆和技能
-REVIEW_TOOLS = [t for t in TOOLS if t["function"]["name"] in tools_mind.REVIEW]
+REVIEW_TOOLS = [t for t in TOOLS if t["function"]["name"] in tools_mind.REVIEW | {"person_save", "person_find"}]
 # 不改数据、也不需要确认的工具
-_FREE = READONLY | {"propose_actions", "decide_proposal"}
-# 一定要先出确认卡片、用户点头后才能执行的工具（替你联系别人）
-GATED = {"create_invite"}
+_FREE = READONLY | {"propose_actions", "decide_proposal"} | tools_life.FREE
+# 一定要先出确认卡片、用户点头后才能执行的工具（替你联系别人、替你发邮件）
+GATED = {"create_invite"} | tools_life.GATED
 
 
 def all_tools() -> list[dict]:

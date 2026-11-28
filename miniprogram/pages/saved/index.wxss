@@ -1,0 +1,83 @@
+.sv-search {
+  margin-top: 8rpx;
+  padding: 0 32rpx;
+  min-height: 96rpx;
+}
+.sv-input {
+  height: 96rpx;
+  margin-left: 16rpx;
+  font-size: 30rpx;
+}
+.sv-ph {
+  color: var(--ink-3);
+}
+.sv-clear {
+  margin: 0 -24rpx 0 0;
+}
+
+/* ---------- 类型筛选 ---------- */
+.sv-pills {
+  display: flex;
+  margin: 24rpx 0 24rpx;
+}
+.sv-pill {
+  height: 60rpx;
+  padding: 0 28rpx;
+  margin-right: 12rpx;
+  display: flex;
+  align-items: center;
+  border-radius: 999rpx;
+  font-size: 26rpx;
+  font-weight: 500;
+  color: var(--ink-2);
+  background: var(--sunk);
+  transition: background-color 160ms var(--ease), color 160ms var(--ease);
+}
+.sv-pill-on {
+  background: var(--ink);
+  color: var(--paper);
+  font-weight: 600;
+}
+
+.sv-sk {
+  height: 200rpx;
+  margin-bottom: 20rpx;
+}
+.sv-none {
+  padding: 64rpx 8rpx;
+  text-align: center;
+}
+
+/* ---------- 列表 ---------- */
+.sv-row {
+  align-items: flex-start;
+  padding-top: 28rpx;
+  padding-bottom: 28rpx;
+}
+.sv-title {
+  margin-top: 4rpx;
+  font-weight: 600;
+  line-height: 1.45;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  word-break: break-word;
+}
+.sv-point {
+  margin-top: 6rpx;
+}
+.sv-tags {
+  margin-top: 12rpx;
+}
+.sv-tag {
+  margin-right: 8rpx;
+}
+.sv-thumb {
+  width: 128rpx;
+  height: 128rpx;
+  margin-left: 24rpx;
+  border-radius: var(--radius-m);
+  background: var(--sunk);
+  flex: none;
+}

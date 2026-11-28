@@ -668,6 +668,126 @@ button.btn.invite-btn {
   color: var(--accent-ink);
 }
 
+/* ---------- 收藏卡片 ---------- */
+.svc {
+  align-self: stretch;
+  margin-top: 12rpx;
+  padding: 24rpx 28rpx 24rpx;
+  transition: background-color 160ms var(--ease);
+}
+.svc-head {
+  margin-left: 8rpx;
+}
+.svc-main {
+  align-items: flex-start;
+  margin-top: 8rpx;
+}
+.svc-title {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+}
+.svc-points {
+  margin-top: 12rpx;
+}
+.svc-li {
+  display: flex;
+  align-items: flex-start;
+  margin-bottom: 4rpx;
+}
+/* 圆点和第一行文字居中：行高 26×1.45≈38rpx */
+.svc-dot {
+  width: 8rpx;
+  height: 8rpx;
+  margin: 15rpx 14rpx 0 2rpx;
+  border-radius: 999rpx;
+  background: var(--ink-3);
+  flex: none;
+}
+.svc-li-text {
+  word-break: break-word;
+}
+.svc-thumb {
+  width: 120rpx;
+  height: 120rpx;
+  margin-left: 20rpx;
+  border-radius: var(--radius-m);
+  background: var(--sunk);
+  flex: none;
+}
+.svc-tags {
+  margin-top: 12rpx;
+}
+.svc-tag {
+  margin-right: 8rpx;
+}
+
+/* ---------- 它做的图 ---------- */
+.imgc {
+  align-self: stretch;
+  margin-top: 12rpx;
+}
+.imgc-img {
+  display: block;
+  width: 100%;
+  border-radius: var(--radius-l);
+  background: var(--sunk);
+  box-shadow: var(--shadow-1);
+}
+.imgc-cap {
+  margin: 10rpx 8rpx 0;
+}
+
+/* ---------- 邮件列表、每天整理 ---------- */
+.mlc {
+  align-self: stretch;
+  margin-top: 12rpx;
+  padding: 24rpx 0 8rpx;
+}
+.mlc-head {
+  padding: 0 28rpx 8rpx;
+}
+.mlc-head-text {
+  margin-left: 8rpx;
+}
+.mlc-row {
+  position: relative;
+  padding: 16rpx 28rpx 18rpx;
+  transition: background-color 160ms var(--ease);
+}
+.mlc-line::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 28rpx;
+  right: 0;
+  height: 1rpx;
+  background: var(--line);
+}
+.mlc-unread {
+  width: 12rpx;
+  height: 12rpx;
+  margin-right: 10rpx;
+  border-radius: 999rpx;
+  background: var(--accent);
+  flex: none;
+}
+.mlc-from {
+  font-weight: 600;
+  color: var(--ink);
+}
+.mlc-date {
+  margin-left: 16rpx;
+  flex: none;
+}
+.mlc-subject {
+  margin-top: 2rpx;
+}
+.mlc-more {
+  padding: 8rpx 28rpx 16rpx;
+}
+
 /* ---------- 确认卡片：样式在 app.wxss，这里只管在气泡下的位置 ---------- */
 .prop {
   align-self: stretch;

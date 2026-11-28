@@ -19,8 +19,8 @@ def build_menu() -> dict:
 
     return {
         "button": [
-            mini("看板", "pages/board/index"),
             {"type": "click", "name": "今天", "key": "TODAY"},
+            mini("资料", "pages/library/index"),
             mini("聊天", "pages/chat/index"),
         ]
     }

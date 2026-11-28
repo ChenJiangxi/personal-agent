@@ -1,0 +1,109 @@
+.svd-has-bar {
+  padding-bottom: calc(160rpx + env(safe-area-inset-bottom));
+}
+.svd-sk-head {
+  height: 160rpx;
+  margin-top: 16rpx;
+}
+.svd-sk-body {
+  height: 480rpx;
+  margin-top: 32rpx;
+}
+
+.svd-head {
+  align-items: flex-start;
+  padding: 16rpx 8rpx 0;
+}
+.svd-title {
+  margin-top: 8rpx;
+}
+.svd-more {
+  margin-top: -8rpx;
+  margin-left: 16rpx;
+}
+
+.svd-img {
+  display: block;
+  width: 100%;
+  margin-top: 32rpx;
+  border-radius: var(--radius-l);
+  background: var(--sunk);
+}
+
+/* ---------- 要点 ---------- */
+.svd-points {
+  padding: 28rpx 32rpx 20rpx;
+}
+.svd-li {
+  display: flex;
+  align-items: flex-start;
+  margin-bottom: 12rpx;
+}
+/* 圆点和第一行文字居中：行高 30×1.6=48rpx */
+.svd-dot {
+  width: 10rpx;
+  height: 10rpx;
+  margin: 19rpx 20rpx 0 4rpx;
+  border-radius: 999rpx;
+  background: var(--ink-2);
+  flex: none;
+}
+.svd-li-text {
+  font-size: 30rpx;
+  line-height: 1.6;
+  word-break: break-word;
+}
+
+.svd-tags {
+  margin: 24rpx 8rpx 0;
+}
+.svd-tag {
+  margin-right: 8rpx;
+}
+.svd-note {
+  margin-top: 24rpx;
+  padding: 20rpx 28rpx;
+  border-radius: var(--radius-m);
+  background: var(--sunk);
+}
+
+/* ---------- 全文 ---------- */
+.svd-body {
+  padding: 32rpx 32rpx 24rpx;
+}
+.svd-content {
+  display: block;
+  white-space: pre-wrap;
+  word-break: break-word;
+  line-height: 1.75;
+}
+.svd-clamp {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 10;
+  overflow: hidden;
+}
+.svd-toggle {
+  padding: 16rpx 0 4rpx;
+  font-weight: 600;
+  color: var(--accent-ink);
+}
+
+/* ---------- 底部固定栏 ---------- */
+.svd-bar {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  padding: 24rpx 32rpx calc(24rpx + env(safe-area-inset-bottom));
+  background: var(--paper);
+  box-shadow: 0 -1rpx 0 var(--line);
+}
+.svd-btns button.btn.svd-btn {
+  flex: 1;
+  width: 0 !important;
+  height: 96rpx;
+}
+.svd-btns button.btn.svd-btn + button.btn.svd-btn {
+  margin-left: 16rpx !important;
+}

@@ -1,0 +1,58 @@
+.lib-sk-head {
+  height: 120rpx;
+  margin: 16rpx 0 8rpx;
+}
+.lib-sk-tile {
+  height: 200rpx;
+}
+
+/* ---------- 页头 ---------- */
+.lib-hero {
+  padding: 16rpx 8rpx 0;
+}
+.lib-summary {
+  margin-top: 8rpx;
+}
+.lib-strong {
+  font-weight: 600;
+}
+
+/* ---------- 快到的日子 ---------- */
+.lib-date-icon {
+  margin-right: 24rpx;
+}
+.lib-left {
+  margin-left: 24rpx;
+  flex: none;
+}
+
+/* ---------- 两列格子 ---------- */
+.lib-grid {
+  display: flex;
+  flex-wrap: wrap;
+  margin-top: 40rpx;
+}
+.lib-tile {
+  width: calc(50% - 10rpx);
+  margin-bottom: 20rpx;
+  padding: 28rpx 28rpx 24rpx;
+  box-sizing: border-box;
+  transition: background-color 160ms var(--ease);
+}
+.lib-tile:nth-child(odd) {
+  margin-right: 20rpx;
+}
+.lib-tile-name {
+  margin-top: 20rpx;
+}
+.lib-tile-value {
+  margin-top: 2rpx;
+}
+
+/* ---------- 最近存的、连接 ---------- */
+.lib-recent-icon {
+  margin-right: 24rpx;
+}
+.lib-go {
+  margin-left: 16rpx;
+}

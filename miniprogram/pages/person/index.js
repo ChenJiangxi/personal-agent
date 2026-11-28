@@ -1,0 +1,238 @@
+const api = require('../../utils/api')
+const { decoratePerson } = require('../../utils/format')
+const { monthNames, dayNames, toDate } = require('../../utils/lunar')
+
+const EVERY = [
+  { label: '不提醒', days: 0 },
+  { label: '每 2 周', days: 14 },
+  { label: '每个月', days: 30 },
+  { label: '每 3 个月', days: 90 }
+]
+const LABELS = ['生日', '纪念日', '忌日', '其他']
+
+function everyIndex(days) {
+  const i = EVERY.findIndex((x) => x.days === days)
+  if (i >= 0) return i
+  // 聊天里设的天数不在选项里：落到最接近的一档
+  if (!days) return 0
+  return days <= 21 ? 1 : days <= 60 ? 2 : 3
+}
+
+// 接口回来的日子 → PATCH 要的格式（只留 label、date、lunar）
+function plainDates(dates) {
+  return (dates || []).map((d) => ({ label: d.label, date: d.date, lunar: !!d.lunar }))
+}
+
+Page({
+  data: {
+    id: null,
+    loading: true,
+    error: '',
+    p: null,
+    aliasText: '',
+    noteDraft: '',
+    busy: false,
+    everyOptions: EVERY,
+    everyIndex: 0,
+    sheet: false,
+    labels: LABELS,
+    form: { label: '生日', lunar: false, month: 0, day: 0, year: '' },
+    months: monthNames(false),
+    days: dayNames(false)
+  },
+
+  onLoad(options) {
+    const id = Number(options && options.id) || null
+    this.setData({ id })
+    if (!id) {
+      this.setData({ loading: false, error: '没找到这个人' })
+      return
+    }
+    this.load()
+  },
+
+  load() {
+    this.setData({ loading: !this.data.p, error: '' })
+    return api.get('/api/people/' + this.data.id).then((raw) => this.apply(raw)).catch((err) => {
+      if (this.data.p) wx.showToast({ title: err.message, icon: 'none' })
+      else this.setData({ loading: false, error: err.message })
+    })
+  },
+
+  apply(raw) {
+    this.raw = raw
+    const p = decoratePerson(raw)
+    wx.setNavigationBarTitle({ title: p.name || '' })
+    this.setData({
+      p,
+      loading: false,
+      aliasText: (p.aliases || []).join('、'),
+      everyIndex: everyIndex(p.contact_every_days || 0)
+    })
+  },
+
+  patch(body, okText) {
+    if (this.data.busy) return Promise.resolve()
+    this.setData({ busy: true })
+    return api.patch('/api/people/' + this.data.id, body).then((raw) => {
+      this.setData({ busy: false })
+      this.apply(raw)
+      if (okText) wx.showToast({ title: okText, icon: 'none' })
+    }).catch((err) => {
+      this.setData({ busy: false })
+      wx.showToast({ title: err.message, icon: 'none' })
+    })
+  },
+
+  // ---------- 帮忙 ----------
+
+  askGift() {
+    const p = this.data.p
+    if (!p) return
+    const why = p.next ? '，' + p.next.label + '快到了' : ''
+    getApp().draftToChat('帮我想想送' + p.name + '什么' + why + '，')
+  },
+
+  askWish() {
+    const p = this.data.p
+    if (!p) return
+    const label = p.next ? p.next.label : '生日'
+    getApp().draftToChat('帮我给' + p.name + '写一句' + label + '祝福，')
+  },
+
+  // ---------- 记着的事 ----------
+
+  onNoteInput(e) {
+    this.setData({ noteDraft: e.detail.value })
+  },
+
+  onNoteAdd() {
+    const text = (this.data.noteDraft || '').trim()
+    if (!text || !this.raw) return
+    this.patch({ notes: (this.raw.notes || []).concat([text]) }).then(() => this.setData({ noteDraft: '' }))
+  },
+
+  onNoteRemove(e) {
+    const i = e.currentTarget.dataset.index
+    if (!this.raw) return
+    const notes = (this.raw.notes || []).filter((_, k) => k !== i)
+    this.patch({ notes })
+  },
+
+  // ---------- 联系 ----------
+
+  onContacted() {
+    this.patch({ contacted: true }, '记下了')
+  },
+
+  onEvery(e) {
+    const opt = EVERY[Number(e.detail.value) || 0]
+    this.patch({ contact_every_days: opt.days }, opt.days ? '没联系超过这么久会提醒你' : '')
+  },
+
+  // ---------- 日子 ----------
+
+  openDate() {
+    this.setData({
+      sheet: true,
+      form: { label: this.data.p && this.data.p.dates.length ? '纪念日' : '生日', lunar: false, month: 0, day: 0, year: '' },
+      months: monthNames(false),
+      days: dayNames(false)
+    })
+  },
+
+  closeDate() {
+    if (!this.data.busy) this.setData({ sheet: false })
+  },
+
+  onLabel(e) {
+    this.setData({ 'form.label': e.currentTarget.dataset.value })
+  },
+
+  onCalendar(e) {
+    const lunar = e.currentTarget.dataset.value === 'lunar'
+    const days = dayNames(lunar)
+    this.setData({
+      'form.lunar': lunar,
+      'form.day': Math.min(this.data.form.day, days.length - 1),
+      months: monthNames(lunar),
+      days
+    })
+  },
+
+  onMonth(e) {
+    this.setData({ 'form.month': Number(e.detail.value) || 0 })
+  },
+
+  onDay(e) {
+    this.setData({ 'form.day': Number(e.detail.value) || 0 })
+  },
+
+  onYear(e) {
+    this.setData({ 'form.year': e.detail.value })
+  },
+
+  onDateSave() {
+    const f = this.data.form
+    const dates = plainDates(this.raw && this.raw.dates)
+    dates.push({ label: f.label, date: toDate(f.month, f.day, f.year), lunar: f.lunar })
+    this.patch({ dates }, '记下了').then(() => this.setData({ sheet: false }))
+  },
+
+  onDateTap(e) {
+    const i = e.currentTarget.dataset.index
+    const d = this.data.p && this.data.p.dates[i]
+    if (!d) return
+    wx.showActionSheet({
+      itemList: ['删掉「' + d.label + '」'],
+      itemColor: '#C8553D',
+      success: (r) => {
+        if (r.tapIndex !== 0) return
+        const dates = plainDates(this.raw.dates).filter((_, k) => k !== i)
+        this.patch({ dates })
+      }
+    })
+  },
+
+  // ---------- 更多 ----------
+
+  onMore() {
+    wx.showActionSheet({
+      itemList: ['改称呼', '删除这个人'],
+      success: (r) => {
+        if (r.tapIndex === 0) this.rename()
+        else if (r.tapIndex === 1) this.remove()
+      }
+    })
+  },
+
+  rename() {
+    wx.showModal({
+      title: '改称呼',
+      editable: true,
+      placeholderText: '比如：老妈',
+      content: (this.data.p && this.data.p.name) || '',
+      success: (m) => {
+        const name = (m.content || '').trim()
+        if (m.confirm && name) this.patch({ name })
+      }
+    })
+  },
+
+  remove() {
+    const p = this.data.p
+    wx.showModal({
+      title: '删除' + (p ? p.name : '这个人') + '？',
+      content: '记着的日子和事情都会一起删掉。',
+      confirmText: '删除',
+      confirmColor: '#C8553D',
+      success: (m) => {
+        if (!m.confirm) return
+        api.del('/api/people/' + this.data.id).then(() => {
+          wx.showToast({ title: '已删除', icon: 'none' })
+          setTimeout(() => wx.navigateBack(), 400)
+        }).catch((err) => wx.showToast({ title: err.message, icon: 'none' }))
+      }
+    })
+  }
+})

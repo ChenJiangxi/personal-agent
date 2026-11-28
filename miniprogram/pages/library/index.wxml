@@ -1,0 +1,113 @@
+<view class="page lib">
+  <view wx:if="{{loading}}">
+    <view class="skeleton lib-sk-head"></view>
+    <view class="lib-grid">
+      <view wx:for="{{skeletons}}" wx:key="*this" class="skeleton lib-tile lib-sk-tile"></view>
+    </view>
+  </view>
+
+  <view wx:elif="{{error}}" class="state">
+    <view class="state-title">没加载出来</view>
+    <view class="state-text">{{error}}</view>
+    <button class="btn btn-soft btn-small" hover-class="btn-pressed" bindtap="load">重试</button>
+  </view>
+
+  <block wx:else>
+    <!-- 页头：它帮你记着多少东西 -->
+    <view class="lib-hero">
+      <view class="t-heading">它帮你记着的</view>
+      <view wx:if="{{summary}}" class="t-caption c-2 num lib-summary">{{summary}}</view>
+      <view wx:else class="t-caption c-2 lib-summary">转发给它的文章、家人的生日、写好的文档，都在这里</view>
+    </view>
+
+    <!-- 30 天内的日子 -->
+    <block wx:if="{{dates.length}}">
+      <view class="section-label">快到的日子</view>
+      <view class="card">
+        <view
+          wx:for="{{dates}}"
+          wx:key="key"
+          class="cell {{index ? 'line' : ''}}"
+          hover-class="pressed"
+          hover-stay-time="80"
+          data-id="{{item.person_id}}"
+          bindtap="openPerson"
+          aria-role="link"
+          aria-label="{{item.name}}{{item.label}}，{{item.next_text}}，{{item.leftText}}"
+        >
+          <image class="icon-m lib-date-icon" src="/assets/icons/gift.svg" mode="aspectFit" />
+          <view class="grow">
+            <view class="t-body lib-strong ellipsis">{{item.name}} · {{item.label}}</view>
+            <view class="t-micro c-3 num">{{item.next_text}}{{item.lunar ? ' · 农历' : ''}}</view>
+          </view>
+          <text class="t-caption num lib-left {{item.soon ? 'c-accent' : 'c-2'}}">{{item.leftText}}</text>
+        </view>
+      </view>
+    </block>
+
+    <!-- 各类东西：两列格子 -->
+    <view class="lib-grid">
+      <view
+        wx:for="{{tiles}}"
+        wx:key="key"
+        class="card lib-tile"
+        hover-class="pressed"
+        hover-stay-time="80"
+        data-url="{{item.url}}"
+        bindtap="openTile"
+        aria-role="link"
+        aria-label="{{item.name}}，{{item.valueText}}"
+      >
+        <image class="icon-m" src="/assets/icons/{{item.icon}}.svg" mode="aspectFit" />
+        <view class="t-body lib-strong lib-tile-name">{{item.name}}</view>
+        <view class="t-caption num {{item.empty ? 'c-3' : 'c-2'}} lib-tile-value ellipsis">{{item.valueText}}</view>
+      </view>
+    </view>
+
+    <!-- 最近存的 -->
+    <block wx:if="{{recent.length}}">
+      <view class="section-label">最近存的</view>
+      <view class="card">
+        <view
+          wx:for="{{recent}}"
+          wx:key="key"
+          class="cell {{index ? 'line' : ''}}"
+          hover-class="pressed"
+          hover-stay-time="80"
+          data-type="{{item.type}}"
+          data-id="{{item.id}}"
+          bindtap="openRecent"
+          aria-role="link"
+          aria-label="{{item.title}}"
+        >
+          <image class="icon-m lib-recent-icon" src="/assets/icons/{{item.icon}}.svg" mode="aspectFit" />
+          <view class="grow">
+            <view class="t-body ellipsis">{{item.title}}</view>
+            <view class="t-micro c-3 num ellipsis">{{item.subtitle}}{{item.timeText ? ' · ' + item.timeText : ''}}</view>
+          </view>
+          <image class="icon-s lib-go" src="/assets/icons/chevron.svg" mode="aspectFit" />
+        </view>
+      </view>
+    </block>
+
+    <!-- 连接 -->
+    <view class="section-label">连接</view>
+    <view class="card">
+      <view
+        class="cell"
+        hover-class="pressed"
+        hover-stay-time="80"
+        bindtap="openMail"
+        aria-role="link"
+        aria-label="邮箱，{{mailText}}"
+      >
+        <image class="icon-m lib-recent-icon" src="/assets/icons/mail.svg" mode="aspectFit" />
+        <view class="grow">
+          <view class="t-body">邮箱</view>
+          <view class="t-micro num ellipsis {{mailTone}}">{{mailText}}</view>
+        </view>
+        <image class="icon-s lib-go" src="/assets/icons/chevron.svg" mode="aspectFit" />
+      </view>
+    </view>
+  </block>
+</view>

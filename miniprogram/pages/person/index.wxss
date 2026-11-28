@@ -1,0 +1,162 @@
+.ps-sk-head {
+  height: 160rpx;
+  margin-top: 16rpx;
+}
+.ps-sk-body {
+  height: 520rpx;
+  margin-top: 32rpx;
+}
+.ps-strong {
+  font-weight: 600;
+}
+
+/* ---------- 页头 ---------- */
+.ps-head {
+  padding: 16rpx 8rpx 0;
+}
+.ps-avatar {
+  width: 112rpx;
+  height: 112rpx;
+  margin-right: 28rpx;
+  border-radius: 999rpx;
+  background: var(--sunk);
+  color: var(--ink-2);
+  font-size: 44rpx;
+  font-weight: 600;
+  line-height: 112rpx;
+  text-align: center;
+  flex: none;
+}
+.ps-sub {
+  margin-top: 8rpx;
+}
+.ps-alias {
+  margin-left: 12rpx;
+}
+
+/* ---------- 帮忙按钮 ---------- */
+.ps-help {
+  margin-top: 40rpx;
+}
+.ps-help button.btn.ps-help-btn {
+  flex: 1;
+  width: 0 !important;
+  height: 88rpx;
+  padding: 0 20rpx !important;
+  font-size: 28rpx !important;
+}
+.ps-help button.btn.ps-help-btn + button.btn.ps-help-btn {
+  margin-left: 16rpx !important;
+}
+.ps-btn-icon {
+  margin-right: 10rpx;
+}
+
+/* ---------- 日子、记着的事 ---------- */
+.ps-icon {
+  margin-right: 24rpx;
+}
+.ps-left {
+  margin-left: 24rpx;
+  flex: none;
+}
+.ps-note {
+  align-items: flex-start;
+}
+.ps-note-x {
+  margin: -16rpx -24rpx -16rpx 8rpx;
+}
+.ps-note-input {
+  height: 56rpx;
+  font-size: 30rpx;
+}
+.ps-ph {
+  color: var(--ink-3);
+}
+.ps-note-add {
+  padding: 8rpx 0 8rpx 24rpx;
+  font-weight: 600;
+  color: var(--accent-ink);
+}
+.ps-go {
+  margin-left: 12rpx;
+}
+
+/* ---------- 加日子弹层（和「人」页的添加弹层同一套） ---------- */
+.ps-mask {
+  position: fixed;
+  left: 0;
+  right: 0;
+  top: 0;
+  bottom: 0;
+  background: rgba(31, 28, 24, 0.32);
+  z-index: 10;
+}
+.ps-sheet {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 11;
+  padding: 40rpx 32rpx calc(32rpx + env(safe-area-inset-bottom));
+  border-radius: var(--radius-l) var(--radius-l) 0 0;
+  background: var(--card);
+}
+.ps-label {
+  margin: 32rpx 0 12rpx;
+}
+.ps-pills {
+  display: flex;
+  flex-wrap: wrap;
+}
+.ps-pill {
+  height: 64rpx;
+  padding: 0 28rpx;
+  margin: 0 12rpx 12rpx 0;
+  display: flex;
+  align-items: center;
+  border-radius: 999rpx;
+  font-size: 26rpx;
+  font-weight: 500;
+  color: var(--ink-2);
+  background: var(--sunk);
+}
+.ps-pill-on {
+  background: var(--ink);
+  color: var(--paper);
+  font-weight: 600;
+}
+.ps-input {
+  height: 88rpx;
+  padding: 0 24rpx;
+  border-radius: var(--radius-m);
+  background: var(--sunk);
+  font-size: 30rpx;
+  line-height: 88rpx;
+  box-sizing: border-box;
+}
+.ps-date-row {
+  margin-top: 4rpx;
+}
+.ps-picker + .ps-picker,
+.ps-picker + .ps-year {
+  margin-left: 12rpx;
+}
+.ps-picker-val {
+  text-align: center;
+}
+.ps-year {
+  width: 220rpx;
+  flex: none;
+}
+.ps-sheet-btns {
+  margin-top: 40rpx;
+}
+.ps-sheet-btns button.btn.ps-sheet-btn {
+  flex: 1;
+  width: 0 !important;
+  height: 96rpx;
+}
+.ps-sheet-btns button.btn.ps-sheet-btn + button.btn.ps-sheet-btn {
+  margin-left: 16rpx !important;
+}

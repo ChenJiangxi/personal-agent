@@ -2,6 +2,7 @@
   "pages": [
     "pages/chat/index",
     "pages/board/index",
+    "pages/library/index",
     "pages/records/index",
     "pages/me/index",
     "pages/occurrence/index",
@@ -12,7 +13,12 @@
     "pages/intents/index",
     "pages/skills/index",
     "pages/goal/index",
-    "pages/doc/index"
+    "pages/doc/index",
+    "pages/saved/index",
+    "pages/saved/detail",
+    "pages/people/index",
+    "pages/person/index",
+    "pages/mail/index"
   ],
   "window": {
     "navigationBarTitleText": "小盯",
@@ -42,10 +48,10 @@
         "selectedIconPath": "assets/tab/board-active.png"
       },
       {
-        "pagePath": "pages/records/index",
-        "text": "记录",
-        "iconPath": "assets/tab/records.png",
-        "selectedIconPath": "assets/tab/records-active.png"
+        "pagePath": "pages/library/index",
+        "text": "资料",
+        "iconPath": "assets/tab/library.png",
+        "selectedIconPath": "assets/tab/library-active.png"
       },
       {
         "pagePath": "pages/me/index",

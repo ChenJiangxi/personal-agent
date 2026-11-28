@@ -1,0 +1,131 @@
+<view class="page ml">
+  <view wx:if="{{loading}}">
+    <view class="skeleton ml-sk-head"></view>
+    <view class="skeleton ml-sk-body"></view>
+  </view>
+
+  <view wx:elif="{{error}}" class="state">
+    <view class="state-title">没加载出来</view>
+    <view class="state-text">{{error}}</view>
+    <button class="btn btn-soft btn-small" hover-class="btn-pressed" bindtap="load">重试</button>
+  </view>
+
+  <!-- 已连接 -->
+  <block wx:elif="{{account && !editing}}">
+    <view class="card ml-acc">
+      <view class="row">
+        <image class="icon-m ml-icon" src="/assets/icons/mail.svg" mode="aspectFit" />
+        <view class="grow">
+          <view class="t-body ml-strong ellipsis">{{account.address}}</view>
+          <view class="t-micro c-3">{{account.provider}}</view>
+        </view>
+      </view>
+      <view wx:if="{{account.status === 'error'}}" class="ml-status ml-status-bad">
+        <view class="t-caption c-warn">连不上：{{account.last_error || '登录没成功'}}</view>
+        <button class="btn btn-soft btn-small ml-retry" hover-class="btn-pressed" bindtap="onReconnect">重新连接</button>
+      </view>
+      <view wx:else class="row ml-status">
+        <view class="ml-dot"></view>
+        <text class="t-caption c-2 num">正常{{checkedText ? ' · 上次检查 ' + checkedText : ''}}</text>
+      </view>
+    </view>
+
+    <view class="section-label">每天整理</view>
+    <view class="card">
+      <view class="cell">
+        <view class="grow">
+          <view class="t-body">挑出要处理的邮件</view>
+          <view class="t-caption c-2">账单、要回复的、有截止日期的，发到聊天里</view>
+        </view>
+        <switch class="ml-switch" checked="{{account.digest}}" color="#1F1C18" disabled="{{saving}}" bindchange="onDigest" aria-label="每天整理邮件" />
+      </view>
+      <view wx:if="{{account.digest}}" class="cell line">
+        <text class="grow t-body">时间</text>
+        <picker mode="time" value="{{account.digest_time}}" disabled="{{saving}}" bindchange="onDigestTime">
+          <view class="ml-time num" hover-class="pressed-fade" hover-stay-time="80" aria-role="button" aria-label="整理时间 {{account.digest_time}}">{{account.digest_time}}</view>
+        </picker>
+      </view>
+    </view>
+
+    <view class="t-micro c-3 ml-fine">你问到或每天整理时，它才去读邮件，不保存全文。替你发邮件前，一定先出卡片问你。</view>
+
+    <button class="btn btn-soft btn-block ml-off" hover-class="btn-pressed" disabled="{{saving}}" bindtap="onDisconnect">断开邮箱</button>
+  </block>
+
+  <!-- 没连接：填表 -->
+  <block wx:else>
+    <view class="ml-hero">
+      <view class="t-heading">连上邮箱</view>
+      <view class="t-caption c-2 ml-hero-text">它会每天挑出要处理的邮件，帮你找邮件、读邮件、起草回复。替你发信前先问你。</view>
+    </view>
+
+    <view class="section-label">邮箱类型</view>
+    <view class="ml-pills">
+      <view
+        wx:for="{{providers}}"
+        wx:key="id"
+        class="ml-pill {{provider === item.id ? 'ml-pill-on' : ''}}"
+        data-id="{{item.id}}"
+        bindtap="onProvider"
+        aria-role="radio"
+        aria-checked="{{provider === item.id}}"
+      >{{item.name}}</view>
+    </view>
+
+    <view class="card ml-form">
+      <view class="cell">
+        <text class="ml-key t-body">地址</text>
+        <input
+          class="grow ml-input"
+          type="text"
+          value="{{form.address}}"
+          placeholder="you@{{domainHint}}"
+          placeholder-class="ml-ph"
+          bindinput="onAddress"
+          aria-label="邮箱地址"
+        />
+      </view>
+      <view class="cell line">
+        <text class="ml-key t-body">授权码</text>
+        <input
+          class="grow ml-input"
+          password
+          value="{{form.secret}}"
+          placeholder="不是登录密码"
+          placeholder-class="ml-ph"
+          bindinput="onSecret"
+          aria-label="授权码"
+        />
+      </view>
+      <block wx:if="{{provider === 'other'}}">
+        <view class="cell line">
+          <text class="ml-key t-body">收信服务器</text>
+          <input class="grow ml-input" value="{{form.imap_host}}" placeholder="imap.example.com" placeholder-class="ml-ph" bindinput="onField" data-field="imap_host" aria-label="收信服务器" />
+          <input class="ml-port num" type="number" value="{{form.imap_port}}" placeholder="993" placeholder-class="ml-ph" bindinput="onField" data-field="imap_port" aria-label="收信端口" />
+        </view>
+        <view class="cell line">
+          <text class="ml-key t-body">发信服务器</text>
+          <input class="grow ml-input" value="{{form.smtp_host}}" placeholder="smtp.example.com" placeholder-class="ml-ph" bindinput="onField" data-field="smtp_host" aria-label="发信服务器" />
+          <input class="ml-port num" type="number" value="{{form.smtp_port}}" placeholder="465" placeholder-class="ml-ph" bindinput="onField" data-field="smtp_port" aria-label="发信端口" />
+        </view>
+      </block>
+    </view>
+
+    <view wx:if="{{helpText}}" class="ml-help t-caption c-2 break">
+      <text class="ml-strong">怎么拿授权码：</text>{{helpText}}
+    </view>
+
+    <view wx:if="{{connectError}}" class="t-caption c-warn ml-err break">{{connectError}}</view>
+
+    <button
+      class="btn btn-ink btn-large btn-block ml-go"
+      hover-class="btn-pressed"
+      loading="{{connecting}}"
+      disabled="{{connecting || !canConnect}}"
+      bindtap="onConnect"
+    >{{connecting ? '正在连接…' : '连接'}}</button>
+    <view wx:if="{{account}}" class="ml-cancel t-caption c-2" hover-class="pressed-fade" bindtap="onCancelEdit" aria-role="button">先不改了</view>
+
+    <view class="t-micro c-3 ml-fine">授权码加密保存，只用来收发这个邮箱。你问到或每天整理时它才读邮件，不保存全文。随时可以断开。</view>
+  </block>
+</view>

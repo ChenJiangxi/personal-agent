@@ -1,0 +1,136 @@
+.ml-sk-head {
+  height: 160rpx;
+  margin-top: 16rpx;
+}
+.ml-sk-body {
+  height: 400rpx;
+  margin-top: 32rpx;
+}
+.ml-strong {
+  font-weight: 600;
+}
+
+/* ---------- 已连接 ---------- */
+.ml-acc {
+  margin-top: 16rpx;
+  padding: 32rpx;
+}
+.ml-icon {
+  margin-right: 24rpx;
+}
+.ml-status {
+  margin-top: 24rpx;
+  padding-top: 24rpx;
+  border-top: 1rpx solid var(--line);
+}
+.ml-status-bad {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.ml-retry {
+  margin-left: 24rpx !important;
+  flex: none;
+}
+.ml-dot {
+  width: 12rpx;
+  height: 12rpx;
+  margin-right: 12rpx;
+  border-radius: 999rpx;
+  background: var(--ok);
+  flex: none;
+}
+.ml-switch {
+  margin-left: 16rpx;
+  transform: scale(0.85);
+  transform-origin: right center;
+}
+.ml-time {
+  min-width: 112rpx;
+  height: 64rpx;
+  padding: 0 16rpx;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--radius-m);
+  background: var(--sunk);
+  font-size: 28rpx;
+  font-weight: 600;
+}
+.ml-fine {
+  margin: 24rpx 8rpx 0;
+  line-height: 1.6;
+}
+button.btn.ml-off {
+  margin-top: 48rpx !important;
+  color: var(--warn) !important;
+}
+
+/* ---------- 填表 ---------- */
+.ml-hero {
+  padding: 16rpx 8rpx 0;
+}
+.ml-hero-text {
+  margin-top: 8rpx;
+}
+.ml-pills {
+  display: flex;
+  flex-wrap: wrap;
+}
+.ml-pill {
+  height: 64rpx;
+  padding: 0 28rpx;
+  margin: 0 12rpx 12rpx 0;
+  display: flex;
+  align-items: center;
+  border-radius: 999rpx;
+  font-size: 26rpx;
+  font-weight: 500;
+  color: var(--ink-2);
+  background: var(--sunk);
+}
+.ml-pill-on {
+  background: var(--ink);
+  color: var(--paper);
+  font-weight: 600;
+}
+.ml-form {
+  margin-top: 16rpx;
+}
+.ml-key {
+  width: 160rpx;
+  flex: none;
+}
+.ml-input {
+  height: 56rpx;
+  font-size: 30rpx;
+}
+.ml-port {
+  width: 96rpx;
+  height: 56rpx;
+  margin-left: 16rpx;
+  text-align: right;
+  font-size: 30rpx;
+  flex: none;
+}
+.ml-ph {
+  color: var(--ink-3);
+}
+.ml-help {
+  margin-top: 24rpx;
+  padding: 20rpx 28rpx;
+  border-radius: var(--radius-m);
+  background: var(--sunk);
+  line-height: 1.6;
+}
+.ml-err {
+  margin: 24rpx 8rpx 0;
+}
+button.btn.ml-go {
+  margin-top: 40rpx !important;
+}
+.ml-cancel {
+  margin-top: 16rpx;
+  padding: 16rpx;
+  text-align: center;
+}

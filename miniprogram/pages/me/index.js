@@ -38,6 +38,8 @@ Page({
     intentCount: null,
     skillCount: null,
     activeCount: null,
+    mailText: '连上后每天帮你挑出要处理的邮件',
+    mailTone: 'c-2',
     invLoading: true,
     invites: [],
     agentName: '',
@@ -69,8 +71,18 @@ Page({
       }).catch(() => {}),
       api.get('/api/skills').then((res) => {
         this.setData({ skillCount: (res.items || []).length })
+      }).catch(() => {}),
+      api.get('/api/mail').then((res) => {
+        const acc = res.account
+        if (!acc) this.setData({ mailText: '连上后每天帮你挑出要处理的邮件', mailTone: 'c-2' })
+        else if (acc.status === 'error') this.setData({ mailText: acc.address + ' · 连不上了', mailTone: 'c-warn' })
+        else this.setData({ mailText: acc.address, mailTone: 'c-2' })
       }).catch(() => {})
     ])
+  },
+
+  openMail() {
+    wx.navigateTo({ url: '/pages/mail/index' })
   },
 
   openMemory() {

@@ -185,6 +185,7 @@
       const src = String(attrs.src || '')
       img.src = /^(https?:|data:)/.test(src) ? src : MP + resolvePath(ctx.page.route, src)
       if (attrs.mode === 'aspectFill') img.style.objectFit = 'cover'
+      if (attrs.mode === 'widthFix') { el.style.height = 'auto'; img.style.height = 'auto' } // 和微信一样：宽度固定，高度按图片比例
       img.alt = attrs['aria-label'] || ''
       el.appendChild(img)
     }

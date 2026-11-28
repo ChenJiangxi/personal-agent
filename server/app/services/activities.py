@@ -88,6 +88,20 @@ def describe(action: dict) -> tuple[str, str, dict | None] | None:
         if action.get("updated"):
             return "doc_updated", f"改了文档：{d.get('title', '')}", {"doc_id": d.get("id"), **(action.get("_previous") or {})}
         return "doc_created", f"写好文档：{d.get('title', '')}", {"doc_id": d.get("id")}
+    if t == "item_saved":
+        it = action.get("item") or {}
+        return t, f"存进收藏：{it.get('title', '')}", {"item_id": it.get("id")}
+    if t == "person_saved":
+        p = action.get("person") or {}
+        if action.get("created"):
+            return "person_created", f"记下了{p.get('name', '')}" + (f"：{'；'.join(action.get('changes') or [])}" if action.get("changes") else ""), {"person_id": p.get("id")}
+        if action.get("changes"):
+            return t, f"记在{p.get('name', '')}名下：{'；'.join(action['changes'])}", None
+        return None
+    if t == "image_created":
+        return t, f"做了一张图：{(action.get('prompt') or '')[:40]}", None
+    if t == "email_sent":
+        return t, f"发了邮件给 {action.get('to', '')}：{action.get('subject', '')}", None
     if t == "mcp_called":
         tool = (action.get("tool") or "").removeprefix(f"mcp_{action.get('server', '')}_")
         return t, f"通过外部服务 {action.get('server', '')} 办了：{tool}", None
@@ -107,7 +121,7 @@ UNDOABLE = {
     "reminder_created", "reminder_cancelled", "followup_scheduled", "watch_created", "memory_saved",
     "memory_forgotten", "list_added", "list_done", "list_removed", "expense_added", "habit_created",
     "habit_checked", "invite_created", "profile_updated", "intent_created", "skill_saved", "task_started",
-    "goal_created", "doc_created", "doc_updated",
+    "goal_created", "doc_created", "doc_updated", "item_saved", "person_created",
 }
 
 
@@ -206,6 +220,14 @@ async def undo(s: AsyncSession, user: User, a: Activity) -> None:
         t = await own(Task, ref.get("task_id"))
         if t.status in ("queued", "running"):
             t.status = "cancelled"
+    elif k == "item_saved":
+        from ..models import SavedItem
+
+        await s.delete(await own(SavedItem, ref.get("item_id")))
+    elif k == "person_created":
+        from ..models import Person
+
+        await s.delete(await own(Person, ref.get("person_id")))
     elif k == "goal_created":
         from ..models import Goal
 

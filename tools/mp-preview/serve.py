@@ -379,6 +379,17 @@ def msg_out(m, host):
             doc = _doc(a["doc_id"])
             if doc:
                 actions.append(dict({k: v for k, v in a.items() if k != "doc_id"}, doc=doc_out(doc)))
+        elif "saved_id" in a:
+            it = _saved(a["saved_id"])
+            if it:
+                actions.append({"type": a["type"], "item": saved_out(it, host)})
+        elif "person_id" in a:
+            p = _person(a["person_id"])
+            if p:
+                actions.append(dict({k: v for k, v in a.items() if k != "person_id"}, person=person_out(p)))
+        elif a.get("type") == "image_created":
+            att = dict(a["attachment"], url=a["attachment"]["url"].replace("{host}", host))
+            actions.append(dict(a, attachment=att))
         else:
             actions.append(a)
     return {"id": mid, "role": role, "text": text, "channel": ch, "created_at": at(d, hh, mm),
@@ -453,7 +464,7 @@ HABITS = [
      "last7": [True, False, True, True, False, False, False]},
 ]
 _next_id = {"item": 100, "expense": 100, "habit": 100, "att": 100, "activity": 100, "proposal": 100,
-            "step": 100, "goal": 100, "doc": 200}
+            "step": 100, "goal": 100, "doc": 200, "person": 100, "saved": 100}
 
 
 def _new_id(kind):
@@ -497,6 +508,258 @@ def expenses_out(month):
     return {"month": month, "total": round(sum(e["amount"] for e in items), 2),
             "by_category": [{"category": c, "total": round(t, 2)} for c, t in sorted(by.items(), key=lambda x: -x[1])],
             "items": items}
+
+# ---------- 第七批：收藏、人、邮箱、做图 ----------
+
+# 公历日期 → 「农历写法|农历 MM-DD」。用 lunar_python 预先算好，只覆盖预览要用到的这几十天
+_LUNAR_RAW = (
+    "2026-11-20=十月十二|10-12 2026-11-21=十月十三|10-13 2026-11-22=十月十四|10-14 2026-11-23=十月十五|10-15 2026-11-24=十月十六|10-16 2026-11-25=十月十七|10-17 "
+    "2026-11-26=十月十八|10-18 2026-11-27=十月十九|10-19 2026-11-28=十月二十|10-20 2026-11-29=十月廿一|10-21 2026-11-30=十月廿二|10-22 2026-12-01=十月廿三|10-23 "
+    "2026-12-02=十月廿四|10-24 2026-12-03=十月廿五|10-25 2026-12-04=十月廿六|10-26 2026-12-05=十月廿七|10-27 2026-12-06=十月廿八|10-28 2026-12-07=十月廿九|10-29 "
+    "2026-12-08=十月三十|10-30 2026-12-09=冬月初一|11-01 2026-12-10=冬月初二|11-02 2026-12-11=冬月初三|11-03 2026-12-12=冬月初四|11-04 2026-12-13=冬月初五|11-05 "
+    "2026-12-14=冬月初六|11-06 2026-12-15=冬月初七|11-07 2026-12-16=冬月初八|11-08 2026-12-17=冬月初九|11-09 2026-12-18=冬月初十|11-10 2026-12-19=冬月十一|11-11 "
+    "2026-12-20=冬月十二|11-12 2026-12-21=冬月十三|11-13 2026-12-22=冬月十四|11-14 2026-12-23=冬月十五|11-15 2026-12-24=冬月十六|11-16 2026-12-25=冬月十七|11-17 "
+    "2026-12-26=冬月十八|11-18 2026-12-27=冬月十九|11-19 2026-12-28=冬月二十|11-20 2026-12-29=冬月廿一|11-21 2026-12-30=冬月廿二|11-22 2026-12-31=冬月廿三|11-23 "
+    "2027-01-01=冬月廿四|11-24 2027-01-02=冬月廿五|11-25 2027-01-03=冬月廿六|11-26 2027-01-04=冬月廿七|11-27 2027-01-05=冬月廿八|11-28 2027-01-06=冬月廿九|11-29 "
+    "2027-01-07=冬月三十|11-30 2027-01-08=腊月初一|12-01 2027-01-09=腊月初二|12-02 2027-01-10=腊月初三|12-03 2027-01-11=腊月初四|12-04 2027-01-12=腊月初五|12-05 "
+    "2027-01-13=腊月初六|12-06 2027-01-14=腊月初七|12-07 2027-01-15=腊月初八|12-08 2027-01-16=腊月初九|12-09 2027-01-17=腊月初十|12-10 2027-01-18=腊月十一|12-11 "
+    "2027-01-19=腊月十二|12-12 2027-01-20=腊月十三|12-13 2027-01-21=腊月十四|12-14 2027-01-22=腊月十五|12-15 2027-01-23=腊月十六|12-16 2027-01-24=腊月十七|12-17 "
+    "2027-01-25=腊月十八|12-18 2027-01-26=腊月十九|12-19 2027-01-27=腊月二十|12-20 2027-01-28=腊月廿一|12-21 2027-01-29=腊月廿二|12-22 2027-01-30=腊月廿三|12-23 "
+    "2027-01-31=腊月廿四|12-24 "
+)
+LUNAR = dict(x.split("=") for x in _LUNAR_RAW.split())
+_LUNAR_MONTHS = ["正", "二", "三", "四", "五", "六", "七", "八", "九", "十", "冬", "腊"]
+_DIGITS = "零一二三四五六七八九十"
+
+
+def lunar_name(md):
+    m, d = int(md[:2]), int(md[3:])
+    if d <= 10:
+        day = "初" + _DIGITS[d]
+    elif d < 20:
+        day = "十" + _DIGITS[d - 10]
+    elif d == 20:
+        day = "二十"
+    elif d < 30:
+        day = "廿" + _DIGITS[d - 20]
+    else:
+        day = "三十"
+    return "农历" + _LUNAR_MONTHS[m - 1] + "月" + day
+
+
+SAVED_KIND = {"link": "文章", "image": "图片", "file": "文件", "note": "随手记"}
+SAVED = [
+    {"id": 21, "kind": "link", "title": "睡不好的人，先别急着吃褪黑素", "url": "https://mp.weixin.qq.com/s/sleep-demo",
+     "source": "丁香医生", "tags": ["睡眠", "健康"], "note": "", "image": None, "created_at": at(0, 21, 30),
+     "summary": "- 褪黑素主要对倒时差有用，对普通失眠帮助不大\n- 先固定起床时间，比固定入睡时间管用\n- 睡前 1 小时不看手机，卧室只用来睡觉",
+     "content": "很多人睡不好，第一反应是买褪黑素。\n\n但研究发现，褪黑素对倒时差、轮班工作的人有用，对普通失眠的效果很有限……\n\n真正管用的是三件小事：固定起床时间；白天晒太阳；睡前一小时放下手机。\n\n如果连续三个月每周有三晚以上睡不着，建议去医院睡眠科看看。"},
+    {"id": 22, "kind": "image", "title": "体检报告第 2 页", "url": None, "source": "", "tags": ["体检"], "note": "明年复查记得带",
+     "image": "{host}/mock/photo.svg", "created_at": at(-1, 20, 15),
+     "summary": "- 总胆固醇 5.8 mmol/L，略高于参考范围\n- 医生建议半年后复查血脂",
+     "content": "总胆固醇 5.8 mmol/L（参考 <5.2）\n甘油三酯 1.4 mmol/L\n低密度脂蛋白 3.6 mmol/L（参考 <3.4）\n建议：低脂饮食，半年后复查。"},
+    {"id": 23, "kind": "file", "title": "租房合同（2026）.pdf", "url": None, "source": "", "tags": ["租房", "合同"], "note": "",
+     "image": None, "created_at": at(-3, 21, 0),
+     "summary": "- 租期到 2027 年 3 月 31 日\n- 押一付三，月租 3200 元，每月 28 日前付\n- 提前退租要提前 30 天书面通知",
+     "content": "甲方（出租方）：……\n乙方（承租方）：……\n租期自 2026 年 4 月 1 日至 2027 年 3 月 31 日……"},
+    {"id": 24, "kind": "link", "title": "我的 2026 年度效率工具清单", "url": "https://sspai.com/post/demo", "source": "少数派",
+     "tags": ["效率"], "note": "", "image": None, "created_at": at(-5, 22, 40),
+     "summary": "- 笔记从三个 App 收拢到一个\n- 日程和待办分开放\n- 每周日晚上做一次清空",
+     "content": "今年我把工具做了一次大减法……"},
+    {"id": 25, "kind": "note", "title": "周末去宜家要买的", "url": None, "source": "", "tags": ["购物"], "note": "",
+     "image": None, "created_at": at(-6, 12, 10),
+     "summary": "- 衣柜收纳盒 ×4\n- 床头灯\n- 30 厘米宽的置物架", "content": "衣柜收纳盒 ×4、床头灯、30 厘米宽的置物架"},
+    {"id": 26, "kind": "link", "title": "电饭煲就能做的 10 道快手菜", "url": "https://www.xiachufang.com/demo", "source": "下厨房",
+     "tags": ["做饭"], "note": "", "image": None, "created_at": at(-9, 19, 0),
+     "summary": "- 腊肠焖饭、番茄牛腩、蒸鸡翅最省事\n- 米和水 1:1.2，菜铺在上面一起煮",
+     "content": "1. 腊肠焖饭……\n2. 番茄牛腩……"},
+]
+
+
+def saved_out(it, host, with_content=False):
+    out = {k: v for k, v in it.items() if k not in ("content", "image")}
+    out["kind_text"] = SAVED_KIND.get(it["kind"], "收藏")
+    out["image_url"] = it["image"].replace("{host}", host) if it.get("image") else None
+    if with_content:
+        out["content"] = it["content"]
+    return out
+
+
+def _saved(sid):
+    return next((x for x in SAVED if x["id"] == sid), None)
+
+
+PEOPLE = [
+    {"id": 5, "name": "妈妈", "relation": "家人", "aliases": ["老妈"],
+     # 农历生日正好在 5 天后（预览跑在表外的日子时退回一个固定的农历日期）
+     "dates": [{"label": "生日", "date": LUNAR.get(ymd(5), "十月廿六|10-26").split("|")[1], "lunar": True}],
+     "notes": ["喜欢喝普洱", "膝盖不好，不爱爬楼", "每天早上 8 点吃降压药"], "last_contact_at": at(-6, 19, 0),
+     "contact_every_days": 7, "created_at": at(-20, 20, 0), "updated_at": at(0, 21, 50)},
+    {"id": 8, "name": "朵朵", "relation": "家人", "aliases": ["女儿"],
+     "dates": [{"label": "生日", "date": "2018-" + ymd(19)[5:], "lunar": False}],
+     "notes": ["周三 16:30 放学", "喜欢恐龙和乐高", "对芒果过敏"], "last_contact_at": None,
+     "contact_every_days": 0, "created_at": at(-20, 20, 5), "updated_at": at(-2, 21, 0)},
+    {"id": 6, "name": "王总", "relation": "客户", "aliases": [], "dates": [],
+     "notes": ["不喝酒，喜欢喝茶", "孩子明年高考"], "last_contact_at": at(-41, 15, 0),
+     "contact_every_days": 30, "created_at": at(-30, 10, 0), "updated_at": at(-4, 18, 0)},
+    {"id": 7, "name": "小林", "relation": "同事", "aliases": [],
+     "dates": [{"label": "生日", "date": "03-15", "lunar": False}],
+     "notes": ["方案负责人", "不吃香菜"], "last_contact_at": at(0, 10, 0),
+     "contact_every_days": 0, "created_at": at(-15, 9, 0), "updated_at": at(-1, 18, 0)},
+]
+
+
+def _date_out(d):
+    from datetime import date as _date
+
+    today = NOW.date()
+    raw = d["date"]
+    md = raw[-5:]
+    year = int(raw[:4]) if len(raw) == 10 else None
+    nxt = None
+    if d.get("lunar"):
+        for k in sorted(LUNAR):
+            if k >= today.isoformat() and LUNAR[k].split("|")[1] == md:
+                nxt = _date.fromisoformat(k)
+                break
+        text = lunar_name(md)
+    else:
+        m, dd = int(md[:2]), int(md[3:])
+        for y in (today.year, today.year + 1):
+            try:
+                c = _date(y, m, dd)
+            except ValueError:
+                continue
+            if c >= today:
+                nxt = c
+                break
+        text = ""
+    return {"label": d["label"], "date": raw, "lunar": bool(d.get("lunar")), "date_text": text,
+            "next": nxt.isoformat() if nxt else None, "next_text": due_text(nxt.isoformat()) if nxt else "",
+            "days_left": (nxt - today).days if nxt else None, "age": (nxt.year - year) if (nxt and year) else None}
+
+
+def person_out(p):
+    dates = [_date_out(d) for d in p["dates"]]
+    upcoming = [d for d in dates if d["next"]]
+    nxt = min(upcoming, key=lambda d: d["days_left"]) if upcoming else None
+    due = False
+    if p["contact_every_days"] and p["last_contact_at"]:
+        due = (NOW - datetime.fromisoformat(p["last_contact_at"])).days >= p["contact_every_days"]
+    return dict(p, dates=dates, next_date=nxt, contact_due=due)
+
+
+def _person(pid):
+    return next((x for x in PEOPLE if x["id"] == pid), None)
+
+
+def people_sorted():
+    outs = [person_out(p) for p in PEOPLE]
+    return sorted(outs, key=lambda o: ((o["next_date"] or {}).get("days_left", 999), -len(o["updated_at"] or "")))
+
+
+MAIL_PROVIDERS = [
+    {"id": "qq", "name": "QQ 邮箱", "domains": ["qq.com", "foxmail.com"],
+     "help": "QQ 邮箱网页版 → 设置 → 账号 → 开启 IMAP/SMTP 服务，按提示发短信后生成授权码"},
+    {"id": "163", "name": "163 邮箱", "domains": ["163.com"],
+     "help": "163 邮箱网页版 → 设置 → POP3/SMTP/IMAP → 开启 IMAP/SMTP 服务，新增授权密码"},
+    {"id": "126", "name": "126 邮箱", "domains": ["126.com"],
+     "help": "126 邮箱网页版 → 设置 → POP3/SMTP/IMAP → 开启 IMAP/SMTP 服务，新增授权密码"},
+    {"id": "exmail", "name": "企业微信邮箱", "domains": [],
+     "help": "企业微信邮箱网页版 → 设置 → 客户端设置 → 开启 IMAP/SMTP，生成客户端专用密码"},
+    {"id": "outlook", "name": "Outlook", "domains": ["outlook.com", "hotmail.com", "live.com"],
+     "help": "微软账户 → 安全 → 高级安全选项 → 应用密码（需要先开两步验证）"},
+]
+MAIL = {"account": {"address": "me@qq.com", "provider": "QQ 邮箱", "status": "ok", "last_error": "",
+                    "last_checked_at": at(0, 8, 30), "digest": True, "digest_time": "08:30"}}
+
+EMAILS = [
+    {"uid": "1201", "from": "招商银行信用卡", "from_addr": "ccsvc@message.cmbchina.com", "subject": "您的 11 月电子账单",
+     "date": at(-1, 9, 12), "snippet": "本期应还 3,215.40 元，到期还款日 12 月 8 日", "unread": True},
+    {"uid": "1188", "from": "中国移动", "from_addr": "10086@139.com", "subject": "11 月话费账单",
+     "date": at(-3, 10, 0), "snippet": "本月消费 128.00 元，已自动扣款", "unread": False},
+    {"uid": "1175", "from": "国家电网", "from_addr": "notice@sgcc.com.cn", "subject": "电费账单提醒",
+     "date": at(-6, 8, 30), "snippet": "本期电费 236.50 元，请于 12 月 15 日前缴纳", "unread": True},
+]
+CARD_ATTACHMENT = {"id": 91, "kind": "image", "name": "生日贺卡.png", "size": 182000, "url": "{host}/mock/card.svg"}
+
+
+def library_out(host):
+    month = NOW.strftime("%Y-%m")
+    upcoming = []
+    for o in people_sorted():
+        for d in o["dates"]:
+            if d["next"] is not None and d["days_left"] <= 30:
+                upcoming.append({"person_id": o["id"], "name": o["name"], "label": d["label"],
+                                 "next_text": d["next_text"], "days_left": d["days_left"], "lunar": d["lunar"]})
+    upcoming.sort(key=lambda x: x["days_left"])
+    recent = [{"type": "saved", "id": s["id"], "title": s["title"],
+               "subtitle": " · ".join(x for x in (SAVED_KIND.get(s["kind"]), s["source"]) if x), "at": s["created_at"]}
+              for s in SAVED]
+    recent += [{"type": "doc", "id": d["id"], "title": d["title"], "subtitle": KIND_TEXT.get(d["kind"], "文档"),
+                "at": d["updated_at"]} for d in DOCS]
+    recent += [{"type": "person", "id": p["id"], "title": p["name"], "subtitle": "人 · " + (p["notes"][-1] if p["notes"] else ""),
+                "at": p["updated_at"]} for p in PEOPLE]
+    recent.sort(key=lambda r: r["at"], reverse=True)
+    return {
+        "counts": {"saved": len(SAVED), "docs": len(DOCS), "people": len(PEOPLE),
+                   "goals": sum(1 for g in GOALS if g["status"] == "active"),
+                   "lists": sum(1 for i in LIST_ITEMS if not i["done"]), "habits": len(HABITS),
+                   "memories": len(MEMORIES),
+                   "expenses_month": round(sum(e["amount"] for e in EXPENSES if e["spent_at"][:7] == month), 2)},
+        "upcoming_dates": upcoming[:3],
+        "recent": recent[:5],
+        "mail": MAIL["account"],
+    }
+
+
+# 聊天记录里的第七批卡片
+ACTIONS.update({
+    38: [{"type": "item_saved", "saved_id": 21}],
+    40: [{"type": "person_saved", "person_id": 5, "created": False, "changes": ["膝盖不好，不爱爬楼"]}],
+    42: [{"type": "image_created", "attachment": CARD_ATTACHMENT, "prompt": "暖色、手绘风的生日贺卡，写「妈妈生日快乐」"}],
+    44: [{"type": "email_found", "query": "这个月的账单", "emails": EMAILS}],
+})
+MESSAGES.extend([
+    (37, "user", "（转发的文章）睡不好的人，先别急着吃褪黑素", "oa", 0, 21, 30, None),
+    (38, "assistant", "存好了。要点是：褪黑素主要对倒时差有用；先固定起床时间更管用。以后问我「那篇讲睡眠的」就能找到。", "oa", 0, 21, 30, None),
+    (39, "user", "我妈膝盖不好，不爱爬楼", "mp", 0, 21, 50, None),
+    (40, "assistant", "记在妈妈名下了。她生日还有 5 天，要不要我帮你想想送什么？", "mp", 0, 21, 50, None),
+    (41, "user", "帮我做张生日贺卡，过几天发给妈妈", "mp", 0, 21, 55, None),
+    (42, "assistant", "做好了，点开大图长按就能转发给妈妈。想换个风格或改字跟我说。", "mp", 0, 21, 55, None),
+    (43, "user", "查一下邮箱里有没有这个月的账单", "mp", 0, 22, 5, None),
+    (44, "assistant", "找到 3 封。最急的是招行信用卡，12 月 8 日前要还 3,215.40 元，要我 12 月 6 日提醒你吗？", "mp", 0, 22, 5, None),
+])
+
+CARD_SVG = """<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 760" width="600" height="760">
+<defs><linearGradient id="bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FCE9DF"/><stop offset="1" stop-color="#F6D3BF"/></linearGradient></defs>
+<rect width="600" height="760" fill="url(#bg)"/>
+<g fill="#E5673A" opacity="0.18"><circle cx="90" cy="110" r="70"/><circle cx="520" cy="640" r="110"/><circle cx="500" cy="140" r="36"/></g>
+<g transform="translate(300 300)">
+<rect x="-110" y="-10" width="220" height="120" rx="18" fill="#FFFDF9"/>
+<rect x="-110" y="-10" width="220" height="34" rx="14" fill="#E5673A"/>
+<rect x="-80" y="-120" width="160" height="110" rx="16" fill="#FFFDF9"/>
+<rect x="-80" y="-120" width="160" height="30" rx="14" fill="#F2A07B"/>
+<g fill="#1F1C18"><rect x="-46" y="-168" width="8" height="48" rx="4"/><rect x="-4" y="-176" width="8" height="56" rx="4"/><rect x="38" y="-168" width="8" height="48" rx="4"/></g>
+<g fill="#F5B83D"><ellipse cx="-42" cy="-182" rx="9" ry="14"/><ellipse cx="0" cy="-190" rx="9" ry="14"/><ellipse cx="42" cy="-182" rx="9" ry="14"/></g>
+</g>
+<text x="300" y="530" text-anchor="middle" font-family="PingFang SC, sans-serif" font-size="58" font-weight="600" fill="#1F1C18">妈妈生日快乐</text>
+<text x="300" y="590" text-anchor="middle" font-family="PingFang SC, sans-serif" font-size="26" fill="#6F695F">膝盖要护好，多出去晒晒太阳</text>
+<text x="300" y="690" text-anchor="middle" font-family="PingFang SC, sans-serif" font-size="22" fill="#B4471F">爱你的女儿</text>
+</svg>"""
+
+PHOTO_SVG = """<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 800" width="600" height="800">
+<rect width="600" height="800" fill="#ECE7DD"/>
+<rect x="60" y="60" width="480" height="680" rx="10" fill="#FFFFFF"/>
+<text x="100" y="130" font-family="PingFang SC, sans-serif" font-size="30" font-weight="600" fill="#1F1C18">体检报告 · 血脂</text>
+<g font-family="PingFang SC, sans-serif" font-size="22" fill="#6F695F">
+<text x="100" y="200">总胆固醇</text><text x="420" y="200" fill="#C8553D">5.8 ↑</text>
+<text x="100" y="250">甘油三酯</text><text x="420" y="250">1.4</text>
+<text x="100" y="300">低密度脂蛋白</text><text x="420" y="300" fill="#C8553D">3.6 ↑</text>
+<text x="100" y="350">高密度脂蛋白</text><text x="420" y="350">1.3</text>
+</g>
+<g fill="#ECE7DD"><rect x="100" y="420" width="400" height="14" rx="7"/><rect x="100" y="456" width="340" height="14" rx="7"/><rect x="100" y="492" width="380" height="14" rx="7"/><rect x="100" y="528" width="260" height="14" rx="7"/></g>
+</svg>"""
+
 
 MEMORIES = [
     {"id": 9, "kind": "plan", "content": "12 月 20 日左右去东京玩三天，想带女儿", "importance": 7,
@@ -634,13 +897,70 @@ class Handler(BaseHTTPRequestHandler):
             return self._json(doc_out(d, True)) if d else self._json({"detail": "这份文档找不到了"}, 404)
         if re.fullmatch(r"/api/docs/(\d+)/file", path):
             return self._json({"detail": "预览里不生成 Word 文件"}, 404)
+        host = "http://" + (self.headers.get("Host") or f"127.0.0.1:{PORT}")
+        if path == "/mock/card.svg":
+            return self._raw(CARD_SVG.encode(), "image/svg+xml")
+        if path == "/mock/photo.svg":
+            return self._raw(PHOTO_SVG.encode(), "image/svg+xml")
+        if path == "/api/library":
+            return self._json(library_out(host))
+        if path == "/api/saved":
+            qs = parse_qs(query)
+            q = unquote((qs.get("q") or [""])[0]).strip()
+            kind = (qs.get("kind") or [""])[0]
+            items = [x for x in SAVED if (not kind or x["kind"] == kind) and (
+                not q or any(q in (x.get(f) or "") for f in ("title", "summary", "content", "source")) or q in x["tags"])]
+            items.sort(key=lambda x: x["created_at"], reverse=True)
+            return self._json({"items": [saved_out(x, host) for x in items]})
+        m = re.fullmatch(r"/api/saved/(\d+)", path)
+        if m:
+            it = _saved(int(m.group(1)))
+            return self._json(saved_out(it, host, True)) if it else self._json({"detail": "这条收藏找不到了"}, 404)
+        if path == "/api/people":
+            return self._json({"items": people_sorted()})
+        m = re.fullmatch(r"/api/people/(\d+)", path)
+        if m:
+            p = _person(int(m.group(1)))
+            return self._json(person_out(p)) if p else self._json({"detail": "找不到这个人"}, 404)
+        if path == "/api/mail":
+            return self._json({"account": MAIL["account"], "providers": MAIL_PROVIDERS})
         return self._json({"detail": "not found"}, 404)
+
+    def _raw(self, body, ctype):
+        self.send_response(200)
+        self.send_header("Content-Type", ctype)
+        self.send_header("Content-Length", str(len(body)))
+        self.send_header("Cache-Control", "no-store")
+        self.end_headers()
+        self.wfile.write(body)
 
     def do_POST(self):
         path = self.path.partition("?")[0]
         body = self._body()
         if path == "/api/auth/login":
             return self._json({"token": "preview-token", "user": USER, "config": CONFIG})
+        if path == "/api/people":
+            name = (body.get("name") or "").strip()
+            if not name:
+                return self._json({"detail": "要有称呼"}, 400)
+            now = datetime.now(TZ).isoformat(timespec="seconds")
+            p = {"id": _new_id("person"), "name": name[:16], "relation": body.get("relation") or "",
+                 "aliases": body.get("aliases") or [], "dates": body.get("dates") or [], "notes": body.get("notes") or [],
+                 "last_contact_at": None, "contact_every_days": 0, "created_at": now, "updated_at": now}
+            PEOPLE.append(p)
+            return self._json(person_out(p))
+        if path == "/api/mail":
+            addr = (body.get("address") or "").strip()
+            if not body.get("secret"):
+                return self._json({"detail": "要填授权码"}, 400)
+            if body.get("secret") == "wrong":
+                return self._json({"detail": "登录没成功：授权码不对，或者邮箱还没开启 IMAP 服务"}, 400)
+            domain = addr.split("@")[-1].lower()
+            prov = next((x["name"] for x in MAIL_PROVIDERS if domain in x["domains"]), "邮箱")
+            MAIL["account"] = {"address": addr, "provider": prov, "status": "ok", "last_error": "",
+                               "last_checked_at": datetime.now(TZ).isoformat(timespec="seconds"),
+                               "digest": True, "digest_time": "08:30"}
+            return self._json({"account": MAIL["account"]})
         if path == "/api/subscriptions":
             USER["credits"] += 1
             return self._json({"credits": USER["credits"]})
@@ -735,6 +1055,36 @@ class Handler(BaseHTTPRequestHandler):
     def do_PATCH(self):
         path = self.path.partition("?")[0]
         body = self._body()
+        m = re.fullmatch(r"/api/people/(\d+)", path)
+        if m:
+            p = _person(int(m.group(1)))
+            if not p:
+                return self._json({"detail": "找不到这个人"}, 404)
+            for k in ("name", "relation", "aliases", "dates", "notes", "contact_every_days"):
+                if k in body:
+                    p[k] = body[k]
+            if body.get("contacted"):
+                p["last_contact_at"] = datetime.now(TZ).isoformat(timespec="seconds")
+            p["updated_at"] = datetime.now(TZ).isoformat(timespec="seconds")
+            return self._json(person_out(p))
+        m = re.fullmatch(r"/api/saved/(\d+)", path)
+        if m:
+            it = _saved(int(m.group(1)))
+            if not it:
+                return self._json({"detail": "这条收藏找不到了"}, 404)
+            for k in ("title", "note", "tags"):
+                if k in body:
+                    it[k] = body[k]
+            host = "http://" + (self.headers.get("Host") or f"127.0.0.1:{PORT}")
+            return self._json(saved_out(it, host, True))
+        if path == "/api/mail":
+            acc = MAIL["account"]
+            if not acc:
+                return self._json({"detail": "还没连邮箱"}, 404)
+            for k in ("digest", "digest_time"):
+                if k in body:
+                    acc[k] = body[k]
+            return self._json({"account": acc})
         if path == "/api/memories/profile":
             for k, limit in PROFILE_LIMITS.items():
                 if k in body:
@@ -801,6 +1151,14 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_DELETE(self):
         path = self.path.partition("?")[0]
+        if path == "/api/mail":
+            MAIL["account"] = None
+            return self._json({"ok": True})
+        for pattern, store in ((r"/api/saved/(\d+)", SAVED), (r"/api/people/(\d+)", PEOPLE)):
+            m = re.fullmatch(pattern, path)
+            if m:
+                store[:] = [x for x in store if x["id"] != int(m.group(1))]
+                return self._json({"ok": True})
         m = re.fullmatch(r"/api/goals/(\d+)/steps/(\d+)", path)
         if m:
             g = _goal(int(m.group(1)))
@@ -855,6 +1213,27 @@ class Handler(BaseHTTPRequestHandler):
             for a in actions:
                 send("action", a)
             reply = "都办好了：家长会和签回执都设了提醒，带回执单记进了待办。"
+        elif "贺卡" in text:
+            send("status", {"text": "正在画…"})
+            time.sleep(0.8)
+            host = "http://" + (self.headers.get("Host") or f"127.0.0.1:{PORT}")
+            att = dict(CARD_ATTACHMENT, id=_new_id("att"), url=CARD_ATTACHMENT["url"].replace("{host}", host))
+            send("action", {"type": "image_created", "attachment": att, "prompt": "暖色、手绘风的生日贺卡，写「妈妈生日快乐」"})
+            reply = "做好了，点开大图长按就能转发给妈妈。想换个风格或改字跟我说。"
+        elif "邮件" in text or "邮箱" in text or "账单" in text:
+            send("status", {"text": "正在翻邮箱…"})
+            time.sleep(0.6)
+            send("action", {"type": "email_found", "query": "这个月的账单", "emails": EMAILS})
+            reply = "找到 3 封。最急的是招行信用卡，12 月 8 日前要还 3,215.40 元，要我 12 月 6 日提醒你吗？"
+        elif "生日" in text:
+            send("status", {"text": "正在记…"})
+            time.sleep(0.4)
+            mom = _person(5)
+            if mom and "膝盖不好，不爱爬楼" not in mom["notes"]:
+                mom["notes"].append("膝盖不好，不爱爬楼")
+            send("action", {"type": "person_saved", "person": person_out(mom), "created": False,
+                            "changes": ["生日 " + person_out(mom)["dates"][0]["date_text"], "膝盖不好"]})
+            reply = "记在妈妈名下了。生日前一周我提醒你，到时候帮你想想送什么。"
         elif "目标" in text or "考过" in text:
             send("status", {"text": "正在拆步骤…"})
             time.sleep(0.5)
@@ -869,6 +1248,16 @@ class Handler(BaseHTTPRequestHandler):
             GOALS.append(g)
             send("action", {"type": "goal_created", "goal": goal_out(g)})
             reply = "好，拆成了 4 步，每周日晚上我来问一次进展。要给每周一、三、五早上设个跑步提醒吗？"
+        elif "存" in text:
+            send("status", {"text": "正在存…"})
+            time.sleep(0.6)
+            host = "http://" + (self.headers.get("Host") or f"127.0.0.1:{PORT}")
+            now = datetime.now(TZ).isoformat(timespec="seconds")
+            base = SAVED[1] if attachment_ids else SAVED[0]
+            it = dict(base, id=_new_id("saved"), created_at=now)
+            SAVED.insert(0, it)
+            send("action", {"type": "item_saved", "item": saved_out(it, host)})
+            reply = "存好了。以后问我「" + (it["tags"][0] if it["tags"] else it["title"][:6]) + "」相关的就能找到。"
         elif "请假" in text or "写" in text:
             send("status", {"text": "正在写…"})
             time.sleep(0.6)

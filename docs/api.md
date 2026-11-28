@@ -191,6 +191,67 @@
 
 Task 增加 `doc_id`：后台任务办完后结果会存成一份文档，这里是它的 id；没有为 null。
 
+
+### 收藏、人、邮箱、图片（第七批）
+
+```jsonc
+// SavedItem：用户让它存下的东西（转发的文章、链接、图片、文件、随手记）
+{
+  "id": 21,
+  "kind": "link",                     // link 文章链接 | image 图片 | file 文件 | note 随手记
+  "kind_text": "文章",                 // 文章 / 图片 / 文件 / 随手记
+  "title": "睡不好的人，先别急着吃褪黑素",
+  "url": "https://mp.weixin.qq.com/s/xxx" | null,
+  "source": "丁香医生",                 // 公众号名或网站域名，可为空字符串
+  "summary": "- 褪黑素只对倒时差有用\n- 先固定起床时间\n- 睡前 1 小时不看手机",   // 2-4 行要点，每行以「- 」开头
+  "tags": ["睡眠", "健康"],
+  "image_url": "https://.../files/9?..." | null,   // kind=image 时的图片（签名链接，1 小时有效）
+  "note": "",                         // 用户自己加的一句话
+  "content": "全文……",                 // 只有 GET /api/saved/{id} 返回
+  "created_at": ISO
+}
+
+// Person：用户身边的人
+{
+  "id": 5,
+  "name": "妈妈",                      // 用户怎么称呼 TA
+  "relation": "家人",                  // 家人 / 朋友 / 同事 / 客户 / 其他，可为空字符串
+  "aliases": ["老妈"],
+  "dates": [                          // 生日、纪念日
+    {
+      "label": "生日",
+      "date": "10-08",                // MM-DD，或知道年份时 YYYY-MM-DD
+      "lunar": true,                  // true 表示农历
+      "date_text": "农历十月初八",
+      "next": "2026-11-27",           // 下一次（公历）
+      "next_text": "11月27日（周五）",
+      "days_left": 5,
+      "age": 60 | null                // 知道出生年份时，下一次是几岁
+    }
+  ],
+  "next_date": Date | null,           // dates 里最近的那个
+  "notes": ["喜欢喝普洱", "膝盖不好，不爱爬楼"],   // 一行一条
+  "last_contact_at": ISO | null,
+  "contact_every_days": 0,            // 多少天没联系就提醒你一次；0 不提醒
+  "contact_due": false,               // 已经超过 contact_every_days 没联系
+  "created_at": ISO, "updated_at": ISO
+}
+
+// MailAccount：连上的邮箱（每人最多一个）
+{
+  "address": "me@qq.com",
+  "provider": "QQ 邮箱",
+  "status": "ok",                     // ok 正常 | error 连不上（看 last_error）
+  "last_error": "",
+  "last_checked_at": ISO | null,
+  "digest": true,                     // 每天早上挑出要处理的邮件发给你
+  "digest_time": "08:30"
+}
+
+// MailSummary：邮件列表里的一封
+{ "uid": "1234", "from": "招商银行", "from_addr": "x@cmbchina.com", "subject": "11 月信用卡账单", "date": ISO, "snippet": "本期应还 3,215.40 元，到期还款日 12 月 8 日……", "unread": true }
+```
+
 ## 登录与设置
 
 - `POST /api/auth/login` `{ "code": "<wx.login 的 code>" }`
@@ -202,7 +263,7 @@ Task 增加 `doc_id`：后台任务办完后结果会存成一份文档，这里
 
 - `GET /api/messages?before_id=<id>&limit=30`
   → `{ "items": [Message], "has_more": true }`，`items` 按 id 升序，是 `before_id` 之前最近的 `limit` 条。不带 `before_id` 取最新一页。
-  `actions` 里的 `proposal`、`goal`、`doc` 会换成当前状态（已删掉的保留当时的样子），重新加载后卡片和实际一致。
+  `actions` 里的 `proposal`、`goal`、`doc`、`item` 会换成当前状态（已删掉的保留当时的样子），`attachment` 的图片链接会换成新签的，重新加载后卡片和实际一致。
 - `POST /api/upload` 用 `wx.uploadFile`，文件字段名 `file`，最大 20MB → `{ "attachment": Attachment }`。
   图片和文件先上传，拿到 id 再随消息发出。
 - `POST /api/voice` 用 `wx.uploadFile`，字段名 `file`（mp3 / aac / wav，60 秒内）→ `{ "text": "识别出的文字" }`。
@@ -242,6 +303,12 @@ Task 增加 `doc_id`：后台任务办完后结果会存成一份文档，这里
   | `profile_updated` | `section`（directives / core） | 「更新了对你的了解」 |
   | `goal_created` | `goal`（带 steps） | 目标卡片：标题、进度、前几步，点开目标页 |
   | `goal_updated` | `goal`（带 steps）、`done: ["步骤标题"]`、`status_changed: bool` | 有 done 时出小条「完成：xxx · 2/6」；目标完成或放弃时出小条；其余只更新已有目标卡片 |
+  | `item_saved` | `item`（SavedItem，不带 content） | 收藏卡片：类型 · 来源、标题、要点（最多 3 行）、标签，点开收藏详情 |
+  | `person_saved` | `person`、`created: bool`、`changes: ["记下生日：农历十月初八", "喜欢喝普洱"]` | 小条「记在妈妈名下：喜欢喝普洱」，点开这个人 |
+  | `image_created` | `attachment`（Attachment，kind=image）、`prompt` | 图片卡片：大图，点开预览（预览里长按可转发、保存），下面一行小字写 prompt 前 30 字 |
+  | `email_found` | `emails: [MailSummary]`、`query` | 邮件列表卡片：最多 5 封（发件人、标题、一行摘要），点一封在聊天里发「看看第 N 封」 |
+  | `email_sent` | `to`、`subject` | 小条「邮件已发给 xxx：标题」 |
+  | `email_digest` | `emails: [MailSummary + "why": "要在 12 月 8 日前还款"]` | 只出现在推送消息里：「今天邮箱里要看的」卡片，每封一行 + why |
   | `doc_saved` | `doc`（不带 content）、`updated: bool` | 文档卡片：类型、标题、两行预览，「打开」「用 Word 发出去」；updated=true 时标题前写「改好了」 |
 
   另有 `status` 事件 `{"text": "正在看你发的图…"}`：模型在调用工具或处理附件时发出，前端显示在聊天顶部名字下面；`done` 后恢复常态。
@@ -305,6 +372,43 @@ Task 增加 `doc_id`：后台任务办完后结果会存成一份文档，这里
 - `DELETE /api/docs/{id}` → `{ "ok": true }`
 - `GET /api/docs/{id}/file` → Word 文件（.docx）。小程序用 `wx.downloadFile`（header 带同样的 `Authorization: Bearer <token>`）下载后 `wx.openDocument({ fileType: "docx", showMenu: true })`，用户可以从右上角菜单转发给朋友
 
+## 资料（第七批：底栏「资料」）
+
+- `GET /api/library` → 资料页总览：
+  ```jsonc
+  {
+    "counts": { "saved": 12, "docs": 4, "people": 6, "goals": 2, "lists": 9, "habits": 2, "memories": 31,
+                "expenses_month": 1234.5 },   // lists 是没完成的清单项数，expenses_month 是本月花了多少
+    "upcoming_dates": [ { "person_id": 5, "name": "妈妈", "label": "生日", "next_text": "11月27日（周五）", "days_left": 5, "lunar": true } ],  // 30 天内，最多 3 个
+    "recent": [ { "type": "saved" | "doc" | "person", "id": 21, "title": "…", "subtitle": "文章 · 丁香医生", "at": ISO } ],  // 最近 5 条
+    "mail": MailAccount | null
+  }
+  ```
+
+## 收藏
+
+- `GET /api/saved?q=&kind=` → `{ "items": [SavedItem] }`（不带 content，新的在前，最多 100 个；q 搜标题、要点、全文、标签）
+- `GET /api/saved/{id}` → `SavedItem`（带 content）
+- `PATCH /api/saved/{id}` `{ "title"?, "note"?, "tags"?: [] }` → `SavedItem`
+- `DELETE /api/saved/{id}` → `{ "ok": true }`
+- 小程序里存东西走聊天：发链接、图片、文件，说「存一下」。服务号里直接转发文章就会存。
+
+## 人
+
+- `GET /api/people` → `{ "items": [Person] }`（最近有日子的在前，其余按更新时间）
+- `POST /api/people` `{ "name": "妈妈", "relation"?, "aliases"?, "dates"?: [{label, date, lunar}], "notes"?: [] }` → `Person`
+- `GET /api/people/{id}` → `Person`
+- `PATCH /api/people/{id}` 同 POST 的字段（给出的字段整体替换），另可传 `"contacted": true`（记一次「今天联系过」）、`"contact_every_days"` → `Person`
+- `DELETE /api/people/{id}` → `{ "ok": true }`
+
+## 邮箱
+
+- `GET /api/mail` → `{ "account": MailAccount | null, "providers": [{ "id": "qq", "name": "QQ 邮箱", "domains": ["qq.com", "foxmail.com"], "help": "QQ 邮箱网页版 → 设置 → 账号 → 开启 IMAP/SMTP 服务，生成授权码" }] }`
+- `POST /api/mail` `{ "address": "me@qq.com", "secret": "授权码", "imap_host"?, "imap_port"?, "smtp_host"?, "smtp_port"? }` → `{ "account": MailAccount }`。会先试着登录一次，失败返回 400 和原因（如「授权码不对」）。常见邮箱按域名自动填服务器，其它邮箱要填 imap_host / smtp_host
+- `PATCH /api/mail` `{ "digest"?: bool, "digest_time"?: "08:30" }` → `{ "account": MailAccount }`
+- `DELETE /api/mail` → `{ "ok": true }`（删掉授权码，断开）
+- 授权码加密保存，只用来收发这个邮箱；邮件内容只在你问到或每天整理时读取，不保存全文。
+
 ## 帮家人设提醒
 
 - `GET /api/invites` → `{ "items": [Invite] }`（我发起的）
@@ -340,8 +444,12 @@ Task 增加 `doc_id`：后台任务办完后结果会存成一份文档，这里
 - `pages/chat/index`
 - `pages/board/index`
 - `pages/occurrence/index?id=<occurrence_id>`
-- `pages/records/index`（记录页；`?tab=goals|lists|expenses|habits|docs`）
+- `pages/records/index`（记录页，第七批起不再是 tab 页，从「资料」进入；`?tab=goals|lists|expenses|habits|docs`）
 - `pages/goal/index?id=<goal_id>`（目标详情）
+- `pages/library/index`（底栏「资料」，tab 页）
+- `pages/saved/index`（收藏列表）、`pages/saved/detail?id=<id>`（收藏详情）
+- `pages/people/index`（人）、`pages/person/index?id=<id>`（某个人）
+- `pages/mail/index`（连接邮箱）
 - `pages/doc/index?id=<doc_id>`（文档详情）
 - `pages/invite/index?token=<token>`
 - `pages/onboarding/index`（首次设置；`?edit=1` 从「我的」进来修改）

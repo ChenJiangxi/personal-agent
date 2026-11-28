@@ -1,0 +1,156 @@
+.pp-sk {
+  height: 200rpx;
+  margin-top: 24rpx;
+}
+.pp-sk-tall {
+  height: 420rpx;
+}
+.pp-first {
+  margin-top: 16rpx;
+}
+.pp-strong {
+  font-weight: 600;
+}
+.pp-go {
+  margin-left: 16rpx;
+}
+.pp-empty-btns button.btn + button.btn {
+  margin-left: 16rpx !important;
+}
+
+/* ---------- 快到的日子：左边一块大数字 ---------- */
+.pp-soon {
+  min-height: 128rpx;
+}
+.pp-days {
+  width: 96rpx;
+  height: 96rpx;
+  margin-right: 24rpx;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--radius-m);
+  background: var(--sunk);
+  color: var(--ink-2);
+  flex: none;
+}
+.pp-days-soon {
+  background: var(--accent-soft);
+  color: var(--accent-ink);
+}
+.pp-days-num {
+  font-size: 40rpx;
+  font-weight: 600;
+  line-height: 1.1;
+}
+
+/* ---------- 所有人 ---------- */
+.pp-row {
+  min-height: 120rpx;
+}
+.pp-avatar {
+  width: 72rpx;
+  height: 72rpx;
+  margin-right: 24rpx;
+  border-radius: 999rpx;
+  background: var(--sunk);
+  color: var(--ink-2);
+  font-size: 30rpx;
+  font-weight: 600;
+  line-height: 72rpx;
+  text-align: center;
+  flex: none;
+}
+.pp-rel {
+  margin-left: 12rpx;
+  flex: none;
+}
+.pp-add-icon {
+  margin: 0 40rpx 0 16rpx;
+}
+.pp-hint {
+  margin: 20rpx 8rpx 0;
+}
+
+/* ---------- 添加弹层 ---------- */
+.pp-mask {
+  position: fixed;
+  left: 0;
+  right: 0;
+  top: 0;
+  bottom: 0;
+  background: rgba(31, 28, 24, 0.32);
+  z-index: 10;
+}
+.pp-sheet {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 11;
+  padding: 40rpx 32rpx calc(32rpx + env(safe-area-inset-bottom));
+  border-radius: var(--radius-l) var(--radius-l) 0 0;
+  background: var(--card);
+}
+.pp-label {
+  margin: 32rpx 0 12rpx;
+}
+.pp-input {
+  height: 88rpx;
+  padding: 0 24rpx;
+  border-radius: var(--radius-m);
+  background: var(--sunk);
+  font-size: 30rpx;
+  line-height: 88rpx;
+  box-sizing: border-box;
+}
+.pp-ph {
+  color: var(--ink-3);
+}
+.pp-pills {
+  display: flex;
+  flex-wrap: wrap;
+}
+.pp-pill {
+  height: 64rpx;
+  padding: 0 28rpx;
+  margin: 0 12rpx 12rpx 0;
+  display: flex;
+  align-items: center;
+  border-radius: 999rpx;
+  font-size: 26rpx;
+  font-weight: 500;
+  color: var(--ink-2);
+  background: var(--sunk);
+}
+.pp-pill-on {
+  background: var(--ink);
+  color: var(--paper);
+  font-weight: 600;
+}
+.pp-date {
+  margin-top: 4rpx;
+}
+.pp-picker + .pp-picker,
+.pp-picker + .pp-year {
+  margin-left: 12rpx;
+}
+.pp-picker-val {
+  text-align: center;
+}
+.pp-year {
+  width: 220rpx;
+  flex: none;
+}
+.pp-sheet-btns {
+  margin-top: 40rpx;
+}
+.pp-sheet-btns button.btn.pp-sheet-btn {
+  flex: 1;
+  width: 0 !important;
+  height: 96rpx;
+}
+.pp-sheet-btns button.btn.pp-sheet-btn + button.btn.pp-sheet-btn {
+  margin-left: 16rpx !important;
+}

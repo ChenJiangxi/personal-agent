@@ -1,0 +1,157 @@
+<view class="page ps">
+  <view wx:if="{{loading}}">
+    <view class="skeleton ps-sk-head"></view>
+    <view class="skeleton ps-sk-body"></view>
+  </view>
+
+  <view wx:elif="{{error}}" class="state">
+    <view class="state-title">打不开</view>
+    <view class="state-text">{{error}}</view>
+    <button wx:if="{{id}}" class="btn btn-soft btn-small" hover-class="btn-pressed" bindtap="load">重试</button>
+  </view>
+
+  <block wx:elif="{{p}}">
+    <!-- 页头 -->
+    <view class="row ps-head">
+      <view class="ps-avatar">{{p.initial}}</view>
+      <view class="grow">
+        <view class="t-heading break">{{p.name}}</view>
+        <view class="row ps-sub">
+          <text wx:if="{{p.relation}}" class="tag">{{p.relation}}</text>
+          <text wx:if="{{p.aliases.length}}" class="t-caption c-3 ps-alias ellipsis">也叫 {{aliasText}}</text>
+        </view>
+      </view>
+      <view class="icon-btn" hover-class="pressed" hover-stay-time="80" bindtap="onMore" aria-role="button" aria-label="更多操作">
+        <image class="icon-m" src="/assets/icons/more.svg" mode="aspectFit" />
+      </view>
+    </view>
+
+    <!-- 帮忙：送什么、写祝福 -->
+    <view class="row ps-help">
+      <button class="btn btn-soft ps-help-btn" hover-class="btn-pressed" bindtap="askGift">
+        <image class="icon-s ps-btn-icon" src="/assets/icons/gift.svg" mode="aspectFit" />
+        <text>帮我想想送什么</text>
+      </button>
+      <button class="btn btn-soft ps-help-btn" hover-class="btn-pressed" bindtap="askWish">
+        <image class="icon-s ps-btn-icon" src="/assets/icons/sparkle.svg" mode="aspectFit" />
+        <text>帮我写句祝福</text>
+      </button>
+    </view>
+
+    <!-- 日子 -->
+    <view class="section-label">日子</view>
+    <view class="card">
+      <view
+        wx:for="{{p.dates}}"
+        wx:key="key"
+        class="cell ps-date {{index ? 'line' : ''}}"
+        hover-class="pressed"
+        hover-stay-time="80"
+        data-index="{{index}}"
+        bindtap="onDateTap"
+        aria-role="button"
+        aria-label="{{item.label}}，{{item.next_text}}，{{item.leftText}}"
+      >
+        <image class="icon-m ps-icon" src="/assets/icons/gift.svg" mode="aspectFit" />
+        <view class="grow">
+          <view class="t-body"><text class="ps-strong">{{item.label}}</text><text wx:if="{{item.date_text}}" class="c-2"> · {{item.date_text}}</text></view>
+          <view class="t-micro c-3 num">下一次 {{item.next_text}}{{item.ageText ? ' · ' + item.ageText : ''}}</view>
+        </view>
+        <text class="t-caption num ps-left {{item.soon ? 'c-accent' : 'c-2'}}">{{item.leftText}}</text>
+      </view>
+      <view class="cell {{p.dates.length ? 'line' : ''}}" hover-class="pressed" hover-stay-time="80" bindtap="openDate" aria-role="button">
+        <image class="icon-m ps-icon" src="/assets/icons/plus.svg" mode="aspectFit" />
+        <text class="t-body c-2">{{p.dates.length ? '再加一个日子' : '记下生日'}}</text>
+      </view>
+    </view>
+
+    <!-- 记着的事 -->
+    <view class="section-label">记着的事</view>
+    <view class="card">
+      <view wx:for="{{p.notes}}" wx:key="*this" class="cell ps-note {{index ? 'line' : ''}}">
+        <text class="grow t-body break" user-select="{{true}}">{{item}}</text>
+        <view class="icon-btn ps-note-x" hover-class="pressed" hover-stay-time="80" data-index="{{index}}" bindtap="onNoteRemove" aria-role="button" aria-label="删掉：{{item}}">
+          <image class="icon-s" src="/assets/icons/close.svg" mode="aspectFit" />
+        </view>
+      </view>
+      <view class="cell {{p.notes.length ? 'line' : ''}}">
+        <input
+          class="grow ps-note-input"
+          value="{{noteDraft}}"
+          maxlength="60"
+          placeholder="加一条，比如：不吃香菜、膝盖不好"
+          placeholder-class="ps-ph"
+          confirm-type="done"
+          bindinput="onNoteInput"
+          bindconfirm="onNoteAdd"
+          aria-label="加一条关于{{p.name}}的事"
+        />
+        <text wx:if="{{noteDraft}}" class="ps-note-add t-caption" hover-class="pressed-fade" bindtap="onNoteAdd" aria-role="button">加上</text>
+      </view>
+    </view>
+
+    <!-- 联系 -->
+    <view class="section-label">联系</view>
+    <view class="card">
+      <view class="cell">
+        <view class="grow">
+          <view class="t-body">{{p.contactText}}</view>
+          <view wx:if="{{p.contact_due}}" class="t-micro c-accent">很久没联系了</view>
+        </view>
+        <button class="btn btn-soft btn-small" hover-class="btn-pressed" disabled="{{busy}}" bindtap="onContacted">今天联系过</button>
+      </view>
+      <picker mode="selector" range="{{everyOptions}}" range-key="label" value="{{everyIndex}}" bindchange="onEvery">
+        <view class="cell line" hover-class="pressed" hover-stay-time="80">
+          <text class="grow t-body">多久没联系提醒我</text>
+          <text class="t-caption c-2">{{everyOptions[everyIndex].label}}</text>
+          <image class="icon-s ps-go" src="/assets/icons/chevron.svg" mode="aspectFit" />
+        </view>
+      </picker>
+    </view>
+  </block>
+
+  <!-- 加日子：底部弹层 -->
+  <view wx:if="{{sheet}}" class="ps-mask" bindtap="closeDate"></view>
+  <view wx:if="{{sheet}}" class="ps-sheet">
+    <view class="t-title">记一个日子</view>
+    <view class="ps-label t-micro c-2">是什么日子</view>
+    <view class="ps-pills">
+      <view
+        wx:for="{{labels}}"
+        wx:key="*this"
+        class="ps-pill {{form.label === item ? 'ps-pill-on' : ''}}"
+        data-value="{{item}}"
+        bindtap="onLabel"
+        aria-role="radio"
+        aria-checked="{{form.label === item}}"
+      >{{item}}</view>
+    </view>
+    <view class="ps-label t-micro c-2">日期</view>
+    <view class="ps-pills">
+      <view class="ps-pill {{!form.lunar ? 'ps-pill-on' : ''}}" data-value="solar" bindtap="onCalendar" aria-role="radio" aria-checked="{{!form.lunar}}">公历</view>
+      <view class="ps-pill {{form.lunar ? 'ps-pill-on' : ''}}" data-value="lunar" bindtap="onCalendar" aria-role="radio" aria-checked="{{form.lunar}}">农历</view>
+    </view>
+    <view class="row ps-date-row">
+      <picker class="grow ps-picker" mode="selector" range="{{months}}" value="{{form.month}}" bindchange="onMonth">
+        <view class="ps-input ps-picker-val">{{months[form.month]}}</view>
+      </picker>
+      <picker class="grow ps-picker" mode="selector" range="{{days}}" value="{{form.day}}" bindchange="onDay">
+        <view class="ps-input ps-picker-val">{{days[form.day]}}</view>
+      </picker>
+      <input
+        class="ps-input ps-year"
+        type="number"
+        value="{{form.year}}"
+        maxlength="4"
+        placeholder="年份可不填"
+        placeholder-class="ps-ph"
+        bindinput="onYear"
+        aria-label="年份"
+      />
+    </view>
+    <view class="row ps-sheet-btns">
+      <button class="btn btn-soft ps-sheet-btn" hover-class="btn-pressed" bindtap="closeDate">取消</button>
+      <button class="btn btn-ink ps-sheet-btn" hover-class="btn-pressed" disabled="{{busy}}" bindtap="onDateSave">保存</button>
+    </view>
+  </view>
+</view>

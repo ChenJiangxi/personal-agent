@@ -143,6 +143,10 @@ async def handle(msg: dict[str, str]) -> None:
                     out += "\n" + delivery.mp_link(f"打开「{a['doc']['title'][:20]}」", f"pages/doc/index?id={a['doc']['id']}")
                 if a.get("type") == "goal_created":
                     out += "\n" + delivery.mp_link("看完整计划", f"pages/goal/index?id={a['goal']['id']}")
+                if a.get("type") == "image_created":
+                    out += "\n" + delivery.mp_link("点这里看图，长按可以转发", "pages/chat/index")
+                if a.get("type") == "item_saved":
+                    out += "\n" + delivery.mp_link("看收藏", f"pages/saved/detail?id={a['item']['id']}")
             await delivery.send_oa(s, user, out)
             await s.commit()
 
@@ -158,11 +162,15 @@ async def _event(s, user, msg: dict[str, str]) -> None:
         user.oa_subscribed = True
         await s.commit()
         if event == "subscribe":
-            board = delivery.mp_link("打开「今天」", "pages/board/index")
+            lib = delivery.mp_link("打开小程序", "pages/library/index")
             await _send_now(
                 user,
-                f"我是{agent_name_of(user)}。直接发消息告诉我要记什么、什么时候提醒你，比如「工作日早上 8:55 提醒我打卡」。"
-                f"\n所有提醒都在这里：{board}",
+                f"我是{agent_name_of(user)}，住在你微信里的私人助理。可以这样用我：\n"
+                "· 看到好文章直接转发给我，我存好，以后问得出来\n"
+                "· 「妈妈生日农历十月初八，她膝盖不好」——到日子我提醒你，帮你想礼物\n"
+                "· 「帮我写个请假条」「做张生日贺卡」\n"
+                "· 「工作日早上 8:55 提醒我打卡」，没确认我会追问\n"
+                f"直接发消息就行。存下的东西都在这里：{lib}",
             )
         return
     if event == "click" and msg.get("EventKey") == "TODAY":
@@ -201,6 +209,12 @@ async def _today_text(s, user) -> str:
     if upcoming:
         lines.append("接下来：")
         lines += [f"· {human_time(r.next_fire_at, user.timezone)} {r.title}" for r in upcoming]
+    from ..services import people
+
+    soon = await people.upcoming(s, user, within_days=14, limit=3)
+    if soon:
+        lines.append("最近的日子：")
+        lines += [f"· {p.name}的{o['label']} {o['next_text']}（还有 {o['days_left']} 天）" for p, o in soon]
     if not lines:
         lines.append("现在没有提醒。想记点什么，直接发给我。")
     lines.append(delivery.mp_link("打开「今天」", "pages/board/index"))

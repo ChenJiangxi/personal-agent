@@ -40,6 +40,15 @@ TOOL_STATUS = {
     "save_document": "正在写…",
     "update_document": "正在改…",
     "read_document": "正在翻文档…",
+    "save_item": "正在存…",
+    "search_saved": "正在翻收藏…",
+    "read_saved": "正在翻收藏…",
+    "person_save": "记下了…",
+    "person_find": "正在想想 TA…",
+    "email_search": "正在翻邮箱…",
+    "email_read": "正在看邮件…",
+    "email_send": "正在发邮件…",
+    "create_image": "正在画…",
 }
 
 

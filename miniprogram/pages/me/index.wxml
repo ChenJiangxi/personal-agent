@@ -128,6 +128,18 @@
       </view>
     </view>
 
+    <view class="section-label">连接</view>
+    <view class="card">
+      <view class="cell" hover-class="pressed" hover-stay-time="80" bindtap="openMail" aria-role="link" aria-label="邮箱，{{mailText}}">
+        <image class="icon-m oa-icon" src="/assets/icons/mail.svg" mode="aspectFit" />
+        <view class="grow">
+          <view class="cell-label">邮箱</view>
+          <view class="t-caption ellipsis {{mailTone}}">{{mailText}}</view>
+        </view>
+        <image class="icon-m cell-chevron" src="/assets/icons/chevron.svg" mode="aspectFit" />
+      </view>
+    </view>
+
     <view class="section-label">服务号</view>
     <view class="card">
       <view class="cell">

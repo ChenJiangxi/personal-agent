@@ -38,7 +38,7 @@
     <view wx:elif="{{!messages.length}}" class="state welcome">
       <image class="state-mascot" src="{{avatar}}" mode="aspectFit" />
       <view class="t-heading">我是{{agentName}}</view>
-      <view class="state-text welcome-text">要记的事、要提醒的事，截图和文件，直接丢给我。</view>
+      <view class="state-text welcome-text">文章和截图我帮你存着、以后能问；家人的生日和喜好我记着；请假条、贺卡我来写来做；要办的、要提醒的，直接说。</view>
       <view class="card suggest">
         <view
           wx:for="{{suggestions}}"
@@ -321,6 +321,109 @@
                     aria-role="button"
                     aria-label="打开：{{act.title}}"
                   >打开</text>
+                </view>
+              </view>
+              <!-- 收藏：存好的文章、截图、文件，点开详情 -->
+              <view
+                wx:elif="{{act.kind === 'saved'}}"
+                class="svc card"
+                hover-class="pressed"
+                hover-stay-time="80"
+                data-id="{{act.id}}"
+                bindtap="onSavedOpen"
+                aria-role="link"
+                aria-label="收藏：{{act.title}}"
+              >
+                <view class="row">
+                  <image class="icon-s" src="/assets/icons/{{act.icon}}.svg" mode="aspectFit" />
+                  <text class="t-micro c-2 svc-head ellipsis">{{act.head}}</text>
+                </view>
+                <view class="row svc-main">
+                  <view class="grow">
+                    <view class="t-title break svc-title">{{act.title}}</view>
+                    <view wx:if="{{act.points.length}}" class="svc-points">
+                      <view wx:for="{{act.points}}" wx:for-item="pt" wx:for-index="pi" wx:key="pi" class="svc-li">
+                        <view class="svc-dot"></view>
+                        <text class="grow t-caption c-2 svc-li-text">{{pt}}</text>
+                      </view>
+                    </view>
+                  </view>
+                  <image wx:if="{{act.imageUrl}}" class="svc-thumb" src="{{act.imageUrl}}" mode="aspectFill" lazy-load />
+                </view>
+                <view wx:if="{{act.tags.length}}" class="svc-tags">
+                  <text wx:for="{{act.tags}}" wx:for-item="tg" wx:key="*this" class="tag svc-tag">{{tg}}</text>
+                </view>
+              </view>
+              <!-- 它做的图：大图，点开预览后长按可转发 -->
+              <view wx:elif="{{act.kind === 'image'}}" class="imgc">
+                <image
+                  class="imgc-img"
+                  src="{{act.url}}"
+                  mode="widthFix"
+                  lazy-load
+                  data-url="{{act.url}}"
+                  bindtap="onMadeImage"
+                  aria-role="img"
+                  aria-label="做好的图片，点开看大图，长按可以转发"
+                />
+                <view class="t-micro c-3 imgc-cap ellipsis">点开大图，长按可以转发{{act.prompt ? ' · ' + act.prompt : ''}}</view>
+              </view>
+              <!-- 找到的邮件：点一封就问它 -->
+              <view wx:elif="{{act.kind === 'mail'}}" class="mlc card">
+                <view class="row mlc-head">
+                  <image class="icon-s" src="/assets/icons/mail.svg" mode="aspectFit" />
+                  <text class="t-micro c-2 mlc-head-text ellipsis">{{act.head}}</text>
+                </view>
+                <view
+                  wx:for="{{act.emails}}"
+                  wx:for-item="em"
+                  wx:for-index="ei"
+                  wx:key="uid"
+                  class="mlc-row {{ei ? 'mlc-line' : ''}}"
+                  hover-class="pressed"
+                  hover-stay-time="80"
+                  data-n="{{em.n}}"
+                  data-subject="{{em.subjectText}}"
+                  bindtap="onMailPick"
+                  aria-role="button"
+                  aria-label="看看第 {{em.n}} 封：{{em.subjectText}}"
+                >
+                  <view class="row">
+                    <view wx:if="{{em.unread}}" class="mlc-unread"></view>
+                    <text class="grow t-caption mlc-from ellipsis">{{em.fromText}}</text>
+                    <text class="t-micro c-3 num mlc-date">{{em.dateText}}</text>
+                  </view>
+                  <view class="t-body mlc-subject ellipsis">{{em.subjectText}}</view>
+                  <view wx:if="{{em.snippet}}" class="t-caption c-2 ellipsis">{{em.snippet}}</view>
+                </view>
+                <view wx:if="{{act.more}}" class="t-micro c-3 mlc-more">还有 {{act.more}} 封，问我就能接着看</view>
+              </view>
+              <!-- 每天早上：今天邮箱里要看的 -->
+              <view wx:elif="{{act.kind === 'digest'}}" class="mlc card">
+                <view class="row mlc-head">
+                  <image class="icon-s" src="/assets/icons/mail.svg" mode="aspectFit" />
+                  <text class="t-micro c-accent mlc-head-text">今天邮箱里要看的</text>
+                </view>
+                <view
+                  wx:for="{{act.emails}}"
+                  wx:for-item="em"
+                  wx:for-index="ei"
+                  wx:key="uid"
+                  class="mlc-row {{ei ? 'mlc-line' : ''}}"
+                  hover-class="pressed"
+                  hover-stay-time="80"
+                  data-n="{{em.n}}"
+                  data-subject="{{em.subjectText}}"
+                  bindtap="onMailPick"
+                  aria-role="button"
+                  aria-label="看看第 {{em.n}} 封：{{em.subjectText}}"
+                >
+                  <view class="row">
+                    <text class="grow t-caption mlc-from ellipsis">{{em.fromText}}</text>
+                    <text class="t-micro c-3 num mlc-date">{{em.dateText}}</text>
+                  </view>
+                  <view class="t-body mlc-subject ellipsis">{{em.subjectText}}</view>
+                  <view wx:if="{{em.why}}" class="t-caption c-accent ellipsis">{{em.why}}</view>
                 </view>
               </view>
               <view

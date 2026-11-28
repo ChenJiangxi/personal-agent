@@ -1,0 +1,150 @@
+<view class="page pp">
+  <view wx:if="{{loading}}">
+    <view class="skeleton pp-sk"></view>
+    <view class="skeleton pp-sk pp-sk-tall"></view>
+  </view>
+
+  <view wx:elif="{{error}}" class="state">
+    <view class="state-title">没加载出来</view>
+    <view class="state-text">{{error}}</view>
+    <button class="btn btn-soft btn-small" hover-class="btn-pressed" bindtap="load">重试</button>
+  </view>
+
+  <view wx:elif="{{!people.length}}" class="state">
+    <image class="state-mascot" src="{{avatarHappy}}" mode="aspectFit" />
+    <view class="state-title">还没记下谁</view>
+    <view class="state-text">在聊天里说「妈妈生日是农历十月初八，她膝盖不好」，我就记下了。生日前一周提醒你，还能帮你想送什么</view>
+    <view class="row pp-empty-btns">
+      <button class="btn btn-soft" hover-class="btn-pressed" bindtap="openAdd">自己添加</button>
+      <button class="btn btn-ink" hover-class="btn-pressed" bindtap="goChat">去聊天</button>
+    </view>
+  </view>
+
+  <block wx:else>
+    <!-- 30 天内的日子 -->
+    <block wx:if="{{soon.length}}">
+      <view class="section-label pp-first">快到的日子</view>
+      <view class="card">
+        <view
+          wx:for="{{soon}}"
+          wx:key="key"
+          class="cell pp-soon {{index ? 'line' : ''}}"
+          hover-class="pressed"
+          hover-stay-time="80"
+          data-id="{{item.id}}"
+          bindtap="openPerson"
+          aria-role="link"
+          aria-label="{{item.name}}{{item.next.label}}，{{item.next.next_text}}，{{item.next.leftText}}"
+        >
+          <view class="pp-days {{item.next.soon ? 'pp-days-soon' : ''}}">
+            <text class="pp-days-num num">{{item.next.days_left === 0 ? '今' : item.next.days_left}}</text>
+            <text class="t-micro">{{item.next.days_left === 0 ? '天' : '天后'}}</text>
+          </view>
+          <view class="grow">
+            <view class="t-body pp-strong ellipsis">{{item.name}} · {{item.next.label}}</view>
+            <view class="t-micro c-3 num ellipsis">{{item.next.next_text}}{{item.next.lunar ? ' · ' + item.next.date_text : ''}}{{item.next.ageText ? ' · ' + item.next.ageText : ''}}</view>
+          </view>
+          <image class="icon-s pp-go" src="/assets/icons/chevron.svg" mode="aspectFit" />
+        </view>
+      </view>
+    </block>
+
+    <view class="section-label {{soon.length ? '' : 'pp-first'}}">所有人</view>
+    <view class="card">
+      <view
+        wx:for="{{people}}"
+        wx:key="id"
+        class="cell pp-row {{index ? 'line' : ''}}"
+        hover-class="pressed"
+        hover-stay-time="80"
+        data-id="{{item.id}}"
+        bindtap="openPerson"
+        aria-role="link"
+        aria-label="{{item.name}}"
+      >
+        <view class="pp-avatar">{{item.initial}}</view>
+        <view class="grow">
+          <view class="row">
+            <text class="t-body pp-strong ellipsis">{{item.name}}</text>
+            <text wx:if="{{item.relation}}" class="tag pp-rel">{{item.relation}}</text>
+          </view>
+          <view wx:if="{{item.contact_due}}" class="t-caption c-accent ellipsis">{{item.contactText}}，该联系了</view>
+          <view wx:elif="{{item.nextText}}" class="t-caption c-2 num ellipsis">{{item.nextText}}</view>
+          <view wx:elif="{{item.firstNote}}" class="t-caption c-2 ellipsis">{{item.firstNote}}</view>
+        </view>
+        <image class="icon-s pp-go" src="/assets/icons/chevron.svg" mode="aspectFit" />
+      </view>
+      <view class="cell line pp-add" hover-class="pressed" hover-stay-time="80" bindtap="openAdd" aria-role="button">
+        <image class="icon-m pp-add-icon" src="/assets/icons/plus.svg" mode="aspectFit" />
+        <text class="t-body c-2">添加一个人</text>
+      </view>
+    </view>
+    <view class="t-micro c-3 pp-hint">聊天里提到的人和他们的事，它也会自己记到这里</view>
+  </block>
+
+  <!-- 添加：底部弹层 -->
+  <view wx:if="{{sheet}}" class="pp-mask" bindtap="closeAdd"></view>
+  <view wx:if="{{sheet}}" class="pp-sheet">
+    <view class="t-title">添加一个人</view>
+
+    <view class="pp-label t-micro c-2">怎么称呼</view>
+    <input
+      class="pp-input"
+      value="{{form.name}}"
+      maxlength="16"
+      placeholder="比如：妈妈、老王"
+      placeholder-class="pp-ph"
+      bindinput="onName"
+      aria-label="称呼"
+    />
+
+    <view class="pp-label t-micro c-2">关系</view>
+    <view class="pp-pills">
+      <view
+        wx:for="{{relations}}"
+        wx:key="*this"
+        class="pp-pill {{form.relation === item ? 'pp-pill-on' : ''}}"
+        data-value="{{item}}"
+        bindtap="onRelation"
+        aria-role="radio"
+        aria-checked="{{form.relation === item}}"
+      >{{item}}</view>
+    </view>
+
+    <view class="pp-label t-micro c-2">生日</view>
+    <view class="pp-pills">
+      <view
+        wx:for="{{calendars}}"
+        wx:key="key"
+        class="pp-pill {{form.calendar === item.key ? 'pp-pill-on' : ''}}"
+        data-value="{{item.key}}"
+        bindtap="onCalendar"
+        aria-role="radio"
+        aria-checked="{{form.calendar === item.key}}"
+      >{{item.label}}</view>
+    </view>
+    <view wx:if="{{form.calendar !== 'none'}}" class="row pp-date">
+      <picker class="grow pp-picker" mode="selector" range="{{months}}" value="{{form.month}}" bindchange="onMonth">
+        <view class="pp-input pp-picker-val">{{months[form.month]}}</view>
+      </picker>
+      <picker class="grow pp-picker" mode="selector" range="{{days}}" value="{{form.day}}" bindchange="onDay">
+        <view class="pp-input pp-picker-val">{{days[form.day]}}</view>
+      </picker>
+      <input
+        class="pp-input pp-year"
+        type="number"
+        value="{{form.year}}"
+        maxlength="4"
+        placeholder="年份可不填"
+        placeholder-class="pp-ph"
+        bindinput="onYear"
+        aria-label="出生年份"
+      />
+    </view>
+
+    <view class="row pp-sheet-btns">
+      <button class="btn btn-soft pp-sheet-btn" hover-class="btn-pressed" bindtap="closeAdd">取消</button>
+      <button class="btn btn-ink pp-sheet-btn" hover-class="btn-pressed" disabled="{{saving || !form.name}}" bindtap="onSave">保存</button>
+    </view>
+  </view>
+</view>

@@ -1,4 +1,4 @@
-const { formatTime, formatClock, formatDayLong, formatDate, dayKey, isToday } = require('./time')
+const { formatTime, formatClock, formatDayLong, formatDate, dayKey, isToday, toEpoch } = require('./time')
 const { currentAgentName } = require('./avatar')
 
 // 每种状态的文字和语义色调（accent 要你处理 / ok 完成 / warn 出问题 / plain 不需要处理）
@@ -283,6 +283,130 @@ function docCard(d, updated) {
   }
 }
 
+// ---------- 收藏 ----------
+
+const SAVED_KIND = { link: '文章', image: '图片', file: '文件', note: '随手记' }
+const SAVED_ICON = { link: 'link', image: 'image', file: 'file', note: 'note' }
+
+// 要点是「- 」开头的几行，拆成数组
+function points(summary) {
+  return (summary || '').split('\n').map((l) => l.replace(/^\s*[-*•]\s*/, '').trim()).filter(Boolean)
+}
+
+function decorateSaved(it) {
+  if (!it) return null
+  const kindText = it.kind_text || SAVED_KIND[it.kind] || '收藏'
+  const pts = points(it.summary)
+  return Object.assign({}, it, {
+    kindText,
+    icon: SAVED_ICON[it.kind] || 'bookmark',
+    metaText: [kindText, it.source, formatTime(it.created_at)].filter(Boolean).join(' · '),
+    points: pts,
+    firstPoint: pts[0] || '',
+    tags: it.tags || []
+  })
+}
+
+// 聊天里的收藏卡片：类型 · 来源、标题、最多 3 条要点、标签
+function savedCard(it) {
+  const x = decorateSaved(it)
+  if (!x) return null
+  return {
+    kind: 'saved',
+    id: x.id,
+    title: x.title || '',
+    head: '存好了 · ' + [x.kindText, x.source].filter(Boolean).join(' · '),
+    icon: x.icon,
+    points: x.points.slice(0, 3),
+    tags: x.tags.slice(0, 3),
+    imageUrl: x.image_url || ''
+  }
+}
+
+// ---------- 人 ----------
+
+function daysLeftText(n) {
+  if (n === 0) return '就是今天'
+  if (n === 1) return '明天'
+  if (n === 2) return '后天'
+  return '还有 ' + n + ' 天'
+}
+
+function decoratePersonDate(d) {
+  if (!d) return null
+  return Object.assign({}, d, {
+    leftText: typeof d.days_left === 'number' ? daysLeftText(d.days_left) : '',
+    soon: typeof d.days_left === 'number' && d.days_left <= 7,
+    ageText: d.age ? d.age + ' 岁' : ''
+  })
+}
+
+function contactText(iso) {
+  if (!iso) return '还没记过联系'
+  const days = Math.floor((Date.now() - toEpochSafe(iso)) / 86400000)
+  if (days <= 0) return '今天联系过'
+  if (days === 1) return '昨天联系过'
+  return '上次联系 ' + days + ' 天前'
+}
+
+function toEpochSafe(iso) {
+  return toEpoch(iso) || Date.now()
+}
+
+function decoratePerson(p) {
+  if (!p) return null
+  const dates = (p.dates || []).map((d, i) => Object.assign(decoratePersonDate(d), { key: i + ':' + d.label + d.date }))
+  const next = p.next_date ? decoratePersonDate(p.next_date) : null
+  const notes = p.notes || []
+  return Object.assign({}, p, {
+    initial: (p.name || '?').slice(0, 1),
+    dates,
+    next,
+    nextText: next ? next.label + ' · ' + next.next_text + ' · ' + next.leftText : '',
+    firstNote: notes[0] || '',
+    notes,
+    contactText: contactText(p.last_contact_at)
+  })
+}
+
+// ---------- 邮件 ----------
+
+function decorateMail(m, i) {
+  return Object.assign({}, m, {
+    n: i + 1,
+    fromText: m.from || m.from_addr || '（没有发件人）',
+    dateText: m.date ? formatTime(m.date) : '',
+    subjectText: m.subject || '（无标题）'
+  })
+}
+
+// 聊天里的邮件列表卡片：最多 5 封，点一封就问「看看第 N 封」
+function mailCard(a) {
+  const emails = (a.emails || []).slice(0, 5).map(decorateMail)
+  return {
+    kind: 'mail',
+    head: a.query ? '找到的邮件 · ' + clip(a.query, 12) : '找到的邮件',
+    emails,
+    more: Math.max(0, (a.emails || []).length - emails.length)
+  }
+}
+
+// 每天早上推送的「今天邮箱里要看的」
+function digestCard(a) {
+  return {
+    kind: 'digest',
+    emails: (a.emails || []).slice(0, 6).map(decorateMail)
+  }
+}
+
+// ---------- 图片 ----------
+
+function imageCard(a) {
+  const att = a.attachment || {}
+  if (!att.url) return null
+  return { kind: 'image', id: att.id, url: att.url, prompt: clip(a.prompt || '', 30) }
+}
+
 // 金额：32.5 → 32.50；1234 → 1,234.00
 function formatMoney(n) {
   const v = Math.round((Number(n) || 0) * 100) / 100
@@ -291,6 +415,16 @@ function formatMoney(n) {
 }
 
 module.exports = {
+  decorateSaved,
+  savedCard,
+  points,
+  decoratePerson,
+  decoratePersonDate,
+  daysLeftText,
+  decorateMail,
+  mailCard,
+  digestCard,
+  imageCard,
   decorateTask,
   taskCard,
   decorateGoal,

@@ -4,6 +4,7 @@
 - 夜间整理：用户当地 03:00，当天活跃过的用户
 - 主动检查：活跃时段、3 天内说过话、距上次检查够久、不在免打扰
 - 后台任务：排队的任务并发跑，做完推送结果卡片
+- 邮箱整理：连了邮箱、开了每天整理的用户，到设定时间（默认 08:30）挑出要处理的邮件推一条
 - 外部服务（MCP）：每 10 分钟刷新一次工具列表
 - 法定节假日：每天看一次今年和明年的安排公布了没有，拿到新数据就重算「工作日」提醒
 
@@ -14,13 +15,13 @@ import asyncio
 import logging
 from datetime import timedelta
 
-from sqlalchemy import func, select
+from sqlalchemy import func, or_, select
 
 from . import db
-from .agent import consolidate, mcp_tools, proactive, review, runner
+from .agent import consolidate, maildigest, mcp_tools, proactive, review, runner
 from .config import get_settings
 from .locks import spawn, user_lock
-from .models import Message, Task, User
+from .models import Message, Person, Task, User
 from .reminders import delivery
 from .services.tasks import task_out
 from .timeutil import to_local, utcnow
@@ -33,7 +34,7 @@ _running_tasks: set[int] = set()
 async def run(stop: asyncio.Event) -> None:
     log.info("后台作业启动")
     while not stop.is_set():
-        for step in (reviews, consolidations, proactive_checks, tasks, mcp_tools.refresh, holiday_refresh):
+        for step in (reviews, consolidations, proactive_checks, tasks, mail_digests, mcp_tools.refresh, holiday_refresh):
             try:
                 await step()
             except Exception:  # noqa: BLE001
@@ -42,6 +43,28 @@ async def run(stop: asyncio.Event) -> None:
             await asyncio.wait_for(stop.wait(), timeout=INTERVAL)
         except TimeoutError:
             pass
+
+
+async def mail_digests() -> None:
+    from .models import MailAccount
+
+    async with db.session() as s:
+        rows = (
+            await s.execute(select(MailAccount, User).join(User, User.id == MailAccount.user_id)
+                            .where(MailAccount.digest.is_(True)))
+        ).all()
+    due = []
+    for acc, u in rows:
+        local = to_local(utcnow(), u.timezone)
+        if local.strftime("%H:%M") >= (acc.digest_time or "08:30") and acc.last_digest_on != local.strftime("%Y-%m-%d"):
+            due.append(u.id)
+
+    async def go(s, user):
+        outcome = await maildigest.run(s, user)
+        log.info("用户 %s 邮箱整理：%s", user.id, outcome)
+
+    for uid in due[:5]:
+        await _with_user(uid, go)
 
 
 async def holiday_refresh() -> None:
@@ -123,12 +146,17 @@ async def proactive_checks() -> None:
     st = get_settings()
     now = utcnow()
     async with db.session() as s:
+        active = set(
+            (await s.execute(select(Message.user_id).where(Message.role == "user",
+                                                           Message.created_at >= now - timedelta(days=3)).distinct()))
+            .scalars().all()
+        )
         users = (
             await s.execute(
                 select(User).where(
                     User.proactive_enabled.is_(True),
-                    User.id.in_(select(Message.user_id).where(Message.role == "user",
-                                                              Message.created_at >= now - timedelta(days=3)).distinct()),
+                    # 3 天内说过话的；或者记了身边的人（只为提醒生日纪念日，见下面 go）
+                    or_(User.id.in_(active), User.id.in_(select(Person.user_id).distinct())),
                 )
             )
         ).scalars().all()
@@ -141,11 +169,16 @@ async def proactive_checks() -> None:
         due.append(u.id)
 
     async def go(s, user):
-        from .services import usage
+        from .services import people, usage
 
         if await usage.over_limit(s, user, 0.8):
             return  # 用量快到上限，主动检查让位给用户自己的对话
-        outcome = await proactive.check(s, user)
+        only_people = user.id not in active
+        if only_people and not await people.signals(s, user):
+            user.last_proactive_at = utcnow()  # 3 天没说话、也没有要提的日子：不打扰，3 小时后再看
+            await s.commit()
+            return
+        outcome = await proactive.check(s, user, only_people=only_people)
         if outcome != "skipped":
             log.info("用户 %s 主动检查：%s", user.id, outcome)
 

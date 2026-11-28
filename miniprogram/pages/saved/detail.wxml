@@ -1,0 +1,70 @@
+<view class="svd {{item ? 'svd-has-bar' : ''}}">
+  <view class="page">
+    <view wx:if="{{loading}}">
+      <view class="skeleton svd-sk-head"></view>
+      <view class="skeleton svd-sk-body"></view>
+    </view>
+
+    <view wx:elif="{{error}}" class="state">
+      <view class="state-title">打不开这条收藏</view>
+      <view class="state-text">{{error}}</view>
+      <button wx:if="{{id}}" class="btn btn-soft btn-small" hover-class="btn-pressed" bindtap="load">重试</button>
+    </view>
+
+    <block wx:elif="{{item}}">
+      <view class="row svd-head">
+        <view class="grow">
+          <view class="t-micro c-2 num">{{item.metaText}}</view>
+          <view class="t-heading break svd-title">{{item.title}}</view>
+        </view>
+        <view class="icon-btn svd-more" hover-class="pressed" hover-stay-time="80" bindtap="onMore" aria-role="button" aria-label="更多操作">
+          <image class="icon-m" src="/assets/icons/more.svg" mode="aspectFit" />
+        </view>
+      </view>
+
+      <image
+        wx:if="{{item.image_url}}"
+        class="svd-img"
+        src="{{item.image_url}}"
+        mode="widthFix"
+        bindtap="onPreview"
+        aria-role="img"
+        aria-label="图片，点开看大图"
+      />
+
+      <!-- 要点 -->
+      <block wx:if="{{item.points.length}}">
+        <view class="section-label">要点</view>
+        <view class="card svd-points">
+          <view wx:for="{{item.points}}" wx:for-item="pt" wx:key="*this" class="svd-li">
+            <view class="svd-dot"></view>
+            <text class="grow svd-li-text" user-select="{{true}}">{{pt}}</text>
+          </view>
+        </view>
+      </block>
+
+      <view wx:if="{{item.tags.length}}" class="svd-tags">
+        <text wx:for="{{item.tags}}" wx:for-item="tg" wx:key="*this" class="tag svd-tag">{{tg}}</text>
+      </view>
+
+      <view wx:if="{{item.note}}" class="svd-note t-caption c-2 break">你的备注：{{item.note}}</view>
+
+      <!-- 全文：默认收起 -->
+      <block wx:if="{{item.content}}">
+        <view class="section-label">全文</view>
+        <view class="card svd-body">
+          <text class="t-body svd-content {{expanded ? '' : 'svd-clamp'}}" user-select="{{true}}" space="nbsp">{{item.content}}</text>
+          <view wx:if="{{long}}" class="svd-toggle t-caption" hover-class="pressed-fade" bindtap="onToggle" aria-role="button">{{expanded ? '收起' : '展开全文'}}</view>
+        </view>
+      </block>
+    </block>
+  </view>
+
+  <!-- 底部：打开原文 / 问问它 -->
+  <view wx:if="{{item}}" class="svd-bar">
+    <view class="row svd-btns">
+      <button wx:if="{{item.url}}" class="btn btn-soft svd-btn" hover-class="btn-pressed" bindtap="onOpenUrl">打开原文</button>
+      <button class="btn btn-ink svd-btn" hover-class="btn-pressed" bindtap="onAsk">问问它</button>
+    </view>
+  </view>
+</view>

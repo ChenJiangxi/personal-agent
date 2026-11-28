@@ -19,7 +19,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from .agent import vision
 from .config import get_settings
-from .models import Attachment
+from .models import Attachment, SavedItem
 from .timeutil import utcnow
 
 log = logging.getLogger(__name__)
@@ -139,7 +139,7 @@ def describe_for_model(atts: list[Attachment]) -> str:
     lines = []
     for a in atts:
         label = "图片" if a.kind == "image" else "文件"
-        lines.append(f"[用户发来{label}「{a.name}」，内容如下]\n{a.text or '（空）'}")
+        lines.append(f"[用户发来{label}「{a.name}」（附件 a{a.id}），内容如下]\n{a.text or '（空）'}")
     return "\n\n".join(lines)
 
 
@@ -149,7 +149,13 @@ async def cleanup(s: AsyncSession) -> int:
     """删掉超过保留期的原文件，返回删掉的个数。"""
     cutoff = utcnow() - timedelta(days=get_settings().upload_retention_days)
     rows = (
-        await s.execute(select(Attachment).where(Attachment.created_at < cutoff, Attachment.path.is_not(None)).limit(500))
+        await s.execute(
+            select(Attachment).where(
+                Attachment.created_at < cutoff, Attachment.path.is_not(None),
+                # 收藏里的图片和文件一直留着
+                Attachment.id.not_in(select(SavedItem.attachment_id).where(SavedItem.attachment_id.is_not(None))),
+            ).limit(500)
+        )
     ).scalars().all()
     n = 0
     for a in rows:

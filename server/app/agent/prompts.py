@@ -5,7 +5,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from ..models import ConversationSummary, Habit, Occurrence, Proposal, Reminder, User
 from ..schemas import agent_name_of
-from ..services import goals, memory, records, skills
+from ..services import goals, images, mail, memory, people, records, saved, skills
 from ..reminders.schedule import repeat_text
 from ..timeutil import describe_now, human_time
 from . import mcp_tools
@@ -55,12 +55,15 @@ async def system_prompt(
     ext = mcp_tools.prompt_note()
     if ext:
         parts.append("## 外部服务（工具名以 mcp_ 开头）\n\n" + ext)
+    acc = await mail.get_account(s, user)
     parts.append(
         "## 用户设置\n\n"
         f"- 用户时区：{tz}\n"
         f"- 没确认时每 {user.nag_interval_min} 分钟追问一次，最多 {user.nag_max} 次\n"
         f"- 所在城市：{user.city or '不知道'}\n"
-        f"- 主动跟进：{'开' if user.followups_enabled else '关（不要约跟进）'}"
+        f"- 主动跟进：{'开' if user.followups_enabled else '关（不要约跟进）'}\n"
+        f"- 邮箱：{('已连 ' + acc.address + '（可以用 email_search 查）') if acc else '没连（用户想让你看邮件，就请他在小程序「资料 → 连接邮箱」里连上）'}\n"
+        f"- 做图：{'可以用 create_image' if images.available() else '还没开通，用户要图就直说'}"
     )
 
     # ---------- 每轮会变的后半段 ----------
@@ -134,10 +137,24 @@ async def system_prompt(
             lines.append(f"- {h.name}：连续 {o['streak']} 天，今天{'已' if o['done_today'] else '还没'}打卡")
         parts.append("## 用户的习惯\n\n" + "\n".join(lines))
 
+    soon = await people.upcoming(s, user, within_days=14, limit=3)
+    if soon:
+        lines = [f"- {p.name}的{o['label']}：{o['next_text']}，还有 {o['days_left']} 天" + (f"（{o['date_text']}）" if o["lunar"] else "")
+                 for p, o in soon]
+        parts.append("## 最近的日子\n\n" + "\n".join(lines))
+
     if query:
         hits = await memory.search(s, user, query, k=5)
         if hits:
             parts.append("## 和这句话相关的记忆\n\n" + memory.render_hits(hits, tz))
+        who = await people.mentioned(s, user, query)
+        if who:
+            parts.append("## 这句话里提到的人（关于 TA 的新信息用 person_save 记下）\n\n"
+                         + "\n".join(people.render_person(p, tz) for p in who))
+        # 只在像是问收藏的时候找，免得每句话都多读一遍收藏；其它时候模型需要会自己调 search_saved
+        found = await saved.search(s, user, query, k=3) if saved.CUE.search(query) else []
+        if found:
+            parts.append("## 收藏里可能相关的（要细节先 read_saved）\n\n" + saved.render_hits(found))
     if fired_intents:
         lines = [f"- 用户说到了「{'、'.join(i.triggers)}」→ {i.note}" for i in fired_intents]
         parts.append("## 触发的约定（自然地提一句）\n\n" + "\n".join(lines))

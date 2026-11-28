@@ -64,6 +64,32 @@
 .ob-done-title {
   margin-bottom: 16rpx;
 }
+/* 完成页下面还有一张能力卡片，头像小一点 */
+.ob-hero-done {
+  width: 176rpx;
+  height: 176rpx;
+  margin-bottom: 32rpx;
+}
+.ob-can {
+  width: 100%;
+  margin-top: 32rpx;
+  padding: 8rpx 32rpx;
+  box-sizing: border-box;
+  text-align: left;
+}
+.ob-can-row {
+  align-items: flex-start;
+  padding: 24rpx 0;
+}
+.ob-can-row + .ob-can-row {
+  border-top: 1rpx solid var(--line);
+}
+.ob-can-icon {
+  margin: 4rpx 24rpx 0 0;
+}
+.ob-can-title {
+  font-weight: 600;
+}
 .ob-small {
   width: 144rpx;
   height: 144rpx;

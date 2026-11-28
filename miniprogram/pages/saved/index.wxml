@@ -1,0 +1,78 @@
+<view class="page sv">
+  <!-- 搜索 -->
+  <view class="card row sv-search">
+    <image class="icon-m" src="/assets/icons/search.svg" mode="aspectFit" />
+    <input
+      class="grow sv-input"
+      value="{{q}}"
+      placeholder="搜标题、要点、全文"
+      placeholder-class="sv-ph"
+      confirm-type="search"
+      bindinput="onQuery"
+      bindconfirm="onSearch"
+      aria-label="搜索收藏"
+    />
+    <view wx:if="{{q}}" class="icon-btn sv-clear" hover-class="pressed" hover-stay-time="80" bindtap="onClear" aria-role="button" aria-label="清空搜索">
+      <image class="icon-s" src="/assets/icons/close.svg" mode="aspectFit" />
+    </view>
+  </view>
+
+  <!-- 类型筛选 -->
+  <view class="sv-pills" role="tablist">
+    <view
+      wx:for="{{kinds}}"
+      wx:key="key"
+      class="sv-pill {{kind === item.key ? 'sv-pill-on' : ''}}"
+      hover-class="{{kind === item.key ? 'none' : 'pressed-fade'}}"
+      hover-stay-time="80"
+      data-kind="{{item.key}}"
+      bindtap="onKind"
+      aria-role="tab"
+      aria-selected="{{kind === item.key}}"
+    >{{item.label}}</view>
+  </view>
+
+  <view wx:if="{{loading}}">
+    <view class="skeleton sv-sk"></view>
+    <view class="skeleton sv-sk"></view>
+  </view>
+
+  <view wx:elif="{{error}}" class="state">
+    <view class="state-title">没加载出来</view>
+    <view class="state-text">{{error}}</view>
+    <button class="btn btn-soft btn-small" hover-class="btn-pressed" bindtap="load">重试</button>
+  </view>
+
+  <view wx:elif="{{!items.length && !q && !kind}}" class="state">
+    <image class="state-mascot" src="{{avatarHappy}}" mode="aspectFit" />
+    <view class="state-title">还没存东西</view>
+    <view class="state-text">在服务号里转发文章给我就会存下来，以后可以问我。小程序里发链接或截图，说「存一下」也行</view>
+    <button class="btn btn-ink" hover-class="btn-pressed" bindtap="goChat">去聊天</button>
+  </view>
+
+  <view wx:elif="{{!items.length}}" class="t-caption c-2 sv-none">没找到相关的</view>
+
+  <view wx:else class="card">
+    <view
+      wx:for="{{items}}"
+      wx:key="id"
+      class="cell sv-row {{index ? 'line' : ''}}"
+      hover-class="pressed"
+      hover-stay-time="80"
+      data-id="{{item.id}}"
+      bindtap="openItem"
+      aria-role="link"
+      aria-label="{{item.kindText}}：{{item.title}}"
+    >
+      <view class="grow">
+        <view class="t-micro c-3 num ellipsis">{{item.metaText}}</view>
+        <view class="t-body sv-title">{{item.title}}</view>
+        <view wx:if="{{item.firstPoint}}" class="t-caption c-2 ellipsis sv-point">{{item.firstPoint}}</view>
+        <view wx:if="{{item.tags.length}}" class="sv-tags">
+          <text wx:for="{{item.tags}}" wx:for-item="tg" wx:key="*this" class="tag sv-tag">{{tg}}</text>
+        </view>
+      </view>
+      <image wx:if="{{item.image_url}}" class="sv-thumb" src="{{item.image_url}}" mode="aspectFill" lazy-load />
+    </view>
+  </view>
+</view>

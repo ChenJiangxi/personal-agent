@@ -163,7 +163,18 @@ async def read_webpage(url: str, limit: int = 6000) -> dict:
     title, text = _html_to_text(raw)
     if len(text) > limit:
         text = text[:limit] + "……"
-    return {"ok": True, "url": current, "title": title, "text": text}
+    return {"ok": True, "url": current, "title": title, "text": text, "site": _site_name(raw, current)}
+
+
+def _site_name(raw: str, url: str) -> str:
+    """公众号文章取公众号名，其它网页取 og:site_name，都没有就用域名。"""
+    for pat in (r'var nickname\s*=\s*(?:htmlDecode\()?"([^"]+)"', r'class="profile_nickname"[^>]*>([^<]+)<',
+                r'<meta[^>]+property="og:site_name"[^>]+content="([^"]*)"'):
+        m = re.search(pat, raw)
+        if m and m.group(1).strip():
+            return html.unescape(m.group(1)).strip()[:100]
+    host = urlparse(url).hostname or ""
+    return host.removeprefix("www.")[:100]
 
 
 def _html_to_text(raw: str) -> tuple[str, str]:

@@ -147,12 +147,6 @@ Page({
     getApp().guardOnboarding()
     this.setData({ avatarHappy: identity().avatarHappy })
     subscribe.refresh()
-    const app = getApp()
-    const wanted = app.globalData.recordsTab
-    if (wanted) {
-      app.globalData.recordsTab = ''
-      if (TABS.some((t) => t.key === wanted)) this.setData({ tab: wanted })
-    }
     this.loadCurrent()
   },
 

@@ -72,6 +72,17 @@ class Settings(BaseSettings):
     mcp_servers: str = ""
     # 中国法定节假日数据，{year} 换成年份；格式同 holiday-cn。留空就只用仓库自带的年份
     holiday_data_url: str = "https://cdn.jsdelivr.net/gh/NateScarlet/holiday-cn@master/{year}.json"
+    # 加密授权码等敏感数据用的 Fernet 密钥（python -c "from cryptography.fernet import Fernet;print(Fernet.generate_key().decode())"）
+    # 不填就从 JWT_SECRET 派生；换 JWT_SECRET 会让已连的邮箱要重新连
+    data_key: str = ""
+    # 做图：OpenAI 兼容的 /images/generations 接口（如豆包 Seedream、智谱 CogView），不填就不能做图
+    image_base_url: str = ""
+    image_api_key: str = ""
+    image_model: str = ""
+    image_size: str = "1024x1024"
+    image_size_portrait: str = "768x1344"
+    image_size_landscape: str = "1344x768"
+    image_daily_max: int = 10
     proactive_every_hours: int = 3
     task_concurrency: int = 2
 

@@ -8,8 +8,8 @@ App({
     token: '',
     user: null,
     config: null,
-    // 从聊天跳到「记录」时想打开哪一段（switchTab 不能带参数）：goals | lists | expenses | habits | docs
-    recordsTab: ''
+    // 别的页面想让聊天输入框先填好一句话（如「帮我想想送妈妈什么」）：放这里再 switchTab 到聊天，聊天页 onShow 取走
+    chatDraft: ''
   },
 
   onLaunch() {
@@ -93,6 +93,12 @@ App({
       }
       return true
     }).catch(() => false)
+  },
+
+  // 跳回聊天并在输入框填好一句话，用户看一眼再发
+  draftToChat(text) {
+    this.globalData.chatDraft = text || ''
+    wx.switchTab({ url: '/pages/chat/index' })
   },
 
   setCredits(credits) {

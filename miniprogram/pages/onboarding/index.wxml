@@ -7,9 +7,18 @@
   <!-- 设置完成 -->
   <block wx:elif="{{done}}">
     <view class="ob-main ob-center">
-      <image class="ob-hero" src="{{avatarHappy}}" mode="aspectFit" aria-label="{{savedName}}" />
+      <image class="ob-hero ob-hero-done" src="{{avatarHappy}}" mode="aspectFit" aria-label="{{savedName}}" />
       <view class="t-heading ob-done-title">好，我是{{savedName}}。</view>
-      <view class="t-body c-2">有事直接跟我说。</view>
+      <view class="t-body c-2">这些事可以直接交给我：</view>
+      <view class="card ob-can">
+        <view wx:for="{{abilities}}" wx:key="title" class="row ob-can-row">
+          <image class="icon-m ob-can-icon" src="/assets/icons/{{item.icon}}.svg" mode="aspectFit" />
+          <view class="grow">
+            <view class="t-body ob-can-title">{{item.title}}</view>
+            <view class="t-caption c-2">{{item.text}}</view>
+          </view>
+        </view>
+      </view>
     </view>
     <view class="ob-foot">
       <button class="btn btn-ink btn-large btn-block" hover-class="btn-pressed" bindtap="onStart">开始</button>

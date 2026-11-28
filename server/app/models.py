@@ -426,3 +426,66 @@ class Document(Base):
     source: Mapped[str] = mapped_column(String(16), default="chat")  # chat | task
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
     updated_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow, index=True)
+
+
+class SavedItem(Base):
+    """收藏：转发的文章、链接、图片、文件、随手记。存摘要和全文，之后能按意思找回、拿来回答问题。"""
+
+    __tablename__ = "saved_items"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    kind: Mapped[str] = mapped_column(String(8), default="link")  # link | image | file | note
+    title: Mapped[str] = mapped_column(String(200), default="")
+    url: Mapped[str | None] = mapped_column(String(1000))
+    source: Mapped[str] = mapped_column(String(100), default="")  # 公众号名或网站域名
+    summary: Mapped[str] = mapped_column(Text, default="")
+    content: Mapped[str] = mapped_column(Text, default="")
+    tags: Mapped[list | None] = mapped_column(JSON)
+    note: Mapped[str] = mapped_column(String(500), default="")
+    attachment_id: Mapped[int | None] = mapped_column(ForeignKey("attachments.id", ondelete="SET NULL"))
+    embedding: Mapped[list | None] = mapped_column(JSON)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow, index=True)
+
+
+class Person(Base):
+    """用户身边的人：称呼、关系、生日和纪念日（支持农历）、喜好近况、上次联系。"""
+
+    __tablename__ = "people"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    name: Mapped[str] = mapped_column(String(32))
+    relation: Mapped[str] = mapped_column(String(16), default="")
+    aliases: Mapped[list | None] = mapped_column(JSON)
+    dates: Mapped[list | None] = mapped_column(JSON)  # [{label, date: MM-DD | YYYY-MM-DD, lunar}]
+    notes: Mapped[str] = mapped_column(Text, default="")  # 一行一条
+    last_contact_at: Mapped[datetime | None] = mapped_column(DateTime)
+    contact_every_days: Mapped[int] = mapped_column(Integer, default=0)
+    reminded: Mapped[dict | None] = mapped_column(JSON)  # 主动检查提过哪些日子，如 {"生日:2026-11-16": true}
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+    updated_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+
+
+class MailAccount(Base):
+    """连上的邮箱（每人一个）。授权码加密保存；邮件正文不入库。"""
+
+    __tablename__ = "mail_accounts"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), unique=True)
+    address: Mapped[str] = mapped_column(String(200))
+    provider: Mapped[str] = mapped_column(String(16), default="")
+    imap_host: Mapped[str] = mapped_column(String(100))
+    imap_port: Mapped[int] = mapped_column(Integer, default=993)
+    smtp_host: Mapped[str] = mapped_column(String(100))
+    smtp_port: Mapped[int] = mapped_column(Integer, default=465)
+    secret_enc: Mapped[str] = mapped_column(Text)
+    status: Mapped[str] = mapped_column(String(8), default="ok")  # ok | error
+    last_error: Mapped[str] = mapped_column(String(200), default="")
+    last_checked_at: Mapped[datetime | None] = mapped_column(DateTime)
+    digest: Mapped[bool] = mapped_column(Boolean, default=True)
+    digest_time: Mapped[str] = mapped_column(String(5), default="08:30")
+    last_digest_on: Mapped[str | None] = mapped_column(String(10))  # 用户时区的 YYYY-MM-DD
+    last_seen_uid: Mapped[int] = mapped_column(Integer, default=0)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)

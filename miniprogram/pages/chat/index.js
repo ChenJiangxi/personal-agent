@@ -2,7 +2,7 @@ const api = require('../../utils/api')
 const { streamChat } = require('../../utils/sse')
 const subscribe = require('../../utils/subscribe')
 const { formatTime, toEpoch, offsetOf, isoFromEpoch } = require('../../utils/time')
-const { reminderShort, clip, decorateOccurrence, decorateProposal, watchEvery, taskCard, goalCard, docCard } = require('../../utils/format')
+const { reminderShort, clip, decorateOccurrence, decorateProposal, watchEvery, taskCard, goalCard, docCard, savedCard, mailCard, digestCard, imageCard } = require('../../utils/format')
 const { openDocx } = require('../../utils/docfile')
 const { updateBoardBadge } = require('../../utils/badge')
 const { upload, formatSize } = require('../../utils/upload')
@@ -14,12 +14,12 @@ const LOW_CREDITS = 3 // 额度少于这个数时，在新设的提醒下面露�
 const FLUSH_MS = 60
 const SEPARATOR_GAP = 15 * 60 * 1000 // 隔 15 分钟以上显示一行时间
 
-// 四类各一句：查资料、看附件、帮你盯着、记住一件事。attach 的点了先填字，再打开「＋」选文件
+// 四类各一句，故意不只是日程：存东西、记住身边的人、替你写和做、看邮箱。attach 的点了先填字，再打开「＋」选文件
 const SUGGESTIONS = [
-  { text: '帮我查一下下周东京的天气，顺便列个行李清单' },
-  { text: '这是体检预约单，帮我看看要准备什么', attach: true },
-  { text: '帮我盯着 12/20 上海到东京的机票，降到 1500 以下告诉我' },
-  { text: '下次我提到王总，提醒我他不喝酒' }
+  { text: '这张截图帮我存下来，以后问你', attach: true },
+  { text: '妈妈生日是农历十月初八，她膝盖不好，记一下' },
+  { text: '帮我做张生日贺卡，下周发给妈妈' },
+  { text: '查一下邮箱里有没有这个月的账单' }
 ]
 const CHIPS_HIDE_DELAY = 300 // 输入框失焦后晚一点收起示例，点示例时先失焦也能点上
 const MAX_ATTACHMENTS = 4
@@ -186,7 +186,8 @@ function listChangeText(a) {
   return (a.list ? a.list + ' · ' : '') + (parts.join('，') || '清单有变动')
 }
 
-// 工具结果 → 气泡下的小条或卡片。link 表示点了去「记录」的哪一段
+// 工具结果 → 气泡下的小条或卡片。link：board 去「今天」；goal:/doc:/person:/saved: 带 id 去详情；
+// memory/intents/skills 去各自页面；其余（lists/expenses/habits/goals/docs）是「记录」页的哪一段
 function actionChip(a) {
   if (!a || !a.type) return null
   const r = a.reminder
@@ -256,6 +257,25 @@ function actionChip(a) {
       return goalUpdate(a)
     case 'doc_saved':
       return docCard(a.doc, !!a.updated)
+    case 'item_saved':
+      return savedCard(a.item)
+    case 'person_saved': {
+      // 新的人：「记下了 妈妈 · 生日 农历十月初八」；已有的人：「记在妈妈名下：膝盖不好」
+      const p = a.person || {}
+      const what = clip((a.changes || []).join('、'), 14)
+      const label = a.created
+        ? '记下了 ' + clip(p.name, 6) + (what ? ' · ' + what : '')
+        : '记在' + clip(p.name, 6) + '名下：' + (what || '更新了')
+      return chip(label, { icon: 'people', link: p.id ? 'person:' + p.id : '' })
+    }
+    case 'image_created':
+      return imageCard(a)
+    case 'email_found':
+      return mailCard(a)
+    case 'email_sent':
+      return chip('邮件已发给 ' + clip(a.to, 14) + (a.subject ? '：' + clip(a.subject, 10) : ''), { icon: 'mail' })
+    case 'email_digest':
+      return digestCard(a)
     case 'invite_created': {
       const inv = a.invite || {}
       return {
@@ -319,6 +339,7 @@ Page({
     subscribe.refresh()
     this.syncConfig()
     this.loadNext()
+    this.takeDraft()
     if (this.skipNextShowRefresh) {
       this.skipNextShowRefresh = false
       return
@@ -342,6 +363,15 @@ Page({
       return { title: ds.title || shareDefault().title, path: '/pages/invite/index?token=' + ds.token }
     }
     return shareDefault()
+  },
+
+  // 别的页面点了「帮我想想送什么」之类：输入框填好，让用户看一眼再发
+  takeDraft() {
+    const app = getApp()
+    const draft = app.globalData.chatDraft
+    if (!draft || this.data.streaming) return
+    app.globalData.chatDraft = ''
+    this.setData({ input: draft, hasInput: true }, () => this.syncComposer())
   },
 
   syncConfig() {
@@ -659,13 +689,14 @@ Page({
     })
   },
 
-  // 小条点了去哪：后台任务 → 看板；目标、文档 → 详情页；记忆、约定、技能 → 各自的页面；清单、账本、习惯 → 「记录」对应的那一段
+  // 小条点了去哪：后台任务 → 今天；目标、文档、人、收藏 → 详情页；记忆、约定、技能 → 各自的页面；清单、账本、习惯 → 「记录」对应的那一段
   onChipTap(e) {
     const link = e.currentTarget.dataset.link
     if (!link) return
-    const detail = /^(goal|doc):(\d+)$/.exec(link)
+    const detail = /^(goal|doc|person|saved):(\d+)$/.exec(link)
     if (detail) {
-      wx.navigateTo({ url: '/pages/' + detail[1] + '/index?id=' + detail[2] })
+      const page = { goal: '/pages/goal/index', doc: '/pages/doc/index', person: '/pages/person/index', saved: '/pages/saved/detail' }
+      wx.navigateTo({ url: page[detail[1]] + '?id=' + detail[2] })
       return
     }
     if (link === 'board') {
@@ -677,8 +708,7 @@ Page({
       wx.navigateTo({ url: pages[link] })
       return
     }
-    getApp().globalData.recordsTab = link
-    wx.switchTab({ url: '/pages/records/index' })
+    wx.navigateTo({ url: '/pages/records/index?tab=' + link })
   },
 
   // ---------- 目标和文档卡片 ----------
@@ -707,6 +737,30 @@ Page({
   onDocWord(e) {
     const { id, title } = e.currentTarget.dataset
     if (id) openDocx(id, title)
+  },
+
+  // ---------- 收藏、图片、邮件卡片 ----------
+
+  onSavedOpen(e) {
+    const id = e.currentTarget.dataset.id
+    if (id) wx.navigateTo({ url: '/pages/saved/detail?id=' + id })
+  },
+
+  // 它做的图：点开大图，预览里长按可以转发给朋友、存到相册
+  onMadeImage(e) {
+    const url = e.currentTarget.dataset.url
+    if (url) wx.previewImage({ current: url, urls: [url] })
+  },
+
+  // 邮件列表里点一封：直接问「看看第 N 封」
+  onMailPick(e) {
+    const { n, subject } = e.currentTarget.dataset
+    if (this.data.streaming || !n) return
+    const text = '看看第 ' + n + ' 封：' + clip(subject || '', 20)
+    this.setData({ input: text, hasInput: true }, () => {
+      this.syncComposer()
+      this.onSend()
+    })
   },
 
   // 后台任务结果卡片：展开全文
