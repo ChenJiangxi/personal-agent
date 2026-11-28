@@ -1,0 +1,37 @@
+# systemd 服务样例。假设代码在 /srv/personal-agent，用系统用户 agent 运行：
+#   sudo useradd --system --home /srv/personal-agent --shell /usr/sbin/nologin agent
+#   sudo cp deploy/personal-agent.service /etc/systemd/system/
+#   sudo systemctl daemon-reload && sudo systemctl enable --now personal-agent
+#   journalctl -u personal-agent -f        # 看日志
+[Unit]
+Description=personal-agent 微信私人助理
+After=network-online.target postgresql.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=agent
+Group=agent
+WorkingDirectory=/srv/personal-agent/server
+# 配置读 WorkingDirectory 下的 .env；这里的环境变量优先于 .env
+Environment=AUTO_CREATE_TABLES=false
+Environment=PYTHONUNBUFFERED=1
+# 启动前把表结构升级到最新
+ExecStartPre=/srv/personal-agent/server/.venv/bin/alembic upgrade head
+# 只能一个进程：提醒引擎、发送去重和每个用户的锁都在进程内
+ExecStart=/srv/personal-agent/server/.venv/bin/uvicorn app.main:app \
+    --host 127.0.0.1 --port 8000 --workers 1 \
+    --proxy-headers --forwarded-allow-ips 127.0.0.1
+Restart=on-failure
+RestartSec=5
+# 停机时等正在进行的对话和后台任务收尾
+TimeoutStopSec=30
+
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/srv/personal-agent/server/data
+
+[Install]
+WantedBy=multi-user.target

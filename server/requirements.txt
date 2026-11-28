@@ -10,3 +10,6 @@ defusedxml>=0.7.1
 tzdata>=2024.1
 python-multipart>=0.0.9
 pypdf>=4.0
+alembic>=1.13
+asyncpg>=0.29  # 用 PostgreSQL 时需要
+mcp>=1.9  # 接外部 MCP 工具服务

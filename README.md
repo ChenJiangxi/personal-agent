@@ -2,7 +2,7 @@
 
 住在微信里的私人助理：记住你说过的事，帮你设提醒，到点叫你，没确认就追问；
 看懂你发来的截图、照片和文件；记清单、记账、管打卡；查天气、查资料、读链接；该跟进的事主动来问；还能帮你给家人设提醒。
-用户在**服务号**里像和朋友发消息一样跟它说话；**小程序**里有聊天、提醒看板、记忆和设置。两边用 UnionID 对到同一个人，共用一份聊天记录。
+用户在**服务号**里像和朋友发消息一样跟它说话；**小程序**里有聊天、「今天」总览、记忆和设置。两边用 UnionID 对到同一个人，共用一份聊天记录。
 
 ```
 用户 ──服务号消息──► /wechat/oa ──立刻回 success──► 后台：agent ──► 客服消息回复
@@ -10,7 +10,7 @@
                          │
                   agent（OpenAI 兼容接口 + 工具：设提醒 / 确认 / 稍后提醒 / 记住 / 忘掉 / 改追问设置）
                          │
-                    SQLite（用户、聊天、记忆、提醒、每次到点、订阅额度）
+               SQLite / PostgreSQL（用户、聊天、记忆、提醒、每次到点、订阅额度、用量）
                          │
               提醒引擎（每 15 秒）──► 服务号客服消息（48 小时窗口内）
                                  └─► 小程序订阅消息（用户攒下的额度）
@@ -24,6 +24,8 @@
   - `app/reminders/`：重复规则、发送通道、定时引擎
   - `app/api/`：小程序用的接口
 - `miniprogram/`：原生小程序（不需要 npm 和构建）。
+- `server/migrations/`：表结构迁移（Alembic）。
+- `deploy/`：systemd 服务和 nginx 配置样例。
 - `docs/api.md`：小程序和服务端之间的接口约定。
 - `docs/DESIGN.md`：小程序的视觉约定。
 - `tools/mp-preview/`：不装微信开发者工具也能在浏览器里看小程序界面（示例数据）。
@@ -35,6 +37,7 @@ python3 tools/mp-preview/serve.py
 # 打开 http://127.0.0.1:8765/?page=pages/chat/index
 # 其他页：pages/board/index、pages/me/index、pages/occurrence/index&id=88
 # 聊天页自动发一句：?page=pages/chat/index&send=明晚七点提醒我给妈妈打电话
+# 截图用：&scroll=600 往下滚 600px；聊天页 &focus=1 显示输入框获得焦点时的样子
 ```
 
 它在浏览器里原样加载 `miniprogram/` 的 WXML、WXSS 和 JS，数据来自脚本里写死的示例。
@@ -51,7 +54,7 @@ python3 tools/mp-preview/serve.py
 | 服务号模板消息 | 不能用于用户没有触发的通知，「课程提醒类」明确不允许 | 不用 |
 
 用户回一句「好了」，就既确认了提醒，又重开了 48 小时窗口。所以经常回复的用户总能收到提醒。
-超过 48 小时没说话、也没攒下额度的用户，提醒会记为「未送达」，下次打开看板时能看到。
+超过 48 小时没说话、也没攒下额度的用户，提醒会记为「未送达」，下次打开「今天」页时能看到。
 
 ## 能力和要接的外部服务
 
@@ -98,6 +101,8 @@ python3 tools/mp-preview/serve.py
 
 ## 运行服务端
 
+本地开发：
+
 ```bash
 cd server
 python3 -m venv .venv && source .venv/bin/activate   # Python 3.11+
@@ -106,26 +111,37 @@ cp .env.example .env    # 填好各项
 uvicorn app.main:app --host 127.0.0.1 --port 8000 --workers 1
 ```
 
-- **只能开一个进程**（`--workers 1`）。提醒引擎、去重和每个用户的锁都在进程内，多个进程会重复发提醒。
-- 前面用 nginx 做 HTTPS。`/api/chat` 是流式返回，要关掉缓冲：
+本地默认用 SQLite，启动时自动建表（`AUTO_CREATE_TABLES=true`）。
 
-```nginx
-location /api/chat {
-    proxy_pass http://127.0.0.1:8000;
-    proxy_http_version 1.1;
-    proxy_buffering off;
-    proxy_read_timeout 300s;
-}
-```
+正式部署（样例在 `deploy/`）：
 
-- 数据在 `server/data/agent.db`（SQLite），备份就是拷这个文件；用户上传的原文件在 `server/data/uploads/`，超过 `UPLOAD_RETENTION_DAYS` 天自动删除，提取出的文字保留。
+- `deploy/personal-agent.service`：systemd 服务。启动前自动执行 `alembic upgrade head` 升级表结构，并关掉启动建表。
+- `deploy/nginx.conf`：HTTPS 和转发。`/api/chat` 是流式返回，关掉了缓冲；上传上限 25 MB。
+- **只能开一个进程**（`--workers 1`）。提醒引擎、发送去重和每个用户的锁都在进程内，多个进程会重复发提醒。
 - 服务器要装 `ffmpeg` 才能识别服务号语音。
-- 表结构由启动时自动创建；以后改表要加迁移工具（Alembic），现在还没有。
+
+数据库：
+
+- 默认 SQLite，数据在 `server/data/agent.db`，备份就是拷这个文件。用户多了换 PostgreSQL：`DATABASE_URL=postgresql+asyncpg://用户:密码@主机:5432/库名`，再执行 `alembic upgrade head`。
+- 改了 `app/models.py` 之后，在 `server/` 下执行 `alembic revision --autogenerate -m "说明"` 生成迁移文件，看一眼再提交。
+- 已经用自动建表跑起来的库，第一次接迁移时先执行一次 `alembic stamp head`，告诉它表已经是最新的。
+- 用户上传的原文件在 `server/data/uploads/`，超过 `UPLOAD_RETENTION_DAYS` 天自动删除，提取出的文字保留。
+
+用量和成本：
+
+- 每人每天最多调用模型 `USER_DAILY_LLM_CALLS` 次（默认 400，含工具步骤、后台回顾和后台任务）。到了上限当天只回一句提示，提醒照常发；用到 80% 时停掉主动找你。「今天」页底部显示当天用量。
+- 系统提示按「很少变的在前、每轮都变的在后」排列，连续几轮对话的开头完全一样，支持前缀缓存的模型服务商（如 DeepSeek、通义）会按缓存价计费。
+
+外部工具服务（MCP）：
+
+- `MCP_SERVERS` 填一组 MCP 服务（Model Context Protocol，让模型调用外部工具的通用协议），只支持 Streamable HTTP。例：`[{"name":"amap","url":"https://mcp.amap.com/mcp?key=...","read_only":true}]`。
+- 标了 `read_only` 的服务只用来查信息，直接调用；其余服务每次调用都先出确认卡片，用户点头才执行，并记进「做过的事」。
+- 全体用户共用这组服务，所以只接公共服务（地图、车票、快递），或者能按请求头里的 `{user_id}` 区分用户的自家服务。
 
 ## 还没做的
 
 - 付费会员的「会员订阅消息」：订阅期内不限次数，但要先开通虚拟支付，且小程序上线满 90 天。
 - 法定节假日和调休：「工作日」现在就是周一到周五。
-- 多实例部署、数据库迁移、管理后台。表结构改过，之前建的测试库要删掉重建。
+- 多实例部署、管理后台。之前用旧表结构建的测试库要删掉重建，或建好后执行 `alembic stamp head`。
 - 图片内容安全检查：目前只检查从图片里提取出的文字，没接微信的图片检查接口。
 - 代码还没在真实微信环境里跑过，测试也还没写。

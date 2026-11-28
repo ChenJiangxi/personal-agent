@@ -8,6 +8,7 @@ from ..schemas import agent_name_of
 from ..services import memory, records, skills
 from ..reminders.schedule import repeat_text
 from ..timeutil import describe_now, human_time
+from . import mcp_tools
 
 _PERSONA = (Path(__file__).parent / "persona.md").read_text(encoding="utf-8")
 
@@ -34,29 +35,35 @@ async def system_prompt(
     fired_intents: list | None = None,
     inbox_text: str = "",
 ) -> str:
-    """query：用户这句话，用来检索相关记忆；fired_intents：本轮命中的事件约定；inbox_text：你不在时没发出去的。"""
+    """query：用户这句话，用来检索相关记忆；fired_intents：本轮命中的事件约定；inbox_text：你不在时没发出去的。
+
+    顺序有讲究：前半段（人设、性格、渠道、画像、技能、设置）很少变，连续几轮完全相同，
+    模型服务商的前缀缓存能命中；后半段（时间、检索结果、待办状态）每轮都变，放在最后。
+    """
     tz = user.timezone
-    parts = [_PERSONA.replace("{agent_name}", agent_name_of(user)), STYLES.get(user.agent_style, STYLES["gentle"])]
-
-    parts.append(f"## 现在\n\n- 当前时间：{describe_now(tz)}（用户时区 {tz}）\n- {CHANNEL_NOTES[channel]}")
-
-    # 第一层：画像，每轮都带
+    # ---------- 稳定的前半段 ----------
+    parts = [
+        _PERSONA.replace("{agent_name}", agent_name_of(user)),
+        STYLES.get(user.agent_style, STYLES["gentle"]),
+        f"## 渠道\n\n{CHANNEL_NOTES[channel]}",
+    ]
     profile = await memory.get_profile(s, user)
     parts.append("## 你对用户的了解（画像）\n\n" + memory.render_profile(profile))
+    catalog = await skills.render_for_prompt(s, user)
+    if catalog:
+        parts.append("## 技能（做对应的事之前先用 skill_view 看做法）\n\n" + catalog)
+    ext = mcp_tools.prompt_note()
+    if ext:
+        parts.append("## 外部服务（工具名以 mcp_ 开头）\n\n" + ext)
+    parts.append(
+        "## 用户设置\n\n"
+        f"- 用户时区：{tz}\n"
+        f"- 没确认时每 {user.nag_interval_min} 分钟追问一次，最多 {user.nag_max} 次\n"
+        f"- 所在城市：{user.city or '不知道'}\n"
+        f"- 主动跟进：{'开' if user.followups_enabled else '关（不要约跟进）'}"
+    )
 
-    # 第二层：按这句话检索出的相关记忆
-    if query:
-        hits = await memory.search(s, user, query, k=5)
-        if hits:
-            parts.append("## 和这句话相关的记忆\n\n" + memory.render_hits(hits, tz))
-
-    if fired_intents:
-        lines = [f"- 用户说到了「{'、'.join(i.triggers)}」→ {i.note}" for i in fired_intents]
-        parts.append("## 触发的约定（自然地提一句）\n\n" + "\n".join(lines))
-
-    if inbox_text:
-        parts.append("## 你不在时没能发出去的消息（先简短带一句，再回应用户这句话）\n\n" + inbox_text)
-
+    # ---------- 每轮会变的后半段 ----------
     summary = await s.get(ConversationSummary, user.id)
     if summary and summary.summary:
         parts.append("## 更早对话的摘要\n\n" + summary.summary)
@@ -123,14 +130,15 @@ async def system_prompt(
             lines.append(f"- {h.name}：连续 {o['streak']} 天，今天{'已' if o['done_today'] else '还没'}打卡")
         parts.append("## 用户的习惯\n\n" + "\n".join(lines))
 
-    catalog = await skills.render_for_prompt(s, user)
-    if catalog:
-        parts.append("## 技能（做对应的事之前先用 skill_view 看做法）\n\n" + catalog)
+    if query:
+        hits = await memory.search(s, user, query, k=5)
+        if hits:
+            parts.append("## 和这句话相关的记忆\n\n" + memory.render_hits(hits, tz))
+    if fired_intents:
+        lines = [f"- 用户说到了「{'、'.join(i.triggers)}」→ {i.note}" for i in fired_intents]
+        parts.append("## 触发的约定（自然地提一句）\n\n" + "\n".join(lines))
+    if inbox_text:
+        parts.append("## 你不在时没能发出去的消息（先简短带一句，再回应用户这句话）\n\n" + inbox_text)
 
-    parts.append(
-        "## 用户设置\n\n"
-        f"- 没确认时每 {user.nag_interval_min} 分钟追问一次，最多 {user.nag_max} 次\n"
-        f"- 所在城市：{user.city or '不知道'}\n"
-        f"- 主动跟进：{'开' if user.followups_enabled else '关（不要约跟进）'}"
-    )
+    parts.append(f"## 现在\n\n当前时间：{describe_now(tz)}")
     return "\n\n".join(parts)

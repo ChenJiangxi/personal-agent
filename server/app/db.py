@@ -1,12 +1,26 @@
 from pathlib import Path
 
-from sqlalchemy import event
+from sqlalchemy import String, event
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 from sqlalchemy.orm import DeclarativeBase
 
 
 class Base(DeclarativeBase):
     pass
+
+
+@event.listens_for(Base, "before_insert", propagate=True)
+@event.listens_for(Base, "before_update", propagate=True)
+def _fit_strings(mapper, _connection, target) -> None:
+    """超长的字符串按列宽截断。SQLite 不检查长度，PostgreSQL 会直接报错，这里统一成截断。"""
+    for col in mapper.columns:
+        n = getattr(col.type, "length", None)
+        if not n or not isinstance(col.type, String):
+            continue
+        key = mapper.get_property_by_column(col).key
+        v = getattr(target, key, None)
+        if isinstance(v, str) and len(v) > n:
+            setattr(target, key, v[:n])
 
 
 _engine = None

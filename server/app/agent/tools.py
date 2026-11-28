@@ -282,7 +282,7 @@ _EXECUTORS = {
 }
 
 
-from . import tools_mind, tools_more  # noqa: E402  扩展工具，放在文件末尾避免循环导入
+from . import mcp_tools, tools_mind, tools_more  # noqa: E402  扩展工具，放在文件末尾避免循环导入
 
 TOOLS += tools_more.TOOLS + tools_mind.TOOLS
 _EXECUTORS.update(tools_more.EXECUTORS)
@@ -298,10 +298,28 @@ _FREE = READONLY | {"propose_actions", "decide_proposal"}
 GATED = {"create_invite"}
 
 
+def all_tools() -> list[dict]:
+    """对话用：内置工具 + 已接入的 MCP 工具。"""
+    return TOOLS + mcp_tools.defs()
+
+
+def readonly_tools() -> list[dict]:
+    """定时内容、后台任务用：只读内置工具 + 标了 read_only 的 MCP 服务。"""
+    return READONLY_TOOLS + mcp_tools.defs(read_only=True)
+
+
+def can_propose(name: str) -> bool:
+    if mcp_tools.known(name):
+        return not mcp_tools.is_read_only(name)
+    return name in _EXECUTORS and name not in READONLY and name not in ("propose_actions", "decide_proposal")
+
+
 async def execute(
     s: AsyncSession, user: User, name: str, raw_args: str, *, confirmed: bool = False, gate_writes: bool = False
 ) -> tuple[dict, dict | None]:
     """confirmed：从确认卡片执行；gate_writes：这一轮的事来自图片或文件，改数据前必须先问。"""
+    if mcp_tools.known(name):
+        return await _execute_mcp(s, user, name, raw_args, confirmed=confirmed)
     fn = _EXECUTORS.get(name)
     if fn is None:
         return {"ok": False, "error": f"没有 {name} 这个工具"}, None
@@ -328,6 +346,25 @@ async def execute(
         await _rollback(s, user)
         log.exception("工具 %s 执行出错", name)
         return {"ok": False, "error": f"执行出错：{e.__class__.__name__}"}, None
+
+
+async def _execute_mcp(s: AsyncSession, user: User, name: str, raw_args: str, *, confirmed: bool):
+    read_only = mcp_tools.is_read_only(name)
+    if not read_only and not confirmed:
+        return {"ok": False, "error": "这是外部服务的操作，要先用 propose_actions 列出来，等用户点头再办"}, None
+    try:
+        args = json.loads(raw_args or "{}")
+        if not isinstance(args, dict):
+            raise ValueError
+    except ValueError:
+        return {"ok": False, "error": "参数不是合法的 JSON 对象"}, None
+    result = await mcp_tools.call(user.id, name, args)
+    if not read_only and result.get("ok"):
+        from ..services import activities
+
+        await activities.record(s, user, {"type": "mcp_called", "server": mcp_tools.server_of(name), "tool": name})
+        await s.commit()
+    return result, None
 
 
 async def _rollback(s: AsyncSession, user: User) -> None:

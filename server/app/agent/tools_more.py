@@ -351,12 +351,12 @@ async def create_invite(s, user, args):
 
 
 async def propose_actions(s, user, args):
-    from .tools import _EXECUTORS
+    from .tools import can_propose
 
     items = []
     for a in args.get("actions") or []:
         tool = (a or {}).get("tool")
-        if tool not in _EXECUTORS or tool in ("propose_actions", "decide_proposal") or tool in READONLY:
+        if not can_propose(tool):
             raise ToolError(f"{tool} 不能放进确认卡片")
         if not isinstance(a.get("args"), dict):
             raise ToolError("每一项都要有 args 对象")

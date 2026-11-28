@@ -5,7 +5,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 
 from . import db, jobs, locks
-from .agent import llm
+from .agent import llm, mcp_tools
 from .api import router as api_router
 from .config import get_settings
 from .reminders import worker
@@ -19,7 +19,12 @@ logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name
 async def lifespan(_app: FastAPI):
     settings = get_settings()
     db.init(settings.database_url)
-    await db.create_all()
+    if settings.auto_create_tables:
+        await db.create_all()
+    try:
+        await mcp_tools.refresh(force=True)
+    except Exception:  # noqa: BLE001
+        logging.getLogger(__name__).exception("MCP 工具列表拉取失败，先不用外部服务")
     stop = asyncio.Event()
     worker_task = asyncio.create_task(worker.run(stop), name="reminder-worker")
     jobs_task = asyncio.create_task(jobs.run(stop), name="background-jobs")

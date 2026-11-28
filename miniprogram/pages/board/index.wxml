@@ -7,7 +7,7 @@
     </view>
     <image
       class="hero-mascot"
-      src="{{pending.length ? avatar : avatarHappy}}"
+      src="{{needsYou ? avatar : avatarHappy}}"
       mode="aspectFit"
     />
   </view>
@@ -23,14 +23,67 @@
     <button class="btn btn-soft btn-small" hover-class="btn-pressed" bindtap="onRetry">重试</button>
   </view>
 
-  <view wx:elif="{{!pending.length && !upcoming.length && !recent.length && !watches.length && !tasks.length}}" class="state">
+  <view wx:elif="{{!proposals.length && !pending.length && !upcoming.length && !recent.length && !watches.length && !tasks.length}}" class="state">
     <image class="state-mascot" src="{{avatarHappy}}" mode="aspectFit" />
-    <view class="state-title">还没有提醒</view>
-    <view class="state-text">在聊天里说一句「明早 8 点叫我起床」就行</view>
+    <view class="state-title">今天还没有事</view>
+    <view class="state-text">要提醒的、要查的、要盯着的，在聊天里说一句就行</view>
     <button class="btn btn-ink" hover-class="btn-pressed" bindtap="goChat">去聊天</button>
   </view>
 
   <block wx:else>
+    <!-- 需要你点头：和聊天里的确认卡片同一套 -->
+    <block wx:if="{{proposals.length}}">
+      <view class="section-label">需要你点头</view>
+      <view
+        wx:for="{{proposals}}"
+        wx:for-item="act"
+        wx:key="id"
+        class="prop card bcard {{act.status === 'rejected' || act.status === 'expired' ? 'prop-closed' : ''}}"
+      >
+        <view wx:if="{{act.status !== 'pending'}}" class="t-micro {{act.status === 'approved' ? 'c-ok' : 'c-3'}}">{{act.headText}}</view>
+        <view class="prop-summary break">{{act.summary}}</view>
+        <view class="prop-items">
+          <view
+            wx:for="{{act.items}}"
+            wx:for-item="it"
+            wx:for-index="ii"
+            wx:key="index"
+            class="prop-item {{it.skipped ? 'prop-item-off' : ''}}"
+            hover-class="{{act.status === 'pending' ? 'pressed' : 'none'}}"
+            hover-stay-time="80"
+            data-id="{{act.id}}"
+            data-item="{{ii}}"
+            bindtap="onProposalToggle"
+            aria-role="{{act.status === 'pending' ? 'checkbox' : 'text'}}"
+            aria-checked="{{it.checked}}"
+            aria-label="{{it.text}}"
+          >
+            <view wx:if="{{act.status === 'pending'}}" class="check prop-check {{it.checked ? 'check-on' : ''}}"><view class="check-ring"></view></view>
+            <image wx:elif="{{it.done}}" class="icon-m prop-icon" src="/assets/icons/check.svg" mode="aspectFit" />
+            <image wx:elif="{{it.failed}}" class="icon-m prop-icon" src="/assets/icons/miss.svg" mode="aspectFit" />
+            <view wx:else class="prop-icon prop-dash"></view>
+            <text class="grow t-caption prop-text">{{it.text}}</text>
+          </view>
+        </view>
+        <view wx:if="{{act.status === 'pending'}}" class="prop-actions">
+          <button
+            class="btn btn-soft btn-small"
+            hover-class="btn-pressed"
+            disabled="{{act.busy}}"
+            data-id="{{act.id}}"
+            bindtap="onProposalReject"
+          >不用</button>
+          <button
+            class="btn btn-ink btn-small"
+            hover-class="btn-pressed"
+            disabled="{{act.busy || !act.anyChecked}}"
+            data-id="{{act.id}}"
+            bindtap="onProposalApprove"
+          >好，办吧</button>
+        </view>
+      </view>
+    </block>
+
     <!-- 待确认 -->
     <block wx:if="{{pending.length}}">
       <view class="section-label">待确认</view>
@@ -138,42 +191,85 @@
       </view>
     </block>
 
-    <!-- 接下来：按天分组，每组一张卡片 -->
-    <block wx:if="{{groups.length}}">
-      <view class="section-label">接下来</view>
-      <block wx:for="{{groups}}" wx:for-item="group" wx:key="key">
-        <view class="day-label t-micro c-3">{{group.label}}</view>
-        <view class="card">
-          <view wx:for="{{group.items}}" wx:key="id" class="cell up {{index ? 'line' : ''}}">
-            <view class="up-clock t-title num">{{item.clockText}}</view>
-            <view class="grow">
-              <view class="up-title break">{{item.title}}</view>
-              <view wx:if="{{item.metaText}}" class="up-meta row">
-                <image wx:if="{{item.metaIcon}}" class="icon-s up-meta-icon" src="/assets/icons/{{item.metaIcon}}.svg" mode="aspectFit" />
-                <text class="t-caption c-2 ellipsis">{{item.metaText}}</text>
-              </view>
-              <view wx:if="{{item.noteBelow}}" class="t-caption c-2 up-note">{{item.noteBelow}}</view>
+    <!-- 今天接下来：只放今天到点的 -->
+    <block wx:if="{{todayItems.length}}">
+      <view class="section-label">今天接下来</view>
+      <view class="card">
+        <view wx:for="{{todayItems}}" wx:key="id" class="cell up {{index ? 'line' : ''}}">
+          <view class="up-clock t-title num">{{item.clockText}}</view>
+          <view class="grow">
+            <view class="up-title break">{{item.title}}</view>
+            <view wx:if="{{item.metaText}}" class="up-meta row">
+              <image wx:if="{{item.metaIcon}}" class="icon-s up-meta-icon" src="/assets/icons/{{item.metaIcon}}.svg" mode="aspectFit" />
+              <text class="t-caption c-2 ellipsis">{{item.metaText}}</text>
             </view>
-            <view
-              class="icon-btn"
-              hover-class="pressed"
-              hover-stay-time="80"
-              data-id="{{item.id}}"
-              data-kind="{{item.kind}}"
-              bindtap="onMore"
-              aria-role="button"
-              aria-label="更多操作：{{item.title}}"
-            >
-              <image class="icon-m" src="/assets/icons/more.svg" mode="aspectFit" />
-            </view>
+            <view wx:if="{{item.noteBelow}}" class="t-caption c-2 up-note">{{item.noteBelow}}</view>
+          </view>
+          <view
+            class="icon-btn"
+            hover-class="pressed"
+            hover-stay-time="80"
+            data-id="{{item.id}}"
+            data-kind="{{item.kind}}"
+            bindtap="onMore"
+            aria-role="button"
+            aria-label="更多操作：{{item.title}}"
+          >
+            <image class="icon-m" src="/assets/icons/more.svg" mode="aspectFit" />
           </view>
         </view>
-      </block>
+      </view>
+    </block>
+
+    <!-- 之后：明天及以后，默认收起，展开后按天分 -->
+    <block wx:if="{{laterCount}}">
+      <view class="card fold">
+        <view
+          class="cell"
+          hover-class="pressed"
+          hover-stay-time="80"
+          bindtap="toggleLater"
+          aria-role="button"
+          aria-label="{{showLater ? '收起之后的提醒' : '展开之后的提醒'}}"
+        >
+          <text class="grow fold-head">之后</text>
+          <text class="t-caption c-2 num">{{laterCount}} 条</text>
+          <image class="icon-m chevron {{showLater ? 'chevron-open' : ''}}" src="/assets/icons/chevron.svg" mode="aspectFit" />
+        </view>
+        <block wx:if="{{showLater}}">
+          <block wx:for="{{laterGroups}}" wx:for-item="group" wx:key="key">
+            <view class="fold-day t-micro c-3">{{group.label}}</view>
+            <view wx:for="{{group.items}}" wx:key="id" class="cell up {{index ? 'line' : ''}}">
+              <view class="up-clock t-title num">{{item.clockText}}</view>
+              <view class="grow">
+                <view class="up-title break">{{item.title}}</view>
+                <view wx:if="{{item.metaText}}" class="up-meta row">
+                  <image wx:if="{{item.metaIcon}}" class="icon-s up-meta-icon" src="/assets/icons/{{item.metaIcon}}.svg" mode="aspectFit" />
+                  <text class="t-caption c-2 ellipsis">{{item.metaText}}</text>
+                </view>
+                <view wx:if="{{item.noteBelow}}" class="t-caption c-2 up-note">{{item.noteBelow}}</view>
+              </view>
+              <view
+                class="icon-btn"
+                hover-class="pressed"
+                hover-stay-time="80"
+                data-id="{{item.id}}"
+                data-kind="{{item.kind}}"
+                bindtap="onMore"
+                aria-role="button"
+                aria-label="更多操作：{{item.title}}"
+              >
+                <image class="icon-m" src="/assets/icons/more.svg" mode="aspectFit" />
+              </view>
+            </view>
+          </block>
+        </block>
+      </view>
     </block>
 
     <!-- 最近 7 天：默认收起 -->
     <block wx:if="{{recent.length}}">
-      <view class="card recent">
+      <view class="card fold">
         <view
           class="cell"
           hover-class="pressed"
@@ -182,7 +278,7 @@
           aria-role="button"
           aria-label="{{showRecent ? '收起最近 7 天' : '展开最近 7 天'}}"
         >
-          <text class="grow recent-head">最近 7 天</text>
+          <text class="grow fold-head">最近 7 天</text>
           <text class="t-caption c-2 num">{{recent.length}} 条</text>
           <image class="icon-m chevron {{showRecent ? 'chevron-open' : ''}}" src="/assets/icons/chevron.svg" mode="aspectFit" />
         </view>
@@ -209,4 +305,6 @@
       </view>
     </block>
   </block>
+
+  <view wx:if="{{loaded && usageText}}" class="usage t-micro num {{usageHot ? 'c-accent' : 'c-3'}}">{{usageText}}</view>
 </view>

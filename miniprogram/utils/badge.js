@@ -1,4 +1,4 @@
-// 看板 tab 上的待确认数字。聊天页和看板页拿到看板数据时都会调一次。
+// 「今天」tab 上的数字：待确认的提醒 + 等你点头的确认卡片。聊天页和「今天」页拿到数据时都会调一次。
 const BOARD_TAB_INDEX = 1
 
 function updateBoardBadge(count) {

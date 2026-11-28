@@ -6,7 +6,8 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8", extra="ignore")
 
-    database_url: str = "sqlite+aiosqlite:///./data/agent.db"
+    database_url: str = "sqlite+aiosqlite:///./data/agent.db"  # PostgreSQL：postgresql+asyncpg://user:pass@host/db
+    auto_create_tables: bool = True  # 本地开发启动时直接建表；正式部署用 alembic upgrade head，设为 false
     jwt_secret: str
     jwt_days: int = 30
     default_timezone: str = "Asia/Shanghai"
@@ -65,6 +66,10 @@ class Settings(BaseSettings):
     review_model: str = ""
 
     review_every_msgs: int = 6  # 累计几条用户消息做一次后台回顾
+    user_daily_llm_calls: int = 400  # 每人每天最多调用模型几次（含工具步骤和后台任务），超了当天只回一句提示
+    llm_stream_usage: bool = True  # 流式请求带 stream_options.include_usage，拿 token 数；服务商不支持时关掉
+    # 外部工具服务（MCP，Streamable HTTP），JSON 数组：[{"name","url","headers"?,"read_only"?}]
+    mcp_servers: str = ""
     proactive_every_hours: int = 3
     task_concurrency: int = 2
 

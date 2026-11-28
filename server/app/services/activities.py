@@ -72,6 +72,9 @@ def describe(action: dict) -> tuple[str, str, dict | None] | None:
     if t == "invite_created":
         i = action.get("invite") or {}
         return t, f"帮你给{i.get('for_label', '')}设提醒：{i.get('title', '')}", {"token": i.get("token")}
+    if t == "mcp_called":
+        tool = (action.get("tool") or "").removeprefix(f"mcp_{action.get('server', '')}_")
+        return t, f"通过外部服务 {action.get('server', '')} 办了：{tool}", None
     return None
 
 

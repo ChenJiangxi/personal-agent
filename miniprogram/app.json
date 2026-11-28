@@ -35,7 +35,7 @@
       },
       {
         "pagePath": "pages/board/index",
-        "text": "看板",
+        "text": "今天",
         "iconPath": "assets/tab/board.png",
         "selectedIconPath": "assets/tab/board-active.png"
       },

@@ -126,6 +126,9 @@ async def compact(s: AsyncSession, user: User) -> None:
                                                             transcript=_transcript(old_part, user.timezone, 300))}],
         model=llm.cheap_model(),
     )
+    from ..services import usage
+
+    await usage.add(s, user, 1)
     if not text:
         return
     if summary is None:

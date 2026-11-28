@@ -43,11 +43,33 @@ async def board(user: User = Depends(current_user), s: AsyncSession = Depends(ge
             .order_by(Reminder.next_fire_at)
         )
     ).scalars().all()
+    from ..models import Proposal, Task
+    from ..services import proposals as proposal_svc
+    from ..services import usage
+    from ..services.tasks import task_out
+
+    props = (
+        await s.execute(
+            select(Proposal).where(Proposal.user_id == user.id, Proposal.status == "pending").order_by(Proposal.id.desc())
+        )
+    ).scalars().all()
+    props = [proposal_svc.proposal_out(p, tz) for p in props]
+    tasks = (
+        await s.execute(
+            select(Task).where(
+                Task.user_id == user.id,
+                (Task.status.in_(("queued", "running"))) | (Task.finished_at >= utcnow() - timedelta(hours=24)),
+            ).order_by(Task.id.desc()).limit(10)
+        )
+    ).scalars().all()
     return {
+        "proposals": [p for p in props if p["status"] == "pending"],
         "pending": [occurrence_out(o, r, tz) for o, r in pending],
+        "tasks": [task_out(t, tz) for t in tasks if t.status != "cancelled"],
+        "watches": [reminder_out(r) for r in active if r.kind == "watch"],
         "upcoming": [reminder_out(r) for r in active if r.kind != "watch"],
         "recent": [occurrence_out(o, r, tz) for o, r in recent],
-        "watches": [reminder_out(r) for r in active if r.kind == "watch"],
+        "usage": await usage.today(s, user),
     }
 
 

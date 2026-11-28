@@ -49,7 +49,7 @@
       <view class="t-body c-2 inv-sub num">{{invite.rule_text}}，我来提醒你{{invite.title}}。做完点一下「完成」，{{invite.from_label || '对方'}}就知道了。</view>
       <view class="inv-actions">
         <button class="btn btn-ink btn-large btn-block" hover-class="btn-pressed" bindtap="goChat">看看还能让{{agentName}}做什么</button>
-        <button class="btn btn-text btn-small inv-link" hover-class="btn-pressed" bindtap="goBoard">去看板</button>
+        <button class="btn btn-text btn-small inv-link" hover-class="btn-pressed" bindtap="goBoard">去「今天」</button>
       </view>
     </view>
 
@@ -69,7 +69,7 @@
           disabled="{{accepting}}"
           bindtap="onAccept"
         >{{accepting ? '设置中…' : '好，提醒我'}}</button>
-        <view class="t-micro c-3 inv-hint">到点我会在微信里提醒你，随时可以在「看板」里取消</view>
+        <view class="t-micro c-3 inv-hint">到点我会在微信里提醒你，随时可以在「今天」里取消</view>
       </view>
     </view>
   </block>

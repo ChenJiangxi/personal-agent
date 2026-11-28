@@ -53,8 +53,11 @@ async def stream(messages: list[dict], tools: list[dict] | None = None, model: s
     if tools:
         body["tools"] = tools
         body["tool_choice"] = "auto"
+    if s.llm_stream_usage:
+        body["stream_options"] = {"include_usage": True}
 
     content: list[str] = []
+    usage: dict = {}
     calls: dict[int, dict] = {}
     async with client().stream("POST", "/chat/completions", json=body) as resp:
         if resp.status_code != 200:
@@ -73,6 +76,8 @@ async def stream(messages: list[dict], tools: list[dict] | None = None, model: s
                 continue
             if chunk.get("error"):
                 raise LLMError(str(chunk["error"]))
+            if chunk.get("usage"):
+                usage = chunk["usage"]
             for choice in chunk.get("choices") or []:
                 delta = choice.get("delta") or {}
                 text = delta.get("content")
@@ -91,7 +96,7 @@ async def stream(messages: list[dict], tools: list[dict] | None = None, model: s
     tool_calls = [c for _, c in sorted(calls.items()) if c["name"]]
     for i, c in enumerate(tool_calls):
         c["id"] = c["id"] or f"call_{i}"
-    yield {"type": "final", "content": "".join(content), "tool_calls": tool_calls}
+    yield {"type": "final", "content": "".join(content), "tool_calls": tool_calls, "usage": usage}
 
 
 def cheap_model() -> str:

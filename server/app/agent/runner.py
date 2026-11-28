@@ -45,6 +45,10 @@ def _status_for(name: str, raw_args: str) -> str:
         except ValueError:
             q = ""
         return f"正在搜索：{q[:16]}…" if q else "正在搜索…"
+    if name.startswith("mcp_"):
+        from . import mcp_tools
+
+        return f"正在用外部服务 {mcp_tools.server_of(name) or ''}…"
     return TOOL_STATUS.get(name, "正在处理…")
 
 
@@ -105,14 +109,18 @@ async def _loop(s, user, messages, toolset, on_delta, on_action, on_status=None,
                 max_steps: int = MAX_STEPS, model: str | None = None) -> AgentResult:
     texts: list[str] = []
     actions: list[dict] = []
+    from ..services import usage as usage_svc
+
     for _step in range(max_steps):
-        content, calls = "", []
+        content, calls, used = "", [], {}
         async for ev in llm.stream(messages, toolset, model=model):
             if ev["type"] == "delta":
                 if on_delta:
                     await on_delta(ev["text"])
             else:
-                content, calls = ev["content"], ev["tool_calls"]
+                content, calls, used = ev["content"], ev["tool_calls"], ev.get("usage") or {}
+        await usage_svc.add(s, user, 1, used)
+        await s.commit()
         if content.strip():
             texts.append(content.strip())
         if not calls:
@@ -168,7 +176,7 @@ async def run(
     messages = [{"role": "system", "content": system}]
     messages += past
     messages.append({"role": "user", "content": user_text})
-    return await _loop(s, user, messages, tools.TOOLS, on_delta, on_action, on_status, gate_writes)
+    return await _loop(s, user, messages, tools.all_tools(), on_delta, on_action, on_status, gate_writes)
 
 
 async def generate_push(s: AsyncSession, user: User, task_prompt: str) -> str:
@@ -179,7 +187,7 @@ async def generate_push(s: AsyncSession, user: User, task_prompt: str) -> str:
         *await history(s, user.id, min(10, st.history_limit)),
         {"role": "user", "content": f"（定时任务，不是用户此刻说的话）{task_prompt}"},
     ]
-    result = await _loop(s, user, messages, tools.READONLY_TOOLS, None, None)
+    result = await _loop(s, user, messages, tools.readonly_tools(), None, None)
     return result.text
 
 
@@ -203,7 +211,7 @@ async def run_task(s: AsyncSession, user: User, task: Task) -> str:
         {"role": "system", "content": await prompts.system_prompt(s, user, "push", query=task.goal[:300])},
         {"role": "user", "content": TASK_PROMPT.format(goal=task.goal)},
     ]
-    result = await _loop(s, user, messages, tools.READONLY_TOOLS, None, None, on_status=on_status, max_steps=14)
+    result = await _loop(s, user, messages, tools.readonly_tools(), None, None, on_status=on_status, max_steps=14)
     return result.text
 
 

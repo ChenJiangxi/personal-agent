@@ -13,11 +13,14 @@ const LOW_CREDITS = 3 // 额度少于这个数时，在新设的提醒下面露�
 const FLUSH_MS = 60
 const SEPARATOR_GAP = 15 * 60 * 1000 // 隔 15 分钟以上显示一行时间
 
+// 四类各一句：查资料、看附件、帮你盯着、记住一件事。attach 的点了先填字，再打开「＋」选文件
 const SUGGESTIONS = [
-  '每个工作日 8:55 提醒我打卡',
-  '帮我记一下：要买牛奶和鸡蛋',
-  '提醒我妈每天早上 8 点吃药'
+  { text: '帮我查一下下周东京的天气，顺便列个行李清单' },
+  { text: '这是体检预约单，帮我看看要准备什么', attach: true },
+  { text: '帮我盯着 12/20 上海到东京的机票，降到 1500 以下告诉我' },
+  { text: '下次我提到王总，提醒我他不喝酒' }
 ]
+const CHIPS_HIDE_DELAY = 300 // 输入框失焦后晚一点收起示例，点示例时先失焦也能点上
 const MAX_ATTACHMENTS = 4
 const MAX_UPLOAD_BYTES = 20 * 1024 * 1024
 const MAX_RECORD_MS = 60000
@@ -238,6 +241,7 @@ Page({
     templateId: '',
     lowCredits: false,
     suggestions: SUGGESTIONS,
+    inputFocused: false,
     // 待发送的附件：{ key, kind, path, name, sizeText, progress, status: uploading|done|error, id, url }
     pending: [],
     canSend: false,
@@ -272,6 +276,7 @@ Page({
   onUnload() {
     if (this.stream) this.stream.abort()
     clearTimeout(this.flushTimer)
+    clearTimeout(this.chipsTimer)
     clearInterval(this.recTimer)
     Object.keys(this.uploads || {}).forEach((k) => this.uploads[k].abort())
   },
@@ -298,10 +303,10 @@ Page({
 
   // ---------- 顶部状态 ----------
 
-  // 平时的状态来自看板：有待确认先说待确认，否则说下一件事
+  // 平时的状态来自「今天」：有待确认的提醒或确认卡片先说这个（和底栏角标同一个数），否则说下一件事
   loadNext() {
     api.get('/api/board').then((res) => {
-      const pending = (res.pending || []).length
+      const pending = (res.pending || []).length + (res.proposals || []).length
       const first = (res.upcoming || [])[0]
       if (first && this.offset === null) this.offset = offsetOf(first.next_fire_at)
       this.idle = {
@@ -409,8 +414,22 @@ Page({
   },
 
   onSuggest(e) {
-    const text = e.currentTarget.dataset.text || ''
-    this.setData({ input: text, hasInput: !!text }, () => this.syncComposer())
+    const item = SUGGESTIONS[e.currentTarget.dataset.index]
+    if (!item) return
+    clearTimeout(this.chipsTimer)
+    this.setData({ input: item.text, hasInput: true, inputFocused: false }, () => this.syncComposer())
+    if (item.attach) this.onPlus()
+  },
+
+  // 输入框为空且有焦点时，输入栏上方露出一排示例
+  onInputFocus() {
+    clearTimeout(this.chipsTimer)
+    this.setData({ inputFocused: true })
+  },
+
+  onInputBlur() {
+    clearTimeout(this.chipsTimer)
+    this.chipsTimer = setTimeout(() => this.setData({ inputFocused: false }), CHIPS_HIDE_DELAY)
   },
 
   // 输入栏右侧按钮：没字没附件时是麦克风，否则是发送；附件没传完不能发

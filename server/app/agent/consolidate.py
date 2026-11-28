@@ -62,6 +62,9 @@ async def consolidate(s: AsyncSession, user: User) -> dict:
         [{"role": "user", "content": PROMPT.format(profile=memory.render_profile(profile), entries=entries)}],
         model=llm.cheap_model(),
     )
+    from ..services import usage
+
+    await usage.add(s, user, 1)
     ops = _parse(raw)
     by_id = {m.id: m for m in rows}
     touched = set()

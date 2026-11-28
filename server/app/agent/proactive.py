@@ -109,6 +109,10 @@ async def check(s: AsyncSession, user: User) -> str:
                                      "如果这条对用户有实际用处、而且不是重复或空泛的关心，回答 YES；否则回答 NO。只回答一个词。"}],
         model=llm.cheap_model(),
     )
+    from ..services import usage
+
+    await usage.add(s, user, 1)
+    await s.commit()
     if "YES" not in (verdict or "").upper():
         return "suppressed"
     if delivery.window_left(user) >= 2 and await delivery.send_oa(s, user, draft):

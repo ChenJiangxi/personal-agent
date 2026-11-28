@@ -171,7 +171,7 @@ Page({
   loadCounts() {
     return api.get('/api/board').then((res) => {
       this.setData({ activeCount: (res.upcoming || []).length })
-      updateBoardBadge((res.pending || []).length)
+      updateBoardBadge((res.pending || []).length + (res.proposals || []).length)
     }).catch(() => {})
   },
 

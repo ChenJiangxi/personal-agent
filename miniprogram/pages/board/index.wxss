@@ -29,6 +29,11 @@
   margin-top: 24rpx;
 }
 
+/* ---------- 需要你点头 ---------- */
+.bcard {
+  margin-bottom: 24rpx;
+}
+
 /* ---------- 待确认 ---------- */
 .pcard {
   padding: 28rpx 32rpx 32rpx;
@@ -88,13 +93,30 @@
   margin-top: -20rpx;
 }
 
-/* ---------- 最近 7 天 ---------- */
-.recent {
+/* ---------- 收起的卡片：之后、最近 7 天 ---------- */
+.fold {
   margin-top: 48rpx;
 }
-.recent-head {
+.fold + .fold {
+  margin-top: 24rpx;
+}
+.fold-head {
   font-size: 30rpx;
   font-weight: 500;
+}
+/* 展开后的日期小标题：上面一条和行之间一样的细线 */
+.fold-day {
+  position: relative;
+  padding: 24rpx 32rpx 0;
+}
+.fold-day::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 32rpx;
+  right: 0;
+  height: 1rpx;
+  background: var(--line);
 }
 .chevron {
   margin-left: 8rpx;
@@ -176,6 +198,12 @@ button.btn.tcard-cancel {
   padding: 8rpx 0;
   font-weight: 600;
   color: var(--accent-ink);
+}
+
+/* ---------- 页尾用量 ---------- */
+.usage {
+  margin-top: 48rpx;
+  text-align: center;
 }
 
 @media (prefers-reduced-motion: reduce) {

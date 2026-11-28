@@ -32,6 +32,16 @@ def at(days=0, hh=None, mm=0):
     return d.isoformat(timespec="seconds")
 
 
+def later_today(minutes):
+    """今天还没到的一个时刻。离午夜不够时按比例往后排（最长按 160 分钟算），保证「今天接下来」有东西且时间各不相同"""
+    left = (NOW.replace(hour=23, minute=59) - NOW).total_seconds() / 60
+    m = minutes if left >= 160 else max(1, int(left * minutes / 160))
+    d = NOW + timedelta(minutes=m)
+    if m >= 10:
+        d = d.replace(minute=d.minute - d.minute % 5)
+    return d.isoformat(timespec="seconds")
+
+
 def next_weekday(hh, mm, weekdays):
     for i in range(0, 15):
         c = (NOW + timedelta(days=i)).replace(hour=hh, minute=mm)
@@ -160,6 +170,8 @@ MESSAGES = [
     (30, "assistant", "东京的事整理好了，结果在下面。", "push", 0, 21, 10, None),
 ]
 
+USAGE = {"calls": 37, "limit": 400}  # 今天调了几次模型 / 每天上限
+
 PROPOSALS = {
     5: {"id": 5, "summary": "从家长会通知里找到这些，要我办吗？",
         "items": [{"index": 0, "label": "设提醒：12月3日（周三）14:00 家长会"},
@@ -203,7 +215,12 @@ def decide_proposal(pid, approve, indexes=None):
         ACTIVITIES.insert(0, {"id": _new_id("activity"), "kind": "proposal_item",
                               "label": _PROPOSAL_RESULTS.get(i, "办好了") + "（家长会通知）",
                               "created_at": now, "undoable": True, "undone": False})
-    return p, proposal_actions(idx)
+    actions = proposal_actions(idx)
+    for a in actions:
+        r = a.get("reminder")
+        if r and all(x["id"] != r["id"] for x in REMINDERS):
+            REMINDERS.append(dict(r))
+    return p, actions
 
 
 WATCHES = [
@@ -261,6 +278,10 @@ REMINDERS = [
      "repeat": {"freq": "daily", "time": "15:00", "weekdays": None, "day": None},
      "repeat_text": "每天 15:00", "next_fire_at": at(1, 15, 0), "require_confirm": False, "status": "active",
      "from_label": "老婆"},
+    {"id": 23, "title": "取快递", "note": "菜鸟驿站，取件码 6-2-3018", "kind": "notify", "at": later_today(70),
+     "repeat": None, "repeat_text": "", "next_fire_at": later_today(70), "require_confirm": True, "status": "active"},
+    {"id": 24, "title": "把方案发给小林", "note": "", "kind": "followup", "at": later_today(150), "repeat": None,
+     "repeat_text": "", "next_fire_at": later_today(150), "require_confirm": False, "status": "active"},
     {"id": 22, "title": "跑步", "note": "", "kind": "habit", "at": None,
      "repeat": {"freq": "daily", "time": "07:00", "weekdays": None, "day": None},
      "repeat_text": "每天 07:00", "next_fire_at": at(1, 7, 0), "require_confirm": True, "status": "active"},
@@ -438,8 +459,12 @@ class Handler(BaseHTTPRequestHandler):
             recent = sorted((o for o in OCCURRENCES.values() if o["status"] not in ("sent", "pending")),
                             key=lambda o: o["scheduled_at"], reverse=True)
             upcoming = sorted((r for r in REMINDERS if r["status"] == "active"), key=lambda r: r["next_fire_at"])
-            return self._json({"pending": pending, "upcoming": upcoming, "recent": recent,
-                               "watches": [w for w in WATCHES if w["status"] == "active"]})
+            return self._json({
+                "proposals": [p for p in PROPOSALS.values() if p["status"] == "pending"],
+                "pending": pending,
+                "tasks": sorted(TASKS, key=lambda t: t["created_at"], reverse=True),
+                "watches": [w for w in WATCHES if w["status"] == "active"],
+                "upcoming": upcoming, "recent": recent, "usage": USAGE})
         if path == "/api/activities":
             m = re.search(r"before_id=(\d+)", query)
             items = [a for a in ACTIVITIES if not m or a["id"] < int(m.group(1))]

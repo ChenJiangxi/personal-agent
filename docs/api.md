@@ -195,7 +195,10 @@
 
 ## 看板
 
-- `GET /api/board` → `{ "pending": [Occurrence], "upcoming": [Reminder], "recent": [Occurrence], "watches": [Reminder] }`
+- `GET /api/board` → `{ "proposals": [Proposal], "pending": [Occurrence], "tasks": [Task], "watches": [Reminder], "upcoming": [Reminder], "recent": [Occurrence], "usage": { "calls": 37, "limit": 400 } }`
+  - `proposals`：还在等你点头的确认卡片（status=pending），可在看板上直接「好，办吧 / 不用」
+  - `tasks`：排队中、进行中，以及 24 小时内办完或失败的后台任务
+  - `usage`：今天已经用了多少次模型调用、每天上限多少（超了会提示明天再来）
   - `watches`：kind=watch 且还在盯的，`upcoming` 里不再包含它们
   - `pending`：已发出等确认的（status=sent），以及稍后再提醒、还没到点的（status=pending）
   - `upcoming`：active 的提醒，按 next_fire_at 升序

@@ -37,7 +37,14 @@ async def handle(
     if attachments:
         model_text = (text + "\n\n" if text else "") + media.describe_for_model(attachments)
     # 不花模型的两件事：事件约定关键词匹配、取出「你不在时」没发出去的消息
-    from . import inbox, intents
+    from . import inbox, intents, usage
+
+    if await usage.over_limit(s, user):
+        reply = Message(user_id=user.id, role="assistant", channel=channel,
+                        text="今天我们聊得有点多了，我先歇一下，明天继续。设好的提醒照常会准时叫你。")
+        s.add(reply)
+        await s.commit()
+        return runner.AgentResult(text=reply.text), asked, reply
 
     fired = await intents.match(s, user, text)
     inbox_text = await inbox.take(s, user)

@@ -608,12 +608,17 @@
     const params = new URLSearchParams(location.search)
     const start = params.get('page') || appJson.pages[0]
     const query = []
-    params.forEach((v, k) => { if (k !== 'page' && k !== 'send') query.push(encodeURIComponent(k) + '=' + encodeURIComponent(v)) })
+    const own = ['page', 'send', 'scroll', 'focus']
+    params.forEach((v, k) => { if (!own.includes(k)) query.push(encodeURIComponent(k) + '=' + encodeURIComponent(v)) })
     const page = await openPage('/' + start + (query.length ? '?' + query.join('&') : ''), isTabRoute(start) ? 'tab' : 'relaunch')
     const send = params.get('send')
     if (send && page.onInput && page.onSend) {
       setTimeout(() => { page.onInput({ detail: { value: send } }); setTimeout(() => page.onSend({}), 200) }, 900)
     }
+    // 截图用：?scroll=600 页面往下滚 600px；?focus=1 模拟输入框获得焦点
+    const scroll = Number(params.get('scroll') || 0)
+    if (scroll) setTimeout(() => frame.contentWindow.scrollTo(0, scroll), 900)
+    if (params.get('focus') && page.onInputFocus) setTimeout(() => page.onInputFocus({ detail: {} }), 900)
     window.__mpReady = true
   }
 

@@ -4,6 +4,7 @@
 - 夜间整理：用户当地 03:00，当天活跃过的用户
 - 主动检查：活跃时段、3 天内说过话、距上次检查够久、不在免打扰
 - 后台任务：排队的任务并发跑，做完推送结果卡片
+- 外部服务（MCP）：每 10 分钟刷新一次工具列表
 
 单实例运行；用户正在对话时（锁被占）跳过这个用户，下一轮再来。
 """
@@ -15,7 +16,7 @@ from datetime import timedelta
 from sqlalchemy import func, select
 
 from . import db
-from .agent import consolidate, proactive, review, runner
+from .agent import consolidate, mcp_tools, proactive, review, runner
 from .config import get_settings
 from .locks import spawn, user_lock
 from .models import Message, Task, User
@@ -31,7 +32,7 @@ _running_tasks: set[int] = set()
 async def run(stop: asyncio.Event) -> None:
     log.info("后台作业启动")
     while not stop.is_set():
-        for step in (reviews, consolidations, proactive_checks, tasks):
+        for step in (reviews, consolidations, proactive_checks, tasks, mcp_tools.refresh):
             try:
                 await step()
             except Exception:  # noqa: BLE001
@@ -118,6 +119,10 @@ async def proactive_checks() -> None:
         due.append(u.id)
 
     async def go(s, user):
+        from .services import usage
+
+        if await usage.over_limit(s, user, 0.8):
+            return  # 用量快到上限，主动检查让位给用户自己的对话
         outcome = await proactive.check(s, user)
         if outcome != "skipped":
             log.info("用户 %s 主动检查：%s", user.id, outcome)
@@ -147,6 +152,13 @@ async def _run_task(task_id: int) -> None:
             if t is None or t.status != "queued":
                 return
             user = await s.get(User, t.user_id)
+            from .services import usage
+
+            if await usage.over_limit(s, user):
+                t.status, t.finished_at, t.progress = "failed", utcnow(), "今天用量到上限了"
+                t.result = "今天的用量到上限了，这件事明天再办。"
+                await s.commit()
+                return
             t.status, t.started_at, t.progress = "running", utcnow(), "开始了"
             await s.commit()
             try:
@@ -175,7 +187,7 @@ async def _run_task(task_id: int) -> None:
             if channel is None:
                 from .services import inbox
 
-                await inbox.put(s, user, f"后台任务「{t.goal[:40]}」办完了，结果在看板里。")
+                await inbox.put(s, user, f"后台任务「{t.goal[:40]}」办完了，结果在「今天」页里。")
             await s.commit()
     finally:
         _running_tasks.discard(task_id)

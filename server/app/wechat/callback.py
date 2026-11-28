@@ -153,7 +153,7 @@ async def _event(s, user, msg: dict[str, str]) -> None:
         user.oa_subscribed = True
         await s.commit()
         if event == "subscribe":
-            board = delivery.mp_link("打开看板", "pages/board/index")
+            board = delivery.mp_link("打开「今天」", "pages/board/index")
             await _send_now(
                 user,
                 f"我是{agent_name_of(user)}。直接发消息告诉我要记什么、什么时候提醒你，比如「工作日早上 8:55 提醒我打卡」。"
@@ -198,7 +198,7 @@ async def _today_text(s, user) -> str:
         lines += [f"· {human_time(r.next_fire_at, user.timezone)} {r.title}" for r in upcoming]
     if not lines:
         lines.append("现在没有提醒。想记点什么，直接发给我。")
-    lines.append(delivery.mp_link("打开看板", "pages/board/index"))
+    lines.append(delivery.mp_link("打开「今天」", "pages/board/index"))
     return "\n".join(lines)
 
 

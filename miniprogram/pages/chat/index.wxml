@@ -7,7 +7,7 @@
       hover-stay-time="80"
       bindtap="openBoard"
       aria-role="button"
-      aria-label="{{agentName}}，{{statusText}}，打开看板"
+      aria-label="{{agentName}}，{{statusText}}，打开今天"
     >
       <image class="head-avatar" src="{{avatar}}" mode="aspectFit" />
       <view class="head-name ellipsis">{{agentName}}</view>
@@ -42,17 +42,17 @@
       <view class="card suggest">
         <view
           wx:for="{{suggestions}}"
-          wx:key="*this"
+          wx:key="text"
           class="cell {{index ? 'line' : ''}}"
           hover-class="pressed"
           hover-stay-time="80"
-          data-text="{{item}}"
+          data-index="{{index}}"
           bindtap="onSuggest"
           aria-role="button"
-          aria-label="填入：{{item}}"
+          aria-label="{{item.attach ? '选文件并填入：' : '填入：'}}{{item.text}}"
         >
-          <text class="grow suggest-text">{{item}}</text>
-          <image class="icon-m" src="/assets/icons/chevron.svg" mode="aspectFit" />
+          <text class="grow suggest-text">{{item.text}}</text>
+          <image class="icon-m" src="/assets/icons/{{item.attach ? 'plus' : 'chevron'}}.svg" mode="aspectFit" />
         </view>
       </view>
     </view>
@@ -352,6 +352,27 @@
       </view>
     </scroll-view>
 
+    <!-- 输入框为空、正在输入时的示例；聊天还没开始时上面已经有一列了 -->
+    <scroll-view
+      wx:if="{{inputFocused && !hasInput && !pending.length && !streaming && !rec.active && messages.length}}"
+      class="ideas"
+      scroll-x
+      enhanced
+      show-scrollbar="{{false}}"
+    >
+      <view
+        wx:for="{{suggestions}}"
+        wx:key="text"
+        class="idea t-caption"
+        hover-class="pressed"
+        hover-stay-time="80"
+        data-index="{{index}}"
+        bindtap="onSuggest"
+        aria-role="button"
+        aria-label="{{item.attach ? '选文件并填入：' : '填入：'}}{{item.text}}"
+      >{{item.text}}</view>
+    </scroll-view>
+
     <view class="composer card">
       <view
         class="plus {{streaming ? 'plus-off' : ''}}"
@@ -375,6 +396,8 @@
         disable-default-padding
         confirm-type="send"
         bindinput="onInput"
+        bindfocus="onInputFocus"
+        bindblur="onInputBlur"
         bindconfirm="onSend"
       />
       <view
