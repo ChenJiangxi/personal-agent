@@ -57,8 +57,18 @@ class Settings(BaseSettings):
 
     followup_daily_max: int = 2  # 每人每天最多主动跟进几次
 
+    # 向量检索：OpenAI 兼容 /embeddings；不填就只用关键词检索
+    embedding_model: str = ""
+    embedding_base_url: str = ""
+    embedding_api_key: str = ""
+    # 后台回顾、夜间整理、主动检查用的便宜模型；不填用 llm_model
+    review_model: str = ""
+
+    review_every_msgs: int = 6  # 累计几条用户消息做一次后台回顾
+    proactive_every_hours: int = 3
+    task_concurrency: int = 2
+
     history_limit: int = 20
-    memory_limit: int = 60
     worker_interval_sec: int = 15
     fallback_url: str = "https://mp.weixin.qq.com"
 

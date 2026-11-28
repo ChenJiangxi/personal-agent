@@ -42,10 +42,10 @@ async def close() -> None:
         _client = None
 
 
-async def stream(messages: list[dict], tools: list[dict] | None = None) -> AsyncIterator[dict]:
+async def stream(messages: list[dict], tools: list[dict] | None = None, model: str | None = None) -> AsyncIterator[dict]:
     s = get_settings()
     body: dict = {
-        "model": s.llm_model,
+        "model": model or s.llm_model,
         "messages": messages,
         "temperature": s.llm_temperature,
         "stream": True,
@@ -94,10 +94,16 @@ async def stream(messages: list[dict], tools: list[dict] | None = None) -> Async
     yield {"type": "final", "content": "".join(content), "tool_calls": tool_calls}
 
 
-async def complete(messages: list[dict]) -> str:
+def cheap_model() -> str:
+    """后台回顾、整理、主动检查用的模型。"""
+    s = get_settings()
+    return s.review_model or s.llm_model
+
+
+async def complete(messages: list[dict], model: str | None = None) -> str:
     """不带工具、只要最终文字。"""
     text = ""
-    async for ev in stream(messages):
+    async for ev in stream(messages, model=model):
         if ev["type"] == "final":
             text = ev["content"]
     return text.strip()

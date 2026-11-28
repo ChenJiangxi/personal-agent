@@ -3,10 +3,9 @@ from pathlib import Path
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from ..config import get_settings
-from ..models import Habit, Memory, Occurrence, Proposal, Reminder, User
+from ..models import ConversationSummary, Habit, Occurrence, Proposal, Reminder, User
 from ..schemas import agent_name_of
-from ..services import records
+from ..services import memory, records, skills
 from ..reminders.schedule import repeat_text
 from ..timeutil import describe_now, human_time
 
@@ -26,20 +25,41 @@ CHANNEL_NOTES = {
 }
 
 
-async def system_prompt(s: AsyncSession, user: User, channel: str) -> str:
-    st = get_settings()
+async def system_prompt(
+    s: AsyncSession,
+    user: User,
+    channel: str,
+    *,
+    query: str = "",
+    fired_intents: list | None = None,
+    inbox_text: str = "",
+) -> str:
+    """query：用户这句话，用来检索相关记忆；fired_intents：本轮命中的事件约定；inbox_text：你不在时没发出去的。"""
     tz = user.timezone
     parts = [_PERSONA.replace("{agent_name}", agent_name_of(user)), STYLES.get(user.agent_style, STYLES["gentle"])]
 
     parts.append(f"## 现在\n\n- 当前时间：{describe_now(tz)}（用户时区 {tz}）\n- {CHANNEL_NOTES[channel]}")
 
-    memories = (
-        await s.execute(
-            select(Memory).where(Memory.user_id == user.id).order_by(Memory.updated_at.desc()).limit(st.memory_limit)
-        )
-    ).scalars().all()
-    lines = [f"- [m{m.id}] {m.content}" for m in reversed(memories)] or ["- （还没有）"]
-    parts.append("## 你记得的关于用户的事\n\n" + "\n".join(lines))
+    # 第一层：画像，每轮都带
+    profile = await memory.get_profile(s, user)
+    parts.append("## 你对用户的了解（画像）\n\n" + memory.render_profile(profile))
+
+    # 第二层：按这句话检索出的相关记忆
+    if query:
+        hits = await memory.search(s, user, query, k=5)
+        if hits:
+            parts.append("## 和这句话相关的记忆\n\n" + memory.render_hits(hits, tz))
+
+    if fired_intents:
+        lines = [f"- 用户说到了「{'、'.join(i.triggers)}」→ {i.note}" for i in fired_intents]
+        parts.append("## 触发的约定（自然地提一句）\n\n" + "\n".join(lines))
+
+    if inbox_text:
+        parts.append("## 你不在时没能发出去的消息（先简短带一句，再回应用户这句话）\n\n" + inbox_text)
+
+    summary = await s.get(ConversationSummary, user.id)
+    if summary and summary.summary:
+        parts.append("## 更早对话的摘要\n\n" + summary.summary)
 
     pending = (
         await s.execute(
@@ -102,6 +122,10 @@ async def system_prompt(s: AsyncSession, user: User, channel: str) -> str:
             o = await records.habit_out(s, user, h)
             lines.append(f"- {h.name}：连续 {o['streak']} 天，今天{'已' if o['done_today'] else '还没'}打卡")
         parts.append("## 用户的习惯\n\n" + "\n".join(lines))
+
+    catalog = await skills.render_for_prompt(s, user)
+    if catalog:
+        parts.append("## 技能（做对应的事之前先用 skill_view 看做法）\n\n" + catalog)
 
     parts.append(
         "## 用户设置\n\n"

@@ -1,0 +1,33 @@
+.skill {
+  align-items: flex-start;
+  padding-top: 28rpx;
+  padding-bottom: 28rpx;
+}
+.skill-head {
+  min-width: 0;
+}
+.skill-name {
+  min-width: 0;
+  font-size: 30rpx;
+  font-weight: 500;
+  line-height: 1.45;
+}
+.skill-tag {
+  flex: none;
+  margin-left: 12rpx;
+}
+.skill-desc {
+  margin-top: 4rpx;
+}
+.skill-meta {
+  margin-top: 8rpx;
+}
+
+.sk-card {
+  height: 200rpx;
+  margin-top: 48rpx;
+}
+.sk-tall {
+  height: 360rpx;
+  margin-top: 24rpx;
+}

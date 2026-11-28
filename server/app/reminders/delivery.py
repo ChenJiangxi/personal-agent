@@ -150,15 +150,17 @@ async def deliver(s: AsyncSession, user: User, r: Reminder, occ: Occurrence, *, 
     return channel
 
 
-async def send_free(s: AsyncSession, user: User, oa_text: str, page: str, mp_values: dict[str, str]) -> str | None:
-    """发一条不属于某次提醒的主动消息（家人状态通知、跟进问题等），同样先服务号后订阅消息。"""
+async def send_free(s: AsyncSession, user: User, oa_text: str, page: str, mp_values: dict[str, str],
+                    actions: list[dict] | None = None, record_always: bool = False) -> str | None:
+    """发一条不属于某次提醒的主动消息（家人状态通知、后台任务结果等），同样先服务号后订阅消息。
+    record_always：发不出去也记进聊天记录（小程序里能看到结果卡片）。"""
     channel = None
     if await send_oa(s, user, oa_text):
         channel = "oa"
     elif await send_mp(s, user, page, mp_values):
         channel = "mp"
-    if channel:
-        s.add(Message(user_id=user.id, role="assistant", text=_plain(oa_text), channel="push"))
+    if channel or record_always:
+        s.add(Message(user_id=user.id, role="assistant", text=_plain(oa_text), channel="push", actions=actions or None))
         await s.flush()
     return channel
 

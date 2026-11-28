@@ -36,11 +36,17 @@ async def handle(
     model_text = text
     if attachments:
         model_text = (text + "\n\n" if text else "") + media.describe_for_model(attachments)
+    # 不花模型的两件事：事件约定关键词匹配、取出「你不在时」没发出去的消息
+    from . import inbox, intents
+
+    fired = await intents.match(s, user, text)
+    inbox_text = await inbox.take(s, user)
+    await s.commit()
     try:
         # 来自图片或文件的事，改数据前必须先出确认卡片
         result = await runner.run(
             s, user, model_text, channel, past=past, on_delta=on_delta, on_action=on_action, on_status=on_status,
-            gate_writes=bool(attachments),
+            gate_writes=bool(attachments), fired_intents=fired, inbox_text=inbox_text,
         )
     except LLMError as e:
         log.error("模型调用失败：%s", e)

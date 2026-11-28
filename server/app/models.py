@@ -31,6 +31,15 @@ class User(Base):
     agent_style: Mapped[str] = mapped_column(String(16), default="gentle")  # gentle | crisp | witty
     avatar: Mapped[str] = mapped_column(String(16), default="persimmon")
     onboarded: Mapped[bool] = mapped_column(Boolean, default=False)
+    # 主动性
+    proactive_enabled: Mapped[bool] = mapped_column(Boolean, default=True)
+    quiet_start: Mapped[str] = mapped_column(String(5), default="23:00")
+    quiet_end: Mapped[str] = mapped_column(String(5), default="08:00")
+    last_proactive_at: Mapped[datetime | None] = mapped_column(DateTime)
+    # 后台回顾、夜间整理的进度
+    last_review_msg_id: Mapped[int] = mapped_column(Integer, default=0)
+    last_review_at: Mapped[datetime | None] = mapped_column(DateTime)
+    last_consolidated_on: Mapped[str | None] = mapped_column(String(10))
 
     # 服务号客服消息窗口：用户发消息后 48 小时内最多下发 5 条
     oa_window_opened_at: Mapped[datetime | None] = mapped_column(DateTime)
@@ -71,11 +80,21 @@ class Message(Base):
 
 
 class Memory(Base):
+    """记忆条目（第二层）：不全部进提示，每轮按相关度检索。画像（第一层）在 UserProfile。"""
+
     __tablename__ = "memories"
 
     id: Mapped[int] = mapped_column(primary_key=True)
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    kind: Mapped[str] = mapped_column(String(16), default="fact")  # fact | preference | event | plan
     content: Mapped[str] = mapped_column(Text)
+    importance: Mapped[int] = mapped_column(Integer, default=5)  # 1–10
+    observed_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+    valid_until: Mapped[datetime | None] = mapped_column(DateTime)  # 计划、事件过了这个时间就不再优先
+    status: Mapped[str] = mapped_column(String(16), default="active", index=True)  # active | superseded
+    superseded_by: Mapped[int | None] = mapped_column(Integer)
+    source_msg_id: Mapped[int | None] = mapped_column(Integer)
+    embedding: Mapped[list | None] = mapped_column(JSON)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
     updated_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow, onupdate=utcnow)
 
@@ -242,3 +261,105 @@ class Activity(Base):
     ref: Mapped[dict | None] = mapped_column(JSON)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow, index=True)
     undone_at: Mapped[datetime | None] = mapped_column(DateTime)
+
+
+class UserProfile(Base):
+    """画像（第一层）：每轮都进提示，有字数上限。directives 是做事偏好，core 是长期事实。"""
+
+    __tablename__ = "user_profiles"
+
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
+    directives: Mapped[str] = mapped_column(Text, default="")
+    core: Mapped[str] = mapped_column(Text, default="")
+    version: Mapped[int] = mapped_column(Integer, default=0)
+    updated_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow, onupdate=utcnow)
+
+
+class ProfileVersion(Base):
+    """画像改动前的快照，夜间整理出错时可回滚。"""
+
+    __tablename__ = "profile_versions"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    version: Mapped[int] = mapped_column(Integer)
+    directives: Mapped[str] = mapped_column(Text, default="")
+    core: Mapped[str] = mapped_column(Text, default="")
+    reason: Mapped[str] = mapped_column(String(32), default="")
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+
+
+class ConversationSummary(Base):
+    """更早对话的摘要；covered_until_id 之前的消息不再原文进提示。"""
+
+    __tablename__ = "conversation_summaries"
+
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
+    summary: Mapped[str] = mapped_column(Text, default="")
+    covered_until_id: Mapped[int] = mapped_column(Integer, default=0)
+    updated_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow, onupdate=utcnow)
+
+
+class StandingIntent(Base):
+    """事件约定：用户说到触发词时，把 note 提醒给模型。"""
+
+    __tablename__ = "standing_intents"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    triggers: Mapped[list] = mapped_column(JSON)
+    note: Mapped[str] = mapped_column(Text)
+    fires: Mapped[int] = mapped_column(Integer, default=0)
+    max_fires: Mapped[int] = mapped_column(Integer, default=3)
+    cooldown_hours: Mapped[int] = mapped_column(Integer, default=24)
+    last_fired_at: Mapped[datetime | None] = mapped_column(DateTime)
+    expires_at: Mapped[datetime] = mapped_column(DateTime)
+    state: Mapped[str] = mapped_column(String(16), default="armed")  # armed | done | cancelled | expired
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+
+
+class UserSkill(Base):
+    """技能：内置技能的使用记录（builtin=True，正文在 app/skills/*.md），或从用户习惯里学来的流程。"""
+
+    __tablename__ = "user_skills"
+    __table_args__ = (UniqueConstraint("user_id", "name"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    name: Mapped[str] = mapped_column(String(32))
+    description: Mapped[str] = mapped_column(String(120), default="")
+    body_md: Mapped[str] = mapped_column(Text, default="")
+    builtin: Mapped[bool] = mapped_column(Boolean, default=False)
+    use_count: Mapped[int] = mapped_column(Integer, default=0)
+    last_used_at: Mapped[datetime | None] = mapped_column(DateTime)
+    state: Mapped[str] = mapped_column(String(16), default="active")  # active | stale | archived
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+    updated_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow, onupdate=utcnow)
+
+
+class Task(Base):
+    """后台任务：需要多步查资料、整理的事，在后台跑完再推结果。"""
+
+    __tablename__ = "tasks"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    goal: Mapped[str] = mapped_column(Text)
+    status: Mapped[str] = mapped_column(String(16), default="queued", index=True)  # queued | running | done | failed | cancelled
+    progress: Mapped[str] = mapped_column(String(200), default="")
+    result: Mapped[str] = mapped_column(Text, default="")
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+    started_at: Mapped[datetime | None] = mapped_column(DateTime)
+    finished_at: Mapped[datetime | None] = mapped_column(DateTime)
+
+
+class InboxItem(Base):
+    """主动消息发不出去（窗口关了、没有额度、免打扰）时先存这里，用户下次说话时带上。"""
+
+    __tablename__ = "inbox_items"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    text: Mapped[str] = mapped_column(Text)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+    delivered_at: Mapped[datetime | None] = mapped_column(DateTime, index=True)

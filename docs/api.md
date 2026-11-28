@@ -21,7 +21,10 @@
   "agent_name": "小盯",         // 用户给助理起的名字
   "agent_style": "gentle",     // 说话性格：gentle 温柔体贴 | crisp 干脆利落 | witty 有点损
   "avatar": "persimmon",       // 头像：persimmon 柿子 | greengage 青梅 | blueberry 蓝莓 | pomelo 柚子
-  "onboarded": true            // 是否走完首次设置；false 时小程序先进 pages/onboarding
+  "onboarded": true,           // 是否走完首次设置；false 时小程序先进 pages/onboarding
+  "proactive": true,           // 允许它在活跃时段主动找你（主动检查）
+  "quiet_start": "23:00",      // 免打扰开始（主动检查、跟进、盯着的通知会避开；你自己设的提醒照常）
+  "quiet_end": "08:00"
 }
 
 // AppConfig（登录和 /me 都会返回）
@@ -61,6 +64,17 @@
   "results": [],               // 办完后：[{ "index": 0, "ok": true, "label": "已设提醒" }]
   "decided_at": null
 }
+
+// Task：后台任务
+{ "id": 4, "goal": "整理东京 12 月下旬的天气、穿衣和三天行程", "status": "running", "progress": "查了 3 个网页", "result": "", "created_at": "...", "finished_at": null }
+// status: queued | running | done | failed
+
+// StandingIntent：事件约定
+{ "id": 2, "triggers": ["王总"], "note": "提到王总时提醒：他喜欢喝茶，别送酒", "fires": 1, "max_fires": 3, "state": "armed", "expires_at": "..." }
+// state: armed | done | cancelled | expired
+
+// Skill：技能（内置或从你的习惯里学来的）
+{ "name": "出差准备", "description": "出差前一天的清单和提醒", "builtin": true, "use_count": 2, "last_used_at": "..." }
 
 // Activity：小盯做过的事
 { "id": 31, "kind": "reminder_created", "label": "设了提醒：明天 19:00 给妈妈打电话", "created_at": "...", "undoable": true, "undone": false }
@@ -133,7 +147,7 @@
 - `POST /api/auth/login` `{ "code": "<wx.login 的 code>" }`
   → `{ "token": "...", "user": User, "config": AppConfig }`
 - `GET /api/me` → `{ "user": User, "config": AppConfig }`
-- `PATCH /api/me` `{ "timezone"?, "nag_interval_min"?, "nag_max"?, "city"?, "followups"?, "weekly_preview"?, "agent_name"?, "agent_style"?, "avatar"?, "onboarded"? }` → `{ "user": User, "config": AppConfig }`
+- `PATCH /api/me` `{ "timezone"?, "nag_interval_min"?, "nag_max"?, "city"?, "followups"?, "weekly_preview"?, "agent_name"?, "agent_style"?, "avatar"?, "onboarded"?, "proactive"?, "quiet_start"?, "quiet_end"? }` → `{ "user": User, "config": AppConfig }`
 
 ## 聊天
 
@@ -171,6 +185,11 @@
   | `proposal_created` | `proposal` | 确认卡片，带「不用 / 好」，可以勾选其中几项 |
   | `proposal_decided` | `proposal` | 确认卡片更新为已办或不用了 |
   | `watch_created` | `reminder`（kind=watch） | 「开始盯着：xxx」 |
+  | `task_started` | `task` | 「后台在办：xxx」，点开看板 |
+  | `task_done` | `task` | 只出现在推送消息的 actions 里：任务结果卡片（标题 + 结果正文，可展开） |
+  | `intent_created` | `intent` | 「记下约定：提到王总时提醒你……」 |
+  | `skill_saved` | `skill` | 「学会了：xxx」 |
+  | `profile_updated` | `section`（directives / core） | 「更新了对你的了解」 |
 
   另有 `status` 事件 `{"text": "正在看你发的图…"}`：模型在调用工具或处理附件时发出，前端显示在聊天顶部名字下面；`done` 后恢复常态。
 
@@ -218,10 +237,19 @@
 - `POST /api/invites/{token}/accept` → `{ "reminder": Reminder }`
 - 分享卡片：页面 `onShareAppMessage` 返回 `{ title: "<from_label>请小盯提醒你<title>", path: "pages/invite/index?token=<token>" }`。
 
-## 记忆
+## 它了解的你（记忆）
 
-- `GET /api/memories` → `{ "items": [{ "id", "content", "created_at" }] }`，新的在前
+- `GET /api/memories` → `{ "profile": { "directives": "…", "core": "…", "updated_at": ISO }, "items": [{ "id", "kind", "content", "importance", "created_at", "valid_until" }] }`
+  - `kind`：fact 事实 / preference 偏好 / event 事件 / plan 计划；只返回 active 的，新的在前
+- `PATCH /api/memories/profile` `{ "directives"?: "…", "core"?: "…" }`（用户直接改画像，超上限返回 400）→ 同 GET 的 profile
 - `DELETE /api/memories/{id}` → `{ "ok": true }`
+
+## 后台任务、约定、技能
+
+- `GET /api/tasks` → `{ "items": [Task] }`（最近 20 个，新的在前）
+- `DELETE /api/tasks/{id}` → `{ "ok": true }`（取消排队中或进行中的）
+- `GET /api/intents` → `{ "items": [StandingIntent] }`；`DELETE /api/intents/{id}` → `{ "ok": true }`
+- `GET /api/skills` → `{ "items": [Skill] }`
 
 ## 订阅消息额度
 

@@ -162,6 +162,11 @@ async def _first(s, user: User, r: Reminder, occ: Occurrence, now) -> None:
         if not user.followups_enabled:
             occ.status = "done"
             return
+        from ..agent.proactive import in_quiet, quiet_end_utc
+
+        if in_quiet(user):
+            occ.scheduled_at = quiet_end_utc(user)  # 免打扰时段顺延到早上
+            return
         try:
             occ.content = await runner.generate_push(
                 s, user,
@@ -206,10 +211,20 @@ async def _nag(s, user: User, r: Reminder, occ: Occurrence, now) -> None:
 
 
 async def _watch(s, user: User, r: Reminder, occ: Occurrence, now) -> None:
-    """帮你盯着：查一次；有变化才发，没变化只更新记录。"""
+    """帮你盯着：查一次；有变化才发，没变化只更新记录。免打扰时查到的变化顺延到早上再发。"""
+    from ..agent.proactive import in_quiet, quiet_end_utc
+
+    if occ.content:  # 之前查到变化、因免打扰顺延的
+        channel = await delivery.deliver(s, user, r, occ, nag=False)
+        occ.status = "done" if channel else "undelivered"
+        occ.sent_at, occ.last_channel = (now, channel) if channel else (None, None)
+        return
     if r.ends_at and now > r.ends_at:
         r.status, r.next_fire_at = "finished", None
         occ.status = "done"
+        return
+    if in_quiet(user):
+        occ.status = "done"  # 免打扰时段不查，省一次模型调用；早上的那次会接着查
         return
     try:
         notify, text = await runner.check_watch(s, user, r.title, r.prompt, r.watch_state)
@@ -224,8 +239,11 @@ async def _watch(s, user: User, r: Reminder, occ: Occurrence, now) -> None:
         occ.status = "done"  # 没变化，不打扰
         return
     r.watch_state = f"已通知：{text}"[:500]
+    if r.stop_after_notify:
+        r.status, r.next_fire_at = "finished", None
+    if in_quiet(user):
+        occ.scheduled_at = quiet_end_utc(user)  # 内容已存进 occ.content，早上发
+        return
     channel = await delivery.deliver(s, user, r, occ, nag=False)
     occ.status = "done" if channel else "undelivered"
     occ.sent_at, occ.last_channel = (now, channel) if channel else (None, None)
-    if r.stop_after_notify:
-        r.status, r.next_fire_at = "finished", None

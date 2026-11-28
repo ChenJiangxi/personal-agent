@@ -23,7 +23,7 @@
     <button class="btn btn-soft btn-small" hover-class="btn-pressed" bindtap="onRetry">重试</button>
   </view>
 
-  <view wx:elif="{{!pending.length && !upcoming.length && !recent.length && !watches.length}}" class="state">
+  <view wx:elif="{{!pending.length && !upcoming.length && !recent.length && !watches.length && !tasks.length}}" class="state">
     <image class="state-mascot" src="{{avatarHappy}}" mode="aspectFit" />
     <view class="state-title">还没有提醒</view>
     <view class="state-text">在聊天里说一句「明早 8 点叫我起床」就行</view>
@@ -70,6 +70,45 @@
             aria-label="10 分钟后再提醒 {{item.title}}"
           >稍后</button>
         </view>
+      </view>
+    </block>
+
+    <!-- 后台在办：查资料、比价、整理这类多步的事 -->
+    <block wx:if="{{tasks.length}}">
+      <view class="section-label">后台在办</view>
+      <view wx:for="{{tasks}}" wx:key="id" class="card tcard">
+        <view class="tcard-head">
+          <view class="grow t-title break">{{item.goal}}</view>
+          <button
+            wx:if="{{item.live}}"
+            class="btn btn-text btn-small tcard-cancel"
+            hover-class="btn-pressed"
+            disabled="{{item.busy}}"
+            data-id="{{item.id}}"
+            bindtap="onCancelTask"
+            aria-label="取消：{{item.goal}}"
+          >取消</button>
+        </view>
+        <view class="row tcard-status">
+          <view wx:if="{{item.status === 'running'}}" class="live-dot" aria-hidden="true"></view>
+          <text class="t-caption num {{item.tone}}">{{item.statusLine}}</text>
+        </view>
+        <block wx:if="{{item.result && !item.live}}">
+          <!-- 截断放在里层：放在带内边距的外框上，第 4 行会露在底部内边距里 -->
+          <view class="tcard-result">
+            <view class="t-caption c-2 {{item.longPreview && !item.expanded ? 'clamp-3' : ''}}">
+              <text user-select="{{true}}" space="nbsp">{{item.result}}</text>
+            </view>
+          </view>
+          <text
+            wx:if="{{item.longPreview}}"
+            class="tcard-more t-caption"
+            hover-class="pressed-fade"
+            data-id="{{item.id}}"
+            bindtap="onExpandTask"
+            aria-role="button"
+          >{{item.expanded ? '收起' : '展开'}}</text>
+        </block>
       </view>
     </block>
 

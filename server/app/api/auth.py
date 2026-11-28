@@ -53,6 +53,9 @@ class MePatch(BaseModel):
     agent_style: Literal["gentle", "crisp", "witty"] | None = None
     avatar: Literal["persimmon", "greengage", "blueberry", "pomelo"] | None = None
     onboarded: bool | None = None
+    proactive: bool | None = None
+    quiet_start: str | None = Field(default=None, pattern=r"^\d{2}:\d{2}$")
+    quiet_end: str | None = Field(default=None, pattern=r"^\d{2}:\d{2}$")
 
 
 @router.patch("/me")
@@ -92,5 +95,11 @@ async def update_me(body: MePatch, user: User = Depends(current_user), s: AsyncS
         user.avatar = body.avatar
     if body.onboarded is not None:
         user.onboarded = body.onboarded
+    if body.proactive is not None:
+        user.proactive_enabled = body.proactive
+    if body.quiet_start:
+        user.quiet_start = body.quiet_start
+    if body.quiet_end:
+        user.quiet_end = body.quiet_end
     await s.commit()
     return {"user": user_out(user, await users.credits(s, user.id)), "config": config_out()}

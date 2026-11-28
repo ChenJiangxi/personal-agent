@@ -1,0 +1,55 @@
+<view class="page">
+  <view wx:if="{{loading}}">
+    <view class="skeleton sk-card"></view>
+    <view class="skeleton sk-card sk-tall"></view>
+  </view>
+
+  <view wx:elif="{{error}}" class="state">
+    <view class="state-title">没加载出来</view>
+    <view class="state-text">{{error}}</view>
+    <button class="btn btn-soft btn-small" hover-class="btn-pressed" bindtap="load">重试</button>
+  </view>
+
+  <view wx:elif="{{!learned.length && !builtin.length}}" class="state">
+    <image class="state-mascot" src="{{avatarHappy}}" mode="aspectFit" />
+    <view class="state-title">还没有技能</view>
+    <view class="state-text">同一件事做过两次，{{agentName}}会把做法记成技能</view>
+  </view>
+
+  <block wx:else>
+    <view class="section-label num">从你的习惯里学的 · {{learned.length}}</view>
+    <view wx:if="{{learned.length}}" class="card">
+      <view wx:for="{{learned}}" wx:key="name" class="cell skill {{index ? 'line' : ''}}">
+        <view class="grow">
+          <view class="row skill-head">
+            <text class="skill-name ellipsis">{{item.name}}</text>
+            <text class="tag tag-ok skill-tag">学来的</text>
+          </view>
+          <view wx:if="{{item.description}}" class="t-caption c-2 break skill-desc">{{item.description}}</view>
+          <view class="t-micro c-3 num skill-meta">{{item.metaText}}</view>
+        </view>
+      </view>
+    </view>
+    <view wx:else class="card">
+      <view class="cell">
+        <text class="t-caption c-2">同一件事做过两次，{{agentName}}会把做法记成技能，下次照着办。</text>
+      </view>
+    </view>
+
+    <block wx:if="{{builtin.length}}">
+      <view class="section-label num">内置 · {{builtin.length}}</view>
+      <view class="card">
+        <view wx:for="{{builtin}}" wx:key="name" class="cell skill {{index ? 'line' : ''}}">
+          <view class="grow">
+            <view class="row skill-head">
+              <text class="skill-name ellipsis">{{item.name}}</text>
+              <text class="tag skill-tag">内置</text>
+            </view>
+            <view wx:if="{{item.description}}" class="t-caption c-2 break skill-desc">{{item.description}}</view>
+            <view class="t-micro c-3 num skill-meta">{{item.metaText}}</view>
+          </view>
+        </view>
+      </view>
+    </block>
+  </block>
+</view>

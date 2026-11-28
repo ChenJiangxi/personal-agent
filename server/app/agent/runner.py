@@ -4,12 +4,13 @@ import json
 import logging
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
+from datetime import timedelta
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ..config import get_settings
-from ..models import Attachment, Message, User
+from ..models import Attachment, ConversationSummary, Message, Task, User
 from . import llm, prompts, tools
 
 log = logging.getLogger(__name__)
@@ -53,19 +54,42 @@ class AgentResult:
     actions: list[dict] = field(default_factory=list)
 
 
+SESSION_GAP = timedelta(hours=6)  # 隔这么久没说话算新的一段
+HISTORY_BUDGET = 6000  # 带进提示的近期原文，按字数算
+MSG_CAP = 600  # 单条消息最多带多少字
+PUSH_CAP = 200
+
+
 async def history(s: AsyncSession, user_id: int, limit: int) -> list[dict]:
+    """近期原文：只取当前这一段对话（6 小时内连续的），且在摘要已覆盖的位置之后，按字数预算从新往旧取。"""
+    summary = await s.get(ConversationSummary, user_id)
+    covered = summary.covered_until_id if summary else 0
     rows = (
         await s.execute(
-            select(Message).where(Message.user_id == user_id).order_by(Message.id.desc()).limit(limit)
+            select(Message).where(Message.user_id == user_id, Message.id > covered)
+            .order_by(Message.id.desc()).limit(max(limit, 40))
         )
     ).scalars().all()
+    picked, used, prev_time = [], 0, None
+    for m in rows:
+        if prev_time is not None and prev_time - m.created_at > SESSION_GAP:
+            break  # 更早的属于上一段，靠摘要
+        cap = PUSH_CAP if m.channel == "push" else MSG_CAP
+        size = min(len(m.text), cap)
+        if used + size > HISTORY_BUDGET and picked:
+            break
+        picked.append(m)
+        used += size
+        prev_time = m.created_at
+    rows = list(reversed(picked))
     att_ids = {i for m in rows for i in (m.attachment_ids or [])}
     atts = {}
     if att_ids:
         atts = {a.id: a for a in (await s.execute(select(Attachment).where(Attachment.id.in_(att_ids)))).scalars()}
     out = []
-    for m in reversed(rows):
-        text = m.text
+    for m in rows:
+        cap = PUSH_CAP if m.channel == "push" else MSG_CAP
+        text = m.text if len(m.text) <= cap else m.text[:cap] + "…（已截短）"
         if m.channel == "push":
             text = f"（主动发出）{text}"
         for i in m.attachment_ids or []:
@@ -77,12 +101,13 @@ async def history(s: AsyncSession, user_id: int, limit: int) -> list[dict]:
     return out
 
 
-async def _loop(s, user, messages, toolset, on_delta, on_action, on_status=None, gate_writes=False) -> AgentResult:
+async def _loop(s, user, messages, toolset, on_delta, on_action, on_status=None, gate_writes=False,
+                max_steps: int = MAX_STEPS, model: str | None = None) -> AgentResult:
     texts: list[str] = []
     actions: list[dict] = []
-    for _step in range(MAX_STEPS):
+    for _step in range(max_steps):
         content, calls = "", []
-        async for ev in llm.stream(messages, toolset):
+        async for ev in llm.stream(messages, toolset, model=model):
             if ev["type"] == "delta":
                 if on_delta:
                     await on_delta(ev["text"])
@@ -135,8 +160,12 @@ async def run(
     on_action: OnAction | None = None,
     on_status: OnStatus | None = None,
     gate_writes: bool = False,
+    fired_intents: list | None = None,
+    inbox_text: str = "",
 ) -> AgentResult:
-    messages = [{"role": "system", "content": await prompts.system_prompt(s, user, channel)}]
+    system = await prompts.system_prompt(s, user, channel, query=user_text[:500], fired_intents=fired_intents,
+                                         inbox_text=inbox_text)
+    messages = [{"role": "system", "content": system}]
     messages += past
     messages.append({"role": "user", "content": user_text})
     return await _loop(s, user, messages, tools.TOOLS, on_delta, on_action, on_status, gate_writes)
@@ -146,11 +175,35 @@ async def generate_push(s: AsyncSession, user: User, task_prompt: str) -> str:
     """定时生成内容（每日简报、下周预览、主动跟进）：只给只读工具，可以查天气、搜索、看清单。"""
     st = get_settings()
     messages = [
-        {"role": "system", "content": await prompts.system_prompt(s, user, "push")},
+        {"role": "system", "content": await prompts.system_prompt(s, user, "push", query=task_prompt[:300])},
         *await history(s, user.id, min(10, st.history_limit)),
         {"role": "user", "content": f"（定时任务，不是用户此刻说的话）{task_prompt}"},
     ]
     result = await _loop(s, user, messages, tools.READONLY_TOOLS, None, None)
+    return result.text
+
+
+TASK_PROMPT = (
+    "（后台任务，用户不在线，做完会把结果推给他）\n任务：{goal}\n"
+    "可以多步搜索、读网页、查天气、看记忆和技能。最后只输出给用户的结果：结构清楚（小标题或编号），"
+    "说明信息来源，800 字以内；做不到的部分直说。"
+)
+
+
+async def run_task(s: AsyncSession, user: User, task: Task) -> str:
+    """后台任务：步数上限更高、只读工具；每用一次工具把进度写进 task.progress。"""
+    steps = {"n": 0}
+
+    async def on_status(text: str):
+        steps["n"] += 1
+        task.progress = f"第 {steps['n']} 步：{text.rstrip('…')}"[:200]
+        await s.commit()
+
+    messages = [
+        {"role": "system", "content": await prompts.system_prompt(s, user, "push", query=task.goal[:300])},
+        {"role": "user", "content": TASK_PROMPT.format(goal=task.goal)},
+    ]
+    result = await _loop(s, user, messages, tools.READONLY_TOOLS, None, None, on_status=on_status, max_steps=14)
     return result.text
 
 

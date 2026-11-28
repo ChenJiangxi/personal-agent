@@ -1,6 +1,5 @@
 const api = require('../../utils/api')
 const subscribe = require('../../utils/subscribe')
-const { formatDay } = require('../../utils/time')
 const { updateBoardBadge } = require('../../utils/badge')
 const { identity } = require('../../utils/avatar')
 
@@ -35,9 +34,9 @@ Page({
     timezones: TIMEZONES,
     tzLabels: TIMEZONES.map((t) => t.label),
     tzIndex: 0,
-    memLoading: true,
-    memError: '',
-    memories: [],
+    memoryCount: null,
+    intentCount: null,
+    skillCount: null,
     activeCount: null,
     invLoading: true,
     invites: [],
@@ -50,13 +49,54 @@ Page({
     this.setData(identity())
     subscribe.refresh()
     this.loadMe()
-    this.loadMemories()
     this.loadCounts()
+    this.loadSideCounts()
     this.loadInvites()
   },
 
   onPullDownRefresh() {
-    Promise.all([this.loadMe(), this.loadMemories(), this.loadCounts(), this.loadInvites()]).then(() => wx.stopPullDownRefresh())
+    Promise.all([this.loadMe(), this.loadCounts(), this.loadSideCounts(), this.loadInvites()]).then(() => wx.stopPullDownRefresh())
+  },
+
+  // 入口行上的数字：记了几条、几个约定在生效、几个技能。失败就不显示数字
+  loadSideCounts() {
+    return Promise.all([
+      api.get('/api/memories').then((res) => {
+        this.setData({ memoryCount: (res.items || []).length })
+      }).catch(() => {}),
+      api.get('/api/intents').then((res) => {
+        this.setData({ intentCount: (res.items || []).filter((i) => i.state === 'armed').length })
+      }).catch(() => {}),
+      api.get('/api/skills').then((res) => {
+        this.setData({ skillCount: (res.items || []).length })
+      }).catch(() => {})
+    ])
+  },
+
+  openMemory() {
+    wx.navigateTo({ url: '/pages/memory/index' })
+  },
+
+  openIntents() {
+    wx.navigateTo({ url: '/pages/intents/index' })
+  },
+
+  openSkills() {
+    wx.navigateTo({ url: '/pages/skills/index' })
+  },
+
+  onProactive(e) {
+    this.save('proactive', !!e.detail.value)
+  },
+
+  onQuietStart(e) {
+    const v = e.detail.value
+    if (v && v !== (this.data.user && this.data.user.quiet_start)) this.save('quiet_start', v)
+  },
+
+  onQuietEnd(e) {
+    const v = e.detail.value
+    if (v && v !== (this.data.user && this.data.user.quiet_end)) this.save('quiet_end', v)
   },
 
   // 帮家人设的提醒：对方接受没有、最近一次确认了没有
@@ -100,6 +140,8 @@ Page({
   },
 
   applyUser(user, config) {
+    // 免打扰没返回时按默认 23:00–08:00 显示
+    user = Object.assign({ quiet_start: '23:00', quiet_end: '08:00', proactive: true }, user)
     const tzs = timezoneList(user.timezone)
     const i = INTERVALS.indexOf(user.nag_interval_min)
     const m = MAX_NAGS.indexOf(user.nag_max)
@@ -125,16 +167,6 @@ Page({
     })
   },
 
-  loadMemories() {
-    if (!this.data.memories.length) this.setData({ memLoading: true, memError: '' })
-    return api.get('/api/memories').then((res) => {
-      const items = (res.items || []).map((m) => Object.assign({}, m, { dayText: formatDay(m.created_at) }))
-      this.setData({ memories: items, memLoading: false, memError: '' })
-    }).catch((err) => {
-      this.setData({ memLoading: false, memError: err.message })
-    })
-  },
-
   // 页头的「N 个提醒在跑」用看板里还在生效的提醒数
   loadCounts() {
     return api.get('/api/board').then((res) => {
@@ -145,8 +177,8 @@ Page({
 
   onRetry() {
     this.loadMe()
-    this.loadMemories()
     this.loadCounts()
+    this.loadSideCounts()
     this.loadInvites()
   },
 
@@ -199,25 +231,6 @@ Page({
       if (r.accepted && typeof r.credits === 'number') {
         this.setData({ 'user.credits': r.credits })
         wx.showToast({ title: '多存了一次', icon: 'none' })
-      }
-    })
-  },
-
-  onMemoryMore(e) {
-    const id = e.currentTarget.dataset.id
-    wx.showActionSheet({
-      itemList: ['忘掉这条'],
-      itemColor: '#C8553D',
-      success: (r) => {
-        if (r.tapIndex !== 0) return
-        const prev = this.data.memories
-        this.setData({ memories: prev.filter((m) => m.id !== id) })
-        api.del('/api/memories/' + id).then(() => {
-          wx.showToast({ title: '已忘掉', icon: 'none' })
-        }).catch((err) => {
-          this.setData({ memories: prev })
-          wx.showToast({ title: err.message, icon: 'none' })
-        })
       }
     })
   }

@@ -1,0 +1,107 @@
+"""夜间整理：用户当地时间 03:00，对当天活跃的用户合并重复记忆、标记过时的、精简画像。
+
+模型只返回操作（JSON），应用前校验：一次最多动 25% 的条目、画像不超上限；改画像前存快照。
+"""
+
+import json
+import logging
+import re
+
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from ..models import Memory, User
+from ..services import memory, skills
+from . import embed, llm
+
+log = logging.getLogger(__name__)
+MAX_CHANGE_RATIO = 0.25
+
+PROMPT = """你在夜里帮一个私人助理整理它对用户的记忆。只输出一个 JSON 对象，不要别的文字：
+
+{{
+  "merge": [{{"ids": [3, 8], "kind": "preference", "content": "合并后的一句话"}}],
+  "supersede": [{{"id": 5, "reason": "被 12 号取代"}}],
+  "remove": [{{"id": 7, "reason": "一次性的小事，已经过去"}}],
+  "profile": {{"directives": "（可选）精简后的完整画像这一段", "core": "（可选）"}}
+}}
+
+规则：
+- 只合并说的是同一件事的条目；保留更新、更具体的说法。
+- 已经过去且以后用不上的计划、事件可以 remove；和别的条目矛盾、且明显旧的用 supersede。
+- 画像只有在明显冗长、重复或有过时内容时才给；给就给完整的一段，每行以「- 」开头，directives ≤1500 字，core ≤2000 字。
+- 拿不准的不动。没什么要整理的就输出 {{}}。
+
+当前画像：
+{profile}
+
+记忆条目（id、类型、记下时间、内容）：
+{entries}
+"""
+
+
+def _parse(text: str) -> dict:
+    m = re.search(r"\{.*\}", text or "", re.S)
+    if not m:
+        return {}
+    try:
+        return json.loads(m.group(0))
+    except ValueError:
+        return {}
+
+
+async def consolidate(s: AsyncSession, user: User) -> dict:
+    rows = (
+        await s.execute(
+            select(Memory).where(Memory.user_id == user.id, Memory.status == "active").order_by(Memory.id).limit(300)
+        )
+    ).scalars().all()
+    profile = await memory.get_profile(s, user)
+    entries = "\n".join(f"{m.id} | {m.kind} | {m.observed_at:%Y-%m-%d} | {m.content}" for m in rows) or "（无）"
+    raw = await llm.complete(
+        [{"role": "user", "content": PROMPT.format(profile=memory.render_profile(profile), entries=entries)}],
+        model=llm.cheap_model(),
+    )
+    ops = _parse(raw)
+    by_id = {m.id: m for m in rows}
+    touched = set()
+    for g in ops.get("merge") or []:
+        touched |= {i for i in g.get("ids") or [] if i in by_id}
+    touched |= {o.get("id") for o in (ops.get("supersede") or []) + (ops.get("remove") or []) if o.get("id") in by_id}
+    if rows and len(touched) > max(2, int(len(rows) * MAX_CHANGE_RATIO)):
+        log.warning("用户 %s 夜间整理想改 %s/%s 条，超过上限，跳过条目整理", user.id, len(touched), len(rows))
+        ops = {"profile": ops.get("profile")}
+    done = {"merged": 0, "superseded": 0, "removed": 0, "profile": False}
+    for g in ops.get("merge") or []:
+        ids = [i for i in g.get("ids") or [] if i in by_id and by_id[i].status == "active"]
+        content = (g.get("content") or "").strip()
+        if len(ids) < 2 or not content:
+            continue
+        vec = await embed.embed([content])
+        new = Memory(user_id=user.id, kind=g.get("kind") or by_id[ids[0]].kind, content=content[:500],
+                     importance=max(by_id[i].importance for i in ids), embedding=vec[0] if vec else None)
+        s.add(new)
+        await s.flush()
+        for i in ids:
+            by_id[i].status, by_id[i].superseded_by = "superseded", new.id
+        done["merged"] += 1
+    for o in ops.get("supersede") or []:
+        m = by_id.get(o.get("id"))
+        if m and m.status == "active":
+            m.status = "superseded"
+            done["superseded"] += 1
+    for o in ops.get("remove") or []:
+        m = by_id.get(o.get("id"))
+        if m and m.status == "active":
+            m.status = "superseded"  # 不真删，留着可查
+            done["removed"] += 1
+    for section, text in (ops.get("profile") or {}).items():
+        if section in memory.CAPS and isinstance(text, str) and text.strip():
+            try:
+                await memory.update_profile(s, user, section, full_text=text, reason="nightly")
+                done["profile"] = True
+            except (memory.CapExceeded, ValueError) as e:
+                log.warning("用户 %s 夜间整理画像不合格，跳过：%s", user.id, e)
+    await skills.curate(s, user)
+    await s.commit()
+    return done

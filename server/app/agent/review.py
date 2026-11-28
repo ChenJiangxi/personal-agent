@@ -1,0 +1,137 @@
+"""后台回顾和对话压缩。由 jobs.py 在用户聊完一阵后调用，不占用户等待时间。
+
+回顾：看上次回顾之后的对话，用记忆工具把值得记的写进画像或记忆条目，发现重复的流程就存成技能。
+压缩：当前这一段之前的消息合成一份摘要，提示里只带摘要 + 近期原文。
+"""
+
+import logging
+
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from ..models import ConversationSummary, Memory, Message, User
+from ..services import memory, skills
+from ..timeutil import human_time, utcnow
+from . import llm, tools
+from .runner import _loop
+
+log = logging.getLogger(__name__)
+
+REVIEW_SYSTEM = """你在后台帮一个私人助理整理它对用户的记忆。用户看不到你，你不用回复任何人，只用工具。
+
+规则（照做）：
+1. 只记这段对话里能指出来源的事。不要推断性格、情绪倾向或「用户是个怎样的人」。
+2. 一次性的请求不是长期偏好：「这次帮我订靠窗」不等于「一直喜欢靠窗」，除非用户说了「以后都」。
+3. 天天用得上、长期不变的（住哪、工作、家人、作息、明确说过的做事偏好）→ profile_update；其它 → memory_add，写成带时间和人名的完整句子。
+4. 和已有内容重复的不再记；已有内容变了，用 replace 改那一行，或 memory_forget 旧的再记新的。
+5. 同样的多步流程在对话里出现了第二次（或用户说「以后都这样」），用 skill_save 存成技能，步骤写清用哪些工具。
+6. 用户说过「别记」「忘掉」的，照做。
+7. 没什么值得记的就什么都不做，直接结束。
+
+### 当前画像
+{profile}
+
+### 已有记忆（最近 40 条）
+{memories}
+
+### 已有技能
+{skills}
+"""
+
+SUMMARY_PROMPT = """把下面这段较早的对话压缩成摘要，给助理以后接着聊用。只写确实发生过的，按这个格式，每项 1–5 条，没有就写「无」：
+
+目标：用户这段时间想办成的事
+约束和偏好：用户提过的限制、喜好
+已经办完：
+正在办：
+还欠用户的回复：用户问了但还没答、答应了还没做的
+下一步：
+
+已有摘要（合并进去，不要丢掉仍然有效的内容）：
+{old}
+
+对话：
+{transcript}
+"""
+
+
+def _transcript(rows: list[Message], tz: str, cap: int = 500) -> str:
+    out = []
+    for m in rows:
+        who = "用户" if m.role == "user" else ("助理（主动发出）" if m.channel == "push" else "助理")
+        text = m.text if len(m.text) <= cap else m.text[:cap] + "…"
+        out.append(f"[{human_time(m.created_at, tz)}] {who}：{text}")
+    return "\n".join(out)
+
+
+async def review(s: AsyncSession, user: User) -> None:
+    rows = (
+        await s.execute(
+            select(Message).where(Message.user_id == user.id, Message.id > user.last_review_msg_id)
+            .order_by(Message.id).limit(60)
+        )
+    ).scalars().all()
+    if not rows:
+        return
+    profile = await memory.get_profile(s, user)
+    mems = (
+        await s.execute(
+            select(Memory).where(Memory.user_id == user.id, Memory.status == "active")
+            .order_by(Memory.observed_at.desc()).limit(40)
+        )
+    ).scalars().all()
+    system = REVIEW_SYSTEM.format(
+        profile=memory.render_profile(profile),
+        memories="\n".join(f"- [m{m.id}] （{m.kind}）{m.content}" for m in mems) or "（无）",
+        skills=await skills.render_for_prompt(s, user) or "（无）",
+    )
+    messages = [
+        {"role": "system", "content": system},
+        {"role": "user", "content": "这段对话：\n" + _transcript(rows, user.timezone)},
+    ]
+    try:
+        await _loop(s, user, messages, tools.REVIEW_TOOLS, None, None, max_steps=8, model=llm.cheap_model())
+    finally:
+        await s.refresh(user)
+        user.last_review_msg_id = rows[-1].id
+        user.last_review_at = utcnow()
+        await s.commit()
+    await compact(s, user)
+
+
+async def compact(s: AsyncSession, user: User) -> None:
+    """把「当前这一段」之前、还没进摘要的消息压进摘要。"""
+    from .runner import SESSION_GAP
+
+    summary = await s.get(ConversationSummary, user.id)
+    covered = summary.covered_until_id if summary else 0
+    rows = (
+        await s.execute(
+            select(Message).where(Message.user_id == user.id, Message.id > covered).order_by(Message.id)
+        )
+    ).scalars().all()
+    if len(rows) < 30:
+        return
+    # 留最后 12 条和当前这一段不压
+    cut = len(rows) - 12
+    for i in range(len(rows) - 1, 0, -1):
+        if rows[i].created_at - rows[i - 1].created_at > SESSION_GAP:
+            cut = min(cut, i)
+            break
+    old_part = rows[:cut]
+    if len(old_part) < 10:
+        return
+    text = await llm.complete(
+        [{"role": "user", "content": SUMMARY_PROMPT.format(old=(summary.summary if summary else "") or "无",
+                                                            transcript=_transcript(old_part, user.timezone, 300))}],
+        model=llm.cheap_model(),
+    )
+    if not text:
+        return
+    if summary is None:
+        summary = ConversationSummary(user_id=user.id)
+        s.add(summary)
+    summary.summary = text[:3000]
+    summary.covered_until_id = old_part[-1].id
+    await s.commit()
+    log.info("用户 %s 的对话压缩到消息 %s", user.id, summary.covered_until_id)

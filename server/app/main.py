@@ -4,7 +4,7 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 
-from . import db, locks
+from . import db, jobs, locks
 from .agent import llm
 from .api import router as api_router
 from .config import get_settings
@@ -22,11 +22,13 @@ async def lifespan(_app: FastAPI):
     await db.create_all()
     stop = asyncio.Event()
     worker_task = asyncio.create_task(worker.run(stop), name="reminder-worker")
+    jobs_task = asyncio.create_task(jobs.run(stop), name="background-jobs")
     try:
         yield
     finally:
         stop.set()
         await worker_task
+        await jobs_task
         await locks.drain()
         await llm.close()
         await wechat_client.close()

@@ -21,13 +21,29 @@
       <image class="me-mascot" src="{{avatar}}" mode="aspectFit" />
       <view class="grow">
         <view class="t-heading ellipsis">{{agentName}}</view>
-        <view class="t-caption c-2 num me-sub">记着你的 {{memories.length}} 件事<block wx:if="{{activeCount !== null}}"> · {{activeCount}} 个提醒在跑</block></view>
+        <view class="t-caption c-2 num me-sub"><block wx:if="{{memoryCount !== null}}">记着你的 {{memoryCount}} 件事</block><block wx:if="{{memoryCount !== null && activeCount !== null}}"> · </block><block wx:if="{{activeCount !== null}}">{{activeCount}} 个提醒在跑</block></view>
       </view>
       <button class="btn btn-text btn-small me-edit" hover-class="btn-pressed" bindtap="onEditIdentity" aria-label="改名字、样子和性格">改</button>
     </view>
 
+    <!-- 看得见它记得什么、答应过什么、会什么、做过什么 -->
     <view class="card me-activity">
-      <view class="cell" hover-class="pressed" hover-stay-time="80" bindtap="openActivity" aria-role="link" aria-label="{{agentName}}做过的事">
+      <view class="cell" hover-class="pressed" hover-stay-time="80" bindtap="openMemory" aria-role="link" aria-label="它了解的你">
+        <text class="grow cell-label">它了解的你</text>
+        <text wx:if="{{memoryCount !== null}}" class="t-caption c-2 num">{{memoryCount}} 条</text>
+        <image class="icon-m cell-chevron" src="/assets/icons/chevron.svg" mode="aspectFit" />
+      </view>
+      <view class="cell line" hover-class="pressed" hover-stay-time="80" bindtap="openIntents" aria-role="link" aria-label="约定">
+        <text class="grow cell-label">约定</text>
+        <text wx:if="{{intentCount !== null}}" class="t-caption c-2 num">{{intentCount ? intentCount + ' 个在生效' : '没有'}}</text>
+        <image class="icon-m cell-chevron" src="/assets/icons/chevron.svg" mode="aspectFit" />
+      </view>
+      <view class="cell line" hover-class="pressed" hover-stay-time="80" bindtap="openSkills" aria-role="link" aria-label="技能">
+        <text class="grow cell-label">技能</text>
+        <text wx:if="{{skillCount !== null}}" class="t-caption c-2 num">{{skillCount}} 个</text>
+        <image class="icon-m cell-chevron" src="/assets/icons/chevron.svg" mode="aspectFit" />
+      </view>
+      <view class="cell line" hover-class="pressed" hover-stay-time="80" bindtap="openActivity" aria-role="link" aria-label="{{agentName}}做过的事">
         <text class="grow cell-label">{{agentName}}做过的事</text>
         <text class="t-caption c-2">能撤销</text>
         <image class="icon-m cell-chevron" src="/assets/icons/chevron.svg" mode="aspectFit" />
@@ -67,6 +83,37 @@
       </view>
       <view class="cell line">
         <view class="grow">
+          <view class="cell-label">小程序通知</view>
+          <view class="t-caption c-2 num">还能发 {{user.credits || 0}} 次</view>
+        </view>
+        <button class="btn btn-text btn-small" hover-class="btn-pressed" bindtap="onAddCredit" aria-label="多存一次小程序通知">多存一次</button>
+      </view>
+    </view>
+
+    <view class="section-label">什么时候来找你</view>
+    <view class="card">
+      <view class="cell">
+        <view class="grow">
+          <view class="cell-label">主动找我</view>
+          <view class="t-caption c-2">有要紧的事，{{agentName}}会先来说一声</view>
+        </view>
+        <switch class="cell-switch" checked="{{user.proactive}}" color="#1F1C18" disabled="{{saving === 'proactive'}}" bindchange="onProactive" aria-label="主动找我" />
+      </view>
+      <view class="cell line">
+        <view class="grow">
+          <view class="cell-label">免打扰</view>
+          <view class="t-caption c-2">你自己设的提醒照常</view>
+        </view>
+        <picker mode="time" value="{{user.quiet_start}}" disabled="{{!!saving}}" bindchange="onQuietStart">
+          <view class="quiet-time num" hover-class="pressed-fade" hover-stay-time="80" aria-role="button" aria-label="免打扰开始时间 {{user.quiet_start}}">{{user.quiet_start}}</view>
+        </picker>
+        <text class="t-caption c-3 quiet-dash">–</text>
+        <picker mode="time" value="{{user.quiet_end}}" disabled="{{!!saving}}" bindchange="onQuietEnd">
+          <view class="quiet-time num" hover-class="pressed-fade" hover-stay-time="80" aria-role="button" aria-label="免打扰结束时间 {{user.quiet_end}}">{{user.quiet_end}}</view>
+        </picker>
+      </view>
+      <view class="cell line">
+        <view class="grow">
           <view class="cell-label">主动跟进</view>
           <view class="t-caption c-2">面试、看病这类事过后，{{agentName}}来问结果</view>
         </view>
@@ -78,13 +125,6 @@
           <view class="t-caption c-2">周日晚上发下周要做的事</view>
         </view>
         <switch class="cell-switch" checked="{{user.weekly_preview}}" color="#1F1C18" disabled="{{saving === 'weekly_preview'}}" bindchange="onWeekly" aria-label="每周预览" />
-      </view>
-      <view class="cell line">
-        <view class="grow">
-          <view class="cell-label">小程序通知</view>
-          <view class="t-caption c-2 num">还能发 {{user.credits || 0}} 次</view>
-        </view>
-        <button class="btn btn-text btn-small" hover-class="btn-pressed" bindtap="onAddCredit" aria-label="多存一次小程序通知">多存一次</button>
       </view>
     </view>
 
@@ -113,39 +153,6 @@
         </view>
       </view>
     </block>
-
-    <view class="section-label">记住的事</view>
-    <view wx:if="{{memLoading}}" class="skeleton sk-card"></view>
-    <view wx:elif="{{memError}}" class="card">
-      <view class="cell">
-        <text class="grow t-caption c-warn">{{memError}}</text>
-        <button class="btn btn-text btn-small" hover-class="btn-pressed" bindtap="loadMemories">重试</button>
-      </view>
-    </view>
-    <view wx:elif="{{!memories.length}}" class="card">
-      <view class="cell">
-        <text class="t-caption c-2">还没记住什么。聊天时说说你的习惯和偏好，我会记下来。</text>
-      </view>
-    </view>
-    <view wx:else class="card">
-      <view wx:for="{{memories}}" wx:key="id" class="cell mem {{index ? 'line' : ''}}">
-        <view class="grow">
-          <view class="mem-text break">{{item.content}}</view>
-          <view class="t-micro c-3 num">{{item.dayText}}</view>
-        </view>
-        <view
-          class="icon-btn"
-          hover-class="pressed"
-          hover-stay-time="80"
-          data-id="{{item.id}}"
-          bindtap="onMemoryMore"
-          aria-role="button"
-          aria-label="更多操作：{{item.content}}"
-        >
-          <image class="icon-m" src="/assets/icons/more.svg" mode="aspectFit" />
-        </view>
-      </view>
-    </view>
 
     <view class="footer t-micro c-3">回复由 AI 生成，仅供参考</view>
   </block>

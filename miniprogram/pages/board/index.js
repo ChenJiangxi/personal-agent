@@ -1,8 +1,24 @@
 const api = require('../../utils/api')
 const subscribe = require('../../utils/subscribe')
-const { decorateOccurrence, decorateReminder, decorateWatch, groupByDay } = require('../../utils/format')
+const { decorateOccurrence, decorateReminder, decorateWatch, decorateTask, groupByDay } = require('../../utils/format')
 const { identity } = require('../../utils/avatar')
-const { todayText, offsetOf } = require('../../utils/time')
+const { todayText, offsetOf, toEpoch } = require('../../utils/time')
+
+const TASK_POLL_MS = 10000
+const TASK_RECENT_MS = 24 * 3600 * 1000
+
+// 后台任务：排队中、进行中的都显示；办完和没办成的只留 24 小时内的
+function visibleTasks(items, prevList) {
+  const prev = {}
+  ;(prevList || []).forEach((t) => { prev[t.id] = t })
+  const now = Date.now()
+  return (items || []).filter((t) => {
+    if (t.status === 'queued' || t.status === 'running') return true
+    if (t.status !== 'done' && t.status !== 'failed') return false
+    const at = toEpoch(t.finished_at || t.created_at)
+    return !at || now - at < TASK_RECENT_MS
+  }).map((t) => decorateTask(t, prev[t.id]))
+}
 const { updateBoardBadge } = require('../../utils/badge')
 
 function templateId() {
@@ -31,6 +47,7 @@ Page({
     groups: [],
     recent: [],
     watches: [],
+    tasks: [],
     showRecent: false,
     busyId: null,
     avatar: '/assets/avatars/persimmon.png',
@@ -40,12 +57,72 @@ Page({
   onShow() {
     getApp().guardOnboarding()
     subscribe.refresh()
+    this.visible = true
     this.setData(identity())
     this.load()
+    this.loadTasks()
+  },
+
+  onHide() {
+    this.visible = false
+    this.stopPoll()
+  },
+
+  onUnload() {
+    this.visible = false
+    this.stopPoll()
   },
 
   onPullDownRefresh() {
-    this.load().then(() => wx.stopPullDownRefresh())
+    Promise.all([this.load(), this.loadTasks()]).then(() => wx.stopPullDownRefresh())
+  },
+
+  // ---------- 后台任务 ----------
+
+  loadTasks() {
+    return api.get('/api/tasks').then((res) => {
+      this.setData({ tasks: visibleTasks(res.items, this.data.tasks) })
+      this.syncPoll()
+    }).catch(() => {
+      this.syncPoll()
+    })
+  },
+
+  // 有排队或进行中的任务、页面在前台时，每 10 秒刷一次进度
+  syncPoll() {
+    const live = this.data.tasks.some((t) => t.live)
+    if (live && this.visible) {
+      if (!this.pollTimer) this.pollTimer = setInterval(() => this.loadTasks(), TASK_POLL_MS)
+    } else {
+      this.stopPoll()
+    }
+  },
+
+  stopPoll() {
+    if (this.pollTimer) clearInterval(this.pollTimer)
+    this.pollTimer = null
+  },
+
+  onExpandTask(e) {
+    const id = e.currentTarget.dataset.id
+    const i = this.data.tasks.findIndex((t) => t.id === id)
+    if (i >= 0) this.setData({ ['tasks[' + i + '].expanded']: !this.data.tasks[i].expanded })
+  },
+
+  onCancelTask(e) {
+    const id = e.currentTarget.dataset.id
+    const i = this.data.tasks.findIndex((t) => t.id === id)
+    if (i < 0 || this.data.tasks[i].busy) return
+    this.setData({ ['tasks[' + i + '].busy']: true })
+    api.del('/api/tasks/' + id).then(() => {
+      this.setData({ tasks: this.data.tasks.filter((t) => t.id !== id) })
+      this.syncPoll()
+      wx.showToast({ title: '已取消', icon: 'none' })
+    }).catch((err) => {
+      const j = this.data.tasks.findIndex((t) => t.id === id)
+      if (j >= 0) this.setData({ ['tasks[' + j + '].busy']: false })
+      wx.showToast({ title: err.message, icon: 'none' })
+    })
   },
 
   // 第一次显示整页加载；之后静默刷新，不清空已有内容

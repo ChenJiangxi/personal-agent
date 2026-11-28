@@ -1,0 +1,97 @@
+<view class="page">
+  <view wx:if="{{loading}}">
+    <view class="skeleton sk-card"></view>
+    <view class="skeleton sk-card"></view>
+    <view class="skeleton sk-card sk-tall"></view>
+  </view>
+
+  <view wx:elif="{{error}}" class="state">
+    <view class="state-title">没加载出来</view>
+    <view class="state-text">{{error}}</view>
+    <button class="btn btn-soft btn-small" hover-class="btn-pressed" bindtap="load">重试</button>
+  </view>
+
+  <block wx:else>
+    <!-- 画像：每轮对话都会带上的两段 -->
+    <view class="card pcard">
+      <view class="row pcard-head">
+        <text class="grow t-micro c-2">你希望它怎么做事</text>
+        <button class="btn btn-text btn-small" hover-class="btn-pressed" data-section="directives" bindtap="onEdit" aria-label="改：你希望它怎么做事">改</button>
+      </view>
+      <text wx:if="{{profile.directives}}" class="t-body pcard-text" user-select="{{true}}" space="nbsp">{{profile.directives}}</text>
+      <view wx:else class="t-caption c-3 pcard-empty">还没写。点「改」直接告诉它，或者在聊天里说「以后提醒我要提前说具体时间」。</view>
+      <view class="t-micro c-3 num pcard-meta">{{profile.directives.length}}/{{limits.directives}}</view>
+    </view>
+
+    <view class="card pcard">
+      <view class="row pcard-head">
+        <text class="grow t-micro c-2">关于你</text>
+        <button class="btn btn-text btn-small" hover-class="btn-pressed" data-section="core" bindtap="onEdit" aria-label="改：关于你">改</button>
+      </view>
+      <text wx:if="{{profile.core}}" class="t-body pcard-text" user-select="{{true}}" space="nbsp">{{profile.core}}</text>
+      <view wx:else class="t-caption c-3 pcard-empty">还没写。聊天里说过的长期信息，它会自己整理到这里。</view>
+      <view class="t-micro c-3 num pcard-meta">{{profile.core.length}}/{{limits.core}}{{profile.updatedText ? ' · ' + profile.updatedText : ''}}</view>
+    </view>
+
+    <!-- 记忆条目：按类型分组 -->
+    <view wx:if="{{!items.length}}" class="state">
+      <image class="state-mascot" src="{{avatarHappy}}" mode="aspectFit" />
+      <view class="state-title">还不太了解你</view>
+      <view class="state-text">多聊几句，它会自己记下来。</view>
+      <button class="btn btn-ink" hover-class="btn-pressed" bindtap="goChat">去聊天</button>
+    </view>
+
+    <block wx:else>
+      <block wx:for="{{groups}}" wx:for-item="g" wx:key="key">
+        <view class="section-label num">{{g.label}} · {{g.items.length}}</view>
+        <view class="card">
+          <view wx:for="{{g.items}}" wx:key="id" class="cell mem {{index ? 'line' : ''}}">
+            <view class="grow">
+              <view class="mem-text break">{{item.content}}</view>
+              <view class="t-micro c-3 num">{{item.dayText}}{{item.untilText ? ' · ' + item.untilText : ''}}</view>
+            </view>
+            <view
+              class="icon-btn"
+              hover-class="pressed"
+              hover-stay-time="80"
+              data-id="{{item.id}}"
+              bindtap="onMore"
+              aria-role="button"
+              aria-label="更多操作：{{item.content}}"
+            >
+              <image class="icon-m" src="/assets/icons/more.svg" mode="aspectFit" />
+            </view>
+          </view>
+        </view>
+      </block>
+    </block>
+  </block>
+
+  <!-- 编辑画像：底部弹出，几乎占满屏幕 -->
+  <view wx:if="{{sheet}}" class="mask" bindtap="closeSheet">
+    <view class="sheet" catchtap="noop">
+      <view class="row sheet-head">
+        <text class="grow t-title">{{sheet.title}}</text>
+        <text class="t-micro num {{over ? 'c-warn' : 'c-3'}}">{{draftLen}}/{{sheet.limit}}</text>
+      </view>
+      <textarea
+        class="sheet-input"
+        value="{{draft}}"
+        placeholder="{{sheet.placeholder}}"
+        placeholder-class="sheet-ph"
+        maxlength="-1"
+        fixed
+        focus
+        show-confirm-bar="{{false}}"
+        disable-default-padding
+        bindinput="onDraft"
+        aria-label="{{sheet.title}}"
+      />
+      <view wx:if="{{over}}" class="t-caption c-warn sheet-warn">超出上限了，删掉一些再保存</view>
+      <view class="row sheet-actions">
+        <button class="btn btn-soft btn-large" hover-class="btn-pressed" disabled="{{saving}}" bindtap="closeSheet">取消</button>
+        <button class="btn btn-ink btn-large" hover-class="btn-pressed" disabled="{{saving || over || !changed}}" bindtap="saveProfile">{{saving ? '保存中…' : '保存'}}</button>
+      </view>
+    </view>
+  </view>
+</view>

@@ -155,6 +155,53 @@ function groupByDay(reminders) {
   return groups
 }
 
+// 后台任务：状态行、语义色、结果是否需要折叠
+const TASK_STATUS = {
+  queued: { text: '排队中', tone: 'c-2' },
+  running: { text: '正在办', tone: 'c-2' },
+  done: { text: '办完了', tone: 'c-ok' },
+  failed: { text: '没办成', tone: 'c-warn' },
+  cancelled: { text: '已取消', tone: 'c-3' }
+}
+
+function isLong(text, lines, chars) {
+  const s = text || ''
+  return s.split('\n').length > lines || s.length > chars
+}
+
+// prev：刷新前的同一个任务，保留用户已经点开的「展开」
+function decorateTask(t, prev) {
+  if (!t) return null
+  const st = TASK_STATUS[t.status] || { text: t.status || '', tone: 'c-2' }
+  let statusLine = st.text
+  if (t.status === 'running' && t.progress) statusLine += ' · ' + t.progress
+  if ((t.status === 'done' || t.status === 'failed') && t.finished_at) statusLine += ' · ' + formatTime(t.finished_at)
+  const result = t.result || ''
+  return Object.assign({}, t, {
+    statusLine,
+    tone: st.tone,
+    live: t.status === 'queued' || t.status === 'running',
+    result,
+    longPreview: isLong(result, 3, 66),
+    expanded: !!(prev && prev.expanded),
+    busy: false
+  })
+}
+
+// 聊天里「后台任务办完了」的结果卡片：超过 8 行折叠
+function taskCard(t) {
+  if (!t) return null
+  return {
+    kind: 'task',
+    id: t.id,
+    goal: t.goal || '',
+    result: t.result || '',
+    failed: t.status === 'failed',
+    long: isLong(t.result, 8, 200),
+    expanded: false
+  }
+}
+
 // 金额：32.5 → 32.50；1234 → 1,234.00
 function formatMoney(n) {
   const v = Math.round((Number(n) || 0) * 100) / 100
@@ -163,6 +210,8 @@ function formatMoney(n) {
 }
 
 module.exports = {
+  decorateTask,
+  taskCard,
   formatMoney,
   watchEvery,
   decorateWatch,

@@ -56,6 +56,19 @@ def describe(action: dict) -> tuple[str, str, dict | None] | None:
     if t == "habit_checked":
         h = action.get("habit") or {}
         return t, f"打卡：{h.get('name', '')}", {"habit_id": h.get("id"), "day": action.get("day")}
+    if t == "profile_updated":
+        sec = action.get("section")
+        title = "你希望它怎么做事" if sec == "directives" else "关于你"
+        return t, f"更新了「{title}」", {"section": sec, "previous": action.get("previous", "")}
+    if t == "intent_created":
+        i = action.get("intent") or {}
+        return t, f"记下约定：说到{'、'.join(i.get('triggers') or [])}时提醒「{i.get('note', '')}」", {"intent_id": i.get("id")}
+    if t == "skill_saved":
+        k = action.get("skill") or {}
+        return t, f"学会了：{k.get('name', '')}", {"name": k.get("name")}
+    if t == "task_started":
+        k = action.get("task") or {}
+        return t, f"放到后台办：{k.get('goal', '')[:60]}", {"task_id": k.get("id")}
     if t == "invite_created":
         i = action.get("invite") or {}
         return t, f"帮你给{i.get('for_label', '')}设提醒：{i.get('title', '')}", {"token": i.get("token")}
@@ -74,7 +87,7 @@ async def record(s: AsyncSession, user: User, action: dict) -> None:
 UNDOABLE = {
     "reminder_created", "reminder_cancelled", "followup_scheduled", "watch_created", "memory_saved",
     "memory_forgotten", "list_added", "list_done", "list_removed", "expense_added", "habit_created",
-    "habit_checked", "invite_created",
+    "habit_checked", "invite_created", "profile_updated", "intent_created", "skill_saved", "task_started",
 }
 
 
@@ -149,6 +162,30 @@ async def undo(s: AsyncSession, user: User, a: Activity) -> None:
                 HabitCheckin.day == ref.get("day"),
             )
         )
+    elif k == "profile_updated":
+        from . import memory as mem
+
+        await mem.update_profile(s, user, ref.get("section"), full_text=ref.get("previous", ""), reason="undo")
+    elif k == "intent_created":
+        from ..models import StandingIntent
+
+        i = await own(StandingIntent, ref.get("intent_id"))
+        i.state = "cancelled"
+    elif k == "skill_saved":
+        from sqlalchemy import select
+
+        from ..models import UserSkill
+
+        r = (await s.execute(select(UserSkill).where(UserSkill.user_id == user.id, UserSkill.name == ref.get("name")))).scalar_one_or_none()
+        if r is None:
+            raise ValueError("要撤销的东西已经不在了")
+        r.state = "archived"
+    elif k == "task_started":
+        from ..models import Task
+
+        t = await own(Task, ref.get("task_id"))
+        if t.status in ("queued", "running"):
+            t.status = "cancelled"
     elif k == "invite_created":
         from sqlalchemy import select
 

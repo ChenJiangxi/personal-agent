@@ -2,7 +2,7 @@ const api = require('../../utils/api')
 const { streamChat } = require('../../utils/sse')
 const subscribe = require('../../utils/subscribe')
 const { formatTime, toEpoch, offsetOf, isoFromEpoch } = require('../../utils/time')
-const { reminderShort, clip, decorateOccurrence, decorateProposal, watchEvery } = require('../../utils/format')
+const { reminderShort, clip, decorateOccurrence, decorateProposal, watchEvery, taskCard } = require('../../utils/format')
 const { updateBoardBadge } = require('../../utils/badge')
 const { upload, formatSize } = require('../../utils/upload')
 const { formatMoney } = require('../../utils/format')
@@ -180,6 +180,22 @@ function actionChip(a) {
       const every = watchEvery(r)
       return chip('开始盯着：' + clip(r && r.title, 12) + (every ? ' · ' + every + '看一次' : ''), { icon: 'sparkle' })
     }
+    case 'task_started': {
+      const t = a.task || {}
+      return chip('后台在办：' + clip(t.goal, 16), { icon: 'sparkle', link: 'board' })
+    }
+    case 'task_done':
+      return taskCard(a.task)
+    case 'intent_created': {
+      const it = a.intent || {}
+      return chip('记下约定：' + clip(it.note || (it.triggers || []).join('、'), 18), { icon: 'sparkle', link: 'intents' })
+    }
+    case 'skill_saved': {
+      const sk = a.skill || {}
+      return chip('学会了：' + clip(sk.name, 14), { icon: 'sparkle', link: 'skills' })
+    }
+    case 'profile_updated':
+      return chip(a.section === 'directives' ? '记下了你希望它怎么做事' : '更新了对你的了解', { icon: 'sparkle', link: 'memory' })
     case 'proposal_created':
     case 'proposal_decided':
       return decorateProposal(a.proposal)
@@ -569,12 +585,35 @@ Page({
     })
   },
 
-  // 清单、账本、习惯的小条：点了去「记录」对应的那一段
+  // 小条点了去哪：后台任务 → 看板；记忆、约定、技能 → 各自的页面；清单、账本、习惯 → 「记录」对应的那一段
   onChipTap(e) {
     const link = e.currentTarget.dataset.link
     if (!link) return
+    if (link === 'board') {
+      wx.switchTab({ url: '/pages/board/index' })
+      return
+    }
+    const pages = { memory: '/pages/memory/index', intents: '/pages/intents/index', skills: '/pages/skills/index' }
+    if (pages[link]) {
+      wx.navigateTo({ url: pages[link] })
+      return
+    }
     getApp().globalData.recordsTab = link
     wx.switchTab({ url: '/pages/records/index' })
+  },
+
+  // 后台任务结果卡片：展开全文
+  onTaskExpand(e) {
+    const { msg, act } = e.currentTarget.dataset
+    this.setData({ ['messages[' + msg + '].actions[' + act + '].expanded']: true })
+  },
+
+  // 「接着聊」：把任务目标带进输入框
+  onTaskContinue(e) {
+    const goal = e.currentTarget.dataset.goal || ''
+    if (this.data.streaming) return
+    const text = '关于「' + goal + '」，'
+    this.setData({ input: text, hasInput: true }, () => this.syncComposer())
   },
 
   onPreviewImage(e) {

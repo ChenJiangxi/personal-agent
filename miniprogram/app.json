@@ -7,7 +7,10 @@
     "pages/occurrence/index",
     "pages/invite/index",
     "pages/onboarding/index",
-    "pages/activity/index"
+    "pages/activity/index",
+    "pages/memory/index",
+    "pages/intents/index",
+    "pages/skills/index"
   ],
   "window": {
     "navigationBarTitleText": "小盯",

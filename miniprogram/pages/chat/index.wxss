@@ -525,6 +525,37 @@ button.btn.invite-btn {
   .rec-dot, .rec-bar, .typing-dot { animation: none; }
 }
 
+/* ---------- 后台任务结果卡片 ---------- */
+.task {
+  align-self: stretch;
+  margin-top: 12rpx;
+  padding: 24rpx 28rpx 20rpx;
+}
+.task-goal {
+  margin-top: 8rpx;
+}
+.task-result {
+  margin-top: 12rpx;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+.task-clamp {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 8;
+  overflow: hidden;
+}
+.task-actions {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 8rpx;
+}
+.task-link {
+  padding: 12rpx 0 12rpx 32rpx;
+  font-weight: 600;
+  color: var(--accent-ink);
+}
+
 /* ---------- 确认卡片：先问再做 ---------- */
 .prop {
   align-self: stretch;

@@ -38,15 +38,23 @@ button.btn.me-edit {
 .oa-icon {
   margin-right: 20rpx;
 }
-.mem {
-  align-items: flex-start;
+/* 免打扰的两个时间：可点的小块 */
+.quiet-time {
+  min-width: 112rpx;
+  height: 64rpx;
+  margin-left: 8rpx;
+  padding: 0 16rpx;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--radius-m);
+  background: var(--sunk);
+  font-size: 28rpx;
+  box-sizing: border-box;
+  transition: background-color 160ms var(--ease);
 }
-.mem-text {
-  font-size: 30rpx;
-  line-height: 1.5;
-}
-.mem .icon-btn {
-  margin-top: -16rpx;
+.quiet-dash {
+  margin-left: 8rpx;
 }
 
 .footer {

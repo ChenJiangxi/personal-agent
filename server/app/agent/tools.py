@@ -4,10 +4,9 @@ import json
 import logging
 from datetime import timedelta
 
-from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from ..models import Memory, Occurrence, Reminder, User
+from ..models import Occurrence, Reminder, User
 from ..reminders.schedule import next_fire, normalize_repeat, repeat_text
 from ..schemas import occurrence_out, reminder_out
 from ..timeutil import human_time, local_to_utc, parse_local, utcnow
@@ -96,18 +95,6 @@ TOOLS = [
             "minutes": {"type": "integer", "minimum": 1, "maximum": 1440},
         },
         ["occurrence_id", "minutes"],
-    ),
-    _fn(
-        "remember",
-        "记住一条关于用户的长期信息，写成一句完整的话。",
-        {"content": {"type": "string"}},
-        ["content"],
-    ),
-    _fn(
-        "forget",
-        "忘掉一条记忆。",
-        {"memory_id": {"type": "integer", "description": "即 [m5] 里的 5"}},
-        ["memory_id"],
     ),
     _fn(
         "update_settings",
@@ -266,30 +253,6 @@ async def snooze_occurrence(s, user, args):
     }
 
 
-async def remember(s, user, args):
-    content = (args.get("content") or "").strip()
-    if not content:
-        raise ToolError("content 不能为空")
-    existing = (
-        await s.execute(select(Memory).where(Memory.user_id == user.id, Memory.content == content))
-    ).scalar_one_or_none()
-    m = existing or Memory(user_id=user.id, content=content[:500])
-    if existing is None:
-        s.add(m)
-    else:
-        m.updated_at = utcnow()
-    await s.flush()
-    return {"ok": True, "memory_id": m.id}, {"type": "memory_saved", "memory": {"id": m.id, "content": m.content}}
-
-
-async def forget(s, user, args):
-    m = await _own(s, Memory, args.get("memory_id"), user)
-    out = {"id": m.id, "content": m.content}
-    await s.delete(m)
-    await s.flush()
-    return {"ok": True}, {"type": "memory_forgotten", "memory": out}
-
-
 async def update_settings(s, user, args):
     if args.get("nag_interval_min") is not None:
         user.nag_interval_min = max(1, min(240, int(args["nag_interval_min"])))
@@ -315,20 +278,22 @@ _EXECUTORS = {
     "cancel_reminder": cancel_reminder,
     "confirm_occurrence": confirm_occurrence,
     "snooze_occurrence": snooze_occurrence,
-    "remember": remember,
-    "forget": forget,
     "update_settings": update_settings,
 }
 
 
-from . import tools_more  # noqa: E402  扩展工具，放在文件末尾避免循环导入
+from . import tools_mind, tools_more  # noqa: E402  扩展工具，放在文件末尾避免循环导入
 
-TOOLS += tools_more.TOOLS
+TOOLS += tools_more.TOOLS + tools_mind.TOOLS
 _EXECUTORS.update(tools_more.EXECUTORS)
-# 定时生成内容（每日简报、跟进）时只给只读工具
-READONLY_TOOLS = [t for t in TOOLS if t["function"]["name"] in tools_more.READONLY]
+_EXECUTORS.update(tools_mind.EXECUTORS)
+READONLY = tools_more.READONLY | tools_mind.READONLY
+# 定时生成内容（每日简报、跟进、后台任务）时只给只读工具
+READONLY_TOOLS = [t for t in TOOLS if t["function"]["name"] in READONLY]
+# 后台回顾只能动记忆和技能
+REVIEW_TOOLS = [t for t in TOOLS if t["function"]["name"] in tools_mind.REVIEW]
 # 不改数据、也不需要确认的工具
-_FREE = tools_more.READONLY | {"propose_actions", "decide_proposal"}
+_FREE = READONLY | {"propose_actions", "decide_proposal"}
 # 一定要先出确认卡片、用户点头后才能执行的工具（替你联系别人）
 GATED = {"create_invite"}
 

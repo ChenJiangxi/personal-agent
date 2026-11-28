@@ -1,0 +1,181 @@
+"""后台作业：每分钟一轮，和提醒引擎分开跑，模型调用慢也不耽误提醒准点。
+
+- 后台回顾：累计几条用户消息，或聊完空闲 30 分钟 → 沉淀记忆、存技能、压缩对话
+- 夜间整理：用户当地 03:00，当天活跃过的用户
+- 主动检查：活跃时段、3 天内说过话、距上次检查够久、不在免打扰
+- 后台任务：排队的任务并发跑，做完推送结果卡片
+
+单实例运行；用户正在对话时（锁被占）跳过这个用户，下一轮再来。
+"""
+
+import asyncio
+import logging
+from datetime import timedelta
+
+from sqlalchemy import func, select
+
+from . import db
+from .agent import consolidate, proactive, review, runner
+from .config import get_settings
+from .locks import spawn, user_lock
+from .models import Message, Task, User
+from .reminders import delivery
+from .services.tasks import task_out
+from .timeutil import to_local, utcnow
+
+log = logging.getLogger(__name__)
+INTERVAL = 60
+_running_tasks: set[int] = set()
+
+
+async def run(stop: asyncio.Event) -> None:
+    log.info("后台作业启动")
+    while not stop.is_set():
+        for step in (reviews, consolidations, proactive_checks, tasks):
+            try:
+                await step()
+            except Exception:  # noqa: BLE001
+                log.exception("后台作业 %s 出错", step.__name__)
+        try:
+            await asyncio.wait_for(stop.wait(), timeout=INTERVAL)
+        except TimeoutError:
+            pass
+
+
+async def _with_user(user_id: int, fn) -> None:
+    lock = user_lock(user_id)
+    if lock.locked():
+        return
+    async with lock:
+        async with db.session() as s:
+            user = await s.get(User, user_id)
+            if user is not None:
+                await fn(s, user)
+
+
+async def reviews() -> None:
+    st = get_settings()
+    now = utcnow()
+    async with db.session() as s:
+        rows = (
+            await s.execute(
+                select(Message.user_id, func.count(), func.max(Message.created_at))
+                .join(User, User.id == Message.user_id)
+                .where(Message.id > User.last_review_msg_id, Message.role == "user")
+                .group_by(Message.user_id)
+            )
+        ).all()
+    due = [uid for uid, n, last in rows if n >= st.review_every_msgs or (last and now - last > timedelta(minutes=30))]
+    for uid in due[:5]:
+        await _with_user(uid, review.review)
+
+
+async def consolidations() -> None:
+    now = utcnow()
+    async with db.session() as s:
+        users = (
+            await s.execute(
+                select(User).where(User.id.in_(
+                    select(Message.user_id).where(Message.created_at >= now - timedelta(hours=26)).distinct()
+                ))
+            )
+        ).scalars().all()
+    due = []
+    for u in users:
+        local = to_local(now, u.timezone)
+        if local.hour == 3 and u.last_consolidated_on != local.strftime("%Y-%m-%d"):
+            due.append(u.id)
+
+    async def go(s, user):
+        done = await consolidate.consolidate(s, user)
+        user.last_consolidated_on = to_local(utcnow(), user.timezone).strftime("%Y-%m-%d")
+        await s.commit()
+        log.info("用户 %s 夜间整理：%s", user.id, done)
+
+    for uid in due[:5]:
+        await _with_user(uid, go)
+
+
+async def proactive_checks() -> None:
+    st = get_settings()
+    now = utcnow()
+    async with db.session() as s:
+        users = (
+            await s.execute(
+                select(User).where(
+                    User.proactive_enabled.is_(True),
+                    User.id.in_(select(Message.user_id).where(Message.role == "user",
+                                                              Message.created_at >= now - timedelta(days=3)).distinct()),
+                )
+            )
+        ).scalars().all()
+    due = []
+    for u in users:
+        if u.last_proactive_at and now - u.last_proactive_at < timedelta(hours=st.proactive_every_hours):
+            continue
+        if proactive.in_quiet(u):
+            continue
+        due.append(u.id)
+
+    async def go(s, user):
+        outcome = await proactive.check(s, user)
+        if outcome != "skipped":
+            log.info("用户 %s 主动检查：%s", user.id, outcome)
+
+    for uid in due[:10]:
+        await _with_user(uid, go)
+
+
+async def tasks() -> None:
+    st = get_settings()
+    free = st.task_concurrency - len(_running_tasks)
+    if free <= 0:
+        return
+    async with db.session() as s:
+        ids = (
+            await s.execute(select(Task.id).where(Task.status == "queued").order_by(Task.id).limit(free))
+        ).scalars().all()
+    for tid in ids:
+        _running_tasks.add(tid)
+        spawn(_run_task(tid), name=f"task:{tid}")
+
+
+async def _run_task(task_id: int) -> None:
+    try:
+        async with db.session() as s:
+            t = await s.get(Task, task_id)
+            if t is None or t.status != "queued":
+                return
+            user = await s.get(User, t.user_id)
+            t.status, t.started_at, t.progress = "running", utcnow(), "开始了"
+            await s.commit()
+            try:
+                result = await runner.run_task(s, user, t)
+            except Exception:  # noqa: BLE001
+                log.exception("后台任务 %s 失败", task_id)
+                await s.refresh(t)
+                t.status, t.finished_at, t.progress = "failed", utcnow(), "出错了"
+                t.result = "没办成：查资料时出错了，可能是搜索服务还没开通或网络不稳，可以稍后再让我试一次。"
+                await s.commit()
+                return
+            await s.refresh(t)
+            if t.status == "cancelled":
+                return
+            t.status, t.result, t.finished_at, t.progress = "done", result[:6000], utcnow(), "办完了"
+            await s.commit()
+            out = task_out(t, user.timezone)
+            text = f"后台任务办完了：{t.goal[:40]}\n\n{result[:500]}"
+            channel = await delivery.send_free(
+                s, user, delivery.fit_oa(text, delivery.mp_link("在小程序里看完整结果", "pages/board/index")),
+                "pages/board/index",
+                {"title": "后台任务办完了", "time": f"{to_local(utcnow(), user.timezone):%Y年%m月%d日 %H:%M}",
+                 "note": t.goal[:20]},
+                actions=[{"type": "task_done", "task": out}], record_always=True,
+            )
+            if channel is None:
+                from .services import inbox
+
+                await inbox.put(s, user, f"后台任务「{t.goal[:40]}」办完了，结果在看板里。")
+            await s.commit()
+    finally:
+        _running_tasks.discard(task_id)

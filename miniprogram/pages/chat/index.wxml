@@ -232,6 +232,33 @@
                   >好，办吧</button>
                 </view>
               </view>
+              <!-- 后台任务办完了：结果卡片 -->
+              <view wx:elif="{{act.kind === 'task'}}" class="task card">
+                <view class="t-micro {{act.failed ? 'c-warn' : 'c-ok'}}">{{act.failed ? '后台任务没办成' : '后台任务办完了'}}</view>
+                <view class="t-title break task-goal">{{act.goal}}</view>
+                <view wx:if="{{act.result}}" class="task-result {{act.long && !act.expanded ? 'task-clamp' : ''}}">
+                  <text class="t-body" user-select="{{true}}" space="nbsp">{{act.result}}</text>
+                </view>
+                <view class="task-actions">
+                  <text
+                    wx:if="{{act.long && !act.expanded}}"
+                    class="task-link t-caption"
+                    hover-class="pressed-fade"
+                    data-msg="{{index}}"
+                    data-act="{{ai}}"
+                    bindtap="onTaskExpand"
+                    aria-role="button"
+                  >展开</text>
+                  <text
+                    class="task-link t-caption"
+                    hover-class="pressed-fade"
+                    data-goal="{{act.goal}}"
+                    bindtap="onTaskContinue"
+                    aria-role="button"
+                    aria-label="接着聊：{{act.goal}}"
+                  >接着聊</text>
+                </view>
+              </view>
               <view
                 wx:elif="{{act.kind === 'chip'}}"
                 class="chip {{act.link ? 'chip-link' : ''}}"

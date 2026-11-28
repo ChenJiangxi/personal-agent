@@ -42,7 +42,8 @@ def next_weekday(hh, mm, weekdays):
 
 USER = {"id": 1, "has_oa": True, "timezone": "Asia/Shanghai", "nag_interval_min": 10, "nag_max": 2, "credits": 2,
         "city": "上海", "followups": True, "weekly_preview": False,
-        "agent_name": "小盯", "agent_style": "gentle", "avatar": "persimmon", "onboarded": True}
+        "agent_name": "小盯", "agent_style": "gentle", "avatar": "persimmon", "onboarded": True,
+        "proactive": True, "quiet_start": "23:00", "quiet_end": "08:00"}
 # PATCH /api/me 会改这些；首次设置页可以直接打开 ?page=pages/onboarding/index 看
 CONFIG = {"agent_name": "小盯", "oa_name": "小盯助理", "reminder_template_id": "tmpl_preview"}
 
@@ -78,10 +79,58 @@ INVITES = {
                    "mine": False, "last_status": None},
 }
 
+TOKYO_RESULT = (
+    "天气：12 月下旬东京多晴，白天 9–13°C，早晚 3–5°C，基本不下雨，比上海干。\n"
+    "穿衣：薄羽绒或厚大衣 + 毛衣，围巾手套带上；室内暖气足，里面别穿太厚。\n"
+    "行程（3 天）：\n"
+    "第 1 天：浅草寺、隅田川散步，傍晚上晴空塔看夜景。\n"
+    "第 2 天：上野公园和博物馆，下午去秋叶原，晚上新宿。\n"
+    "第 3 天：明治神宫、表参道，下午涩谷，晚上银座买东西。\n"
+    "小提示：12/29 起很多店开始年末休息，购物尽量排在前两天；圣诞前后热门餐厅要提前约。\n"
+    "来源：日本气象厅往年 12 月数据、东京观光官网、两篇游记（链接在后台记录里）。"
+)
+TASKS = [
+    {"id": 4, "goal": "整理东京 12 月下旬的天气、穿衣和三天行程", "status": "done", "progress": "",
+     "result": TOKYO_RESULT, "created_at": at(0, 20, 50), "finished_at": at(0, 21, 10)},
+    {"id": 5, "goal": "比较一下上海到东京 12/20 的航班，直飞、晚上回来的", "status": "running",
+     "progress": "查了 3 个网页", "result": "", "created_at": at(0, 21, 30), "finished_at": None},
+]
+
+INTENTS = [
+    {"id": 2, "triggers": ["王总"], "note": "提到王总时提醒：他喜欢喝茶，别送酒", "fires": 1, "max_fires": 3,
+     "state": "armed", "expires_at": at(80, 0, 0)},
+    {"id": 3, "triggers": ["体检", "医院"], "note": "说到体检就提醒：对芒果过敏、去年血脂偏高，记得跟医生说",
+     "fires": 0, "max_fires": 3, "state": "armed", "expires_at": at(60, 0, 0)},
+    {"id": 1, "triggers": ["装修"], "note": "提到装修时提醒：找老李要那家木工的电话", "fires": 3, "max_fires": 3,
+     "state": "done", "expires_at": at(30, 0, 0)},
+]
+
+SKILLS = [
+    {"name": "交房租流程", "description": "每月 28 号前转账 3200 给房东，截图发房东并记账", "builtin": False,
+     "use_count": 3, "last_used_at": at(-1, 20, 5)},
+    {"name": "周五周报", "description": "周五 17:00 收集本周完成的事和下周计划，按固定格式整理", "builtin": False,
+     "use_count": 2, "last_used_at": at(-2, 17, 0)},
+    {"name": "出差准备", "description": "出差前一天的清单：证件、充电器、发票抬头，提醒订车", "builtin": True,
+     "use_count": 1, "last_used_at": at(-12, 21, 0)},
+    {"name": "看病就医", "description": "挂号、要带的东西、问医生的问题清单，事后来问结果", "builtin": True,
+     "use_count": 0, "last_used_at": None},
+    {"name": "每周复盘", "description": "周日晚上回顾这周的提醒完成情况和下周安排", "builtin": True,
+     "use_count": 4, "last_used_at": at(-6, 21, 0)},
+]
+
+PROFILE = {
+    "directives": "提醒要提前说具体时间，不说「待会儿」；\n别在晚上 11 点后打扰，早上 8 点前也别发；\n回复简短，能一句说完就一句。",
+    "core": "在上海工作，工作日 9 点上班，8:55 前要打卡；\n女儿上小学二年级，周三 16:30 放学；\n对芒果过敏；每月 28 号给房东交房租 3200 元。",
+    "updated_at": at(0, 3, 0),
+}
+PROFILE_LIMITS = {"directives": 1500, "core": 2000}
+
 # Message.actions（和流式 action 事件同形），让聊天记录重新加载后卡片还在
 ACTIONS = {
     25: [{"type": "invite_created", "invite": INVITE_MOM}],
     27: [{"type": "proposal_created", "proposal_id": 5}],
+    29: [{"type": "task_started", "task": dict(TASKS[0], status="running", progress="", result="", finished_at=None)}],
+    30: [{"type": "task_done", "task": TASKS[0]}],
 }
 
 # (id, role, text, channel, 天偏移, 时, 分, occurrence_id)
@@ -106,6 +155,9 @@ MESSAGES = [
     (25, "assistant", "好，卡片在下面，点「发给妈妈」转给她，她点一下就生效。之后她确认了或者忘了，我都告诉你。", "mp", 0, 20, 20, None),
     (26, "user", "这个帮我看看", "mp", 0, 20, 40, None),
     (27, "assistant", "是学校发的家长会通知。我找到三件事，你看要我办哪些：", "mp", 0, 20, 40, None),
+    (28, "user", "帮我研究一下 12 月下旬去东京：天气、穿什么，再排个三天行程", "mp", 0, 20, 50, None),
+    (29, "assistant", "好，这件事放到后台慢慢查，办好了告诉你。", "mp", 0, 20, 50, None),
+    (30, "assistant", "东京的事整理好了，结果在下面。", "push", 0, 21, 10, None),
 ]
 
 PROPOSALS = {
@@ -295,10 +347,22 @@ def expenses_out(month):
             "items": items}
 
 MEMORIES = [
-    {"id": 4, "content": "女儿每周三 16:30 放学", "created_at": at(0, 19, 2)},
-    {"id": 3, "content": "每月 28 号给房东交房租 3200 元", "created_at": at(-3, 10, 0)},
-    {"id": 2, "content": "工作日 9 点上班，8:55 前要打卡", "created_at": at(-1, 22, 10)},
-    {"id": 1, "content": "对芒果过敏", "created_at": at(-5, 12, 30)},
+    {"id": 9, "kind": "plan", "content": "12 月 20 日左右去东京玩三天，想带女儿", "importance": 7,
+     "created_at": at(0, 20, 50), "valid_until": at(25, 0, 0)},
+    {"id": 8, "kind": "event", "content": "周三下午有个二面，在徐汇", "importance": 8,
+     "created_at": at(-1, 18, 0), "valid_until": at(5, 0, 0)},
+    {"id": 7, "kind": "preference", "content": "喜欢早上收到当天安排，不喜欢晚上被打扰", "importance": 7,
+     "created_at": at(-2, 9, 0), "valid_until": None},
+    {"id": 6, "kind": "preference", "content": "咖啡只喝美式，不加糖", "importance": 4,
+     "created_at": at(-6, 15, 0), "valid_until": None},
+    {"id": 4, "kind": "fact", "content": "女儿每周三 16:30 放学", "importance": 8,
+     "created_at": at(0, 19, 2), "valid_until": None},
+    {"id": 3, "kind": "fact", "content": "每月 28 号给房东交房租 3200 元", "importance": 8,
+     "created_at": at(-3, 10, 0), "valid_until": None},
+    {"id": 2, "kind": "fact", "content": "工作日 9 点上班，8:55 前要打卡", "importance": 7,
+     "created_at": at(-1, 22, 10), "valid_until": None},
+    {"id": 1, "kind": "fact", "content": "对芒果过敏", "importance": 9,
+     "created_at": at(-5, 12, 30), "valid_until": None},
 ]
 
 
@@ -386,7 +450,13 @@ class Handler(BaseHTTPRequestHandler):
         if m and int(m.group(1)) in OCCURRENCES:
             return self._json(OCCURRENCES[int(m.group(1))])
         if path == "/api/memories":
-            return self._json({"items": MEMORIES})
+            return self._json({"profile": PROFILE, "items": MEMORIES})
+        if path == "/api/tasks":
+            return self._json({"items": sorted(TASKS, key=lambda t: t["created_at"], reverse=True)})
+        if path == "/api/intents":
+            return self._json({"items": INTENTS})
+        if path == "/api/skills":
+            return self._json({"items": SKILLS})
         return self._json({"detail": "not found"}, 404)
 
     def do_POST(self):
@@ -479,6 +549,14 @@ class Handler(BaseHTTPRequestHandler):
     def do_PATCH(self):
         path = self.path.partition("?")[0]
         body = self._body()
+        if path == "/api/memories/profile":
+            for k, limit in PROFILE_LIMITS.items():
+                if k in body:
+                    if len(body[k] or "") > limit:
+                        return self._json({"detail": f"超过 {limit} 字的上限了"}, 400)
+                    PROFILE[k] = body[k] or ""
+            PROFILE["updated_at"] = datetime.now(TZ).isoformat(timespec="seconds")
+            return self._json(PROFILE)
         m = re.fullmatch(r"/api/lists/items/(\d+)", path)
         if m:
             it = next((x for x in LIST_ITEMS if x["id"] == int(m.group(1))), None)
@@ -491,7 +569,7 @@ class Handler(BaseHTTPRequestHandler):
                 it["content"] = body["content"]
             return self._json(it)
         for k in ("timezone", "nag_interval_min", "nag_max", "city", "followups", "weekly_preview",
-                  "agent_name", "agent_style", "avatar", "onboarded"):
+                  "agent_name", "agent_style", "avatar", "onboarded", "proactive", "quiet_start", "quiet_end"):
             if k in body:
                 USER[k] = body[k]
         return self._json({"user": USER, "config": CONFIG})
@@ -501,6 +579,15 @@ class Handler(BaseHTTPRequestHandler):
         m = re.fullmatch(r"/api/reminders/(\d+)", path)
         if m:
             WATCHES[:] = [w for w in WATCHES if w["id"] != int(m.group(1))]
+        m = re.fullmatch(r"/api/intents/(\d+)", path)
+        if m:
+            for it in INTENTS:
+                if it["id"] == int(m.group(1)):
+                    it["state"] = "cancelled"
+        for pattern, store in ((r"/api/tasks/(\d+)", TASKS), (r"/api/memories/(\d+)", MEMORIES)):
+            m = re.fullmatch(pattern, path)
+            if m:
+                store[:] = [x for x in store if x["id"] != int(m.group(1))]
         for pattern, store in ((r"/api/lists/items/(\d+)", LIST_ITEMS), (r"/api/expenses/(\d+)", EXPENSES),
                                (r"/api/habits/(\d+)", HABITS)):
             m = re.fullmatch(pattern, path)
@@ -546,6 +633,21 @@ class Handler(BaseHTTPRequestHandler):
                            "stop_after_notify": True, "ends_at": None}}
             send("action", {"type": "watch_created", "reminder": w})
             reply = "好，我每 6 小时看一次上海飞东京 12 月 20 日的价格，降到 1500 以下就告诉你。"
+        elif "下次" in text:
+            send("status", {"text": "记下约定…"})
+            time.sleep(0.3)
+            it = {"id": 9, "triggers": ["王总"], "note": "提到王总时提醒：他喜欢喝茶，别送酒", "fires": 0,
+                  "max_fires": 3, "state": "armed", "expires_at": at(90, 0, 0)}
+            send("action", {"type": "intent_created", "intent": it})
+            reply = "记下了：以后你一提到王总，我就提醒你他喜欢喝茶、别送酒。"
+        elif "研究" in text or "查一下" in text:
+            send("status", {"text": "安排到后台…"})
+            time.sleep(0.3)
+            t = {"id": 6, "goal": text.strip()[:40] or "查资料", "status": "queued", "progress": "", "result": "",
+                 "created_at": datetime.now(TZ).isoformat(timespec="seconds"), "finished_at": None}
+            TASKS.append(t)
+            send("action", {"type": "task_started", "task": t})
+            reply = "好，这件事放到后台慢慢查，办好了告诉你。进度在看板「后台在办」里能看到。"
         elif "妈" in text:
             invite = dict(INVITE_MOM, token="inv-new", status="pending", last_status=None)
             send("action", {"type": "invite_created", "invite": invite})

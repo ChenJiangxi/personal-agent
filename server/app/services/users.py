@@ -12,8 +12,9 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from ..config import get_settings
 from ..models import (
-    Activity, Attachment, Expense, Habit, HabitCheckin, Invite, ListItem, Memory, Message, Occurrence, Proposal,
-    Reminder, SubscriptionCredit, User,
+    Activity, Attachment, ConversationSummary, Expense, Habit, HabitCheckin, InboxItem, Invite, ListItem, Memory,
+    Message, Occurrence, ProfileVersion, Proposal, Reminder, StandingIntent, SubscriptionCredit, Task, User,
+    UserProfile, UserSkill,
 )
 from ..wechat import oa
 
@@ -90,8 +91,17 @@ async def merge(s: AsyncSession, primary: User, secondary: User) -> User:
     """把 secondary 的数据挪到 primary，然后删掉 secondary。"""
     log.info("合并用户 %s ← %s", primary.id, secondary.id)
     for model in (Message, Memory, Reminder, Occurrence, Attachment, ListItem, Expense, Habit, HabitCheckin, Proposal,
-                  Activity):
+                  Activity, StandingIntent, Task, InboxItem, ProfileVersion):
         await s.execute(update(model).where(model.user_id == secondary.id).values(user_id=primary.id))
+    # 画像和摘要每人一行：主账号没有才挪过来，否则丢弃次账号的；技能按名字去重
+    for model in (UserProfile, ConversationSummary):
+        if await s.get(model, primary.id) is None:
+            await s.execute(update(model).where(model.user_id == secondary.id).values(user_id=primary.id))
+        else:
+            await s.execute(delete(model).where(model.user_id == secondary.id))
+    primary_skills = set((await s.execute(select(UserSkill.name).where(UserSkill.user_id == primary.id))).scalars())
+    await s.execute(delete(UserSkill).where(UserSkill.user_id == secondary.id, UserSkill.name.in_(primary_skills)))
+    await s.execute(update(UserSkill).where(UserSkill.user_id == secondary.id).values(user_id=primary.id))
     await s.execute(update(Reminder).where(Reminder.watcher_user_id == secondary.id).values(watcher_user_id=primary.id))
     await s.execute(update(Invite).where(Invite.from_user_id == secondary.id).values(from_user_id=primary.id))
     await s.execute(update(Invite).where(Invite.accepted_user_id == secondary.id).values(accepted_user_id=primary.id))
