@@ -102,6 +102,8 @@ class Settings(BaseSettings):
     browser_enabled: bool = True
     # 腾讯位置服务 WebService key：把人的地址换成坐标，聊天里的「导航过去」才能直接打开地图；不填只能复制地址
     map_key: str = ""
+    # 能跳过去的小程序（补充或覆盖内置的），JSON 数组：[{"key": "didi", "name": "滴滴出行", "app_id": "wx…", "path": "", "aliases": ["打车"]}]
+    mini_programs: str = ""
     trace_retention_days: int = 14  # 全链路记录保留几天
 
     history_limit: int = 20

@@ -1,6 +1,6 @@
 <view class="page">
   <view wx:if="{{loading}}">
-    <view class="skeleton sk-card"></view>
+    <view class="skeleton sk-head"></view>
     <view class="skeleton sk-card"></view>
     <view class="skeleton sk-card sk-tall"></view>
   </view>
@@ -11,55 +11,93 @@
     <button class="btn btn-soft btn-small" hover-class="btn-pressed" bindtap="load">重试</button>
   </view>
 
-  <block wx:else>
-    <!-- 页头（第三版）：莓红浅底铺满宽度，软陶心形本子 -->
-    <view class="mem-hero sky-tone tone-berry">
-      <view class="row">
-        <view class="icon-tile icon-tile-l mem-hero-icon"><image class="clay" src="/assets/clay/memory.png" mode="aspectFit" /></view>
+  <!-- ========== 收起来的 ========== -->
+  <block wx:elif="{{mode === 'archived'}}">
+    <view class="page-head">
+      <view class="t-large">收起来的</view>
+      <view class="page-sub">过期的计划、很久没用到的小事，它不再主动想起。放回来就又会用。</view>
+    </view>
+
+    <view wx:if="{{archivedLoading}}" class="skeleton sk-card mem-gap"></view>
+    <view wx:elif="{{!archived.length}}" class="card mem-empty-card mem-gap">
+      <view class="t-caption c-2">没有收起来的记忆。</view>
+    </view>
+    <view wx:else class="card mem-gap">
+      <view wx:for="{{archived}}" wx:key="id" class="cell mem {{index ? 'line' : ''}}">
         <view class="grow">
-          <view class="t-large">它了解的你</view>
-          <view class="t-caption c-2 num">记着 {{items.length}} 件事，可以看、可以改、可以删</view>
+          <view class="mem-text break mem-text-off">{{item.content}}</view>
+          <view class="t-micro c-3 num mem-meta">{{item.archived_reason || '收起来了'}} · {{item.sourceLine}}</view>
+          <view wx:if="{{item.quote}}" class="mem-quote t-caption c-2 break">「{{item.quote}}」</view>
         </view>
+        <button
+          class="btn btn-text btn-small mem-restore"
+          hover-class="btn-pressed"
+          disabled="{{restoring === item.id}}"
+          data-id="{{item.id}}"
+          bindtap="onRestore"
+          aria-label="放回来：{{item.content}}"
+        >{{restoring === item.id ? '…' : '放回来'}}</button>
       </view>
     </view>
 
-    <!-- 画像：每轮对话都会带上的两段 -->
-    <view class="card pcard tone-berry rise rise-1">
+    <view class="card mem-gap-l">
+      <view class="cell" hover-class="pressed" hover-stay-time="80" bindtap="closeArchived" aria-role="button" aria-label="回到记着的事">
+        <text class="grow cell-title">回到记着的 {{total}} 件事</text>
+        <image class="cell-chevron" src="/assets/icons/chevron.svg" mode="aspectFit" />
+      </view>
+    </view>
+  </block>
+
+  <!-- ========== 记着的 ========== -->
+  <block wx:else>
+    <view class="page-head">
+      <view class="t-large">它了解的你</view>
+      <view class="page-sub num">记着 {{total}} 件事。每一条都来自你说过的话、发过的东西，随时可以改、可以删。</view>
+    </view>
+
+    <!-- 画像：每次聊天都会带上 -->
+    <view class="group-label">每次聊天都会带上</view>
+    <view class="card pcard">
       <view class="row pcard-head">
-        <text class="grow t-micro c-tone">你希望它怎么做事</text>
-        <button class="btn btn-text btn-small" hover-class="btn-pressed" data-section="directives" bindtap="onEdit" aria-label="改：你希望它怎么做事">改</button>
+        <text class="grow pcard-title">你的要求</text>
+        <button class="btn btn-text btn-small" hover-class="btn-pressed" data-section="directives" bindtap="onEdit" aria-label="改：你的要求">改</button>
       </view>
       <text wx:if="{{profile.directives}}" class="t-body pcard-text" user-select="{{true}}" space="nbsp">{{profile.directives}}</text>
-      <view wx:else class="t-caption c-3 pcard-empty">还没写。点「改」直接告诉它，或者在聊天里说「以后提醒我要提前说具体时间」。</view>
-      <view class="t-micro c-3 num pcard-meta">{{profile.directives.length}}/{{limits.directives}}</view>
-    </view>
-
-    <view class="card pcard tone-berry rise rise-2">
+      <view wx:else class="t-caption c-3 pcard-empty">还没写。点「改」直接告诉它，或者在聊天里说「以后提醒要说具体时间」。</view>
+      <view class="pcard-line"></view>
       <view class="row pcard-head">
-        <text class="grow t-micro c-tone">关于你</text>
+        <text class="grow pcard-title">关于你</text>
         <button class="btn btn-text btn-small" hover-class="btn-pressed" data-section="core" bindtap="onEdit" aria-label="改：关于你">改</button>
       </view>
       <text wx:if="{{profile.core}}" class="t-body pcard-text" user-select="{{true}}" space="nbsp">{{profile.core}}</text>
       <view wx:else class="t-caption c-3 pcard-empty">还没写。聊天里说过的长期信息，它会自己整理到这里。</view>
-      <view class="t-micro c-3 num pcard-meta">{{profile.core.length}}/{{limits.core}}{{profile.updatedText ? ' · ' + profile.updatedText : ''}}</view>
+      <view wx:if="{{profile.updatedText}}" class="t-micro c-3 num pcard-meta">{{profile.updatedText}}</view>
     </view>
 
-    <!-- 记忆条目：按类型分组 -->
+    <!-- 记住的事：先「关于你」，再按专属页面、目标、人 -->
     <view wx:if="{{!items.length}}" class="state">
       <image class="state-mascot" src="{{avatarHappy}}" mode="aspectFit" />
       <view class="state-title">还不太了解你</view>
-      <view class="state-text">多聊几句，它会自己记下来。</view>
+      <view class="state-text">多聊几句，它会自己记下来，也会写明是从哪句话记的。</view>
       <button class="btn btn-ink" hover-class="btn-pressed" bindtap="goChat">去聊天</button>
     </view>
 
     <block wx:else>
       <block wx:for="{{groups}}" wx:for-item="g" wx:key="key">
-        <view class="section-label num">{{g.label}} · {{g.items.length}}</view>
+        <view class="row group-label mem-group">
+          <text class="grow">{{g.key === 'general' ? '记住的事' : g.title}}</text>
+          <text class="num c-3">{{g.items.length}}</text>
+        </view>
         <view class="card">
           <view wx:for="{{g.items}}" wx:key="id" class="cell mem {{index ? 'line' : ''}}">
             <view class="grow">
               <view class="mem-text break">{{item.content}}</view>
-              <view class="t-micro c-3 num">{{item.dayText}}{{item.untilText ? ' · ' + item.untilText : ''}}</view>
+              <view class="t-micro c-3 num mem-meta">{{item.kindLabel}} · {{item.sourceLine}}{{item.untilText ? ' · ' + item.untilText : ''}}</view>
+              <view wx:if="{{item.quote}}" class="mem-quote t-caption c-2 break">「{{item.quote}}」</view>
+              <view wx:if="{{item.useLine}}" class="row t-micro num mem-use">
+                <view class="mem-use-dot"></view>
+                <text>{{item.useLine}}</text>
+              </view>
             </view>
             <view
               class="icon-btn"
@@ -76,6 +114,17 @@
         </view>
       </block>
     </block>
+
+    <view class="card mem-gap-l">
+      <view class="cell" hover-class="pressed" hover-stay-time="80" bindtap="openArchived" aria-role="button" aria-label="收起来的记忆，{{archivedCount}} 条">
+        <view class="grow">
+          <view class="cell-title">收起来的</view>
+          <view class="cell-sub">过期的计划、很久没用到的小事</view>
+        </view>
+        <text class="cell-value num">{{archivedCount}}</text>
+        <image class="cell-chevron" src="/assets/icons/chevron.svg" mode="aspectFit" />
+      </view>
+    </view>
   </block>
 
   <!-- 编辑画像：底部弹出，几乎占满屏幕 -->

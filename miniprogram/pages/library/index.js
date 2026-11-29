@@ -11,12 +11,14 @@ const GROUPS = [
   { key: 'plan', label: '安排', rows: [
     { key: 'remind', title: '提醒', icon: 'remind', tab: '/pages/board/index' },
     { key: 'calendar', title: '日历', icon: 'calendar', url: '/pages/calendar/index' },
+    { key: 'recorder', title: '录音纪要', icon: 'recorder', url: '/pages/recorder/index' },
     { key: 'lists', title: '清单', icon: 'lists', url: '/pages/records/index?tab=lists' },
     { key: 'goals', title: '目标', icon: 'goals', url: '/pages/records/index?tab=goals' },
     { key: 'habits', title: '习惯', icon: 'habits', url: '/pages/records/index?tab=habits' }
   ] },
   { key: 'life', label: '生活', rows: [
     { key: 'money', title: '钱', icon: 'money', url: '/pages/money/index' },
+    { key: 'health', title: '健康', icon: 'health', url: '/pages/health/index' },
     { key: 'family', title: '家庭', icon: 'family', url: '/pages/family/index' },
     { key: 'journal', title: '日记', icon: 'journal', url: '/pages/journal/index' },
     { key: 'insights', title: '步数和回顾', icon: 'insights', url: '/pages/insights/index' }
@@ -65,6 +67,10 @@ function values(r) {
   if (r.lib) v.money = '本月 ' + money(n(c.expenses_month))
   if (r.fam && r.fam.family) v.family = (r.fam.family.members || []).length + ' 人'
   if (user.reflection) v.journal = '每晚 ' + (user.reflection_time || '21:30')
+  // 健康：有体重就写最新体重，其次血压；都没有写能记什么
+  const hm = (r.health && r.health.metrics) || {}
+  const latest = (k) => hm[k] && hm[k].latest
+  if (r.health) v.health = latest('weight') ? latest('weight').text : (latest('bp') ? '血压 ' + latest('bp').text : '血压、体检单、饮食')
   if (user.werun) v.insights = '已接微信运动'
   if (n(c.saved)) v.saved = c.saved + ' 篇'
   if (n(c.docs)) v.docs = c.docs + ' 份'
@@ -116,11 +122,12 @@ Page({
       soft(api.get('/api/automations')),
       soft(api.get('/api/topics')),
       soft(api.get('/api/family')),
-      soft(api.get('/api/calendar'))
-    ]).then(([lib, board, sp, auto, topics, fam, cal]) => {
+      soft(api.get('/api/calendar')),
+      soft(api.get('/api/health'))
+    ]).then(([lib, board, sp, auto, topics, fam, cal, health]) => {
       this.loaded = true
       if (board) updateBoardBadge((board.pending || []).length + (board.proposals || []).length)
-      const v = values({ lib, board, auto, topics, fam, cal })
+      const v = values({ lib, board, auto, topics, fam, cal, health })
       const groups = GROUPS.map((g) => Object.assign({}, g, {
         rows: g.rows.map((row) => Object.assign({}, row, { value: v[row.key] || '' }))
       }))

@@ -121,6 +121,20 @@ def describe(action: dict) -> tuple[str, str, dict | None] | None:
         return t, f"做了一张图：{(action.get('prompt') or '')[:40]}", None
     if t == "email_sent":
         return t, f"发了邮件给 {action.get('to', '')}：{action.get('subject', '')}", None
+    if t == "health_logged":
+        m = action.get("metric") or {}
+        return t, f"记下{m.get('name', '')}：{m.get('text', '')}", {"metric_id": m.get("id")}
+    if t == "meal_logged":
+        m = action.get("meal") or {}
+        return t, f"记下{m.get('meal_text', '')}：{'、'.join(x.get('name', '') for x in (m.get('items') or [])[:3])}（约 {m.get('kcal', 0)} 千卡）", {"meal_id": m.get("id")}
+    if t == "lab_report_saved":
+        r = action.get("report") or {}
+        return t, f"存了体检单：{r.get('title', '')}，{r.get('abnormal_count', 0)} 项超出参考范围", {"report_id": r.get("id")}
+    if t == "medication_added":
+        m = action.get("medication") or {}
+        return t, f"记下在吃的药：{m.get('name', '')}，每天 {'、'.join(m.get('times') or [])}", {"medication_id": m.get("id")}
+    if t == "medication_stopped":
+        return t, f"停了药：{(action.get('medication') or {}).get('name', '')}", None
     if t == "journal_saved":
         e = action.get("entry") or {}
         return t, f"记进 {e.get('day_text', '')} 的日记：{(e.get('text') or '')[-40:]}", {
@@ -158,7 +172,8 @@ UNDOABLE = {
     "memory_forgotten", "list_added", "list_done", "list_removed", "expense_added", "habit_created",
     "habit_checked", "invite_created", "profile_updated", "intent_created", "skill_saved", "task_started",
     "goal_created", "doc_created", "doc_updated", "item_saved", "person_created", "space_created", "bill_created",
-    "automation_created", "journal_saved", "topic_followed",
+    "automation_created", "journal_saved", "topic_followed", "health_logged", "meal_logged", "lab_report_saved",
+    "medication_added",
 }
 
 
@@ -254,6 +269,17 @@ async def undo(s: AsyncSession, user: User, a: Activity) -> None:
         if r is None:
             raise ValueError("要撤销的东西已经不在了")
         r.state = "archived"
+    elif k in ("health_logged", "meal_logged", "lab_report_saved"):
+        from ..models import HealthMetric, LabReport, Meal
+
+        model, key = {"health_logged": (HealthMetric, "metric_id"), "meal_logged": (Meal, "meal_id"),
+                      "lab_report_saved": (LabReport, "report_id")}[k]
+        await s.delete(await own(model, ref.get(key)))
+    elif k == "medication_added":
+        from ..models import Medication
+        from . import health
+
+        await health.stop_medication(s, user, await own(Medication, ref.get("medication_id")))
     elif k == "journal_saved":
         from ..models import JournalEntry
 

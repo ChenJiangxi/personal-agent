@@ -9,6 +9,7 @@ const { upload, formatSize } = require('../../utils/upload')
 const { formatMoney, weatherView } = require('../../utils/format')
 const { decorateIdea, acceptIdea, dismissIdea } = require('../../utils/ideas')
 const { identity, currentAgentName } = require('../../utils/avatar')
+const recorderUtil = require('../../utils/recorder')
 
 const PAGE_SIZE = 30
 const LOW_CREDITS = 3 // 额度少于这个数时，在新设的提醒下面露出「到点通知我」
@@ -55,6 +56,12 @@ function withLook(card) {
         : lookOf(card.feature, FEATURES.auto ? 'auto' : 'remind')
     card.lookTone = f.tone
     card.lookClay = f.clay
+    return card
+  }
+  if (card && (card.kind === 'meal' || card.kind === 'report')) {
+    // 健康卡片：珊瑚色的健康图标（tones.js 里没有 health 这个功能色）
+    card.lookTone = 'tone-coral'
+    card.lookClay = '/assets/clay/health.png'
     return card
   }
   if (!card || !CARD_FEATURE[card.kind]) {
@@ -464,9 +471,33 @@ function handoffCard(a) {
     case 'copy':
       if (!base.text) return null
       return Object.assign(base, { tag: '要用的内容', icon: 'note', feature: 'docs', value: base.text, mono: true, btn: '复制' })
+    case 'mini_program': {
+      // 跳到别的小程序去办：有 text 先复制，到那边粘贴（对方不一定支持预填）
+      const appId = a.app_id || ''
+      if (!appId) return null
+      const name = a.name || '小程序'
+      return Object.assign(base, { tag: '去小程序办', icon: 'bolt', feature: 'web', appId, appName: name, path: a.path || '', value: '',
+        sub: '会打开「' + name + '」' + (base.text ? '，「' + clip(base.text, 14) + '」已复制，到那边粘贴' : ''),
+        btn: '打开' + name })
+    }
     default:
       return null
   }
+}
+
+// 健康：体检单、一餐
+function reportCard(r) {
+  if (!r || !r.id) return null
+  const lines = String(r.summary || '').split(/\n+/).filter(Boolean)
+  return { kind: 'report', id: r.id, title: r.title || '检查报告', date: r.date || '',
+    abnormal: r.abnormal_count || 0, summary: lines.slice(0, 2).join(' ') }
+}
+
+function mealCard(m) {
+  if (!m || !m.id) return null
+  const items = (m.items || []).slice(0, 4).map((x) => (x.name || '') + (x.amount ? ' ' + x.amount : ''))
+  return { kind: 'meal', id: m.id, mealText: m.meal_text || '一餐', kcal: m.kcal || 0, itemsText: items.join('、'),
+    more: Math.max(0, (m.items || []).length - 4) }
 }
 
 // 工具结果 → 气泡下的小条或卡片。link：board 去「今天」；goal:/doc:/person:/saved: 带 id 去详情；
@@ -599,6 +630,26 @@ function buildAction(a) {
       return chip('不再关注：' + clip((a.topic || {}).title, 14), { icon: 'globe', link: 'topics' })
     case 'handoff':
       return handoffCard(a)
+    case 'memories_used': {
+      // 不是卡片：回答下面一行小字，点开看是哪几条
+      const all = (a.items || []).filter((x) => x && x.content)
+      if (!all.length) return null
+      return { kind: 'memused', items: all.slice(0, 5), count: all.length, open: false }
+    }
+    case 'health_logged': {
+      const m = a.metric || {}
+      return chip('记下' + (m.name || '') + '：' + (m.text || ''), { icon: 'health', link: 'health' })
+    }
+    case 'medication_added': {
+      const m = a.medication || {}
+      return chip('记下在吃的药：' + clip(m.name, 8) + '，每天 ' + (m.times || []).join('、') + ' 提醒', { icon: 'pill', link: 'health', canNotify: true })
+    }
+    case 'medication_stopped':
+      return chip('停了：' + clip((a.medication || {}).name, 12) + '，不再提醒', { icon: 'pill', link: 'health' })
+    case 'meal_logged':
+      return mealCard(a.meal)
+    case 'lab_report_saved':
+      return reportCard(a.report)
     case 'code_ran':
       return codeCard(a)
     case 'browsed':
@@ -1095,7 +1146,8 @@ Page({
       money: '/pages/money/index',
       family: '/pages/family/index',
       journal: '/pages/journal/index',
-      topics: '/pages/topics/index'
+      topics: '/pages/topics/index',
+      health: '/pages/health/index'
     }
     if (pages[link]) {
       wx.navigateTo({ url: pages[link] })
@@ -1239,7 +1291,39 @@ Page({
       }
     } else if (a.hk === 'copy') {
       copy(a.text, '复制好了')
+    } else if (a.hk === 'mini_program') {
+      // 跳转要在点击里直接调；复制同时进行，不等它回来
+      if (a.text) wx.setClipboardData({ data: a.text })
+      wx.navigateToMiniProgram({
+        appId: a.appId,
+        path: a.path || '',
+        fail: (err) => {
+          if (err && /cancel/.test(err.errMsg || '')) return
+          wx.showToast({ title: '打不开，去微信里搜「' + (a.appName || '') + '」', icon: 'none' })
+        }
+      })
     }
+  },
+
+  // 「参考了 N 条关于你的记忆」：点开 / 收起；点某一条去「它了解的你」
+  onMemToggle(e) {
+    const { msg, act } = e.currentTarget.dataset
+    const a = ((this.data.messages[msg] || {}).actions || [])[act]
+    if (!a || a.kind !== 'memused') return
+    this.setData({ ['messages[' + msg + '].actions[' + act + '].open']: !a.open })
+  },
+
+  onMemOpen() {
+    wx.navigateTo({ url: '/pages/memory/index' })
+  },
+
+  onReportOpen(e) {
+    const id = e.currentTarget.dataset.id
+    if (id) wx.navigateTo({ url: '/pages/health/report?id=' + id })
+  },
+
+  onHealthOpen() {
+    wx.navigateTo({ url: '/pages/health/index' })
   },
 
   onAutoOpen(e) {
@@ -1276,21 +1360,26 @@ Page({
       wx.showToast({ title: '一次最多 ' + MAX_ATTACHMENTS + ' 个附件', icon: 'none' })
       return
     }
+    // 拍一下：通知、票据、快递短信、名片、体检单，它看出能办的事列成确认卡片
     wx.showActionSheet({
-      itemList: ['拍照或相册', '聊天记录里的文件'],
+      alertText: '拍通知、票据、快递短信、名片、体检单都行，它会看出能替你办的事',
+      itemList: ['拍一下', '相册里的图', '聊天里的文件', '录音纪要'],
       success: (r) => {
-        if (r.tapIndex === 0) this.chooseImages()
-        else if (r.tapIndex === 1) this.chooseFile()
+        if (r.tapIndex === 0) this.chooseImages(['camera'])
+        else if (r.tapIndex === 1) this.chooseImages(['album'])
+        else if (r.tapIndex === 2) this.chooseFile()
+        else if (r.tapIndex === 3) wx.navigateTo({ url: '/pages/recorder/index' })
       }
     })
   },
 
-  chooseImages() {
+  chooseImages(sourceType) {
+    if (!Array.isArray(sourceType)) sourceType = null // 被当成点击事件直接绑定时，参数是事件对象
     const room = MAX_ATTACHMENTS - this.data.pending.length
     wx.chooseMedia({
       count: Math.min(3, room),
       mediaType: ['image'],
-      sourceType: ['album', 'camera'],
+      sourceType: sourceType || ['album', 'camera'],
       sizeType: ['compressed'],
       success: (res) => {
         (res.tempFiles || []).forEach((f) => this.addPending('image', f.tempFilePath, '图片', f.size))
@@ -1395,20 +1484,23 @@ Page({
 
   // ---------- 按住说话 ----------
 
+  // 录音事件经 utils/recorder 转给当前用它的页面：每次拿都重新接过来（录音纪要页可能用过）
   recorder() {
-    if (this._rm) return this._rm
-    const rm = wx.getRecorderManager()
-    rm.onStart(() => {
-      this.recStartedAt = Date.now()
-      if (this.recStopWanted) rm.stop()
-    })
-    rm.onStop((res) => this.onRecordStop(res))
-    rm.onError(() => {
-      this.endRecording()
-      wx.showToast({ title: '录音没成功，再试一次', icon: 'none' })
-    })
-    this._rm = rm
-    return rm
+    if (!this._recHandlers) {
+      this._recHandlers = {
+        onStart: () => {
+          this.recStartedAt = Date.now()
+          if (this.recStopWanted) this._rm.stop()
+        },
+        onStop: (res) => this.onRecordStop(res),
+        onError: () => {
+          this.endRecording()
+          wx.showToast({ title: '录音没成功，再试一次', icon: 'none' })
+        }
+      }
+    }
+    this._rm = recorderUtil.use(this._recHandlers)
+    return this._rm
   },
 
   onMicStart(e) {

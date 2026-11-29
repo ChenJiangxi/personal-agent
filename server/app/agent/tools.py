@@ -289,10 +289,11 @@ _EXECUTORS = {
 
 
 from . import (  # noqa: E402  扩展工具，放在文件末尾避免循环导入
-    mcp_tools, tools_auto, tools_compute, tools_daily, tools_home, tools_life, tools_mind, tools_more, tools_work,
+    mcp_tools, tools_auto, tools_compute, tools_daily, tools_health, tools_home, tools_life, tools_mind, tools_more,
+    tools_work,
 )
 
-_MODULES = (tools_more, tools_mind, tools_work, tools_life, tools_home, tools_compute, tools_auto, tools_daily)
+_MODULES = (tools_more, tools_mind, tools_work, tools_life, tools_home, tools_compute, tools_auto, tools_daily, tools_health)
 for _m in _MODULES:
     TOOLS += _m.TOOLS
     _EXECUTORS.update(_m.EXECUTORS)
@@ -302,7 +303,7 @@ READONLY_TOOLS = [t for t in TOOLS if t["function"]["name"] in READONLY]
 # 后台回顾只能动记忆和技能
 REVIEW_TOOLS = [t for t in TOOLS if t["function"]["name"] in tools_mind.REVIEW | {"person_save", "person_find"}]
 # 不改数据、也不需要确认的工具
-_FREE = READONLY | {"propose_actions", "decide_proposal"} | tools_life.FREE
+_FREE = READONLY | {"propose_actions", "decide_proposal"} | tools_life.FREE | tools_life.FREE_EXTRA
 # 一定要先出确认卡片、用户点头后才能执行的工具（替你联系别人、替你发邮件）
 GATED = {"create_invite"} | tools_life.GATED
 

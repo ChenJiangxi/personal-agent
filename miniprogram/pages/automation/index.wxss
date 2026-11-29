@@ -127,3 +127,7 @@ button.btn.ad-delete { margin-top: 56rpx !important; color: var(--warn) !importa
 @media (prefers-reduced-motion: reduce) {
   .ad-run-live { animation: none; }
 }
+
+/* 第十四批：网页有变化——上次看到的值、盯着的网址（点了复制） */
+.ad-state { margin-top: 8rpx; }
+.ad-url { margin-top: 4rpx; text-decoration: underline; text-decoration-color: var(--line); }

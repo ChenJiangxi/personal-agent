@@ -1,0 +1,141 @@
+<view class="page">
+  <view class="page-head">
+    <view class="t-large">录音纪要</view>
+    <view class="page-sub">开会、上课、和人谈事时录下来，它整理成要点、定下来的事和待办。</view>
+  </view>
+
+  <!-- 录音台：大圆按钮、时长；录着的时候外圈轻轻呼吸 -->
+  <view class="card rec-panel">
+    <view class="rec-clock figure num {{phase === 'idle' ? 'rec-clock-idle' : ''}}">{{clockText}}</view>
+    <view class="t-caption c-3 rec-state">
+      <text wx:if="{{phase === 'starting'}}">准备中…</text>
+      <text wx:elif="{{phase === 'recording'}}">正在录{{segText ? ' · ' + segText : ''}}</text>
+      <text wx:elif="{{phase === 'paused'}}">暂停了{{segText ? ' · ' + segText : ''}}</text>
+      <text wx:elif="{{phase === 'saving'}}">正在保存最后一段…</text>
+    </view>
+
+    <view class="rec-stage">
+      <view wx:if="{{phase === 'recording'}}" class="rec-pulse" aria-hidden="true"></view>
+      <view
+        wx:if="{{phase === 'idle' || phase === 'starting'}}"
+        class="rec-btn rec-btn-go"
+        hover-class="press-scale"
+        hover-stay-time="80"
+        bindtap="onStart"
+        aria-role="button"
+        aria-label="开始录音"
+      >
+        <image class="rec-icon" src="/assets/icons/mic.svg" mode="aspectFit" />
+      </view>
+      <view
+        wx:elif="{{phase === 'recording'}}"
+        class="rec-btn rec-btn-on"
+        hover-class="press-scale"
+        hover-stay-time="80"
+        bindtap="onPause"
+        aria-role="button"
+        aria-label="暂停"
+      >
+        <view class="rec-bars"><view></view><view></view></view>
+      </view>
+      <view
+        wx:elif="{{phase === 'paused'}}"
+        class="rec-btn rec-btn-go"
+        hover-class="press-scale"
+        hover-stay-time="80"
+        bindtap="onResume"
+        aria-role="button"
+        aria-label="继续录"
+      >
+        <image class="rec-icon" src="/assets/icons/mic.svg" mode="aspectFit" />
+      </view>
+      <view wx:else class="rec-btn rec-btn-wait" aria-hidden="true"><view class="rec-spin"></view></view>
+    </view>
+
+    <view class="row rec-actions">
+      <text wx:if="{{phase === 'idle'}}" class="t-caption c-3">点一下开始，能一直录，每 10 分钟自动分一段</text>
+      <text wx:elif="{{phase === 'recording'}}" class="t-caption c-3">点圆按钮暂停</text>
+      <text wx:elif="{{phase === 'paused'}}" class="t-caption c-3">点圆按钮继续</text>
+      <button
+        wx:if="{{phase === 'recording' || phase === 'paused'}}"
+        class="btn btn-ink btn-small rec-done"
+        hover-class="btn-pressed"
+        bindtap="onFinish"
+        aria-label="录完了，开始整理"
+      >录完了</button>
+    </view>
+  </view>
+
+  <!-- 之前的录音 -->
+  <view wx:if="{{items.length}}" class="row group-label">
+    <text class="grow">之前的录音</text>
+    <text class="num c-3">{{items.length}}</text>
+  </view>
+  <view wx:if="{{items.length}}" class="card">
+    <block wx:for="{{items}}" wx:key="id">
+      <view
+        class="cell rec-row {{index ? 'line' : ''}}"
+        hover-class="{{item.status === 'done' ? 'pressed' : 'none'}}"
+        hover-stay-time="80"
+        data-id="{{item.id}}"
+        bindtap="onToggle"
+        aria-role="button"
+        aria-label="{{item.title}}，{{item.duration_text}}，{{item.statusText}}"
+      >
+        <view class="grow">
+          <view class="cell-title ellipsis">{{item.title}}</view>
+          <view class="cell-sub num">{{item.dayText}} · {{item.duration_text}}</view>
+          <view wx:if="{{item.status === 'failed' && item.error}}" class="t-micro c-warn rec-err">{{item.error}}</view>
+        </view>
+        <view wx:if="{{item.status === 'processing'}}" class="rec-mini-spin" aria-hidden="true"></view>
+        <text class="t-caption {{item.statusTone}} rec-status">{{item.statusText}}</text>
+        <view
+          wx:if="{{item.status !== 'processing'}}"
+          class="icon-btn"
+          hover-class="pressed"
+          hover-stay-time="80"
+          data-id="{{item.id}}"
+          catchtap="onItemMore"
+          aria-role="button"
+          aria-label="更多操作：{{item.title}}"
+        ><image class="icon-m" src="/assets/icons/more.svg" mode="aspectFit" /></view>
+      </view>
+
+      <!-- 整理好的：展开看要点、定下来的事、待办 -->
+      <view wx:if="{{openId === item.id}}" class="rec-detail">
+        <view wx:if="{{item.points.length}}" class="rec-sec">
+          <view class="rec-sec-title">要点</view>
+          <view wx:for="{{item.points}}" wx:for-item="p" wx:for-index="pi" wx:key="pi" class="row rec-li">
+            <view class="rec-dot"></view><text class="grow t-body break">{{p}}</text>
+          </view>
+        </view>
+        <view wx:if="{{item.decisions.length}}" class="rec-sec">
+          <view class="rec-sec-title">定下来的事</view>
+          <view wx:for="{{item.decisions}}" wx:for-item="d" wx:for-index="di" wx:key="di" class="row rec-li">
+            <view class="rec-dot"></view><text class="grow t-body break">{{d}}</text>
+          </view>
+        </view>
+        <view wx:if="{{item.todos.length}}" class="rec-sec">
+          <view class="rec-sec-title">待办</view>
+          <view wx:for="{{item.todos}}" wx:for-item="t" wx:for-index="ti" wx:key="ti" class="row rec-li rec-todo">
+            <view class="rec-box"></view>
+            <view class="grow">
+              <text class="t-body break">{{t.title}}</text>
+              <view wx:if="{{t.due || t.owner}}" class="t-micro c-3 num">{{t.due}}{{t.due && t.owner ? ' · ' : ''}}{{t.owner}}</view>
+            </view>
+          </view>
+          <view class="t-micro c-3 rec-hint">要设成提醒的，在聊天里那张确认卡片上勾选</view>
+        </view>
+        <button
+          wx:if="{{item.doc_id}}"
+          class="btn btn-soft btn-small rec-doc"
+          hover-class="btn-pressed"
+          data-id="{{item.doc_id}}"
+          bindtap="openDoc"
+        >打开纪要文档（含原文）</button>
+      </view>
+    </block>
+  </view>
+
+  <view wx:elif="{{!loading}}" class="t-caption c-3 rec-empty">还没有录过。录完后整理好的纪要会出现在这里，也会存进「文档」。</view>
+</view>

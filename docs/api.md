@@ -481,8 +481,82 @@ Reminder 的 repeat 多一种 `{"freq": "yearly", "time": "09:00", "month": 3, "
   "text": "取件码 3-2-1108" }                 // copy
 // 卡片：大按钮「拨打 138 0000 1234」→ wx.makePhoneCall；「导航过去」→ wx.openLocation（没坐标就是「复制地址」）；
 //       「复制」→ wx.setClipboardData；「存到通讯录」→ wx.addPhoneContact
+// 第十四批新增 kind = "mini_program"：跳到别的小程序去办（打车、点外卖、买火车票、交电费……）
+{ "type": "handoff", "kind": "mini_program", "label": "打车去虹桥站",
+  "app_id": "wx…", "path": "" | "pages/…?…", "name": "滴滴出行",       // name：对方小程序的名字，显示在按钮上
+  "text": "虹桥火车站" }                                                // 先复制到剪贴板，跳过去粘贴（对方不一定支持预填）
+// 卡片：标题 label；一行小字「会打开「滴滴出行」，目的地已复制，到那边粘贴」；大按钮「打开滴滴出行」
+//       → 先 wx.setClipboardData(text)（有 text 时），再 wx.navigateToMiniProgram({ appId, path })；失败 toast「打不开，去微信里搜「滴滴出行」」
 
 // Person 增加 "phone": "13800001234" | "", "address": "…" | ""
+```
+
+### 记忆与个性化、健康记录、识图办事、账单导入、有变化才通知、录音纪要（第十四批）
+
+```jsonc
+// MemoryItem（「它了解的你」页）：比原来多了来源、范围、用没用过
+{ "id": 12, "kind": "preference", "content": "不吃香菜", "importance": 6,
+  "source": "chat" | "review" | "page" | "email" | "saved" | "doc" | "journal" | "photo" | "import",
+  "source_text": "我不吃香菜啊，上次那家放了好多",      // 记下它时依据的原话（最多 120 字），没有为 ""
+  "source_at_text": "11月20日 21:03",
+  "scope": { "type": "space" | "goal" | "person", "id": 3, "title": "搬家" } | null,   // 只和某件事/某个人有关的记忆
+  "use_count": 5, "last_used_text": "3 天前" | "",        // 回答时用到过几次
+  "status": "active" | "archived", "archived_reason": "过期了" | "很久没用到" | "",
+  "created_at": ISO, "valid_until": ISO | null }
+
+// GET /api/memories 增加：
+{ "groups": [ { "key": "general", "title": "关于你" }, { "key": "space:3", "title": "搬家" }, … ],   // 按范围分组的顺序
+  "archived_count": 4 }
+
+// 聊天里每条回答后面多一个 action（存在消息里，翻历史也有）：
+{ "type": "memories_used", "items": [ { "id": 12, "content": "不吃香菜" } ] }     // 这次回答参考了哪些关于你的记忆，最多 5 条
+// 前端：回答下面一行小字「参考了 2 条关于你的记忆」，点开展开，每条可点进「它了解的你」
+
+// 健康（只做记录和解读，不做诊断；页面底部一行「记录和参考，不能代替医生」）
+// HealthMetric
+{ "id": 3, "kind": "weight" | "bp" | "glucose" | "heart_rate" | "sleep" | "temperature",
+  "value": 62.5, "value2": null,          // bp：value 收缩压、value2 舒张压；sleep：小时
+  "unit": "kg", "text": "62.5 kg" | "128/82 mmHg", "measured_at": ISO, "measured_text": "今天 07:30", "note": "" }
+// LabReport：体检单、化验单（拍照或 PDF，它抄出指标、标出高低）
+{ "id": 5, "title": "2026 年度体检", "date": "2026-11-20", "attachment": Attachment | null,
+  "items": [ { "name": "总胆固醇", "value": "5.8", "unit": "mmol/L", "ref": "3.1–5.7", "flag": "high" | "low" | "normal" | "" } ],
+  "abnormal_count": 2, "summary": "两项偏高：总胆固醇、甘油三酯……（解读，不是诊断）", "created_at": ISO }
+// Meal
+{ "id": 9, "meal": "breakfast" | "lunch" | "dinner" | "snack", "items": [ { "name": "牛肉面", "amount": "一碗", "kcal": 550 } ],
+  "kcal": 550, "attachment": Attachment | null, "eaten_text": "今天 12:10" }
+// Medication
+{ "id": 2, "name": "降压药", "dose": "1 片", "times": ["08:00"], "active": true, "reminder_ids": [31] }
+// HealthOverview（GET /api/health）
+{ "metrics": { "weight": { "latest": HealthMetric | null, "days": [ { "day": "…", "value": 62.4 } ] },   // 最近 30 天
+               "bp": { … }, "glucose": { … }, "heart_rate": { … }, "sleep": { … } },
+  "steps": Steps | null,
+  "reports": [LabReport],          // 最近 5 份，不带 items
+  "meals_today": { "kcal": 1320, "items": [Meal] },
+  "medications": [Medication] }
+
+// 识图办事：图片附件识别出的「可以办的事」，聊天里它据此出确认卡片（不新增卡片类型）
+
+// 账单导入
+// BillImportResult（POST /api/bills/import）
+{ "token": "imp_ab12", "source": "wechat" | "alipay" | "card" | "unknown", "period": "2026-08-01 – 2026-10-31",
+  "transactions": 312, "spent": 18234.5,
+  "candidates": [ { "key": "k1", "name": "腾讯视频 VIP", "amount": 25.0, "cycle": "monthly" | "yearly" | "weekly",
+                    "cycle_text": "每月", "count": 3, "last_date": "2026-10-12", "next_due": "2026-11-12",
+                    "already": false,            // 已经在固定支出里了
+                    "why": "每月 12 号左右扣 25 元，连续 3 个月" } ],
+  "top_merchants": [ { "name": "美团", "total": 2310.5, "count": 41 } ] }
+
+// 有变化才通知：自动化新增触发类型
+{ "type": "web_change", "url": "https://…", "watch": "这款书架的价格", "condition": "低于 900" | "",
+  "every_hours": 6 }
+// Automation 增加 "state": { "value": "999 元", "checked_text": "今天 09:00" } | null（只有 web_change 有）
+// trigger_text 例：「网页上「这款书架的价格」变了（低于 900 时）」
+
+// Recording：录音纪要
+{ "id": 4, "title": "周会", "status": "recording" | "processing" | "done" | "failed",
+  "seconds": 1834, "duration_text": "30 分 34 秒", "segments": 4, "created_at": ISO,
+  "summary": { "points": ["…"], "decisions": ["…"], "todos": [ { "title": "周五前把报价发给王总", "due": "2026-12-05" | "", "owner": "我" | "" } ] } | null,
+  "transcript": "…"（GET 单个时才有）, "doc_id": 120 | null, "error": "" }
 ```
 
 ## 登录与设置
@@ -558,6 +632,11 @@ Reminder 的 repeat 多一种 `{"freq": "yearly", "time": "09:00", "month": 3, "
   | `journal_saved` | `entry`、`created` | 小条「记进今天的日记 · 心情不错」，点开 pages/journal/index |
   | `topic_followed` / `topic_unfollowed` | `topic` | 小条「开始关注：xxx，每天早报里给你」/「不再关注：xxx」，点开 pages/topics/index |
   | `handoff` | 见「第十二批」 | 交给手机去办的卡片：拨号、导航、复制、存通讯录 |
+  | `memories_used` | `items: [{id, content}]` | 回答下面一行小字「参考了 N 条关于你的记忆」，点开看是哪几条 |
+  | `health_logged` | `metric`（HealthMetric） | 小条「记下血压：128/82 mmHg」，点开健康页 |
+  | `meal_logged` | `meal`（Meal） | 小卡片：哪一餐、吃了什么、约多少千卡（参考），点开健康页 |
+  | `lab_report_saved` | `report`（LabReport，不带 items） | 卡片：报告标题、日期、「2 项超出参考范围」、解读前两行，「查看」→ pages/health/report?id= |
+  | `medication_added` / `medication_stopped` | `medication`（Medication） | 小条「记下在吃的药：降压药，每天 08:00 提醒」/「停了：降压药」 |
 
   另有 `status` 事件 `{"text": "正在看你发的图…"}`：模型在调用工具或处理附件时发出，前端显示在聊天顶部名字下面；`done` 后恢复常态。
 
@@ -726,8 +805,10 @@ Reminder 的 repeat 多一种 `{"freq": "yearly", "time": "09:00", "month": 3, "
 
 ## 它了解的你（记忆）
 
-- `GET /api/memories` → `{ "profile": { "directives": "…", "core": "…", "updated_at": ISO }, "items": [{ "id", "kind", "content", "importance", "created_at", "valid_until" }] }`
-  - `kind`：fact 事实 / preference 偏好 / event 事件 / plan 计划；只返回 active 的，新的在前
+- `GET /api/memories?archived=0|1` → `{ "profile": { "directives": "…", "core": "…", "updated_at": ISO }, "items": [MemoryItem], "groups": [...], "archived_count": 4 }`
+  - `kind`：fact 事实 / preference 偏好 / event 事件 / plan 计划；默认只返回 active 的，`archived=1` 只返回收起来的；新的在前
+  - 收起来的：过期 7 天以上的计划和事件、很久没用到的不重要的事。夜里自动收，不删
+- `POST /api/memories/{id}/restore` → `MemoryItem`（放回来）
 - `PATCH /api/memories/profile` `{ "directives"?: "…", "core"?: "…" }`（用户直接改画像，超上限返回 400）→ 同 GET 的 profile
 - `DELETE /api/memories/{id}` → `{ "ok": true }`
 
@@ -812,3 +893,41 @@ Reminder 的 repeat 多一种 `{"freq": "yearly", "time": "09:00", "month": 3, "
   里面：`README.txt`、`data.json`（资料、记忆、聊天记录、提醒、清单、账、习惯、目标、文档、收藏、人、日记、步数、自动化、话题……）、
   `documents/*.md`、`files/`（还在保留期内的原文件，总共最多 100 MB，超出的只列清单）。10 分钟内最多导出一次。
 - `POST /api/me/delete` `{ "confirm": "注销" }` → `{ "ok": true }`。立刻删除这个账号的全部数据和上传的文件，退出家庭（建家庭的人退出时交给最早加入的成员，没人就解散），之后这个微信再进来是新账号。前端删除后清掉本地登录信息、回到首次设置页。
+
+## 健康
+
+- `GET /api/health` → `HealthOverview`
+- `POST /api/health/metrics` `{ "kind", "value", "value2"?, "measured_at"?: "YYYY-MM-DD HH:MM", "note"? }` → `HealthMetric`
+- `DELETE /api/health/metrics/{id}`、`DELETE /api/health/meals/{id}` → `{ "ok": true }`
+- `GET /api/health/metrics?kind=weight&days=90` → `{ "items": [HealthMetric] }`
+- `GET /api/health/reports/{id}` → `LabReport`（带 items）；`DELETE /api/health/reports/{id}` → `{ "ok": true }`
+- `POST /api/health/reports` `{ "attachment_id": 7, "title"? }` → `LabReport`（拍照或 PDF 上传后调；看图模型抄指标，几十秒）
+- `PATCH /api/health/medications/{id}` `{ "active": false }` → `Medication`（停了会取消对应的吃药提醒）
+- 其余（记饮食、记用药、记指标）都可以在聊天里说，它用工具记
+
+## 账单导入
+
+- `POST /api/bills/import` 用 `wx.uploadFile`，字段名 `file`（微信或支付宝导出的 csv、xlsx，或带密码的 zip），另带表单字段 `password`（zip 的解压密码，可空）→ `BillImportResult`
+  - 怎么拿到账单：微信「我 → 服务 → 钱包 → 账单 → 常见问题 → 下载账单 → 用于个人对账」，发到邮箱后在微信里打开附件转给小程序（`wx.chooseMessageFile`）；支付宝「我的 → 账单 → … → 开具交易流水证明 → 用于个人对账」
+  - 解压密码微信是通过「微信支付」服务通知发来的，支付宝是短信；输错返回 400「密码不对」
+- `POST /api/bills/import/confirm` `{ "token": "imp_ab12", "keys": ["k1", "k3"] }` → `{ "bills": [Bill] }`（选中的加进固定支出、标自动续费、到期前 2 天提醒；token 30 分钟有效）
+
+## 录音纪要
+
+- `POST /api/recordings` `{ "title"?: "…" }` → `Recording`（status=recording）
+- `POST /api/recordings/{id}/segments` 用 `wx.uploadFile`，字段 `file`（mp3，单段最长 10 分钟），表单 `seconds` → `{ "segments": 3, "seconds": 1210 }`
+  - 前端用 `RecorderManager`（format mp3、sampleRate 16000、encodeBitRate 48000、duration 600000）；到 10 分钟自动停，上传这一段，马上开始下一段
+- `POST /api/recordings/{id}/finish` → `Recording`（status=processing；后台转文字、整理成纪要，几分钟内办完，办完推一条，纪要存成文档，待办出确认卡片）
+- `GET /api/recordings` → `{ "items": [Recording] }`；`GET /api/recordings/{id}` → `Recording`（带 transcript）
+- `DELETE /api/recordings/{id}` → `{ "ok": true }`（连录音文件一起删）
+- `POST /api/recordings/{id}/retry` → `Recording`（没整理成的再整理一次）
+
+## 给微信 AI（小微）SKILL 调的接口
+
+都要登录（Bearer token），返回里 `text` 是写给用户的话，`page` 是在小盯里查看的页面。
+
+- `POST /api/skill/reminder` `{ "title", "at"?: "YYYY-MM-DD HH:MM", "repeat"?: Repeat, "note"? }` → `{ "text", "reminder_id", "page" }`
+- `GET /api/skill/agenda?days=1` → `{ "text", "items": [{ "title", "when" }], "page" }`
+- `POST /api/skill/list` `{ "list"?: "待办", "items": ["…"] }` → `{ "text", "page" }`
+- `POST /api/skill/expense` `{ "amount", "category"?, "note"? }` → `{ "text", "page" }`
+- `POST /api/skill/ask` `{ "text" }` → `{ "text", "actions": ["reminder_created", …], "page" }`（交给小盯的 agent，记进聊天记录）

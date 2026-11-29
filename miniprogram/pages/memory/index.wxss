@@ -1,13 +1,20 @@
-/* ---------- 画像 ---------- */
+/* 它了解的你（第四版 + 第十四批）：纸色底、白卡片；每条记忆写清从哪来、用过几次，引用的原话用一条细竖线带出来 */
+
+/* ---------- 画像：一张卡片里两段，中间一条细线 ---------- */
 .pcard {
-  padding: 16rpx 32rpx 28rpx;
-  margin-bottom: 24rpx;
+  padding: 8rpx 32rpx 24rpx;
 }
 .pcard-head {
-  min-height: 72rpx;
+  min-height: 80rpx;
 }
 .pcard-head button.btn {
   margin-right: -16rpx !important;
+}
+.pcard-title {
+  font-size: 26rpx;
+  font-weight: 600;
+  color: var(--ink-2);
+  letter-spacing: 0.02em;
 }
 .pcard-text {
   display: block;
@@ -17,21 +24,64 @@
 .pcard-empty {
   padding: 4rpx 0 8rpx;
 }
+.pcard-line {
+  height: 1rpx;
+  margin: 24rpx 0 8rpx;
+  background: var(--line);
+}
 .pcard-meta {
   margin-top: 16rpx;
 }
 
-/* ---------- 记忆条目 ---------- */
+/* ---------- 记住的事 ---------- */
+.mem-group {
+  align-items: baseline;
+}
 .mem {
   align-items: flex-start;
+  padding-top: 28rpx;
+  padding-bottom: 28rpx;
 }
 .mem-text {
   font-size: 30rpx;
   line-height: 1.5;
 }
+.mem-text-off {
+  color: var(--ink-2);
+}
+.mem-meta {
+  margin-top: 8rpx;
+}
+/* 依据的原话：左边一条细竖线，像引用 */
+.mem-quote {
+  margin-top: 12rpx;
+  padding: 2rpx 0 2rpx 20rpx;
+  border-left: 3rpx solid var(--line);
+  line-height: 1.5;
+}
+.mem-use {
+  margin-top: 12rpx;
+  color: var(--ink-3);
+}
+.mem-use-dot {
+  width: 10rpx;
+  height: 10rpx;
+  margin-right: 10rpx;
+  border-radius: 50%;
+  background: var(--ok);
+  flex: none;
+}
 .mem .icon-btn {
   margin-top: -16rpx;
 }
+.mem-restore {
+  margin: -8rpx -16rpx 0 16rpx !important;
+  flex: none;
+}
+
+.mem-gap { margin-top: 32rpx; }
+.mem-gap-l { margin-top: 48rpx; }
+.mem-empty-card { padding: 32rpx; }
 
 /* ---------- 编辑表单 ---------- */
 .mask {
@@ -43,8 +93,7 @@
   z-index: 10;
   display: flex;
   align-items: flex-end;
-  /* 遮罩：墨色 32% */
-  background: rgba(31, 28, 24, 0.32);
+  background: rgba(26, 25, 23, 0.32);
 }
 .sheet {
   width: 100%;
@@ -87,20 +136,15 @@
 }
 
 /* ---------- 加载骨架 ---------- */
+.sk-head {
+  height: 120rpx;
+  margin: 24rpx 0 32rpx;
+}
 .sk-card {
-  height: 200rpx;
+  height: 240rpx;
   margin-bottom: 24rpx;
 }
 .sk-tall {
   height: 360rpx;
   margin-top: 48rpx;
-}
-
-/* ---------- 第三版：莓红页头 ---------- */
-.mem-hero {
-  margin: -32rpx -32rpx 24rpx;
-  padding: 40rpx 40rpx 32rpx;
-}
-.mem-hero-icon {
-  margin-right: 24rpx;
 }

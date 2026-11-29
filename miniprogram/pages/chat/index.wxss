@@ -1447,3 +1447,35 @@ button.btn.hoc-btn-call { font-family: -apple-system, "SF Pro Display", sans-ser
   box-shadow: 0 0 0 1rpx rgba(26, 25, 23, 0.08), 0 8rpx 24rpx rgba(26, 25, 23, 0.06);
 }
 .idea { box-shadow: inset 0 0 0 1rpx var(--line); }
+
+/* ======================================================================
+   第十四批：参考了哪些记忆（小字脚注）、一餐、体检单
+   ====================================================================== */
+
+/* 回答下面一行小字：心形线条 + 灰字 + 小箭头，点开是引用样式的几条 */
+.memu { align-self: stretch; margin-top: 12rpx; }
+.memu-head { align-self: flex-start; min-height: 56rpx; padding-right: 8rpx; }
+.memu-icon { width: 26rpx; height: 26rpx; margin-right: 10rpx; opacity: 0.55; flex: none; }
+.memu-chev { width: 22rpx; height: 22rpx; margin-left: 6rpx; opacity: 0.4; transform: rotate(90deg); transition: transform 180ms var(--ease); flex: none; }
+.memu-chev-open { transform: rotate(-90deg); }
+.memu-list { margin: 4rpx 0 4rpx 13rpx; padding-left: 22rpx; border-left: 2rpx solid var(--line); }
+.memu-item { padding: 10rpx 0; }
+.memu-foot { padding: 8rpx 0 4rpx; }
+
+/* 一餐 */
+.mealc { align-self: stretch; padding: 24rpx 28rpx 24rpx; }
+.mealc-items { margin-top: 14rpx; }
+.mealc-note { margin-top: 8rpx; }
+
+/* 体检单 */
+.repc { align-self: stretch; padding: 24rpx 28rpx 12rpx; }
+.repc-title { margin-top: 14rpx; }
+.repc-flag { margin-top: 6rpx; font-weight: 600; }
+.repc-summary {
+  margin-top: 12rpx;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+}
+.repc-foot { margin-top: 8rpx; }

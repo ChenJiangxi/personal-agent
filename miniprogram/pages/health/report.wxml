@@ -1,0 +1,68 @@
+<view class="page hr">
+  <view wx:if="{{loading}}">
+    <view class="skeleton hr-sk-head"></view>
+    <view class="skeleton hr-sk-card"></view>
+  </view>
+
+  <view wx:elif="{{error}}" class="state">
+    <view class="state-title">没加载出来</view>
+    <view class="state-text">{{error}}</view>
+    <button class="btn btn-soft btn-small" hover-class="btn-pressed" bindtap="onRetry">重试</button>
+  </view>
+
+  <block wx:else>
+    <view class="page-head">
+      <view class="t-large">{{r.title}}</view>
+      <view class="page-sub num">{{r.date}}<text wx:if="{{items.length}}"> · {{items.length}} 项指标</text></view>
+    </view>
+
+    <!-- 需要留意的：不在参考范围里的 -->
+    <view class="group-label">{{abnormal.length ? '需要留意 · ' + abnormal.length + ' 项' : '需要留意'}}</view>
+    <view class="card">
+      <view wx:for="{{abnormal}}" wx:key="key" class="cell hr-row {{index ? 'line' : ''}}" aria-label="{{item.name}} {{item.value}}，{{item.flagText}}，{{item.ref}}">
+        <view class="grow">
+          <view class="cell-title">{{item.name}}</view>
+          <view class="cell-sub num">{{item.ref}}</view>
+        </view>
+        <view class="hr-val c-warn num">{{item.value}}<text class="hr-arrow">{{item.arrow}}</text></view>
+      </view>
+      <view wx:if="{{!abnormal.length}}" class="cell">
+        <text class="t-body c-2">都在参考范围内</text>
+      </view>
+    </view>
+
+    <!-- 它的解读 -->
+    <block wx:if="{{r.summary}}">
+      <view class="group-label">它的解读</view>
+      <view class="card hr-summary">
+        <view class="t-body hr-summary-text">{{r.summary}}</view>
+        <view class="t-caption c-3 hr-note">只是帮你看懂报告，不是诊断；拿不准的问医生。</view>
+      </view>
+    </block>
+
+    <!-- 全部指标 -->
+    <view class="group-label">全部指标</view>
+    <view class="card">
+      <view wx:for="{{items}}" wx:key="key" class="cell hr-row hr-row-compact {{index ? 'line' : ''}}">
+        <view class="grow">
+          <view class="cell-title">{{item.name}}</view>
+          <view wx:if="{{item.ref}}" class="cell-sub num">{{item.ref}}</view>
+        </view>
+        <view class="hr-val num {{item.abnormal ? 'c-warn' : ''}}">{{item.value}}<text wx:if="{{item.arrow}}" class="hr-arrow">{{item.arrow}}</text></view>
+      </view>
+      <view wx:if="{{!items.length}}" class="cell"><text class="t-body c-2">没抄出指标</text></view>
+    </view>
+
+    <!-- 原件、删除 -->
+    <view class="card hr-actions">
+      <view wx:if="{{r.attachment}}" class="cell" hover-class="pressed" hover-stay-time="80" bindtap="openOriginal" aria-role="button">
+        <text class="grow cell-title">看原件</text>
+        <text class="cell-value">{{r.attachment.kind === 'image' ? '图片' : 'PDF'}}</text>
+        <image class="cell-chevron" src="/assets/icons/chevron.svg" mode="aspectFit" />
+      </view>
+      <view class="cell {{r.attachment ? 'line' : ''}}" hover-class="pressed" hover-stay-time="80" bindtap="onDelete" aria-role="button">
+        <text class="grow cell-title c-warn">删掉这份报告</text>
+      </view>
+    </view>
+  </block>
+</view>

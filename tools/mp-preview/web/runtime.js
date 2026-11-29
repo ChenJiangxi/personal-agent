@@ -593,6 +593,8 @@
     clearStorageSync: () => { Object.keys(localStorage).filter((k) => k.startsWith('wx:')).forEach((k) => localStorage.removeItem(k)) },
     openDocument: (o) => { toast('预览里打不开 Word 文件'); if (o.fail) later(() => o.fail({ errMsg: 'openDocument:fail preview' })) },
     getRecorderManager: () => recorder,
+    navigateToMiniProgram: (o) => { toast('打开小程序 ' + (o.appId || '')); if (o.success) later(o.success) },
+    setKeepScreenOn: (o) => { if (o && o.success) later(o.success) },
     getSystemInfoSync: () => ({ windowWidth: 375, windowHeight: frame.clientHeight, screenWidth: 375, screenHeight: 812,
       statusBarHeight: 44, pixelRatio: 3, platform: 'ios', safeArea: { top: 44, bottom: 778, left: 0, right: 375, width: 375, height: 734 } }),
     getWindowInfo: () => wx.getSystemInfoSync(),
@@ -601,15 +603,26 @@
   }
 
   // 录音：预览里不真录，stop 时给一个假文件
+  // 录音：和真机一样每个事件只认最后注册的那个监听；支持暂停、继续，时长扣掉暂停的时间
   const recorder = (() => {
-    const cbs = { start: [], stop: [], error: [] }
+    const cbs = {}
     let startedAt = 0
+    let acc = 0
+    let paused = false
+    const fire = (ev, res) => later(() => { if (cbs[ev]) cbs[ev](res || {}) })
     return {
-      start: () => { startedAt = Date.now(); later(() => cbs.start.forEach((f) => f({}))) },
-      stop: () => later(() => cbs.stop.forEach((f) => f({ tempFilePath: 'preview://voice.mp3', duration: Date.now() - startedAt, fileSize: 24000 }))),
-      onStart: (f) => cbs.start.push(f),
-      onStop: (f) => cbs.stop.push(f),
-      onError: (f) => cbs.error.push(f),
+      start: () => { startedAt = Date.now(); acc = 0; paused = false; fire('start') },
+      pause: () => { if (!paused) { acc += Date.now() - startedAt; paused = true; fire('pause') } },
+      resume: () => { if (paused) { startedAt = Date.now(); paused = false; fire('resume') } },
+      stop: () => {
+        const duration = acc + (paused ? 0 : Date.now() - startedAt)
+        fire('stop', { tempFilePath: 'preview://voice.mp3', duration, fileSize: 24000 })
+      },
+      onStart: (f) => { cbs.start = f },
+      onStop: (f) => { cbs.stop = f },
+      onPause: (f) => { cbs.pause = f },
+      onResume: (f) => { cbs.resume = f },
+      onError: (f) => { cbs.error = f },
       onFrameRecorded: () => {}, onInterruptionBegin: () => {}, onInterruptionEnd: () => {}
     }
   })()

@@ -1,35 +1,42 @@
-// 它了解的你：画像两段（怎么做事 / 关于你）可以直接改，下面是按类型分组的记忆条目
+// 它了解的你：画像两段（你的要求 / 关于你）可以直接改；下面是记住的事，按「关于你」和各个专属页面、目标、人分组。
+// 每条都写着从哪来（哪句原话、哪封邮件、哪张图）、回答时用过几次；过期的、很久没用到的夜里自动收起来，能放回来。
 const api = require('../../utils/api')
 const { formatDay } = require('../../utils/time')
 const { identity } = require('../../utils/avatar')
 const navtint = require('../../utils/navtint')
 
 const SECTIONS = {
-  directives: { title: '你希望它怎么做事', limit: 1500, placeholder: '比如：提醒要说具体时间；晚上 11 点后别打扰；回复简短' },
+  directives: { title: '你的要求', limit: 1500, placeholder: '比如：提醒要说具体时间；晚上 11 点后别打扰；回复简短' },
   core: { title: '关于你', limit: 2000, placeholder: '比如：在上海工作，工作日 9 点上班；对芒果过敏' }
 }
-const KINDS = [
-  { key: 'preference', label: '偏好' },
-  { key: 'fact', label: '事实' },
-  { key: 'plan', label: '计划' },
-  { key: 'event', label: '事件' }
-]
+const KIND_LABEL = { preference: '偏好', fact: '事实', plan: '计划', event: '事情' }
+const SOURCE_LABEL = {
+  chat: '聊天里说的', review: '聊天里说的', page: '你自己写的', email: '来自邮件', saved: '来自收藏',
+  doc: '来自文档', journal: '来自日记', photo: '来自你发的图', import: '导入的'
+}
 
 function decorate(m) {
+  const source = SOURCE_LABEL[m.source] || '聊天里说的'
+  const quote = (m.source_text || '').trim()
   return Object.assign({}, m, {
-    dayText: formatDay(m.created_at),
-    untilText: m.valid_until ? '到 ' + formatDay(m.valid_until) : ''
+    kindLabel: KIND_LABEL[m.kind] || '事实',
+    sourceLine: source + (m.source_at_text ? ' · ' + m.source_at_text : ''),
+    quote: quote.length > 60 ? quote.slice(0, 60) + '…' : quote,
+    useLine: m.use_count ? '回答时用过 ' + m.use_count + ' 次' + (m.last_used_text ? ' · 上次 ' + m.last_used_text : '') : '',
+    untilText: m.valid_until ? '到 ' + formatDay(m.valid_until) + ' 为止' : '',
+    groupKey: m.scope && m.scope.id ? m.scope.type + ':' + m.scope.id : 'general'
   })
 }
 
-// 不认识的类型归到「事实」
-function group(items) {
+// 按服务端给的分组顺序；范围的标题拿不到（比如那个页面删了）就归进「关于你」
+function group(items, groups) {
+  const order = (groups && groups.length ? groups : [{ key: 'general', title: '关于你' }])
   const known = {}
-  KINDS.forEach((k) => { known[k.key] = true })
-  return KINDS.map((k) => ({
-    key: k.key,
-    label: k.label,
-    items: items.filter((m) => (known[m.kind] ? m.kind : 'fact') === k.key)
+  order.forEach((g) => { known[g.key] = true })
+  return order.map((g) => ({
+    key: g.key,
+    title: g.title,
+    items: items.filter((m) => (known[m.groupKey] ? m.groupKey : 'general') === g.key)
   })).filter((g) => g.items.length)
 }
 
@@ -43,7 +50,6 @@ function profileOut(p) {
 }
 
 Page({
-  // 导航栏颜色跟着顶部色块走（utils/navtint.js）
   onPageScroll(e) {
     navtint.scroll(this, e.scrollTop)
   },
@@ -51,12 +57,17 @@ Page({
   data: {
     loading: true,
     error: '',
-    agentName: '',
     avatarHappy: '',
+    mode: 'active', // active 记着的 | archived 收起来的
     profile: { directives: '', core: '', updatedText: '' },
     limits: { directives: SECTIONS.directives.limit, core: SECTIONS.core.limit },
     items: [],
     groups: [],
+    total: 0,
+    archivedCount: 0,
+    archived: [],
+    archivedLoading: false,
+    restoring: 0,
     // 编辑画像：{ section, title, limit, placeholder }
     sheet: null,
     draft: '',
@@ -67,13 +78,13 @@ Page({
   },
 
   onLoad() {
-    const id = identity()
-    this.setData({ agentName: id.agentName, avatarHappy: id.avatarHappy })
+    this.setData({ avatarHappy: identity().avatarHappy })
     this.load()
   },
 
   onPullDownRefresh() {
-    this.load().then(() => wx.stopPullDownRefresh())
+    const p = this.data.mode === 'archived' ? this.loadArchived() : this.load()
+    p.then(() => wx.stopPullDownRefresh())
   },
 
   load() {
@@ -81,14 +92,17 @@ Page({
     return api.get('/api/memories').then((res) => {
       this.loaded = true
       const items = (res.items || []).map(decorate)
+      this.rawGroups = res.groups || []
       this.setData({
         loading: false,
         error: '',
         profile: profileOut(res.profile),
         items,
-        groups: group(items)
+        groups: group(items, this.rawGroups),
+        total: items.length,
+        archivedCount: res.archived_count || 0
       })
-      navtint.tint(this, 'tone-berry')
+      navtint.tint(this, null)
     }).catch((err) => {
       if (this.loaded) {
         this.setData({ loading: false })
@@ -96,6 +110,43 @@ Page({
       } else {
         this.setData({ loading: false, error: err.message })
       }
+    })
+  },
+
+  // ---------- 收起来的 ----------
+
+  openArchived() {
+    this.setData({ mode: 'archived', archived: [], archivedLoading: true })
+    wx.pageScrollTo({ scrollTop: 0, duration: 0 })
+    this.loadArchived()
+  },
+
+  loadArchived() {
+    return api.get('/api/memories?archived=1').then((res) => {
+      this.setData({ archived: (res.items || []).map(decorate), archivedLoading: false, archivedCount: res.archived_count || 0 })
+    }).catch((err) => {
+      this.setData({ archivedLoading: false })
+      wx.showToast({ title: err.message, icon: 'none' })
+    })
+  },
+
+  closeArchived() {
+    this.setData({ mode: 'active' })
+    wx.pageScrollTo({ scrollTop: 0, duration: 0 })
+  },
+
+  onRestore(e) {
+    const id = e.currentTarget.dataset.id
+    if (!id || this.data.restoring) return
+    this.setData({ restoring: id })
+    api.post('/api/memories/' + id + '/restore').then(() => {
+      const archived = this.data.archived.filter((m) => m.id !== id)
+      this.setData({ restoring: 0, archived, archivedCount: Math.max(0, this.data.archivedCount - 1) })
+      wx.showToast({ title: '放回来了', icon: 'none' })
+      this.load()
+    }).catch((err) => {
+      this.setData({ restoring: 0 })
+      wx.showToast({ title: err.message, icon: 'none' })
     })
   },
 
@@ -160,11 +211,11 @@ Page({
         if (r.tapIndex !== 0) return
         const prev = this.data.items
         const next = prev.filter((m) => m.id !== id)
-        this.setData({ items: next, groups: group(next) })
+        this.setData({ items: next, groups: group(next, this.rawGroups), total: next.length })
         api.del('/api/memories/' + id).then(() => {
-          wx.showToast({ title: '已忘掉', icon: 'none' })
+          wx.showToast({ title: '忘掉了', icon: 'none' })
         }).catch((err) => {
-          this.setData({ items: prev, groups: group(prev) })
+          this.setData({ items: prev, groups: group(prev, this.rawGroups), total: prev.length })
           wx.showToast({ title: err.message, icon: 'none' })
         })
       }

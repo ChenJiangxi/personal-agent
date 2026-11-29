@@ -66,7 +66,10 @@
               <view class="au-node"><image class="icon-s" src="{{item.triggerIcon}}" mode="aspectFit" /></view>
               <view class="au-line"></view>
             </view>
-            <view class="grow au-step-body au-text"><text class="au-key">当</text>{{item.triggerText}}</view>
+            <view class="grow au-step-body au-text">
+              <text class="au-key">当</text>{{item.triggerText}}
+              <view wx:if="{{item.stateText}}" class="t-caption c-3 num au-state ellipsis">{{item.stateText}}</view>
+            </view>
           </view>
           <view class="au-step">
             <view class="au-rail">

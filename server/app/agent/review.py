@@ -89,9 +89,11 @@ async def review(s: AsyncSession, user: User) -> None:
         {"role": "system", "content": system},
         {"role": "user", "content": "这段对话：\n" + _transcript(rows, user.timezone)},
     ]
+    src_token = memory.current_source.set({"source": "review", "text": ""})  # 回顾里记的：原话由 memory_add 的 quote 给
     try:
         await _loop(s, user, messages, tools.REVIEW_TOOLS, None, None, max_steps=8, model=llm.cheap_model())
     finally:
+        memory.current_source.reset(src_token)
         await s.refresh(user)
         user.last_review_msg_id = rows[-1].id
         user.last_review_at = utcnow()

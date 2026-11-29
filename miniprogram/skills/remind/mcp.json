@@ -1,0 +1,132 @@
+{
+  "apis": [
+    {
+      "name": "create_reminder",
+      "description": "给用户设一个提醒，到点通过微信提醒他，没确认会再追问。一次性的填 at（用户所在时区的 YYYY-MM-DD HH:MM）；每天、每周、工作日这类重复的填 repeat。",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": "string",
+            "description": "要做的事，10 字左右"
+          },
+          "at": {
+            "type": "string",
+            "description": "YYYY-MM-DD HH:MM"
+          },
+          "repeat": {
+            "type": "object",
+            "description": "重复规则；一次性提醒不要填",
+            "properties": {
+              "freq": {
+                "type": "string",
+                "enum": [
+                  "daily",
+                  "weekly",
+                  "monthly",
+                  "workdays",
+                  "yearly",
+                  "hourly"
+                ]
+              },
+              "time": {
+                "type": "string",
+                "description": "HH:MM"
+              },
+              "weekdays": {
+                "type": "array",
+                "items": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 7
+                },
+                "description": "weekly 时：1=周一 … 7=周日"
+              },
+              "day": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 31,
+                "description": "monthly、yearly 时的几号"
+              },
+              "month": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 12,
+                "description": "yearly 时的几月"
+              },
+              "every": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 24,
+                "description": "hourly 时每几小时"
+              }
+            },
+            "required": [
+              "freq",
+              "time"
+            ]
+          },
+          "note": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "title"
+        ]
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "text": {
+            "type": "string",
+            "description": "办好了什么，直接告诉用户"
+          },
+          "page": {
+            "type": "string",
+            "format": "page-link",
+            "description": "在小盯里查看"
+          }
+        }
+      },
+      "_meta": {
+        "ui": {
+          "pagePath": "pages/board/index"
+        }
+      }
+    },
+    {
+      "name": "list_agenda",
+      "description": "看用户今天（或接下来几天）已经设好的提醒和安排。",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "days": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 7,
+            "description": "看几天，默认 1（今天）"
+          }
+        }
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "text": {
+            "type": "string",
+            "description": "办好了什么，直接告诉用户"
+          },
+          "page": {
+            "type": "string",
+            "format": "page-link",
+            "description": "在小盯里查看"
+          }
+        }
+      },
+      "_meta": {
+        "ui": {
+          "pagePath": "pages/board/index"
+        }
+      }
+    }
+  ]
+}

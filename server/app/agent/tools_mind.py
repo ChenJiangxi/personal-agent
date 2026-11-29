@@ -37,6 +37,13 @@ TOOLS = [
             "content": {"type": "string", "description": "一句完整的话，带上时间和人名，如「2026-11-30 和王总吃饭，他不喝酒」"},
             "importance": {"type": "integer", "minimum": 1, "maximum": 10},
             "valid_until": {"type": "string", "description": "计划、临时状况什么时候过期，YYYY-MM-DD HH:MM，可空"},
+            "quote": {"type": "string", "description": "依据的原话，从用户说的话里摘一句（40 字以内），用户能看到这条记忆是从哪来的"},
+            "about": {
+                "type": "object",
+                "description": "只和某件事或某个人有关时填（如只关于「搬家」这个专属页面、「考 N2」这个目标、「妈妈」），聊到那件事时才优先想起",
+                "properties": {"type": {"type": "string", "enum": ["space", "goal", "person"]}, "name": {"type": "string"}},
+                "required": ["type", "name"],
+            },
         },
         ["kind", "content"],
     ),
@@ -80,7 +87,20 @@ TOOLS = [
     ),
 ]
 
-READONLY = {"memory_search", "conversation_search", "skill_view"}
+TOOLS.append(_fn(
+    "recall",
+    "一句话同时翻用户的记忆、聊天记录、收藏、文档、日记、身边的人、发来过的图片和文件（连了邮箱再翻邮件），按相关度合在一起给你，"
+    "每条带来源和时间。用户问「我上次说的那家店」「妈妈的体检报告放哪了」「之前存过的那篇装修文章」这类回想的事，先用它。",
+    {
+        "query": {"type": "string"},
+        "sources": {"type": "array", "items": {"type": "string",
+                    "enum": ["memory", "chat", "saved", "docs", "journal", "people", "files", "email"]},
+                    "description": "只翻哪些，不填就全翻"},
+    },
+    ["query"],
+))
+
+READONLY = {"memory_search", "conversation_search", "skill_view", "recall"}
 # 后台回顾可用的工具
 REVIEW = {"profile_update", "memory_add", "memory_forget", "memory_search", "skill_save", "skill_view"}
 
@@ -106,9 +126,11 @@ async def memory_add(s, user, args):
             valid_until = local_to_utc(parse_local(args["valid_until"]), user.timezone)
         except ValueError as e:
             raise ToolError(str(e)) from None
+    scope = await memory.resolve_scope(s, user, args.get("about"))
     try:
         m, created = await memory.add(s, user, args.get("kind") or "fact", args.get("content") or "",
-                                      args.get("importance") or 5, valid_until)
+                                      args.get("importance") or 5, valid_until,
+                                      source_text=(str(args["quote"])[:120] if args.get("quote") else None), scope=scope)
     except ValueError as e:
         raise ToolError(str(e)) from None
     action = {"type": "memory_saved", "memory": memory.memory_out(m, user.timezone)} if created else None
@@ -186,7 +208,16 @@ async def start_task(s, user, args):
         "type": "task_started", "task": tasks.task_out(t, user.timezone)}
 
 
+async def recall(s, user, args):
+    from ..services import recall as recall_svc
+
+    hits = await recall_svc.recall(s, user, args.get("query") or "", args.get("sources"))
+    # 记忆的「用到」在 memory.search 里按相关度门槛记过了，这里不重复算
+    return {"ok": True, "results": hits, "hint": "" if hits else "哪里都没翻到，直说没找到，别编"}, None
+
+
 EXECUTORS = {
+    "recall": recall,
     "profile_update": profile_update,
     "memory_add": memory_add,
     "memory_forget": memory_forget,

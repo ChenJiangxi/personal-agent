@@ -196,6 +196,10 @@ Page({
     this.setData({ sheet: true, form })
   },
 
+  openImport() {
+    wx.navigateTo({ url: '/pages/billimport/index' })
+  },
+
   onAddBill() {
     this.openForm(null)
   },

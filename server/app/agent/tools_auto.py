@@ -10,8 +10,13 @@ _TRIGGER = {
     "type": "object",
     "description": "什么时候办",
     "properties": {
-        "type": {"type": "string", "enum": ["email", "expense", "saved", "schedule"],
-                 "description": "email 收到邮件 | expense 记了一笔账 | saved 收藏了东西 | schedule 定时"},
+        "type": {"type": "string", "enum": ["email", "expense", "saved", "schedule", "web_change"],
+                 "description": "email 收到邮件 | expense 记了一笔账 | saved 收藏了东西 | schedule 定时 | "
+                                "web_change 网页上某个东西变了（价格、库存、报名状态、公告），有变化才办"},
+        "url": {"type": "string", "description": "web_change：要盯的网页"},
+        "watch": {"type": "string", "description": "web_change：盯网页上的什么，如「这款书架的价格」「是否还有票」"},
+        "condition": {"type": "string", "description": "web_change：满足才办，如「低于 900」；不填就是一变就办"},
+        "every_hours": {"type": "integer", "minimum": 1, "maximum": 48, "description": "web_change：几小时看一次，默认 6"},
         "from": {"type": "string", "description": "email：发件人名字或地址包含的字，如「招商银行」"},
         "subject": {"type": "string", "description": "email：标题包含的字，如「账单」"},
         "category": {"type": "string", "description": "expense：只看这个类别"},

@@ -43,9 +43,10 @@ GROUPS: list[Group] = [
         "handoff": "交给手机办（拨号、导航）",
     }),
     Group("memory", "记忆", "记住你说的、翻以前聊过的、按约定办事、学会做法", "memory", [
-        "memory_add", "memory_forget", "memory_search", "conversation_search", "profile_update",
+        "recall", "memory_add", "memory_forget", "memory_search", "conversation_search", "profile_update",
         "create_standing_intent", "cancel_standing_intent", "skill_save", "skill_view",
     ], always=True, titles={
+        "recall": "回想（一次翻所有地方）",
         "memory_add": "记住", "memory_forget": "忘掉", "memory_search": "翻记忆", "conversation_search": "翻聊天记录",
         "profile_update": "更新对你的了解", "create_standing_intent": "记下约定", "cancel_standing_intent": "取消约定",
         "skill_save": "学会做法", "skill_view": "看做法",
@@ -60,9 +61,11 @@ GROUPS: list[Group] = [
           titles={"run_python": "运行 Python"}),
     Group("money", "钱", "记账、预算、固定支出、月度花销", "money", [
         "add_expense", "delete_expense", "expense_summary", "budget_set", "bill_save", "bill_paid", "money_overview",
+        "bill_import",
     ], keywords=r"花了|块钱|\d+\s*(块|元|rmb|¥)|¥|[^\d\s]\s*\d+(\.\d+)?\s*$|记账|账单|预算|开销|支出|消费|工资|房租|订阅|续费|还款|信用卡|报销|买了",
         titles={"add_expense": "记一笔", "delete_expense": "删一笔", "expense_summary": "算花销", "budget_set": "设预算",
-                "bill_save": "记固定支出", "bill_paid": "标记已付", "money_overview": "看钱的情况"}),
+                "bill_save": "记固定支出", "bill_paid": "标记已付", "money_overview": "看钱的情况",
+                "bill_import": "导入账单找自动续费"}),
     Group("habits", "习惯和运动", "建习惯、打卡、看坚持得怎么样、微信运动步数", "habits",
           ["create_habit", "checkin_habit", "habit_stats", "steps_stats"],
           keywords=r"习惯|打卡|坚持|每天(都)?要|连续|步数|走了多少|运动|走路|跑步",
@@ -86,9 +89,15 @@ GROUPS: list[Group] = [
     Group("people", "人", "记住身边人的生日和喜好，帮家人设提醒", "people", ["person_save", "person_find", "create_invite"],
           keywords=r"妈|爸|老婆|老公|女朋友|男朋友|对象|孩子|儿子|女儿|朋友|同事|老板|生日|纪念日|喜欢什么|送(什么|礼)|帮(他|她|TA)",
           titles={"person_save": "记在 TA 名下", "person_find": "想想 TA", "create_invite": "帮家人设提醒"}),
-    Group("mail", "邮箱", "找邮件、读邮件，你点头后替你发", "mail", ["email_search", "email_read", "email_send"],
+    Group("mail", "邮箱", "找邮件、读邮件、存附件，你点头后替你发", "mail",
+          ["email_search", "email_read", "email_attachment", "email_send"],
           keywords=r"邮件|邮箱|email|mail|发信|回信|收件",
-          titles={"email_search": "找邮件", "email_read": "读邮件", "email_send": "发邮件"}),
+          titles={"email_search": "找邮件", "email_read": "读邮件", "email_attachment": "存邮件附件", "email_send": "发邮件"}),
+    Group("health", "健康", "记血压体重血糖、体检单抄指标和解读、记饮食估热量、吃药提醒（只记录和参考，不诊断）", "people",
+          ["health_log", "lab_report_import", "meal_log", "medication_add", "medication_stop", "health_overview"],
+          keywords=r"血压|体重|血糖|心率|睡眠|睡了|体温|发烧|公斤|斤|体检|化验|报告单|指标|吃了|早饭|午饭|晚饭|早餐|午餐|晚餐|热量|卡路里|吃药|药|健康",
+          titles={"health_log": "记健康指标", "lab_report_import": "读体检单", "meal_log": "记饮食",
+                  "medication_add": "记用药", "medication_stop": "停药", "health_overview": "看健康记录"}),
     Group("image", "做图", "按描述画一张图", "spaces", ["create_image"],
           keywords=r"画(一|个|张)|做(一)?张图|生成(一张)?图|头像|海报|配图|插画",
           titles={"create_image": "做图"}),
@@ -116,6 +125,7 @@ TIMEOUTS = {
     "web_search": 20, "read_webpage": 20, "get_weather": 15, "create_image": 150, "save_item": 60,
     "email_search": 50, "email_read": 40, "email_send": 40, "start_task": 10,
     "run_python": None, "browse": None, "decide_proposal": None,
+    "lab_report_import": 180, "meal_log": 100, "email_attachment": 120, "bill_import": 60, "recall": 40,
 }
 
 

@@ -65,6 +65,11 @@ Page({
     })
   },
 
+  copyUrl(e) {
+    const url = e.currentTarget.dataset.url
+    if (url) wx.setClipboardData({ data: url })
+  },
+
   onRename() {
     const a = this.data.a
     if (!a || this.data.busy) return

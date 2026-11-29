@@ -38,8 +38,8 @@ async def to_wav(data: bytes, fmt: str) -> bytes:
     return out
 
 
-async def transcribe(data: bytes, fmt: str) -> str:
-    """fmt 是文件格式（amr / mp3 / wav …）。返回识别出的文字，可能为空。"""
+async def transcribe(data: bytes, fmt: str, timeout: float = 60.0) -> str:
+    """fmt 是文件格式（amr / mp3 / wav …）。返回识别出的文字，可能为空。录音纪要的长段落把 timeout 调大。"""
     if not available():
         raise VoiceUnavailable()
     st = get_settings()
@@ -48,7 +48,7 @@ async def transcribe(data: bytes, fmt: str) -> str:
         data, fmt = await to_wav(data, fmt or "amr"), "wav"
     files = {"file": (f"voice.{fmt}", data, f"audio/{'mpeg' if fmt == 'mp3' else fmt}")}
     form = {"model": st.asr_model, "language": "zh"}
-    async with httpx.AsyncClient(timeout=httpx.Timeout(60.0, connect=10.0)) as c:
+    async with httpx.AsyncClient(timeout=httpx.Timeout(timeout, connect=10.0)) as c:
         resp = await c.post(
             f"{st.asr_base_url.rstrip('/')}/audio/transcriptions",
             data=form,

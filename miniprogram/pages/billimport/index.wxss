@@ -1,0 +1,61 @@
+/* 导入账单（第十四批） */
+.bi-howto { margin-top: 32rpx; }
+.bi-chev { transition: transform 200ms var(--ease); }
+.bi-chev-open { transform: rotate(90deg); }
+.bi-steps { padding: 0 32rpx 24rpx; }
+.bi-step { align-items: flex-start; padding: 8rpx 0; }
+.bi-step-n {
+  flex: none;
+  width: 36rpx;
+  height: 36rpx;
+  margin: 4rpx 16rpx 0 0;
+  border-radius: 50%;
+  background: var(--sunk);
+  font-size: 22rpx;
+  font-weight: 600;
+  line-height: 36rpx;
+  text-align: center;
+  color: var(--ink-2);
+}
+
+.bi-lead {
+  flex: none;
+  width: 64rpx;
+  height: 64rpx;
+  margin-right: 24rpx;
+  border-radius: 15rpx;
+  background: var(--sunk);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.bi-lead .icon-m { width: 36rpx; height: 36rpx; }
+.bi-input { height: 56rpx; font-size: 30rpx; }
+.bi-ph { color: var(--ink-3); }
+.bi-error { margin: 16rpx 8rpx 0; }
+button.btn.bi-start { margin-top: 32rpx !important; }
+.bi-privacy { margin-top: 16rpx; text-align: center; }
+
+.bi-sum { margin-top: 48rpx; padding: 32rpx; }
+.bi-sum-row { margin-top: 12rpx; }
+.bi-sum-fig { align-items: baseline; margin-bottom: 6rpx; }
+
+.bi-cand { align-items: flex-start; }
+.bi-cand .check { margin-top: -10rpx; }
+.bi-cand-off .cell-title { color: var(--ink-3); }
+.bi-cand-off .check-ring { opacity: 0.35; }
+.bi-amount { flex: none; margin-left: 16rpx; font-size: 30rpx; font-weight: 600; }
+.bi-why { margin-top: 6rpx; }
+.bi-top-total { flex: none; margin-left: 20rpx; min-width: 140rpx; text-align: right; font-size: 28rpx; font-weight: 600; }
+
+.bi-bottom-space { height: 200rpx; }
+.bi-bar {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  padding: 20rpx 32rpx calc(20rpx + env(safe-area-inset-bottom));
+  background: var(--paper);
+  box-shadow: 0 -1rpx 0 var(--line);
+  z-index: 5;
+}

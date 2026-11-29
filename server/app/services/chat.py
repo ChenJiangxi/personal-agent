@@ -50,6 +50,21 @@ async def handle(
     inbox_text = await inbox.take(s, user)
     await s.commit()
     from .. import tracing
+    from . import memory
+
+    # 这一轮记下的记忆，来源就是用户这句话（带图的算「图片」）
+    src_token = memory.current_source.set({"source": "photo" if any(a.kind == "image" for a in attachments) else "chat",
+                                           "msg_id": asked.id, "text": (text or "").strip()[:120]})
+    try:
+        return await _run_turn(s, user, text, channel, model_text, past, asked, attachments, fired, inbox_text,
+                               on_delta, on_action, on_status)
+    finally:
+        memory.current_source.reset(src_token)
+
+
+async def _run_turn(s, user, text, channel, model_text, past, asked, attachments, fired, inbox_text,
+                    on_delta, on_action, on_status):
+    from .. import tracing
 
     async with tracing.trace("chat", user.id, (text or "（发来附件）")[:60]) as tr:
         try:

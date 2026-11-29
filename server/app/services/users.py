@@ -141,10 +141,13 @@ async def _merge_later_tables(s: AsyncSession, primary: User, secondary: User) -
         Bill, Budget, Document, Family, FamilyMember, Goal, GoalStep, MailAccount, Person, SavedItem, SharedList, Space,
     )
 
-    from ..models import Automation, AutomationRun, Briefing, Idea, JournalEntry, StepDay, ToolCall, Topic, Trace
+    from ..models import (
+        Automation, AutomationRun, Briefing, HealthMetric, Idea, JournalEntry, LabReport, Meal, Medication, Recording,
+        StepDay, ToolCall, Topic, Trace,
+    )
 
     for model in (Goal, GoalStep, Document, SavedItem, Person, Space, Bill, Idea, Automation, AutomationRun, ToolCall,
-                  Topic, Trace):
+                  Topic, Trace, HealthMetric, LabReport, Meal, Medication, Recording):
         await s.execute(update(model).where(model.user_id == secondary.id).values(user_id=primary.id))
     # 步数、日记每人每天一条：主账号那天已有的，丢掉次账号的
     for model in (StepDay, JournalEntry):

@@ -100,7 +100,17 @@ TOOLS = [
     ),
 ]
 
+TOOLS.append(_fn(
+    "email_attachment",
+    "把一封邮件的某个附件存下来（变成附件编号），之后就能读它、用 bill_import 分析账单、用 lab_report_import 抄体检单。"
+    "index 是 email_read 列出的附件顺序，从 0 开始。",
+    {"uid": {"type": "string"}, "index": {"type": "integer", "minimum": 0}},
+    ["uid", "index"],
+))
+
+# email_attachment 会存文件，不算只读：自动化和后台任务里不能用
 READONLY = {"search_saved", "read_saved", "person_find", "email_search", "email_read"}
+FREE_EXTRA = {"email_attachment"}
 # 存收藏只是把用户自己发来的东西留下，带附件的这一轮也不用先问
 FREE = {"save_item"}
 # 一定要先出确认卡片
@@ -228,7 +238,23 @@ async def create_image(s, user, args):
         "type": "image_created", "attachment": attachment_out(att), "prompt": (args.get("prompt") or "")[:200]}
 
 
+async def email_attachment(s, user, args):
+    from .. import media
+
+    try:
+        name, data, mime = await mail.attachment(s, user, str(args.get("uid") or ""), int(args.get("index") or 0))
+    except mail.MailError as e:
+        raise ToolError(str(e)) from None
+    except LookupError as e:
+        raise ToolError(str(e)) from None
+    att = await media.save(s, user.id, name, data, mime)
+    att.text = await media.extract(att) if att.kind == "image" or name.lower().endswith((".pdf", ".docx", ".txt", ".csv")) else ""
+    await s.flush()
+    return {"ok": True, "attachment_id": att.id, "name": name, "size": len(data), "text": (att.text or "")[:3000]}, None
+
+
 EXECUTORS = {
+    "email_attachment": email_attachment,
     "save_item": save_item,
     "search_saved": search_saved,
     "read_saved": read_saved,

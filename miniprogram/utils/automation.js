@@ -5,7 +5,16 @@ const TRIGGERS = {
   email: { icon: '/assets/icons/mail.svg', label: '收到邮件' },
   expense: { icon: '/assets/icons/wallet.svg', label: '记了一笔' },
   saved: { icon: '/assets/icons/bookmark.svg', label: '收藏了东西' },
-  schedule: { icon: '/assets/icons/repeat.svg', label: '定时' }
+  schedule: { icon: '/assets/icons/repeat.svg', label: '定时' },
+  // 第十四批：网页上盯着的东西变了（价格、库存、公告……）才办
+  web_change: { icon: '/assets/icons/globe.svg', label: '网页有变化' }
+}
+
+// web_change 才有 state：上次看到的值和时间 → 「上次看到：999 元 · 今天 09:00」
+function stateText(a) {
+  const st = a && a.state
+  if (!st || !st.value) return ''
+  return '上次看到：' + clip(st.value, 24) + (st.checked_text ? ' · ' + st.checked_text : '')
 }
 
 const RUN_STATUS = {
@@ -79,6 +88,8 @@ function decorate(a) {
     triggerIcon: trig.icon,
     triggerLabel: trig.label,
     triggerText: a.trigger_text || trig.label,
+    stateText: stateText(a),
+    watchUrl: (a.trigger && a.trigger.type === 'web_change' && a.trigger.url) || '',
     action: a.action || '',
     toolsText: a.tools_text || [],
     enabled: !!a.enabled,

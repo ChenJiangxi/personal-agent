@@ -1,0 +1,100 @@
+{
+  "apis": [
+    {
+      "name": "add_to_list",
+      "description": "往用户的清单里记东西（购物清单、待办、要带的东西……）。",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "list": {
+            "type": "string",
+            "description": "清单名，默认「待办」"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "minItems": 1
+          }
+        },
+        "required": [
+          "items"
+        ]
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "text": {
+            "type": "string",
+            "description": "办好了什么，直接告诉用户"
+          },
+          "page": {
+            "type": "string",
+            "format": "page-link",
+            "description": "在小盯里查看"
+          }
+        }
+      },
+      "_meta": {
+        "ui": {
+          "pagePath": "pages/records/index"
+        }
+      }
+    },
+    {
+      "name": "log_expense",
+      "description": "记一笔账（用户花了多少钱、花在什么上）。",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "amount": {
+            "type": "number",
+            "exclusiveMinimum": 0
+          },
+          "category": {
+            "type": "string",
+            "enum": [
+              "餐饮",
+              "交通",
+              "购物",
+              "日用",
+              "娱乐",
+              "居住",
+              "医疗",
+              "学习",
+              "人情",
+              "其他"
+            ]
+          },
+          "note": {
+            "type": "string",
+            "description": "在哪、买了什么"
+          }
+        },
+        "required": [
+          "amount"
+        ]
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "text": {
+            "type": "string",
+            "description": "办好了什么，直接告诉用户"
+          },
+          "page": {
+            "type": "string",
+            "format": "page-link",
+            "description": "在小盯里查看"
+          }
+        }
+      },
+      "_meta": {
+        "ui": {
+          "pagePath": "pages/money/index"
+        }
+      }
+    }
+  ]
+}

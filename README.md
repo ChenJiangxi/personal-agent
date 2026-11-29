@@ -132,6 +132,8 @@ uvicorn app.main:app --host 127.0.0.1 --port 8000 --workers 1
 
 本地默认用 SQLite，启动时自动建表（`AUTO_CREATE_TABLES=true`）。
 
+接入微信 AI（小微）：小程序里已经写好三个 SKILL（`miniprogram/skills/`、`app.json` 的 `agent` 字段），上线步骤见 `docs/ARCHITECTURE.md`「接入微信 AI」。部署时 `miniprogram/skills/config.js` 的服务端地址要和 `miniprogram/config.js` 一起改。
+
 排查问题：`python -m scripts.traces` 看最近 24 小时每种运行的次数、失败、耗时和 token，`list --errors` 列出出错的，`show <编号>` 看某一次的每一步。
 
 正式部署（样例在 `deploy/`）：

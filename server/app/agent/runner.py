@@ -72,6 +72,15 @@ TOOL_STATUS = {
     "topic_list": "正在看关注的话题…",
     "topic_unfollow": "取消关注…",
     "handoff": "正在准备按钮…",
+    "recall": "正在回想…",
+    "bill_import": "正在看账单…",
+    "email_attachment": "正在取邮件附件…",
+    "health_log": "记下了…",
+    "lab_report_import": "正在读体检单…",
+    "meal_log": "正在估热量…",
+    "medication_add": "正在设吃药提醒…",
+    "medication_stop": "停掉提醒…",
+    "health_overview": "正在看健康记录…",
 }
 
 
@@ -304,13 +313,29 @@ async def run(
 
     reflecting = channel != "push" and await journal.asked_tonight(s, user)
     loaded = registry.pick_groups(user.id, user_text, ["journal"] if reflecting else None)
+    from ..services import memory
+
+    bucket_token = memory.used_now.set([])  # 收这一轮用到的记忆（系统提示里检索到的、工具找到的）
     system = await prompts.system_prompt(s, user, channel, query=user_text[:500], fired_intents=fired_intents,
                                          inbox_text=inbox_text, tool_menu=registry.menu(loaded))
     messages = [{"role": "system", "content": system}]
     messages += past
     messages.append({"role": "user", "content": user_text})
-    return await _loop(s, user, messages, registry.defs_for(loaded), on_delta, on_action, on_status, gate_writes,
-                       loaded=loaded)
+    try:
+        result = await _loop(s, user, messages, registry.defs_for(loaded), on_delta, on_action, on_status, gate_writes,
+                             loaded=loaded)
+    finally:
+        used = memory.used_now.get() or []
+        memory.used_now.reset(bucket_token)
+    if used:
+        # 回答下面写「参考了 N 条关于你的记忆」，可以点开看；同时算一次使用
+        action = {"type": "memories_used", "items": used[:5]}
+        result.actions.append(action)
+        if on_action:
+            await on_action(action)
+        await memory.flush_used(s, user, used[:5])
+        await s.commit()
+    return result
 
 
 async def generate_push(s: AsyncSession, user: User, task_prompt: str) -> str:
@@ -371,7 +396,7 @@ def _step_of(name: str, raw_args: str, result: dict) -> tuple[dict, list[dict]]:
     elif name in ("memory_search", "conversation_search", "search_saved", "read_saved", "person_find", "goals_overview",
                   "find_documents", "read_document", "skill_view", "space_read", "money_overview", "show_lists",
                   "expense_summary", "habit_stats", "email_search", "email_read", "automation_list", "steps_stats",
-                  "journal_read", "topic_list"):
+                  "journal_read", "topic_list", "recall", "health_overview"):
         step = {"kind": "think", "label": _status_for(name, raw_args).rstrip("…"), "detail": ""}
     else:
         step = {"kind": "tool", "label": _status_for(name, raw_args).rstrip("…"), "detail": ""}

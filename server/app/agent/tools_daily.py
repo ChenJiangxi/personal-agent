@@ -39,9 +39,12 @@ TOOLS = [
     _fn(
         "handoff",
         "把要用户自己在手机上点一下的事交给手机：给某人打电话（call）、导航去某地（navigate）、复制一段文字（copy，如取件码、地址）、"
-        "把号码存进通讯录（contact）。聊天里会出一个按钮，用户点了才执行。给某个记过的人打电话或去 TA 家时填 person_id，电话和地址从记录里取。",
+        "把号码存进通讯录（contact）、打开别的小程序去办（mini_program：打车、点外卖、买火车票、交电费……，app 填小程序名，"
+        "text 填要带过去的目的地或户号）。聊天里会出一个按钮，用户点了才执行，付款在对方小程序里，你不经手。"
+        "给某个记过的人打电话或去 TA 家时填 person_id，电话和地址从记录里取。",
         {
-            "kind": {"type": "string", "enum": ["call", "navigate", "copy", "contact"]},
+            "kind": {"type": "string", "enum": ["call", "navigate", "copy", "contact", "mini_program"]},
+            "app": {"type": "string", "description": "kind=mini_program：小程序名或简称，如「滴滴」「美团外卖」「12306」"},
             "label": {"type": "string", "description": "按钮上方的说明，如「给妈妈打电话」"},
             "person_id": {"type": "integer"},
             "phone": {"type": "string"},
@@ -118,8 +121,20 @@ async def handoff(s: AsyncSession, user: User, args: dict):
     from . import info
 
     kind = args.get("kind")
-    if kind not in ("call", "navigate", "copy", "contact"):
-        raise ToolError("kind 只能是 call、navigate、copy、contact")
+    if kind not in ("call", "navigate", "copy", "contact", "mini_program"):
+        raise ToolError("kind 只能是 call、navigate、copy、contact、mini_program")
+    if kind == "mini_program":
+        from ..services import miniapps
+
+        p = miniapps.find(str(args.get("app") or ""))
+        if p is None:
+            have = miniapps.menu()
+            raise ToolError(f"跳不了「{args.get('app', '')}」" + (f"。能跳的：{have}" if have else "。还没配置能跳的小程序") +
+                            "；告诉用户去微信里搜这个小程序")
+        return {"ok": True, "hint": f"按钮已经发了：先把要带的内容复制好，再打开「{p['name']}」，到那边粘贴"}, {
+            "type": "handoff", "kind": "mini_program", "label": str(args.get("label") or "")[:40], "name": p["name"],
+            "app_id": p["app_id"], "path": p.get("path") or "", "text": str(args.get("text") or "").strip()[:200],
+            "phone": "", "address": "", "lat": None, "lon": None}
     out = {"type": "handoff", "kind": kind, "label": str(args.get("label") or "")[:40], "phone": "", "name": "",
            "address": "", "lat": None, "lon": None, "text": ""}
     if args.get("person_id"):

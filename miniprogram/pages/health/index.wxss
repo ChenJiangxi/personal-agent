@@ -1,0 +1,155 @@
+/* 健康（第十四批）：第四版的白卡片和分组；颜色只在异常项的字上 */
+.hl-sk-head { height: 120rpx; margin: 24rpx 8rpx 32rpx; width: 40%; }
+.hl-sk-tile { height: 248rpx; }
+
+.hl-actions { margin: 24rpx 0 8rpx; }
+.hl-actions button.btn.hl-act {
+  flex: 1;
+  width: 0 !important;
+  height: 84rpx;
+  font-size: 28rpx !important;
+  background: var(--card) !important;
+  box-shadow: var(--shadow-1);
+}
+.hl-actions button.btn.hl-act + button.btn.hl-act { margin-left: 20rpx !important; }
+.hl-act-icon { margin-right: 10rpx; opacity: 0.8; }
+
+/* 开头的说明：只在什么都没记的时候出现 */
+.hl-intro { margin-top: 32rpx; padding: 32rpx 32rpx 16rpx; }
+.hl-intro-mascot { width: 104rpx; height: 104rpx; margin-right: 24rpx; flex: none; }
+.hl-intro-text { margin-top: 4rpx; }
+.hl-say {
+  margin: 16rpx -32rpx 0;
+  padding: 20rpx 32rpx;
+  border-top: 1rpx solid var(--line);
+  font-size: 28rpx;
+  color: var(--ink-2);
+}
+
+/* 指标：两列 */
+.hl-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 20rpx;
+}
+.hl-tile {
+  position: relative;
+  min-height: 248rpx;
+  padding: 28rpx 28rpx 24rpx;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+}
+.hl-tile-head .icon-s { opacity: 0.7; }
+.hl-tile-label { margin-left: 10rpx; font-size: 26rpx; font-weight: 600; color: var(--ink-2); }
+.hl-fig { margin-top: 20rpx; align-items: baseline; }
+.hl-time { margin-top: 8rpx; letter-spacing: 0.02em; }
+.hl-none { margin-top: 20rpx; }
+
+/* 最近 14 次：细柱子，最新的一根用墨色 */
+.hl-bars {
+  margin-top: auto;
+  padding-top: 20rpx;
+  height: 56rpx;
+  display: flex;
+  align-items: flex-end;
+}
+.hl-bar {
+  flex: 1;
+  margin-right: 4rpx;
+  min-height: 0;
+  border-radius: 4rpx;
+  background: var(--sunk);
+}
+.hl-bar:last-child { margin-right: 0; }
+.hl-bar-last { background: var(--ink); }
+
+/* 列表行开头的线条图标：和功能图标同大小的浅底方块 */
+.hl-lead {
+  flex: none;
+  width: 64rpx;
+  height: 64rpx;
+  margin-right: 24rpx;
+  border-radius: 15rpx;
+  background: var(--sunk);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.hl-lead .icon-m { width: 36rpx; height: 36rpx; }
+.hl-meal-time { margin-left: 12rpx; }
+.hl-meal-items { white-space: normal; }
+
+/* 正在读体检单 */
+.hl-reading { padding-left: 32rpx; }
+.hl-spinner {
+  flex: none;
+  width: 40rpx;
+  height: 40rpx;
+  margin: 0 36rpx 0 12rpx;
+  border-radius: 50%;
+  border: 4rpx solid var(--sunk);
+  border-top-color: var(--ink);
+  animation: hl-spin 0.9s linear infinite;
+}
+@keyframes hl-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .hl-spinner { animation: none; } }
+
+.hl-foot { margin: 56rpx 0 8rpx; text-align: center; }
+
+/* 底部弹层 */
+.hl-mask {
+  position: fixed;
+  left: 0;
+  right: 0;
+  top: 0;
+  bottom: 0;
+  z-index: 10;
+  background: rgba(26, 25, 23, 0.32);
+}
+.hl-sheet {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 11;
+  padding: 40rpx 32rpx calc(32rpx + env(safe-area-inset-bottom));
+  border-radius: var(--radius-l) var(--radius-l) 0 0;
+  background: var(--card);
+}
+.hl-pills { display: flex; flex-wrap: wrap; margin: 28rpx 0 4rpx; }
+.hl-pill {
+  height: 64rpx;
+  padding: 0 28rpx;
+  margin: 0 12rpx 12rpx 0;
+  display: flex;
+  align-items: center;
+  border-radius: 999rpx;
+  font-size: 26rpx;
+  font-weight: 500;
+  color: var(--ink-2);
+  background: var(--sunk);
+}
+.hl-pill-on { background: var(--ink); color: var(--paper); font-weight: 600; }
+.hl-flabel { margin: 20rpx 0 12rpx; }
+.hl-input {
+  height: 88rpx;
+  padding: 0 24rpx;
+  border-radius: var(--radius-m);
+  background: var(--sunk);
+  font-size: 30rpx;
+  line-height: 88rpx;
+  box-sizing: border-box;
+}
+.hl-ph { color: var(--ink-3); }
+.hl-slash { margin: 0 16rpx; font-size: 36rpx; color: var(--ink-3); }
+.hl-sheet-btns { margin-top: 40rpx; }
+.hl-sheet-btns button.btn.hl-sheet-btn { flex: 1; width: 0 !important; height: 96rpx; }
+.hl-sheet-btns button.btn.hl-sheet-btn + button.btn.hl-sheet-btn { margin-left: 16rpx !important; }
+
+.hl-history-add { padding: 8rpx 0 8rpx 24rpx; font-size: 28rpx; font-weight: 600; color: var(--accent-ink); }
+.hl-history-sub { margin-top: 4rpx; }
+.hl-history-list { max-height: 60vh; margin-top: 20rpx; }
+.hl-history-row { padding: 22rpx 4rpx; position: relative; }
+.hl-history-line { border-top: 1rpx solid var(--line); }
+.hl-history-empty { padding: 48rpx 0; text-align: center; }

@@ -1,0 +1,68 @@
+{
+  "pages": [
+    {
+      "path": "pages/chat/index",
+      "name": "和小盯聊天",
+      "description": "和私人助理小盯说话，让它办事、回答、看它办过的事",
+      "query": {
+        "type": "object",
+        "properties": {}
+      }
+    },
+    {
+      "path": "pages/board/index",
+      "name": "今天",
+      "description": "今天要处理的提醒、等确认的事、接下来的安排、早报",
+      "query": {
+        "type": "object",
+        "properties": {}
+      }
+    },
+    {
+      "path": "pages/health/index",
+      "name": "健康",
+      "description": "血压、体重、血糖等记录，体检单，今天吃了什么，在吃的药",
+      "query": {
+        "type": "object",
+        "properties": {}
+      }
+    },
+    {
+      "path": "pages/money/index",
+      "name": "钱",
+      "description": "本月花销、预算、固定支出和自动续费",
+      "query": {
+        "type": "object",
+        "properties": {
+          "month": {
+            "type": "string",
+            "description": "YYYY-MM"
+          }
+        }
+      }
+    },
+    {
+      "path": "pages/memory/index",
+      "name": "它了解的你",
+      "description": "小盯记住的关于用户的事，每条有来源，可以删",
+      "query": {
+        "type": "object",
+        "properties": {}
+      }
+    },
+    {
+      "path": "pages/journal/index",
+      "name": "日记",
+      "description": "每天的心情和几句话",
+      "query": {
+        "type": "object",
+        "properties": {
+          "day": {
+            "type": "string",
+            "description": "YYYY-MM-DD"
+          }
+        }
+      }
+    }
+  ]
+}

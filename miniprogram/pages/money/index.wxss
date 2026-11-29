@@ -155,3 +155,6 @@
 .mn-sheet-btns button.btn.mn-sheet-btn + button.btn.mn-sheet-btn {
   margin-left: 16rpx !important;
 }
+
+/* 第十四批：导入账单入口的箭头 */
+.mn-go { margin-left: 16rpx; opacity: 0.35; }

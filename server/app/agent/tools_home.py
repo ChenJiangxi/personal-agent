@@ -99,7 +99,15 @@ TOOLS = [
     ),
 ]
 
-READONLY = {"space_read", "money_overview"}
+TOOLS.append(_fn(
+    "bill_import",
+    "读用户发来的微信或支付宝账单（csv、xlsx，或带密码的 zip），找出自动续费、包月这类周期扣费。"
+    "结果只是候选，不会自动记：把用户想要的用 propose_actions 列成 bill_save（auto_renew=true、remind_days_before=2）给他点头。",
+    {"attachment_id": {"type": "integer"}, "password": {"type": "string", "description": "zip 的解压密码（微信在服务通知里、支付宝在短信里）"}},
+    ["attachment_id"],
+))
+
+READONLY = {"space_read", "money_overview", "bill_import"}
 
 
 async def space_create(s, user, args):
@@ -183,7 +191,30 @@ async def share_list(s, user, args):
     return {"ok": True}, {"type": "list_shared", "list": sl.name, "family": f.name if f else ""}
 
 
+async def bill_import(s, user, args):
+    from .. import media
+    from ..models import Attachment
+    from ..services import billimport
+
+    try:
+        att = await s.get(Attachment, int(args.get("attachment_id") or 0))
+    except (TypeError, ValueError):
+        att = None
+    if att is None or att.user_id != user.id:
+        raise ToolError("找不到这个文件")
+    data = media.read_bytes(att)
+    if data is None:
+        raise ToolError("原文件已经过了保留期，重新发一次")
+    try:
+        r = await billimport.analyze(s, user, att.name or "", data, str(args.get("password") or ""))
+    except billimport.BillImportError as e:
+        raise ToolError(str(e)) from None
+    return {"ok": True, **{k: v for k, v in r.items() if k != "token"},
+            "hint": "挑出没记过的（already=false）列给用户，问要不要加进固定支出、到期前提醒"}, None
+
+
 EXECUTORS = {
+    "bill_import": bill_import,
     "space_create": space_create,
     "space_update": space_update,
     "space_read": space_read,

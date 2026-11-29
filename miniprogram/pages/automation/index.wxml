@@ -38,6 +38,8 @@
           <view class="grow ad-step-body">
             <view class="t-micro c-tone">当 · {{a.triggerLabel}}</view>
             <view class="ad-step-text break">{{a.triggerText}}</view>
+            <view wx:if="{{a.stateText}}" class="t-caption c-2 num ad-state">{{a.stateText}}</view>
+            <view wx:if="{{a.watchUrl}}" class="t-caption c-3 ad-url ellipsis" data-url="{{a.watchUrl}}" bindtap="copyUrl" aria-role="button" aria-label="复制网址">{{a.watchUrl}}</view>
           </view>
         </view>
         <view class="ad-step">

@@ -1,0 +1,39 @@
+{
+  "apis": [
+    {
+      "name": "ask_assistant",
+      "description": "把用户的话原样交给他的私人助理「小盯」去办：回想以前说过的事、按他的习惯和偏好办事、记住某件事、查资料比价、盯着某个网页或价格、写东西、建自动化、记健康数据……小盯了解这个用户，比通用回答更贴合他。",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "text": {
+            "type": "string",
+            "description": "用户的原话"
+          }
+        },
+        "required": [
+          "text"
+        ]
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "text": {
+            "type": "string",
+            "description": "办好了什么，直接告诉用户"
+          },
+          "page": {
+            "type": "string",
+            "format": "page-link",
+            "description": "在小盯里查看"
+          }
+        }
+      },
+      "_meta": {
+        "ui": {
+          "pagePath": "pages/chat/index"
+        }
+      }
+    }
+  ]
+}

@@ -112,6 +112,15 @@
           <image class="icon-m mn-lead" src="/assets/icons/plus.svg" mode="aspectFit" />
           <text class="t-body c-2">{{bills.length ? '添加固定支出' : '房租、会员、保险……记下来到期提醒你'}}</text>
         </view>
+        <!-- 第十四批：导入微信 / 支付宝账单，把每月悄悄扣的会员找出来 -->
+        <view class="cell line" hover-class="pressed" hover-stay-time="80" bindtap="openImport" aria-role="link">
+          <image class="icon-m mn-lead" src="/assets/icons/import.svg" mode="aspectFit" />
+          <view class="grow">
+            <view class="t-body">导入微信、支付宝账单</view>
+            <view class="t-caption c-3">找出每月自动续费的会员和订阅</view>
+          </view>
+          <image class="icon-s mn-go" src="/assets/icons/chevron.svg" mode="aspectFit" />
+        </view>
       </view>
 
       <view class="row mn-detail" hover-class="pressed-fade" bindtap="openDetail" aria-role="link">

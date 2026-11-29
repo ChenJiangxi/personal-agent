@@ -2,13 +2,20 @@
 
 检索打分 = 0.7 × 向量相似度 + 0.3 × 关键词重合，再乘时间衰减（event 半衰期 30 天）。
 中文没有分词，关键词用「字的二元组」重合度；没配向量模型时只用关键词。
+
+第十四批（记忆与个性化）：
+- 来源：每条记忆记下依据的原话（聊天哪句、哪封邮件、哪张图），「它了解的你」页能看到；
+- 范围：只和某个专属页面、目标、某个人有关的记忆，聊到那件事时加分，聊别的时减分；
+- 用没用过：回答时用到（相关度够高才算）就记一次，页面上写「用过 5 次」，回答下面写「参考了 N 条关于你的记忆」；
+- 收起：过期 7 天以上的计划和事件、半年没用到的不重要的事，夜里自动收起（不删，能放回来）。
 """
 
+import contextvars
 import math
 import re
-from datetime import datetime
+from datetime import datetime, timedelta
 
-from sqlalchemy import or_, select
+from sqlalchemy import or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ..agent import embed
@@ -18,6 +25,13 @@ from ..timeutil import human_time, utcnow
 CAPS = {"directives": 1500, "core": 2000}
 KINDS = {"fact": "事实", "preference": "偏好", "event": "事件", "plan": "计划"}
 EVENT_HALF_LIFE_DAYS = 30
+SHOW_USED_SCORE = 0.3  # 相关度到这个分才算「这次回答用到了」（太松会把擦边的也算上）
+SOURCES = {"chat": "聊天", "review": "聊天", "page": "你自己写的", "email": "邮件", "saved": "收藏", "doc": "文档",
+           "journal": "日记", "photo": "图片", "import": "导入"}
+
+# 这一轮对话里：记忆是从哪句话来的（chat.handle 设）、用到了哪些（runner.run 收）
+current_source: contextvars.ContextVar[dict | None] = contextvars.ContextVar("memory_source", default=None)
+used_now: contextvars.ContextVar[list | None] = contextvars.ContextVar("memory_used", default=None)
 
 
 class CapExceeded(Exception):
@@ -99,27 +113,41 @@ async def update_profile(s: AsyncSession, user: User, section: str, operations: 
 
 # ---------- 记忆条目 ----------
 
-def memory_out(m: Memory, tz: str) -> dict:
+def memory_out(m: Memory, tz: str, scopes: dict | None = None) -> dict:
+    """scopes：{(type, id): 标题}，列表页一次查好传进来；不传就只给类型和编号。"""
     from ..timeutil import iso_local
 
+    scope = None
+    if m.scope_type and m.scope_id:
+        scope = {"type": m.scope_type, "id": m.scope_id, "title": (scopes or {}).get((m.scope_type, m.scope_id), "")}
     return {
         "id": m.id, "kind": m.kind, "content": m.content, "importance": m.importance,
+        "source": m.source or "chat", "source_text": m.source_text or "",
+        "source_at_text": human_time(m.created_at, tz), "scope": scope,
+        "use_count": m.use_count or 0, "last_used_text": human_time(m.last_used_at, tz) if m.last_used_at else "",
+        "status": "archived" if m.status == "archived" else "active", "archived_reason": m.archived_reason or "",
         "created_at": iso_local(m.created_at, tz), "valid_until": iso_local(m.valid_until, tz),
     }
 
 
 async def add(s: AsyncSession, user: User, kind: str, content: str, importance: int = 5,
-              valid_until: datetime | None = None, source_msg_id: int | None = None) -> tuple[Memory, bool]:
-    """返回 (条目, 是否新建)。内容完全相同的不重复记，只刷新时间。"""
+              valid_until: datetime | None = None, source_msg_id: int | None = None, *, source: str | None = None,
+              source_text: str | None = None, scope: tuple[str, int] | None = None) -> tuple[Memory, bool]:
+    """返回 (条目, 是否新建)。内容完全相同的不重复记，只刷新时间。
+    来源没给就取这一轮对话的（current_source）：用户刚说的那句话。"""
+    ctx = current_source.get() or {}
+    source = source or ctx.get("source") or "chat"
+    source_text = source_text if source_text is not None else ctx.get("text", "")
+    source_msg_id = source_msg_id or ctx.get("msg_id")
     content = (content or "").strip()[:500]
     if not content:
         raise ValueError("内容不能为空")
     kind = kind if kind in KINDS else "fact"
     existing = (
         await s.execute(
-            select(Memory).where(Memory.user_id == user.id, Memory.status == "active", Memory.content == content)
+            select(Memory).where(Memory.user_id == user.id, Memory.status == "active", Memory.content == content).limit(1)
         )
-    ).scalar_one_or_none()
+    ).scalars().first()
     if existing:
         existing.observed_at = utcnow()
         await s.flush()
@@ -128,6 +156,8 @@ async def add(s: AsyncSession, user: User, kind: str, content: str, importance: 
     m = Memory(
         user_id=user.id, kind=kind, content=content, importance=max(1, min(10, int(importance or 5))),
         valid_until=valid_until, source_msg_id=source_msg_id, embedding=vecs[0] if vecs else None,
+        source=source if source in SOURCES else "chat", source_text=(source_text or "").strip()[:120],
+        scope_type=scope[0] if scope else "", scope_id=scope[1] if scope else None,
     )
     s.add(m)
     await s.flush()
@@ -156,6 +186,21 @@ def _decay(m: Memory, now: datetime) -> float:
     return 0.5 ** (days / EVENT_HALF_LIFE_DAYS)
 
 
+async def _mentioned_scopes(s: AsyncSession, user: User, query: str) -> set[tuple[str, int]]:
+    """这句话提到了哪些专属页面、目标、人（按标题、名字、别名）。"""
+    from ..models import Goal, Person, Space
+
+    q = query or ""
+    out: set[tuple[str, int]] = set()
+    for model, kind, field in ((Space, "space", "title"), (Goal, "goal", "title"), (Person, "person", "name")):
+        rows = (await s.execute(select(model).where(model.user_id == user.id).limit(200))).scalars().all()
+        for r in rows:
+            names = [getattr(r, field) or ""] + list(getattr(r, "aliases", None) or [])
+            if any(n and len(n) >= 2 and n in q for n in names):
+                out.add((kind, r.id))
+    return out
+
+
 async def search(s: AsyncSession, user: User, query: str, k: int = 5, kind: str | None = None,
                  min_score: float = 0.08) -> list[tuple[Memory, float]]:
     q = (
@@ -170,6 +215,7 @@ async def search(s: AsyncSession, user: User, query: str, k: int = 5, kind: str 
     qg = _grams(query)
     qv = (await embed.embed([query]) or [None])[0]
     now = utcnow()
+    mentioned = await _mentioned_scopes(s, user, query) if any(m.scope_type for m in rows) else set()
     scored = []
     for m in rows:
         kw = keyword_score(qg, m.content)
@@ -181,10 +227,87 @@ async def search(s: AsyncSession, user: User, query: str, k: int = 5, kind: str 
         if m.valid_until and m.valid_until < now:
             score *= 0.5  # 过期的计划、事件降权
         score *= 0.9 + 0.02 * (m.importance or 5)
+        if m.scope_type and m.scope_id:
+            # 只和某件事有关的：聊到那件事加分，聊别的减分
+            score *= 1.3 if (m.scope_type, m.scope_id) in mentioned else 0.7
         if score >= min_score:
             scored.append((m, score))
     scored.sort(key=lambda x: -x[1])
-    return scored[:k]
+    hits = scored[:k]
+    # 没配向量模型时只有关键词分，数值整体偏低，门槛跟着降
+    note_used([m for m, sc in hits if sc >= (SHOW_USED_SCORE if qv else SHOW_USED_SCORE * 0.6)])
+    return hits
+
+
+def note_used(rows: list[Memory]) -> None:
+    """记下这一轮用到的记忆（相关度够高的），回答结束时一起算次数、给前端看。"""
+    bucket = used_now.get()
+    if bucket is None:
+        return
+    for m in rows:
+        if all(x["id"] != m.id for x in bucket):
+            bucket.append({"id": m.id, "content": m.content[:80]})
+
+
+async def flush_used(s: AsyncSession, user: User, items: list[dict]) -> None:
+    ids = [x["id"] for x in items]
+    if ids:
+        await s.execute(update(Memory).where(Memory.user_id == user.id, Memory.id.in_(ids))
+                        .values(use_count=Memory.use_count + 1, last_used_at=utcnow()))
+
+
+async def archive_stale(s: AsyncSession) -> int:
+    """夜里收起：过期 7 天以上的计划和事件；半年前记的、不重要（≤4）、半年没用到的事。不删，能放回来。"""
+    now = utcnow()
+    n = 0
+    r = await s.execute(update(Memory).where(
+        Memory.status == "active", Memory.kind.in_(("plan", "event")), Memory.valid_until.is_not(None),
+        Memory.valid_until < now - timedelta(days=7))
+        .values(status="archived", archived_reason="过期了"))
+    n += r.rowcount or 0
+    # 「很久没用到」：半年前记的、半年里没再提起（observed_at 是最近一次又说到的时间）、回答也没用到
+    old = now - timedelta(days=180)
+    r = await s.execute(update(Memory).where(
+        Memory.status == "active", Memory.importance <= 4, Memory.created_at < old,
+        or_(Memory.observed_at.is_(None), Memory.observed_at < old),
+        or_(Memory.last_used_at.is_(None), Memory.last_used_at < old))
+        .values(status="archived", archived_reason="很久没用到"))
+    n += r.rowcount or 0
+    return n
+
+
+async def scope_titles(s: AsyncSession, user: User, rows: list[Memory]) -> dict:
+    from ..models import Goal, Person, Space
+
+    want: dict[str, set[int]] = {}
+    for m in rows:
+        if m.scope_type and m.scope_id:
+            want.setdefault(m.scope_type, set()).add(m.scope_id)
+    out = {}
+    for kind, model, field in (("space", Space, "title"), ("goal", Goal, "title"), ("person", Person, "name")):
+        if want.get(kind):
+            for r in (await s.execute(select(model).where(model.user_id == user.id, model.id.in_(want[kind])))).scalars():
+                out[(kind, r.id)] = getattr(r, field)
+    return out
+
+
+async def resolve_scope(s: AsyncSession, user: User, about: dict | None) -> tuple[str, int] | None:
+    """工具参数 about：{"type": space|goal|person, "name": "搬家"} → (类型, 编号)；找不到返回 None。"""
+    from ..models import Goal, Person, Space
+    from . import people
+
+    if not isinstance(about, dict) or about.get("type") not in ("space", "goal", "person"):
+        return None
+    name = str(about.get("name") or "").strip()
+    if not name:
+        return None
+    if about["type"] == "person":
+        p = await people.find_by_name(s, user, name)
+        return ("person", p.id) if p else None
+    model = Space if about["type"] == "space" else Goal
+    rows = (await s.execute(select(model).where(model.user_id == user.id))).scalars().all()
+    hit = next((r for r in rows if r.title == name), None) or next((r for r in rows if name in r.title or r.title in name), None)
+    return (about["type"], hit.id) if hit else None
 
 
 def render_hits(hits: list[tuple[Memory, float]], tz: str) -> str:

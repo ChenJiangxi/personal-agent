@@ -711,7 +711,7 @@
                   <text class="t-micro c-tone cardx-label">{{act.tag}}</text>
                 </view>
                 <view class="t-title break hoc-title">{{act.title}}</view>
-                <view wx:if="{{act.hk !== 'call'}}" class="{{act.mono ? 'hoc-mono num' : 'hoc-value break'}}">{{act.value}}</view>
+                <view wx:if="{{act.hk !== 'call' && act.value}}" class="{{act.mono ? 'hoc-mono num' : 'hoc-value break'}}">{{act.value}}</view>
                 <view wx:if="{{act.sub}}" class="t-caption c-2 num break hoc-sub">{{act.sub}}</view>
                 <button
                   class="btn btn-ink btn-block hoc-btn {{act.hk === 'call' ? 'hoc-btn-call' : ''}}"
@@ -788,6 +788,83 @@
                 </view>
                 <view class="row autoc-foot">
                   <text class="grow t-micro c-3">点开看每次办了什么</text>
+                  <text class="spc-link t-caption">查看</text>
+                </view>
+              </view>
+              <!-- 参考了哪些关于你的记忆：回答下面一行小字，不是卡片 -->
+              <view wx:elif="{{act.kind === 'memused'}}" class="memu">
+                <view
+                  class="row memu-head"
+                  hover-class="pressed-fade"
+                  hover-stay-time="80"
+                  data-msg="{{index}}"
+                  data-act="{{ai}}"
+                  bindtap="onMemToggle"
+                  aria-role="button"
+                  aria-label="参考了 {{act.count}} 条关于你的记忆，{{act.open ? '收起' : '点开看'}}"
+                >
+                  <image class="memu-icon" src="/assets/icons/heart.svg" mode="aspectFit" />
+                  <text class="t-micro c-3 num">参考了 {{act.count}} 条关于你的记忆</text>
+                  <image class="memu-chev {{act.open ? 'memu-chev-open' : ''}}" src="/assets/icons/chevron.svg" mode="aspectFit" />
+                </view>
+                <view wx:if="{{act.open}}" class="memu-list">
+                  <view
+                    wx:for="{{act.items}}"
+                    wx:for-item="mi"
+                    wx:key="id"
+                    class="row memu-item"
+                    hover-class="pressed-fade"
+                    hover-stay-time="80"
+                    bindtap="onMemOpen"
+                    aria-role="link"
+                    aria-label="记忆：{{mi.content}}，去「它了解的你」"
+                  >
+                    <text class="grow t-caption c-2 break">{{mi.content}}</text>
+                  </view>
+                  <view class="t-micro c-3 memu-foot" bindtap="onMemOpen">在「它了解的你」里能改、能删</view>
+                </view>
+              </view>
+              <!-- 一餐：吃了什么、约多少千卡（参考） -->
+              <view
+                wx:elif="{{act.kind === 'meal'}}"
+                class="mealc card {{act.lookTone}}"
+                hover-class="pressed"
+                hover-stay-time="80"
+                bindtap="onHealthOpen"
+                aria-role="button"
+                aria-label="{{act.mealText}}，约 {{act.kcal}} 千卡，点开健康记录"
+              >
+                <view class="row cardx-head">
+                  <view class="icon-tile cardx-tile"><image class="clay" src="{{act.lookClay}}" mode="aspectFit" /></view>
+                  <text class="t-micro c-tone cardx-label">记下{{act.mealText}}</text>
+                  <view class="grow"></view>
+                  <text class="figure figure-s num">{{act.kcal}}</text><text class="figure-unit">千卡</text>
+                </view>
+                <view class="t-body break mealc-items">{{act.itemsText}}{{act.more ? ' 等 ' + (act.more + 4) + ' 样' : ''}}</view>
+                <view class="t-micro c-3 mealc-note">热量是估的，参考用</view>
+              </view>
+              <!-- 体检单：标题、日期、几项超出参考范围、解读前两句 -->
+              <view
+                wx:elif="{{act.kind === 'report'}}"
+                class="repc card {{act.lookTone}}"
+                hover-class="pressed"
+                hover-stay-time="80"
+                data-id="{{act.id}}"
+                bindtap="onReportOpen"
+                aria-role="button"
+                aria-label="体检单：{{act.title}}，{{act.abnormal ? act.abnormal + ' 项超出参考范围' : '都在参考范围内'}}，点开看"
+              >
+                <view class="row cardx-head">
+                  <view class="icon-tile cardx-tile"><image class="clay" src="{{act.lookClay}}" mode="aspectFit" /></view>
+                  <text class="t-micro c-tone cardx-label">存进健康档案</text>
+                  <view class="grow"></view>
+                  <text wx:if="{{act.date}}" class="t-micro c-3 num">{{act.date}}</text>
+                </view>
+                <view class="t-title break repc-title">{{act.title}}</view>
+                <view class="t-caption num repc-flag {{act.abnormal ? 'c-warn' : 'c-ok'}}">{{act.abnormal ? act.abnormal + ' 项超出参考范围' : '指标都在参考范围内'}}</view>
+                <view wx:if="{{act.summary}}" class="t-caption c-2 repc-summary">{{act.summary}}</view>
+                <view class="row repc-foot">
+                  <text class="grow t-micro c-3">记录和参考，不能代替医生</text>
                   <text class="spc-link t-caption">查看</text>
                 </view>
               </view>

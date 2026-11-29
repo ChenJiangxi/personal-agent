@@ -101,10 +101,18 @@ class Memory(Base):
     importance: Mapped[int] = mapped_column(Integer, default=5)  # 1–10
     observed_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
     valid_until: Mapped[datetime | None] = mapped_column(DateTime)  # 计划、事件过了这个时间就不再优先
-    status: Mapped[str] = mapped_column(String(16), default="active", index=True)  # active | superseded
+    status: Mapped[str] = mapped_column(String(16), default="active", index=True)  # active | superseded | archived
     superseded_by: Mapped[int | None] = mapped_column(Integer)
     source_msg_id: Mapped[int | None] = mapped_column(Integer)
     embedding: Mapped[list | None] = mapped_column(JSON)
+    # 第十四批：来源（从哪句话、哪封邮件、哪张图记下的）、范围（只和某件事/某个人有关）、用没用过、收起原因
+    source: Mapped[str] = mapped_column(String(12), default="chat")  # chat | review | page | email | saved | doc | journal | photo | import
+    source_text: Mapped[str] = mapped_column(String(200), default="")
+    scope_type: Mapped[str] = mapped_column(String(8), default="")  # "" | space | goal | person
+    scope_id: Mapped[int | None] = mapped_column(Integer)
+    use_count: Mapped[int] = mapped_column(Integer, default=0)
+    last_used_at: Mapped[datetime | None] = mapped_column(DateTime)
+    archived_reason: Mapped[str] = mapped_column(String(16), default="")
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
     updated_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow, onupdate=utcnow)
 
@@ -640,6 +648,7 @@ class Automation(Base):
     trigger: Mapped[dict] = mapped_column(JSON)  # {"type": email|expense|saved|schedule, ...条件}
     action: Mapped[str] = mapped_column(Text)  # 用户定的规则，原话或整理过的一句话
     tools: Mapped[list | None] = mapped_column(JSON)  # 这条自动化里允许改数据的工具
+    state: Mapped[dict | None] = mapped_column(JSON)  # web_change：{"value", "number", "checked_at"}
     enabled: Mapped[bool] = mapped_column(Boolean, default=True)
     next_at: Mapped[datetime | None] = mapped_column(DateTime, index=True)  # 定时触发的下次时间（UTC）
     runs: Mapped[int] = mapped_column(Integer, default=0)
@@ -759,3 +768,84 @@ class TraceSpan(Base):
     tokens_out: Mapped[int] = mapped_column(Integer, default=0)
     detail: Mapped[str] = mapped_column(String(300), default="")  # 出错原因、工具参数摘要
     offset_ms: Mapped[int] = mapped_column(Integer, default=0)  # 离这次运行开始多久
+
+
+class HealthMetric(Base):
+    """健康指标：体重、血压、血糖、心率、睡眠、体温。只做记录，不做诊断。"""
+
+    __tablename__ = "health_metrics"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    kind: Mapped[str] = mapped_column(String(12), index=True)
+    value: Mapped[float] = mapped_column(Float)
+    value2: Mapped[float | None] = mapped_column(Float)  # 血压的舒张压
+    measured_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow, index=True)
+    note: Mapped[str] = mapped_column(String(200), default="")
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+
+
+class LabReport(Base):
+    """体检单、化验单：拍照或 PDF，看图模型抄出指标、标出高低，再写一段白话解读。"""
+
+    __tablename__ = "lab_reports"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    title: Mapped[str] = mapped_column(String(60), default="")
+    date: Mapped[str] = mapped_column(String(10), default="")
+    attachment_id: Mapped[int | None] = mapped_column(Integer)
+    items: Mapped[list | None] = mapped_column(JSON)  # [{name, value, unit, ref, flag}]
+    summary: Mapped[str] = mapped_column(Text, default="")
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+
+
+class Meal(Base):
+    """一餐：吃了什么、大概多少热量（模型估的，参考用）。"""
+
+    __tablename__ = "meals"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    meal: Mapped[str] = mapped_column(String(10), default="snack")  # breakfast | lunch | dinner | snack
+    items: Mapped[list | None] = mapped_column(JSON)  # [{name, amount, kcal}]
+    kcal: Mapped[int] = mapped_column(Integer, default=0)
+    attachment_id: Mapped[int | None] = mapped_column(Integer)
+    eaten_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow, index=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+
+
+class Medication(Base):
+    """在吃的药：每天几点吃，对应几条每日提醒；停了就取消提醒。"""
+
+    __tablename__ = "medications"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    name: Mapped[str] = mapped_column(String(40))
+    dose: Mapped[str] = mapped_column(String(40), default="")
+    times: Mapped[list | None] = mapped_column(JSON)  # ["08:00", "20:00"]
+    reminder_ids: Mapped[list | None] = mapped_column(JSON)
+    active: Mapped[bool] = mapped_column(Boolean, default=True)
+    note: Mapped[str] = mapped_column(String(200), default="")
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+
+
+class Recording(Base):
+    """录音纪要：小程序分段录（每段最长 10 分钟）、上传，录完后台转文字、整理成要点、决定、待办。"""
+
+    __tablename__ = "recordings"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    title: Mapped[str] = mapped_column(String(60), default="")
+    status: Mapped[str] = mapped_column(String(12), default="recording", index=True)  # recording | processing | done | failed
+    segments: Mapped[list | None] = mapped_column(JSON)  # [{attachment_id, seconds}]
+    seconds: Mapped[int] = mapped_column(Integer, default=0)
+    transcript: Mapped[str] = mapped_column(Text, default="")
+    summary: Mapped[dict | None] = mapped_column(JSON)  # {points, decisions, todos: [{title, due, owner}]}
+    doc_id: Mapped[int | None] = mapped_column(Integer)
+    error: Mapped[str] = mapped_column(String(200), default="")
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+    finished_at: Mapped[datetime | None] = mapped_column(DateTime)
+

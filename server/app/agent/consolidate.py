@@ -12,6 +12,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from ..models import Memory, User
 from ..services import memory, skills
+from ..timeutil import utcnow
 from . import embed, llm
 
 log = logging.getLogger(__name__)
@@ -81,8 +82,20 @@ async def consolidate(s: AsyncSession, user: User) -> dict:
         if len(ids) < 2 or not content:
             continue
         vec = await embed.embed([content])
-        new = Memory(user_id=user.id, kind=g.get("kind") or by_id[ids[0]].kind, content=content[:500],
-                     importance=max(by_id[i].importance for i in ids), embedding=vec[0] if vec else None)
+        olds = [by_id[i] for i in ids]
+        first = min(olds, key=lambda m: m.created_at)
+        scopes = {(m.scope_type, m.scope_id) for m in olds}
+        scope = scopes.pop() if len(scopes) == 1 else ("", None)  # 都属于同一件事才保留范围
+        used = [m.last_used_at for m in olds if m.last_used_at]
+        untils = [m.valid_until for m in olds]
+        # 合并出的新条目沿用来源（最早那条的原话）、范围、用过的次数，记忆页上不会凭空变成「来历不明」
+        new = Memory(user_id=user.id, kind=g.get("kind") or first.kind, content=content[:500],
+                     importance=max(m.importance for m in olds), embedding=vec[0] if vec else None,
+                     source=first.source or "chat", source_text=first.source_text or "", source_msg_id=first.source_msg_id,
+                     scope_type=scope[0], scope_id=scope[1], use_count=sum(m.use_count or 0 for m in olds),
+                     last_used_at=max(used) if used else None,
+                     valid_until=None if any(u is None for u in untils) else max(untils),
+                     observed_at=max((m.observed_at for m in olds if m.observed_at), default=utcnow()))
         s.add(new)
         await s.flush()
         for i in ids:

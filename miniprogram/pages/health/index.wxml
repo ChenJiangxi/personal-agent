@@ -1,0 +1,270 @@
+<view class="page hl">
+  <view wx:if="{{loading}}">
+    <view class="skeleton hl-sk-head"></view>
+    <view class="hl-grid">
+      <view class="skeleton hl-sk-tile"></view>
+      <view class="skeleton hl-sk-tile"></view>
+      <view class="skeleton hl-sk-tile"></view>
+      <view class="skeleton hl-sk-tile"></view>
+    </view>
+  </view>
+
+  <view wx:elif="{{error}}" class="state">
+    <view class="state-title">没加载出来</view>
+    <view class="state-text">{{error}}</view>
+    <button class="btn btn-soft btn-small" hover-class="btn-pressed" bindtap="onRetry">重试</button>
+  </view>
+
+  <block wx:else>
+    <view class="page-head">
+      <view class="t-large">健康</view>
+    </view>
+
+    <view class="row hl-actions">
+      <button class="btn btn-soft hl-act" hover-class="btn-pressed" bindtap="onAdd" aria-label="记一笔体重、血压等">
+        <image class="icon-s hl-act-icon" src="/assets/icons/plus.svg" mode="aspectFit" />记一笔
+      </button>
+      <button class="btn btn-soft hl-act" hover-class="btn-pressed" disabled="{{reading}}" bindtap="onUpload" aria-label="上传体检单">
+        <image class="icon-s hl-act-icon" src="/assets/icons/report.svg" mode="aspectFit" />上传体检单
+      </button>
+    </view>
+
+    <!-- 什么都还没记：说说在聊天里怎么记 -->
+    <view wx:if="{{empty}}" class="card hl-intro">
+      <view class="row">
+        <image class="hl-intro-mascot" src="{{avatarHappy}}" mode="aspectFit" />
+        <view class="grow">
+          <view class="t-title">跟它说一句就记下</view>
+          <view class="t-caption c-2 hl-intro-text">血压、体重、吃了什么、体检单，都可以直接在聊天里说或拍给它</view>
+        </view>
+      </view>
+      <view
+        wx:for="{{examples}}"
+        wx:key="*this"
+        class="row hl-say"
+        hover-class="pressed"
+        hover-stay-time="80"
+        data-text="{{item}}"
+        bindtap="onSay"
+        aria-role="button"
+        aria-label="去聊天里说：{{item}}"
+      >
+        <text class="grow">「{{item}}」</text>
+        <image class="cell-chevron" src="/assets/icons/chevron.svg" mode="aspectFit" />
+      </view>
+    </view>
+
+    <!-- 指标：两列白卡片，点进去看历史 -->
+    <view class="section-head"><text class="section-title">指标</text></view>
+    <view class="hl-grid">
+      <view
+        wx:for="{{metrics}}"
+        wx:key="key"
+        class="card hl-tile"
+        hover-class="press-scale"
+        hover-stay-time="80"
+        data-key="{{item.key}}"
+        bindtap="openMetric"
+        aria-role="button"
+        aria-label="{{item.title}}{{item.figure ? '，最近 ' + item.figure + ' ' + item.unit : '，还没记'}}"
+      >
+        <view class="row hl-tile-head">
+          <image class="icon-s" src="{{item.icon}}" mode="aspectFit" />
+          <text class="hl-tile-label">{{item.title}}</text>
+        </view>
+        <block wx:if="{{item.figure}}">
+          <view class="row hl-fig">
+            <text class="figure figure-m">{{item.figure}}</text>
+            <text class="figure-unit">{{item.unit}}</text>
+          </view>
+          <view class="t-micro c-3 num hl-time">{{item.timeText}}</view>
+        </block>
+        <view wx:else class="hl-none">
+          <view class="t-caption c-3">还没记</view>
+        </view>
+        <view wx:if="{{item.bars.length}}" class="hl-bars" aria-hidden="true">
+          <view wx:for="{{item.bars}}" wx:for-item="b" wx:key="key" class="hl-bar {{b.last ? 'hl-bar-last' : ''}}" style="height: {{b.h}}%"></view>
+        </view>
+      </view>
+
+      <!-- 步数（微信运动） -->
+      <view class="card hl-tile" aria-label="{{steps ? '今天 ' + steps.figure + ' 步' : '步数'}}">
+        <view class="row hl-tile-head">
+          <image class="icon-s" src="/assets/icons/foot.svg" mode="aspectFit" />
+          <text class="hl-tile-label">步数</text>
+        </view>
+        <block wx:if="{{steps}}">
+          <view class="row hl-fig">
+            <text class="figure figure-m">{{steps.figure}}</text>
+            <text class="figure-unit">步</text>
+          </view>
+          <view class="t-micro c-3 num hl-time">{{steps.goalText || '今天'}}</view>
+          <view wx:if="{{steps.bars.length}}" class="hl-bars" aria-hidden="true">
+            <view wx:for="{{steps.bars}}" wx:for-item="b" wx:key="key" class="hl-bar {{b.last ? 'hl-bar-last' : ''}}" style="height: {{b.h}}%"></view>
+          </view>
+        </block>
+        <view wx:else class="hl-none">
+          <view class="t-caption c-3">在「我的」里打开同步微信运动</view>
+        </view>
+      </view>
+    </view>
+
+    <!-- 体检和化验 -->
+    <view class="section-head"><text class="section-title">体检和化验</text></view>
+    <view class="card">
+      <view wx:if="{{reading}}" class="cell hl-reading" aria-live="polite">
+        <view class="hl-spinner"></view>
+        <view class="grow">
+          <view class="cell-title">正在读体检单</view>
+          <view class="cell-sub">抄指标、标出高低，大概要半分钟</view>
+        </view>
+      </view>
+      <view
+        wx:for="{{reports}}"
+        wx:key="id"
+        class="cell has-icon {{index || reading ? 'line' : ''}}"
+        hover-class="pressed"
+        hover-stay-time="80"
+        data-id="{{item.id}}"
+        bindtap="openReport"
+        aria-role="link"
+        aria-label="{{item.title}}，{{item.dateText}}，{{item.flagText}}"
+      >
+        <view class="hl-lead"><image class="icon-m" src="/assets/icons/report.svg" mode="aspectFit" /></view>
+        <view class="grow">
+          <view class="cell-title ellipsis">{{item.title}}</view>
+          <view class="cell-sub num">{{item.dateText}}</view>
+        </view>
+        <text class="cell-value {{item.abnormal ? 'c-warn' : ''}}">{{item.flagText}}</text>
+        <image class="cell-chevron" src="/assets/icons/chevron.svg" mode="aspectFit" />
+      </view>
+      <view
+        wx:if="{{!reports.length && !reading}}"
+        class="cell"
+        hover-class="pressed"
+        hover-stay-time="80"
+        bindtap="onUpload"
+        aria-role="button"
+      >
+        <view class="hl-lead"><image class="icon-m" src="/assets/icons/plus.svg" mode="aspectFit" /></view>
+        <view class="grow">
+          <view class="cell-title c-2">拍一张体检单</view>
+          <view class="cell-sub">帮你抄下指标，标出偏高偏低</view>
+        </view>
+      </view>
+    </view>
+
+    <!-- 今天吃的 -->
+    <view class="section-head">
+      <text class="section-title">今天吃的</text>
+      <text wx:if="{{mealsKcal}}" class="t-caption c-2 num">约 {{mealsKcal}} 千卡</text>
+    </view>
+    <view class="card">
+      <view
+        wx:for="{{meals}}"
+        wx:key="id"
+        class="cell has-icon {{index ? 'line' : ''}}"
+        hover-class="pressed"
+        hover-stay-time="80"
+        data-id="{{item.id}}"
+        bindtap="onMeal"
+        aria-label="{{item.label}}：{{item.items}}，{{item.kcalText}}"
+      >
+        <view class="hl-lead"><image class="icon-m" src="/assets/icons/bowl.svg" mode="aspectFit" /></view>
+        <view class="grow">
+          <view class="cell-title">{{item.label}}<text class="t-caption c-3 num hl-meal-time">{{item.timeText}}</text></view>
+          <view class="cell-sub hl-meal-items">{{item.items}}</view>
+        </view>
+        <text class="cell-value num">{{item.kcalText}}</text>
+      </view>
+      <view wx:if="{{!meals.length}}" class="cell" hover-class="pressed" hover-stay-time="80" data-text="早饭吃了" bindtap="onSay" aria-role="button">
+        <view class="hl-lead"><image class="icon-m" src="/assets/icons/bowl.svg" mode="aspectFit" /></view>
+        <view class="grow">
+          <view class="cell-title c-2">还没记</view>
+          <view class="cell-sub">跟它说「早饭吃了……」或拍一张，估个热量</view>
+        </view>
+      </view>
+    </view>
+
+    <!-- 在吃的药 -->
+    <view class="section-head"><text class="section-title">在吃的药</text></view>
+    <view class="card">
+      <view wx:for="{{meds}}" wx:key="id" class="cell has-icon {{index ? 'line' : ''}}">
+        <view class="hl-lead"><image class="icon-m" src="/assets/icons/pill.svg" mode="aspectFit" /></view>
+        <view class="grow">
+          <view class="cell-title {{item.active ? '' : 'c-3'}}">{{item.name}}</view>
+          <view class="cell-sub num">{{item.active ? item.detail : '停了'}}</view>
+        </view>
+        <switch checked="{{item.active}}" color="#3F8F66" disabled="{{busyMed === item.id}}" data-id="{{item.id}}" bindchange="onMed" aria-label="{{item.name}}，按时提醒" />
+      </view>
+      <view wx:if="{{!meds.length}}" class="cell" hover-class="pressed" hover-stay-time="80" data-text="每天早上 8 点吃一片" bindtap="onSay" aria-role="button">
+        <view class="hl-lead"><image class="icon-m" src="/assets/icons/pill.svg" mode="aspectFit" /></view>
+        <view class="grow">
+          <view class="cell-title c-2">没有</view>
+          <view class="cell-sub">说「每天早上 8 点吃一片降压药」，它按时提醒</view>
+        </view>
+      </view>
+    </view>
+
+    <view class="t-caption c-3 hl-foot">记录和参考，不能代替医生</view>
+  </block>
+
+  <!-- 记一笔 / 一个指标的历史 -->
+  <view wx:if="{{sheet}}" class="hl-mask" bindtap="closeSheet"></view>
+  <view wx:if="{{sheet === 'add'}}" class="hl-sheet" catchtap="noop">
+    <view class="t-title">记一笔</view>
+    <view class="hl-pills">
+      <view
+        wx:for="{{kinds}}"
+        wx:key="key"
+        class="hl-pill {{form.kind === item.key ? 'hl-pill-on' : ''}}"
+        data-kind="{{item.key}}"
+        bindtap="onKind"
+        aria-role="radio"
+        aria-checked="{{form.kind === item.key}}"
+      >{{item.label}}</view>
+    </view>
+    <view class="hl-flabel t-micro c-2">{{form.kind === 'bp' ? '高压 / 低压' : kind.label}}（{{kind.unit}}）</view>
+    <view class="row">
+      <input class="grow hl-input num" type="digit" value="{{form.value}}" placeholder="{{kind.ph}}" placeholder-class="hl-ph" focus bindinput="onValue" aria-label="{{form.kind === 'bp' ? '高压' : kind.label}}" />
+      <block wx:if="{{form.kind === 'bp'}}">
+        <text class="hl-slash">/</text>
+        <input class="grow hl-input num" type="digit" value="{{form.value2}}" placeholder="{{kind.ph2}}" placeholder-class="hl-ph" bindinput="onValue2" aria-label="低压" />
+      </block>
+    </view>
+    <view class="hl-flabel t-micro c-2">备注（可不填）</view>
+    <input class="hl-input" value="{{form.note}}" maxlength="40" placeholder="饭后、运动后……" placeholder-class="hl-ph" bindinput="onNote" aria-label="备注" />
+    <view class="row hl-sheet-btns">
+      <button class="btn btn-soft hl-sheet-btn" hover-class="btn-pressed" bindtap="closeSheet">取消</button>
+      <button class="btn btn-ink hl-sheet-btn" hover-class="btn-pressed" disabled="{{saving}}" bindtap="onSave">{{saving ? '记着…' : '记下'}}</button>
+    </view>
+  </view>
+
+  <view wx:if="{{sheet === 'history'}}" class="hl-sheet hl-history" catchtap="noop">
+    <view class="row">
+      <view class="grow t-title">{{history.title}}</view>
+      <text class="hl-history-add" bindtap="addFromHistory" aria-role="button">记一笔</text>
+    </view>
+    <view class="t-micro c-3 hl-history-sub">最近 90 天 · 点一条可以删</view>
+    <scroll-view scroll-y class="hl-history-list">
+      <view wx:if="{{history.loading}}" class="t-caption c-3 hl-history-empty">在翻……</view>
+      <view wx:elif="{{!history.items.length}}" class="t-caption c-3 hl-history-empty">还没记过</view>
+      <view
+        wx:for="{{history.items}}"
+        wx:key="id"
+        class="row hl-history-row {{index ? 'hl-history-line' : ''}}"
+        hover-class="pressed"
+        hover-stay-time="80"
+        data-id="{{item.id}}"
+        bindtap="onHistoryItem"
+        aria-label="{{item.text}}，{{item.timeText}}"
+      >
+        <view class="grow">
+          <view class="t-body num">{{item.text}}</view>
+          <view wx:if="{{item.note}}" class="t-caption c-3">{{item.note}}</view>
+        </view>
+        <text class="t-caption c-3 num">{{item.timeText}}</text>
+      </view>
+    </scroll-view>
+  </view>
+</view>

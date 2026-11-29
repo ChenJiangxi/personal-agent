@@ -310,6 +310,45 @@ def _read_sync(acc: MailAccount, secret: str, uid: str) -> dict:
     return out
 
 
+ATTACH_MAX = 20 * 1024 * 1024
+
+
+def _attachment_sync(acc: MailAccount, secret: str, uid: str, index: int) -> tuple[str, bytes, str]:
+    """第 index 个附件（从 0 数，顺序和 email_read 列出的一致）→ (文件名, 内容, 类型)。"""
+    if not str(uid).isdigit():
+        raise MailError("邮件编号不对")
+    limit = int(ATTACH_MAX * 1.4) + 1_000_000  # 附件在邮件里是 base64，原文比文件大三分之一多
+    conn = _open(acc, secret)
+    try:
+        typ, data = conn.uid("FETCH", uid.encode(), f"(BODY.PEEK[]<0.{limit}>)")
+    finally:
+        _close(conn)
+    raw = next((it[1] for it in data or [] if isinstance(it, tuple)), None)
+    if not raw:
+        raise MailError("找不到这封邮件，可能已经被删了")
+    if len(raw) >= limit:  # 读满了说明后面还有：附件不完整，不能存
+        raise MailError("这封邮件太大了（附件超过 20 MB），在电脑上下载吧")
+    msg = email.message_from_bytes(raw)
+    n = 0
+    for part in msg.walk() if msg.is_multipart() else [msg]:
+        if part.get_content_maintype() == "multipart":
+            continue
+        name = part.get_filename()
+        if name or (part.get("Content-Disposition") or "").lower().startswith("attachment"):
+            if n == index:
+                data = part.get_payload(decode=True) or b""
+                if len(data) > ATTACH_MAX:
+                    raise MailError("附件太大了（超过 20 MB）")
+                return _dec(name) or "附件", data, part.get_content_type() or ""
+            n += 1
+    raise MailError("找不到这个附件")
+
+
+async def attachment(s: AsyncSession, user: User, uid: str, index: int) -> tuple[str, bytes, str]:
+    acc = await require(s, user)
+    return await _run(s, acc, _attachment_sync, str(uid), int(index))
+
+
 def _send_sync(acc: MailAccount, secret: str, to: list[str], subject: str, body: str, reply: dict | None) -> None:
     msg = EmailMessage()
     msg["From"] = formataddr(("", acc.address))

@@ -1,0 +1,173 @@
+/* 录音纪要（第四版）：白卡片里一个大圆按钮，录着时外圈轻轻呼吸；颜色只给按钮 */
+
+.rec-panel {
+  margin-top: 32rpx;
+  padding: 48rpx 32rpx 32rpx;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+.rec-clock {
+  font-size: 96rpx;
+  letter-spacing: -0.02em;
+}
+.rec-clock-idle {
+  color: var(--ink-3);
+}
+.rec-state {
+  margin-top: 12rpx;
+  min-height: 40rpx;
+  text-align: center;
+}
+
+.rec-stage {
+  position: relative;
+  width: 280rpx;
+  height: 280rpx;
+  margin: 32rpx 0 16rpx;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.rec-btn {
+  position: relative;
+  z-index: 1;
+  width: 168rpx;
+  height: 168rpx;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: transform 160ms var(--ease), background-color 200ms var(--ease);
+}
+.rec-btn-go {
+  background: var(--accent);
+  box-shadow: 0 12rpx 32rpx rgba(229, 103, 58, 0.28);
+}
+.rec-btn-on {
+  background: var(--ink);
+}
+.rec-btn-wait {
+  background: var(--sunk);
+}
+.rec-icon {
+  width: 64rpx;
+  height: 64rpx;
+  /* 线条图标是灰的，按钮上要白的 */
+  filter: brightness(0) invert(1);
+}
+.rec-bars {
+  display: flex;
+}
+.rec-bars view {
+  width: 14rpx;
+  height: 52rpx;
+  margin: 0 8rpx;
+  border-radius: 6rpx;
+  background: #FFFFFF;
+}
+/* 录着：外圈一层淡淡的圆一呼一吸 */
+.rec-pulse {
+  position: absolute;
+  width: 168rpx;
+  height: 168rpx;
+  border-radius: 50%;
+  background: var(--accent-soft);
+  animation: rec-breathe 1.8s var(--ease) infinite;
+}
+@keyframes rec-breathe {
+  0% { transform: scale(1); opacity: 0.9; }
+  70% { transform: scale(1.6); opacity: 0; }
+  100% { transform: scale(1.6); opacity: 0; }
+}
+.rec-spin,
+.rec-mini-spin {
+  width: 48rpx;
+  height: 48rpx;
+  border-radius: 50%;
+  border: 5rpx solid var(--line);
+  border-top-color: var(--ink-2);
+  animation: rec-rotate 0.9s linear infinite;
+}
+.rec-mini-spin {
+  width: 28rpx;
+  height: 28rpx;
+  border-width: 3rpx;
+  margin-right: 12rpx;
+}
+@keyframes rec-rotate {
+  to { transform: rotate(360deg); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .rec-pulse, .rec-spin, .rec-mini-spin { animation: none; }
+}
+
+.rec-actions {
+  min-height: 72rpx;
+  justify-content: center;
+}
+button.btn.rec-done {
+  margin-left: 24rpx !important;
+}
+
+/* ---------- 之前的录音 ---------- */
+.rec-row {
+  align-items: center;
+}
+.rec-status {
+  margin-left: 16rpx;
+  flex: none;
+}
+.rec-err {
+  margin-top: 4rpx;
+}
+.rec-row .icon-btn {
+  margin-left: 8rpx;
+}
+
+.rec-detail {
+  padding: 8rpx 32rpx 32rpx;
+  background: var(--paper);
+  box-shadow: inset 0 1rpx 0 var(--line);
+}
+.rec-sec {
+  margin-top: 24rpx;
+}
+.rec-sec-title {
+  font-size: 24rpx;
+  font-weight: 600;
+  color: var(--ink-2);
+  letter-spacing: 0.02em;
+  margin-bottom: 8rpx;
+}
+.rec-li {
+  align-items: flex-start;
+  padding: 6rpx 0;
+}
+.rec-dot {
+  width: 10rpx;
+  height: 10rpx;
+  margin: 20rpx 16rpx 0 4rpx;
+  border-radius: 50%;
+  background: var(--ink-3);
+  flex: none;
+}
+.rec-box {
+  width: 28rpx;
+  height: 28rpx;
+  margin: 10rpx 16rpx 0 0;
+  border-radius: 8rpx;
+  box-shadow: inset 0 0 0 3rpx var(--ink-3);
+  flex: none;
+}
+.rec-hint {
+  margin-top: 8rpx;
+}
+button.btn.rec-doc {
+  margin-top: 28rpx !important;
+}
+.rec-empty {
+  margin: 48rpx 8rpx;
+  text-align: center;
+  line-height: 1.6;
+}

@@ -1,0 +1,11 @@
+/* 体检报告（第十四批） */
+.hr-sk-head { height: 140rpx; margin: 24rpx 8rpx 32rpx; width: 60%; }
+.hr-sk-card { height: 480rpx; }
+.hr-row { align-items: center; }
+.hr-row-compact { min-height: 96rpx; padding-top: 18rpx; padding-bottom: 18rpx; }
+.hr-val { flex: none; margin-left: 24rpx; font-size: 30rpx; font-weight: 600; text-align: right; }
+.hr-arrow { margin-left: 6rpx; font-weight: 700; }
+.hr-summary { padding: 28rpx 32rpx; }
+.hr-summary-text { white-space: pre-wrap; }
+.hr-note { margin-top: 16rpx; }
+.hr-actions { margin-top: 48rpx; }

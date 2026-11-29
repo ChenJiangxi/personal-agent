@@ -38,6 +38,8 @@ _running_tasks: set[int] = set()
 _running_auto: set[int] = set()
 _polling: set[int] = set()
 _topic_running: set[int] = set()
+_web_running: set[int] = set()
+_rec_running: set[int] = set()
 _last_prune = 0.0
 
 
@@ -51,8 +53,9 @@ async def run(stop: asyncio.Event) -> None:
     except Exception:  # noqa: BLE001
         log.exception("整理上次中断的自动化出错")
     while not stop.is_set():
-        for step in (reviews, consolidations, tasks, automation_jobs, proactive_checks, topic_refreshes, briefings,
-                     reflections, mail_digests, bill_checks, mcp_tools.refresh, holiday_refresh, prune):
+        for step in (reviews, consolidations, tasks, automation_jobs, web_checks, recording_jobs, proactive_checks,
+                     topic_refreshes, briefings, reflections, mail_digests, bill_checks, mcp_tools.refresh,
+                     holiday_refresh, prune):
             try:
                 await step()
             except Exception:  # noqa: BLE001
@@ -161,11 +164,87 @@ async def prune() -> None:
     _last_prune = time.time()
     async with db.session() as s:
         await s.execute(delete(ToolCall).where(ToolCall.created_at < utcnow() - timedelta(days=30)))
+        # 记忆：过期的计划和事件、很久没用到的不重要的事收起来（不删）
+        from .services import memory
+
+        n = await memory.archive_stale(s)
+        if n:
+            log.info("收起了 %s 条记忆", n)
         # 全链路记录：明细随记录一起删（外键级联）
         await s.execute(delete(Trace).where(Trace.started_at < utcnow() - timedelta(days=get_settings().trace_retention_days)))
         await s.execute(delete(AutomationRun).where(AutomationRun.created_at < utcnow() - timedelta(days=60),
                                                     AutomationRun.status.in_(("done", "failed", "skipped"))))
         await s.commit()
+
+
+async def web_checks() -> None:
+    """盯网页的自动化：到了各自的间隔就看一次，有变化才排运行。最多 3 个同时，放在后台任务里，不拖主循环。"""
+    from .models import Automation
+    from .services import automations as auto
+
+    async with db.session() as s:
+        rows = (await s.execute(select(Automation).where(Automation.enabled.is_(True)))).scalars().all()
+    due = [a for a in rows if auto.web_due(a) and a.id not in _web_running]
+    for a in due:
+        if len(_web_running) >= 3:
+            break
+        _web_running.add(a.id)
+
+        async def go(aid=a.id, uid=a.user_id):
+            from . import tracing
+
+            try:
+                async with db.session() as s:
+                    a2, user = await s.get(Automation, aid), await s.get(User, uid)
+                    if a2 is not None and user is not None and a2.enabled:
+                        async with tracing.trace("webcheck", uid, (a2.trigger or {}).get("watch", "")[:60]):
+                            fired = await auto.check_web(s, user, a2)
+                        if fired:
+                            log.info("自动化 %s 盯的网页变了", aid)
+            except Exception:  # noqa: BLE001
+                log.warning("自动化 %s 看网页出错", aid, exc_info=True)
+            finally:
+                _web_running.discard(aid)
+
+        spawn(go(), name=f"web:{a.id}")
+
+
+async def recording_jobs() -> None:
+    """录完的录音：逐段转文字、整理成纪要。最多 2 段录音同时整理。"""
+    from .models import Recording
+    from .services import recordings
+
+    async with db.session() as s:
+        ids = (await s.execute(select(Recording.id, Recording.user_id).where(Recording.status == "processing")
+                               .order_by(Recording.id).limit(5))).all()
+    for rid, uid in ids:
+        if rid in _rec_running or len(_rec_running) >= 2:
+            continue
+        _rec_running.add(rid)
+
+        async def go(rid=rid, uid=uid):
+            from . import tracing
+
+            try:
+                async with db.session() as s:
+                    r, user = await s.get(Recording, rid), await s.get(User, uid)
+                    if r is None or user is None or r.status != "processing":
+                        return
+                    try:
+                        async with tracing.trace("recording", uid, r.title or "录音"):
+                            await recordings.process(s, user, r)
+                    except Exception as e:  # noqa: BLE001
+                        log.warning("录音 %s 整理失败：%s", rid, e.__class__.__name__, exc_info=True)
+                        await s.rollback()
+                        r = await s.get(Recording, rid)
+                        if r is not None:
+                            r.status, r.finished_at = "failed", utcnow()
+                            r.error = (str(e) if isinstance(e, ValueError) else "转文字或整理时出错了")[:200]
+                            await s.commit()
+            finally:
+                _rec_running.discard(rid)
+
+        spawn(go(), name=f"rec:{rid}")
 
 
 async def topic_refreshes() -> None:

@@ -1209,6 +1209,11 @@ class Handler(BaseHTTPRequestHandler):
         out = mock_extra.handle(method, unquote(path), query, body)
         if out is None:
             return False
+        if not is_json and method in ("POST", "PATCH", "PUT"):
+            # 上传（multipart）由示例接口直接回了：把请求体读掉，长连接上下一个请求才对得上
+            n = int(self.headers.get("Content-Length") or 0)
+            if n:
+                self.rfile.read(n)
         self._json(out)
         return True
 
@@ -1780,6 +1785,38 @@ class Handler(BaseHTTPRequestHandler):
             for a in actions:
                 send("action", a)
             reply = "都办好了：家长会和签回执都设了提醒，带回执单记进了待办。"
+        elif "回想" in text or "上次" in text:
+            # 第十四批：回答参考了哪些关于你的记忆（回答下面一行小字）
+            send("status", {"text": "正在回想…"})
+            time.sleep(0.5)
+            send("action", {"type": "memories_used", "items": [
+                {"id": 6, "content": "咖啡只喝美式，不加糖"},
+                {"id": 11, "content": "上周五和王总在静安的「山茶」吃过饭，觉得安静、适合谈事"}]})
+            reply = "上次你说的是静安那家「山茶」，和王总吃过，你觉得安静、适合谈事。要我帮你订明晚的位子吗？"
+        elif "打车" in text:
+            send("status", {"text": "正在准备按钮…"})
+            time.sleep(0.4)
+            send("action", {"type": "handoff", "kind": "mini_program", "label": "打车去虹桥火车站", "app_id": "wx0000000000000000",
+                            "path": "", "name": "滴滴出行", "text": "虹桥火车站", "phone": "", "address": "", "lat": None, "lon": None})
+            reply = "高铁 15:30 开，现在出发时间正好。点下面打开滴滴，目的地已经帮你复制了。"
+        elif "体检" in text:
+            send("status", {"text": "正在读体检单…"})
+            time.sleep(0.8)
+            send("action", {"type": "lab_report_saved", "report": {
+                "id": 5, "title": "2026 年度体检", "date": "2026-11-20", "attachment": None, "abnormal_count": 2,
+                "summary": "两项偏高：总胆固醇 5.8（参考 3.1–5.7）、甘油三酯 1.9（参考 <1.7）。一般和饮食油脂多、运动少有关，"
+                           "建议少吃油炸和甜食、每周运动三次，三个月后复查血脂。这只是参考，具体请问医生。",
+                "created_at": NOW.isoformat()}})
+            reply = "体检单存好了。两项偏高：总胆固醇和甘油三酯，都只高一点。三个月后复查一次血脂，平时少吃油炸。"
+        elif "午饭" in text:
+            send("action", {"type": "meal_logged", "meal": {
+                "id": 9, "meal": "lunch", "meal_text": "午饭", "kcal": 760, "attachment": None, "eaten_text": "今天 12:10",
+                "items": [{"name": "牛肉面", "amount": "一大碗", "kcal": 550}, {"name": "卤蛋", "amount": "1 个", "kcal": 80},
+                          {"name": "冰红茶", "amount": "一瓶", "kcal": 130}]}})
+            send("action", {"type": "health_logged", "metric": {
+                "id": 31, "kind": "weight", "name": "体重", "value": 62.4, "value2": None, "unit": "kg", "text": "62.4 kg",
+                "measured_at": NOW.isoformat(), "measured_text": "今天 07:30", "note": ""}})
+            reply = "记下了，这顿大约 760 千卡，冰红茶占了 130。今天体重也记上了。"
         elif "打电话" in text:
             send("status", {"text": "正在想想 TA…"})
             time.sleep(0.5)

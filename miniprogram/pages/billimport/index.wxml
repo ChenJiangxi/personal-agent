@@ -1,0 +1,120 @@
+<view class="page bi">
+  <view class="page-head">
+    <view class="t-large">导入账单</view>
+    <view class="page-sub">把每月自动扣钱的会员和订阅找出来，到期前提醒你</view>
+  </view>
+
+  <!-- 怎么导出：点开看步骤 -->
+  <view class="card bi-howto">
+    <block wx:for="{{howto}}" wx:key="key">
+      <view
+        class="cell {{index ? 'line' : ''}}"
+        hover-class="pressed"
+        hover-stay-time="80"
+        data-index="{{index}}"
+        bindtap="toggleHowto"
+        aria-role="button"
+        aria-expanded="{{item.open}}"
+      >
+        <text class="grow cell-title">{{item.title}}</text>
+        <image class="cell-chevron bi-chev {{item.open ? 'bi-chev-open' : ''}}" src="/assets/icons/chevron.svg" mode="aspectFit" />
+      </view>
+      <view wx:if="{{item.open}}" class="bi-steps">
+        <view wx:for="{{item.steps}}" wx:for-item="step" wx:for-index="n" wx:key="*this" class="row bi-step">
+          <text class="bi-step-n num">{{n + 1}}</text>
+          <text class="grow t-caption c-2">{{step}}</text>
+        </view>
+      </view>
+    </block>
+  </view>
+
+  <!-- 选文件、填密码 -->
+  <view class="group-label">账单文件</view>
+  <view class="card">
+    <view class="cell" hover-class="pressed" hover-stay-time="80" bindtap="pickFile" aria-role="button">
+      <view class="bi-lead"><image class="icon-m" src="/assets/icons/file.svg" mode="aspectFit" /></view>
+      <view class="grow">
+        <view class="cell-title ellipsis">{{file ? file.name : '选择账单文件'}}</view>
+        <view class="cell-sub">{{file ? file.sizeText : '从聊天记录里选：csv、xlsx 或 zip'}}</view>
+      </view>
+      <text wx:if="{{file}}" class="cell-value">换一个</text>
+      <image class="cell-chevron" src="/assets/icons/chevron.svg" mode="aspectFit" />
+    </view>
+    <view class="cell line">
+      <view class="bi-lead"><image class="icon-m" src="/assets/icons/lock.svg" mode="aspectFit" /></view>
+      <input class="grow bi-input" value="{{password}}" password placeholder="解压密码（zip 才需要）" placeholder-class="bi-ph" bindinput="onPassword" aria-label="解压密码" />
+    </view>
+  </view>
+  <view wx:if="{{error}}" class="t-caption c-warn bi-error">{{error}}</view>
+  <button
+    class="btn btn-ink btn-large btn-block bi-start"
+    hover-class="btn-pressed"
+    disabled="{{!file || busy}}"
+    bindtap="onStart"
+  >{{busy ? '正在识别…' : '开始识别'}}</button>
+  <view class="t-micro c-3 bi-privacy">只用来找周期扣费，账单文件识别完就删</view>
+
+  <!-- 结果 -->
+  <block wx:if="{{result}}">
+    <view id="bi-result" class="card bi-sum">
+      <view class="t-caption c-2 num">{{result.period}}</view>
+      <view class="row bi-sum-row">
+        <view class="grow">
+          <view class="row bi-sum-fig">
+            <text class="figure figure-l">{{result.spentText}}</text>
+            <text class="figure-unit">元</text>
+          </view>
+          <view class="t-caption c-2 num">一共 {{result.count}} 笔</view>
+        </view>
+      </view>
+    </view>
+
+    <view class="group-label">找到的自动续费 · {{candidates.length}} 项</view>
+    <view class="card">
+      <view
+        wx:for="{{candidates}}"
+        wx:key="key"
+        class="cell bi-cand {{index ? 'line' : ''}} {{item.already ? 'bi-cand-off' : ''}}"
+        hover-class="{{item.already ? '' : 'pressed'}}"
+        hover-stay-time="80"
+        data-index="{{index}}"
+        bindtap="toggle"
+        aria-role="checkbox"
+        aria-checked="{{item.checked}}"
+        aria-disabled="{{item.already}}"
+        aria-label="{{item.name}}，{{item.cycleText}} {{item.amountText}}"
+      >
+        <view class="check {{item.checked && !item.already ? 'check-on' : ''}}"><view class="check-ring"></view></view>
+        <view class="grow">
+          <view class="row">
+            <text class="grow cell-title ellipsis">{{item.name}}</text>
+            <text class="bi-amount num">{{item.amountText}}</text>
+          </view>
+          <view class="cell-sub num">{{item.already ? '已经在固定支出里了' : item.cycleText + (item.nextText ? ' · ' + item.nextText : '')}}</view>
+          <view wx:if="{{item.why && !item.already}}" class="t-caption c-3 bi-why">{{item.why}}</view>
+        </view>
+      </view>
+      <view wx:if="{{!candidates.length}}" class="cell"><text class="t-body c-2">没找到周期扣费，这段时间挺干净</text></view>
+    </view>
+
+    <block wx:if="{{result.top.length}}">
+      <view class="group-label">钱主要花在</view>
+      <view class="card">
+        <view wx:for="{{result.top}}" wx:key="key" class="cell {{index ? 'line' : ''}}">
+          <text class="grow cell-title ellipsis">{{item.name}}</text>
+          <text class="cell-value num">{{item.countText}}</text>
+          <text class="bi-top-total num">{{item.totalText}}</text>
+        </view>
+      </view>
+    </block>
+
+    <view class="bi-bottom-space"></view>
+  </block>
+
+  <!-- 确认：固定在底部 -->
+  <view wx:if="{{result && pickedCount}}" class="bi-bar">
+    <button class="btn btn-ink btn-large btn-block" hover-class="btn-pressed" disabled="{{saving}}" bindtap="onConfirm">
+      {{saving ? '加着…' : '加进固定支出，到期前提醒我（' + pickedCount + ' 项）'}}
+    </button>
+  </view>
+</view>

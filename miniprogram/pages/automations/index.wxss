@@ -84,3 +84,6 @@
   overflow: hidden;
 }
 .au-ex-go { margin-left: 16rpx; opacity: 0.7; }
+
+/* 第十四批：网页有变化的自动化，在「当」下面写上次看到的值 */
+.au-state { margin-top: 6rpx; }
