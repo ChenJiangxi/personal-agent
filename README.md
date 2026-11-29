@@ -95,7 +95,7 @@ python3 tools/mp-preview/serve.py
 | 回顾 | 本周、本月的花费走势和分类、习惯打卡格子、目标推进、提醒完成率、它替你做了多少事 | 不需要 |
 | 工作日提醒 | 「工作日早上 8:55 提醒我打卡」→ 自动跳过法定节假日，调休上班的周末照常提醒 | 不需要；新一年的安排公布后自动下载（`HOLIDAY_DATA_URL`） |
 
-架构说明见 `docs/AGENT.md`（参考了 OpenClaw、Hermes Agent、nanobot、Letta、Mem0 的做法）。
+架构说明见 `docs/ARCHITECTURE.md`（一句话进来以后怎么走、工具怎么组织和调度、后台怎么自己办事）和 `docs/AGENT.md`（记忆、主动性、技能等能力，参考了 OpenClaw、Hermes Agent、nanobot、Letta、Mem0 的做法）。
 
 没配置的能力会如实告诉用户「还没开通」，不影响其他功能。
 
@@ -124,6 +124,8 @@ python3 tools/mp-preview/serve.py
 cd server
 python3 -m venv .venv && source .venv/bin/activate   # Python 3.11+
 pip install -r requirements.txt
+pip install -r requirements-sandbox.txt   # 可选：「算一算」能用 pandas、matplotlib 画图
+playwright install chromium               # 可选：「用浏览器看」
 cp .env.example .env    # 填好各项
 uvicorn app.main:app --host 127.0.0.1 --port 8000 --workers 1
 ```

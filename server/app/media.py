@@ -81,6 +81,71 @@ def signed_url(att: Attachment, ttl: int = 3600) -> str | None:
     return f"{base}/api/files/{att.id}?exp={exp}&sig={_sig(att.id, exp)}"
 
 
+_ATT_KEYS = ("attachment", "screenshot")
+_ATT_LISTS = ("images", "files")
+
+
+def strip_urls(actions: list[dict]) -> list[dict]:
+    """要长期存的 action（自动化运行记录）里去掉签名链接，只留附件 id；给前端时再用 resign 签新的。"""
+    def strip(att):
+        return {k: v for k, v in att.items() if k != "url"} if isinstance(att, dict) else att
+
+    out = []
+    for a in actions or []:
+        a = dict(a)
+        for k in _ATT_KEYS:
+            if isinstance(a.get(k), dict):
+                a[k] = strip(a[k])
+        for k in _ATT_LISTS:
+            if isinstance(a.get(k), list):
+                a[k] = [strip(x) for x in a[k]]
+        out.append(a)
+    return out
+
+
+def _att_ids(actions: list[dict]) -> set[int]:
+    ids: set[int] = set()
+    for a in actions or []:
+        for k in _ATT_KEYS:
+            if isinstance(a.get(k), dict) and a[k].get("id"):
+                ids.add(a[k]["id"])
+        for k in _ATT_LISTS:
+            for x in a.get(k) or []:
+                if isinstance(x, dict) and x.get("id"):
+                    ids.add(x["id"])
+        run = a.get("run")
+        if isinstance(run, dict):
+            ids |= _att_ids(run.get("actions") or [])
+    return ids
+
+
+async def resign(s: AsyncSession, user_id: int, actions: list[dict]) -> list[dict]:
+    """给 action 里的附件（含自动化运行记录里嵌套的）换上新的签名链接。别人的附件不签。"""
+    from sqlalchemy import select
+
+    ids = _att_ids(actions)
+    if not ids:
+        return actions
+    from ..schemas import attachment_out
+
+    found = {a.id: attachment_out(a) for a in (await s.execute(
+        select(Attachment).where(Attachment.id.in_(ids), Attachment.user_id == user_id))).scalars()}
+
+    def fix(a: dict) -> dict:
+        a = dict(a)
+        for k in _ATT_KEYS:
+            if isinstance(a.get(k), dict):
+                a[k] = found.get(a[k].get("id"), a[k])
+        for k in _ATT_LISTS:
+            if isinstance(a.get(k), list):
+                a[k] = [found.get(x.get("id"), x) if isinstance(x, dict) else x for x in a[k]]
+        if isinstance(a.get("run"), dict):
+            a["run"] = {**a["run"], "actions": [fix(x) for x in a["run"].get("actions") or []]}
+        return a
+
+    return [fix(a) for a in actions]
+
+
 def check_sig(att_id: int, exp: int, sig: str) -> bool:
     return exp >= time.time() and hmac.compare_digest(_sig(att_id, exp), sig or "")
 

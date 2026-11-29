@@ -20,7 +20,7 @@ from zoneinfo import ZoneInfo
 HERE = Path(__file__).resolve().parent
 MP_ROOT = (HERE.parent.parent / "miniprogram").resolve()
 WEB = HERE / "web"
-PORT = 8765
+PORT = int(__import__("os").environ.get("MP_PREVIEW_PORT", "8765"))  # 两个预览同时开时换个端口
 
 TZ = ZoneInfo("Asia/Shanghai")
 NOW = datetime.now(TZ).replace(second=0, microsecond=0)
@@ -398,6 +398,8 @@ def msg_out(m, host):
         elif a.get("type") == "image_created":
             att = dict(a["attachment"], url=a["attachment"]["url"].replace("{host}", host))
             actions.append(dict(a, attachment=att))
+        elif a.get("type") in ("code_ran", "browsed"):
+            actions.append(_hostify(a, host))
         else:
             actions.append(a)
     return {"id": mid, "role": role, "text": text, "channel": ch, "created_at": at(d, hh, mm),
@@ -966,6 +968,195 @@ MESSAGES.extend([
     (48, "assistant", "记下了，续费前 3 天提醒你。要是不怎么看了，到时候可以先取消自动续费。", "mp", 0, 22, 15, None),
 ])
 
+# ---------- 第十一批：算一算、用浏览器看、自动化（聊天里的卡片） ----------
+
+def _mortgage():
+    P, r, n = 1_200_000, 0.031 / 12, 360
+    m = P * r / (1 - (1 + r) ** -n)
+    bal, years = P, []
+    for y in range(30):
+        pri = inte = 0.0
+        for _ in range(12):
+            i = bal * r
+            inte += i
+            pri += m - i
+            bal -= m - i
+        years.append((pri, inte))
+    return m, years
+
+
+_M, _YEARS = _mortgage()
+_TOTAL_INT = _M * 360 - 1_200_000
+_CROSS = next(i + 1 for i, (p_, i_) in enumerate(_YEARS) if p_ > i_)
+
+MORTGAGE_CODE = """P = 1_200_000        # 贷款本金
+r = 0.031 / 12       # 月利率
+n = 30 * 12          # 一共还多少个月
+m = P * r / (1 - (1 + r) ** -n)
+print(f"月供 {m:,.1f} 元")
+
+bal, rows = P, []
+for year in range(1, 31):
+    pri = inte = 0
+    for _ in range(12):
+        i = bal * r
+        inte += i
+        pri += m - i
+        bal -= m - i
+    rows.append((year, pri, inte))
+
+total = m * n - P
+print(f"30 年利息合计 {total:,.0f} 元（{total / 1e4:.1f} 万）")
+for year, pri, inte in rows[::5]:
+    print(f"第 {year} 年：本金 {pri:,.0f} / 利息 {inte:,.0f}")
+
+import matplotlib.pyplot as plt
+ys = [y for y, _, _ in rows]
+plt.bar(ys, [p / 1e4 for _, p, _ in rows], label="本金")
+plt.bar(ys, [i / 1e4 for _, _, i in rows],
+        bottom=[p / 1e4 for _, p, _ in rows], label="利息")
+plt.title("每年还款构成（万元）")
+plt.legend()
+plt.savefig("out/还款构成.png", dpi=200)"""
+
+
+def _mortgage_stdout():
+    lines = [f"月供 {_M:,.1f} 元", f"30 年利息合计 {_TOTAL_INT:,.0f} 元（{_TOTAL_INT / 1e4:.1f} 万）"]
+    for y in range(0, 30, 3):
+        p_, i_ = _YEARS[y]
+        lines.append(f"第 {y + 1} 年：本金 {p_:,.0f} / 利息 {i_:,.0f}")
+    lines.append(f"第 {_CROSS} 年起，每年还的本金超过利息")
+    return "\n".join(lines)
+
+
+def _chart_svg():
+    w, h, left, top, bottom = 760, 470, 64, 70, 60
+    plot_h = h - top - bottom
+    peak = max(p_ + i_ for p_, i_ in _YEARS) / 1e4
+    bw = (w - left - 24) / 30
+    bars = []
+    for k, (p_, i_) in enumerate(_YEARS):
+        x = left + k * bw + 3
+        ph, ih = p_ / 1e4 / peak * plot_h, i_ / 1e4 / peak * plot_h
+        y0 = top + plot_h
+        bars.append(f'<rect x="{x:.1f}" y="{y0 - ph:.1f}" width="{bw - 6:.1f}" height="{ph:.1f}" rx="3" fill="#E5673A"/>')
+        bars.append(f'<rect x="{x:.1f}" y="{y0 - ph - ih:.1f}" width="{bw - 6:.1f}" height="{ih:.1f}" rx="3" fill="#F2C9A8"/>')
+    ticks = []
+    for v in range(0, int(peak) + 1, 2):
+        y = top + plot_h - v / peak * plot_h
+        ticks.append(f'<line x1="{left}" x2="{w - 16}" y1="{y:.1f}" y2="{y:.1f}" stroke="#1F1C18" stroke-opacity="0.07"/>')
+        ticks.append(f'<text x="{left - 12}" y="{y + 7:.1f}" text-anchor="end" font-size="19" fill="#9C958A">{v}</text>')
+    xl = "".join(f'<text x="{left + (y - 1) * bw + bw / 2:.1f}" y="{h - 26}" text-anchor="middle" font-size="19" fill="#9C958A">{y}</text>'
+                 for y in (1, 5, 10, 15, 20, 25, 30))
+    return (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {w} {h}" width="{w}" height="{h}" font-family="PingFang SC, sans-serif">'
+            f'<rect width="{w}" height="{h}" fill="#FFFDF9"/>'
+            f'<text x="{left - 40}" y="40" font-size="24" font-weight="600" fill="#1F1C18">每年还款构成（万元）</text>'
+            f'<rect x="{w - 230}" y="22" width="18" height="18" rx="4" fill="#E5673A"/><text x="{w - 204}" y="38" font-size="19" fill="#6F695F">本金</text>'
+            f'<rect x="{w - 130}" y="22" width="18" height="18" rx="4" fill="#F2C9A8"/><text x="{w - 104}" y="38" font-size="19" fill="#6F695F">利息</text>'
+            + "".join(ticks) + "".join(bars) + xl +
+            f'<text x="{w - 16}" y="{h - 4}" text-anchor="end" font-size="17" fill="#9C958A">第几年</text></svg>')
+
+
+CHART_SVG = _chart_svg()
+
+SHOT_SVG = """<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 390 844" width="780" height="1688" font-family="PingFang SC, sans-serif">
+<rect width="390" height="844" fill="#FFFFFF"/>
+<rect width="390" height="56" fill="#FFFFFF"/><rect y="56" width="390" height="1" fill="#E8E4DC"/>
+<text x="20" y="35" font-size="17" font-weight="700" fill="#1F1C18">木几家居</text>
+<g fill="none" stroke="#1F1C18" stroke-width="1.8"><circle cx="318" cy="28" r="8"/><path d="M324 34l6 6"/><path d="M350 22h20M350 28h20M350 34h20"/></g>
+<rect x="0" y="57" width="390" height="300" fill="#F3EFE8"/>
+<g transform="translate(95 92)">
+<rect width="200" height="220" rx="4" fill="#FFFFFF" stroke="#D9D2C5" stroke-width="2"/>
+<g fill="#D9D2C5"><rect x="0" y="53" width="200" height="4"/><rect x="0" y="108" width="200" height="4"/><rect x="0" y="163" width="200" height="4"/>
+<rect x="48" y="0" width="4" height="220"/><rect x="98" y="0" width="4" height="220"/><rect x="148" y="0" width="4" height="220"/></g>
+<rect x="10" y="12" width="9" height="38" fill="#E5673A"/><rect x="21" y="18" width="9" height="32" fill="#4F8FE8"/><rect x="32" y="10" width="8" height="40" fill="#E9A23B"/>
+<rect x="112" y="70" width="28" height="35" rx="3" fill="#C8BFA9"/><circle cx="76" cy="138" r="14" fill="#4FA57A"/>
+<rect x="160" y="125" width="9" height="36" fill="#7C83E8"/><rect x="171" y="131" width="9" height="30" fill="#C65F8C"/>
+</g>
+<g fill="#1F1C18" fill-opacity="0.25"><circle cx="183" cy="340" r="3.5"/><circle cx="195" cy="340" r="3.5" fill-opacity="0.7"/><circle cx="207" cy="340" r="3.5"/></g>
+<text x="20" y="392" font-size="13" fill="#8A8377">书架 · 置物架</text>
+<text x="20" y="420" font-size="20" font-weight="700" fill="#1F1C18">方格书架 4×4 格，白色</text>
+<text x="20" y="444" font-size="13" fill="#8A8377">147 × 147 厘米 · 刨花板、纤维板</text>
+<text x="20" y="490" font-size="30" font-weight="800" fill="#1F1C18">¥999</text>
+<text x="104" y="490" font-size="15" fill="#9C958A" text-decoration="line-through">¥1,099</text>
+<rect x="166" y="472" width="88" height="24" rx="12" fill="#FCE9DF"/><text x="210" y="489" text-anchor="middle" font-size="12" font-weight="600" fill="#B4471F">限时省 ¥100</text>
+<rect x="20" y="518" width="350" height="1" fill="#EFEBE4"/>
+<circle cx="30" cy="548" r="5" fill="#3F8F66"/><text x="44" y="553" font-size="14" fill="#1F1C18">宝山店有货 · 可当天提货</text>
+<circle cx="30" cy="578" r="5" fill="#3F8F66"/><text x="44" y="583" font-size="14" fill="#1F1C18">送货上门 ¥99 起，3–5 天送到</text>
+<rect x="20" y="608" width="350" height="1" fill="#EFEBE4"/>
+<text x="20" y="640" font-size="15" font-weight="600" fill="#1F1C18">评价 4.8 · 2,316 条</text>
+<text x="20" y="666" font-size="13" fill="#6F695F">“装好很稳，放书一点不晃，就是比较重。”</text>
+<rect x="0" y="764" width="390" height="80" fill="#FFFFFF"/><rect y="764" width="390" height="1" fill="#E8E4DC"/>
+<rect x="20" y="780" width="350" height="48" rx="24" fill="#1F1C18"/><text x="195" y="810" text-anchor="middle" font-size="16" font-weight="600" fill="#FFFFFF">加入购物车</text>
+</svg>"""
+
+AUTO_BILL = {
+    "id": 3, "title": "招行账单来了就记下",
+    "trigger": {"type": "email", "from": "招商银行", "subject": "账单"},
+    "trigger_text": "收到「招商银行」发来、标题带「账单」的邮件",
+    "action": "读出本期应还金额和最后还款日，记成固定支出，还款日前一天提醒我",
+    "tools": ["bill_save", "create_reminder"], "tools_text": ["记固定支出", "设提醒"],
+    "enabled": True, "feature": "money", "runs": 1,
+    "last_run": {"at_text": "今天 22:40", "status": "done", "summary": "记下招行信用卡 3,241.5 元，12 月 8 日前还"},
+    "next_text": "", "created_at": at(0, 22, 30),
+}
+
+
+def _code_action(ok=True):
+    if not ok:
+        return {"type": "code_ran", "title": "读一下这张表", "code": "import pandas as pd\ndf = pd.read_excel('in/账单.xlsx')\nprint(df.groupby('类别')['金额'].sum())",
+                "ok": False, "stdout": "", "ms": 1320,
+                "error": "Traceback (most recent call last):\n  File \"main.py\", line 3, in <module>\nKeyError: '类别'\n（表里没有「类别」这一列，列名是：日期、商户、金额）",
+                "images": [], "files": []}
+    return {"type": "code_ran", "title": "算房贷月供和还款构成", "code": MORTGAGE_CODE, "ok": True,
+            "stdout": _mortgage_stdout(), "error": "", "ms": 840,
+            "images": [{"id": 301, "kind": "image", "name": "还款构成.png", "size": 86000, "url": "{host}/mock/chart.svg"}],
+            "files": [{"id": 302, "kind": "file", "name": "还款计划表.xlsx", "size": 24500, "url": "{host}/mock/plan.xlsx"}]}
+
+
+BROWSE_ACTION = {"type": "browsed", "url": "https://www.mujijiaju.com/p/shelf-4x4-white", "title": "方格书架 4×4 格，白色 - 木几家居",
+                 "site": "mujijiaju.com",
+                 "screenshot": {"id": 303, "kind": "image", "name": "网页截图.png", "size": 210000, "url": "{host}/mock/shot.svg"},
+                 "steps": ["打开 mujijiaju.com", "搜了「方格书架」", "点开 4×4 白色", "看了门店库存"]}
+
+AUTO_RAN = {"type": "automation_ran", "automation": {"id": 3, "title": "招行账单来了就记下", "feature": "money"},
+            "run": {"id": 21, "at": at(0, 22, 40), "at_text": "今天 22:40", "status": "done",
+                    "trigger_text": "收到邮件：招商银行信用卡 11 月电子账单",
+                    "summary": "本期应还 3,241.5 元，12 月 8 日前还。已记进固定支出，12 月 7 日 20:00 提醒你。",
+                    "actions": [{"type": "bill_saved", "bill": {"id": 9, "name": "招行信用卡", "amount": 3241.5, "cycle_text": "每月 8 号"}},
+                                {"type": "reminder_created", "reminder": {"id": 61, "title": "还招行信用卡", "note": "", "kind": "notify",
+                                                                          "at": at(8, 20, 0), "repeat": None, "repeat_text": "",
+                                                                          "next_fire_at": at(8, 20, 0), "require_confirm": True,
+                                                                          "status": "active", "from_label": None}}]}}
+
+ACTIONS.update({
+    61: [_code_action()],
+    63: [BROWSE_ACTION],
+    65: [{"type": "automation_created", "automation": AUTO_BILL}],
+    66: [AUTO_RAN],
+})
+MESSAGES.extend([
+    (60, "user", "帮我算一下：房贷 120 万、30 年、利率 3.1%，月供多少？画个还款构成图", "mp", 0, 22, 20, None),
+    (61, "assistant", f"月供大约 {_M:,.0f} 元，30 年利息一共 {_TOTAL_INT / 1e4:.1f} 万。前几年还的大多是利息，第 {_CROSS} 年起本金才超过利息。还款计划表也做好了。", "mp", 0, 22, 20, None),
+    (62, "user", "上木几家居官网看看那款 4×4 的方格书架现在多少钱", "mp", 0, 22, 25, None),
+    (63, "assistant", "官网现在卖 999 元，比原价便宜 100，活动到月底；宝山店有货，可以当天提。", "mp", 0, 22, 25, None),
+    (64, "user", "以后收到招商银行的信用卡账单邮件，就帮我记成固定支出，还款日前一天提醒我", "mp", 0, 22, 30, None),
+    (65, "assistant", "设好了：以后招行账单一到，我就读出金额和还款日，记进固定支出，提前一天提醒你。只会动这两样，别的只看不改。", "mp", 0, 22, 30, None),
+    (66, "assistant", "招行的账单刚到，记好了。", "push", 0, 22, 40, None),
+])
+
+
+def _hostify(obj, host):
+    """示例数据里的 {host} 换成预览服务的地址（图片、截图、文件链接）。"""
+    if isinstance(obj, str):
+        return obj.replace("{host}", host)
+    if isinstance(obj, list):
+        return [_hostify(x, host) for x in obj]
+    if isinstance(obj, dict):
+        return {k: _hostify(v, host) for k, v in obj.items()}
+    return obj
+
+
 class Handler(BaseHTTPRequestHandler):
     protocol_version = "HTTP/1.1"
 
@@ -1004,6 +1195,8 @@ class Handler(BaseHTTPRequestHandler):
 
     def _extra(self, method):
         """mock_extra.py 里的接口优先（第十批起新接口的示例数据放那里，免得这个文件越来越长）。"""
+        # 长连接上同一个处理器会接着处理下一个请求：先丢掉上一个请求读好的请求体
+        self.__dict__.pop("_cached_body", None)
         try:
             import mock_extra
         except ImportError:
@@ -1110,6 +1303,10 @@ class Handler(BaseHTTPRequestHandler):
             return self._raw(CARD_SVG.encode(), "image/svg+xml")
         if path == "/mock/photo.svg":
             return self._raw(PHOTO_SVG.encode(), "image/svg+xml")
+        if path == "/mock/chart.svg":
+            return self._raw(CHART_SVG.encode(), "image/svg+xml")
+        if path == "/mock/shot.svg":
+            return self._raw(SHOT_SVG.encode(), "image/svg+xml")
         if path == "/api/library":
             return self._json(library_out(host))
         if path == "/api/saved":
@@ -1582,6 +1779,28 @@ class Handler(BaseHTTPRequestHandler):
             for a in actions:
                 send("action", a)
             reply = "都办好了：家长会和签回执都设了提醒，带回执单记进了待办。"
+        elif "自动化" in text or "以后收到" in text:
+            send("status", {"text": "正在设自动化…"})
+            time.sleep(0.6)
+            send("action", {"type": "automation_created", "automation": dict(AUTO_BILL, runs=0, last_run=None)})
+            reply = "设好了：以后招行账单一到，我就读出金额和还款日，记进固定支出，提前一天提醒你。"
+        elif "报错" in text:
+            send("status", {"text": "正在算…"})
+            time.sleep(0.6)
+            send("action", _code_action(ok=False))
+            reply = "表里没有「类别」这一列，我按商户归一下类再算，好吗？"
+        elif "算" in text and "预算" not in text:
+            send("status", {"text": "正在算…"})
+            time.sleep(0.8)
+            host = "http://" + (self.headers.get("Host") or f"127.0.0.1:{PORT}")
+            send("action", _hostify(_code_action(), host))
+            reply = f"月供大约 {_M:,.0f} 元，30 年利息一共 {_TOTAL_INT / 1e4:.1f} 万。"
+        elif "网页" in text or "官网" in text or "打开" in text:
+            send("status", {"text": "正在用浏览器看…"})
+            time.sleep(0.8)
+            host = "http://" + (self.headers.get("Host") or f"127.0.0.1:{PORT}")
+            send("action", _hostify(BROWSE_ACTION, host))
+            reply = "官网现在卖 999 元，比原价便宜 100；宝山店有货。"
         elif "贺卡" in text:
             send("status", {"text": "正在画…"})
             time.sleep(0.8)

@@ -173,7 +173,20 @@ async def list_messages(
 
         found_items = (await s.execute(select(SavedItem).where(SavedItem.id.in_(vids), SavedItem.user_id == user.id))).scalars().all()
         item_map = {o["id"]: o for o in await saved_svc.out_many(s, user, list(found_items))}
-    if aids := ids("attachment"):
+    # 代码卡片的图和文件、浏览器卡片的截图也是附件
+    aids = ids("attachment") | ids("screenshot") | {
+        x.get("id") for m in rows for a in (m.actions or []) for k in ("images", "files")
+        for x in (a.get(k) or []) if isinstance(x, dict)} - {None}
+    auto_map = {}
+    if auto_ids := ids("automation"):
+        from ..models import Automation
+        from ..services import automations as auto_svc
+
+        found_auto = (await s.execute(select(Automation).where(Automation.id.in_(auto_ids),
+                                                               Automation.user_id == user.id))).scalars().all()
+        last = await auto_svc.last_runs(s, [a.id for a in found_auto])
+        auto_map = {a.id: auto_svc.automation_out(a, user.timezone, last.get(a.id)) for a in found_auto}
+    if aids:
         # 图片链接是 1 小时有效的签名链接，重新加载时要换新的
         for a in (await s.execute(select(Attachment).where(Attachment.id.in_(aids), Attachment.user_id == user.id))).scalars():
             att_map[a.id] = attachment_out(a)
@@ -186,9 +199,14 @@ async def list_messages(
 
     def fresh(a: dict) -> dict:
         for key, found in (("proposal", props), ("goal", goal_map), ("doc", doc_map), ("item", item_map),
-                           ("attachment", att_map)):
-            if key in a:
+                           ("attachment", att_map), ("screenshot", att_map)):
+            if key in a and a.get(key):
                 a = {**a, key: found.get((a.get(key) or {}).get("id"), a.get(key))}
+        for key in ("images", "files"):
+            if isinstance(a.get(key), list):
+                a = {**a, key: [att_map.get(x.get("id"), x) if isinstance(x, dict) else x for x in a[key]]}
+        if a.get("type") in ("automation_created", "automation_updated") and a.get("automation"):
+            a = {**a, "automation": auto_map.get(a["automation"].get("id"), a["automation"])}
         return a
 
     items = []
@@ -197,5 +215,9 @@ async def list_messages(
             m, user.timezone, occs.get(m.occurrence_id), [atts[i] for i in (m.attachment_ids or []) if i in atts]
         )
         out["actions"] = [fresh(a) for a in out["actions"]]
+        if any(a.get("type") == "automation_ran" for a in out["actions"]):
+            from .. import media
+
+            out["actions"] = await media.resign(s, user.id, out["actions"])
         items.append(out)
     return {"items": items, "has_more": has_more}

@@ -60,6 +60,18 @@
         <text wx:if="{{skillCount !== null}}" class="t-caption c-2 num">{{skillCount}} 个</text>
         <image class="icon-m cell-chevron" src="/assets/icons/chevron.svg" mode="aspectFit" />
       </view>
+      <view class="cell line me-line" hover-class="pressed" hover-stay-time="80" bindtap="openAutomations" aria-role="link" aria-label="自动化">
+        <view class="icon-tile tone-amber me-lead"><image class="clay" src="/assets/clay/auto.png" mode="aspectFit" /></view>
+        <text class="grow cell-label">自动化</text>
+        <text wx:if="{{autoCount !== null}}" class="t-caption c-2 num">{{autoCount ? autoCount + ' 条开着' : '没有'}}</text>
+        <image class="icon-m cell-chevron" src="/assets/icons/chevron.svg" mode="aspectFit" />
+      </view>
+      <view class="cell line me-line" hover-class="pressed" hover-stay-time="80" bindtap="openAbilities" aria-role="link" aria-label="{{agentName}}会做的事">
+        <view class="icon-tile tone-sky me-lead"><image class="clay" src="/assets/clay/web.png" mode="aspectFit" /></view>
+        <text class="grow cell-label">{{agentName}}会做的事</text>
+        <text wx:if="{{toolCount !== null}}" class="t-caption c-2 num">{{toolCount}} 个工具</text>
+        <image class="icon-m cell-chevron" src="/assets/icons/chevron.svg" mode="aspectFit" />
+      </view>
       <view class="cell line me-line" hover-class="pressed" hover-stay-time="80" bindtap="openActivity" aria-role="link" aria-label="{{agentName}}做过的事">
         <view class="icon-tile tone-sage me-lead"><image class="icon-m" src="/assets/icons/check.svg" mode="aspectFit" /></view>
         <text class="grow cell-label">{{agentName}}做过的事</text>

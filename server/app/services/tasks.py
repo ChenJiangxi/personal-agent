@@ -21,6 +21,7 @@ def task_out(t: Task, tz: str, *, full: bool = False) -> dict:
     return {
         "id": t.id, "goal": t.goal, "status": t.status, "progress": t.progress, "result": t.result, "doc_id": t.doc_id,
         "steps": steps if full else steps[-3:], "sources": (t.sources or []) if full else (t.sources or [])[:3],
+        "plan": t.plan or None,
         "elapsed_text": _elapsed(t),
         "created_at": iso_local(t.created_at, tz), "finished_at": iso_local(t.finished_at, tz),
     }

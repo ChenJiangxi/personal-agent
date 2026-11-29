@@ -1,0 +1,86 @@
+/* 自动化列表（第十一批）。颜色只用 app.wxss 的变量和 tone-*。 */
+.au-hero { padding: 24rpx 40rpx 8rpx; }
+.au-hero-fig { align-items: baseline; }
+.au-hero-meta { margin-top: 12rpx; }
+.au-hero-art { margin-right: -16rpx; }
+.au-page { padding-top: 16rpx; }
+.au-sk { height: 300rpx; margin-bottom: 24rpx; border-radius: var(--radius-l); }
+.au-empty { padding-top: 24rpx; padding-bottom: 8rpx; }
+
+/* ---------- 一条规则 ---------- */
+.au-card { padding: 28rpx 28rpx 24rpx; margin-bottom: 24rpx; transition: opacity 200ms var(--ease); }
+.au-off .au-flow, .au-off .au-top .icon-tile, .au-off .au-foot { opacity: 0.45; }
+.au-top { margin-bottom: 20rpx; }
+.au-title { margin-left: 20rpx; font-size: 32rpx; font-weight: 600; line-height: 1.35; }
+.au-switch-wrap { flex: none; margin-left: 12rpx; }
+.au-switch { transform: scale(0.85); transform-origin: right center; }
+
+/* 当 → 就：左边两个小圆节点，中间一根线连着 */
+.au-flow { padding: 4rpx 0 0 8rpx; }
+.au-step { display: flex; align-items: stretch; }
+.au-rail {
+  flex: none;
+  width: 56rpx;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  margin-right: 16rpx;
+}
+.au-node {
+  flex: none;
+  width: 52rpx;
+  height: 52rpx;
+  border-radius: 50%;
+  background: var(--tone-soft);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.au-node-do { background: var(--tone); }
+.au-node-do .icon-s { filter: brightness(0) invert(1); }
+.au-line {
+  flex: 1;
+  width: 3rpx;
+  min-height: 16rpx;
+  margin: 4rpx 0;
+  border-radius: 999rpx;
+  background: var(--tone-soft);
+}
+.au-step-body { padding: 8rpx 0 20rpx; font-size: 28rpx; line-height: 1.5; }
+.au-key { margin-right: 12rpx; font-weight: 700; color: var(--tone-ink); }
+.au-text { word-break: break-word; }
+.au-step-body.au-clamp { padding-bottom: 0; margin-bottom: 20rpx; }
+.au-clamp {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+}
+
+/* 最后一次办了什么 */
+.au-foot {
+  margin-top: 4rpx;
+  padding-top: 20rpx;
+  border-top: 1rpx solid var(--line);
+}
+.au-dot {
+  flex: none;
+  width: 14rpx;
+  height: 14rpx;
+  margin-right: 14rpx;
+  border-radius: 50%;
+  background: var(--tone);
+}
+.au-tone-quiet { --tone: var(--ink-3); --tone-soft: var(--sunk); --tone-ink: var(--ink-2); }
+.au-next { flex: none; margin-left: 16rpx; }
+
+/* ---------- 试试这些 ---------- */
+.au-ex-lead { margin-right: 24rpx; }
+.au-ex-line::before { left: 128rpx !important; }
+.au-ex-rule {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+}
+.au-ex-go { margin-left: 16rpx; opacity: 0.7; }

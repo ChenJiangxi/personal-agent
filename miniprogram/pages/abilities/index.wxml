@@ -1,0 +1,110 @@
+<view class="ab">
+  <view wx:if="{{loading}}" class="page">
+    <view class="bento">
+      <view class="skeleton tile"></view><view class="skeleton tile"></view>
+      <view class="skeleton tile"></view><view class="skeleton tile"></view>
+    </view>
+    <view class="skeleton ab-sk"></view>
+  </view>
+
+  <view wx:elif="{{error}}" class="page">
+    <view class="state">
+      <view class="state-title">没加载出来</view>
+      <view class="state-text">{{error}}</view>
+      <button class="btn btn-soft btn-small" hover-class="btn-pressed" bindtap="onRetry">重试</button>
+    </view>
+  </view>
+
+  <block wx:elif="{{stats}}">
+    <view class="page ab-page">
+      <!-- 四个大数字 -->
+      <view class="bento">
+        <view class="tile tile-tint tone-persimmon rise" aria-label="{{stats.tools}} 个工具">
+          <view class="tile-head"><text class="tile-label">工具</text></view>
+          <view class="tile-body row ab-fig"><text class="figure figure-l">{{stats.tools}}</text><text class="figure-unit">个</text></view>
+          <view class="tile-meta num">分 {{stats.groups}} 组</view>
+          <image class="tile-art ab-art" src="{{avatarHappy}}" mode="aspectFit" />
+        </view>
+        <view class="tile tile-tint tone-amber rise rise-1" aria-label="每次都带着 {{stats.always}} 个">
+          <view class="tile-head"><text class="tile-label">每次都带着</text></view>
+          <view class="tile-body row ab-fig"><text class="figure figure-l">{{stats.always}}</text><text class="figure-unit">个</text></view>
+          <view class="tile-meta">其余用到时再拿</view>
+        </view>
+        <view class="tile tile-tint tone-sky rise rise-2" aria-label="近 7 天用了 {{stats.calls}} 次">
+          <view class="tile-head"><text class="tile-label">近 7 天用了</text></view>
+          <view class="tile-body row ab-fig"><text class="figure figure-l">{{stats.calls}}</text><text class="figure-unit">次</text></view>
+          <view class="tile-meta num">平均每天 {{stats.perDay}} 次</view>
+        </view>
+        <view class="tile tile-tint tone-sage rise rise-3" aria-label="成功率 {{stats.okRate}}%">
+          <view class="tile-head"><text class="tile-label">一次就办成</text></view>
+          <view class="tile-body row ab-ok">
+            <view class="ring ab-ring" style="--p: {{stats.okRate}}; --ring-bg: var(--tone-soft)">
+              <view class="ring-center"><text class="figure figure-s">{{stats.okRate}}</text><text class="ab-pct">%</text></view>
+            </view>
+            <view class="tile-meta ab-ok-meta">工具没出错的比例</view>
+          </view>
+        </view>
+      </view>
+
+      <!-- 最常用 -->
+      <block wx:if="{{top.length}}">
+        <view class="section-head rise rise-4"><text class="section-title">最常用</text><text class="t-caption c-2">近 7 天</text></view>
+        <view class="card ab-top rise rise-4">
+          <view wx:for="{{top}}" wx:key="key" class="ab-top-row">
+            <text class="figure figure-s c-3 ab-rank">{{item.rank}}</text>
+            <view class="grow">
+              <view class="row">
+                <text class="grow t-body ellipsis">{{item.title}}</text>
+                <text class="t-caption c-2 num">{{item.meta}}</text>
+              </view>
+              <view class="ab-bar"><view class="ab-bar-fill" style="width: {{item.pct}}%"></view></view>
+            </view>
+          </view>
+        </view>
+      </block>
+
+      <!-- 每个工具会不会改你的数据 -->
+      <view class="ab-legend rise rise-5">
+        <view wx:for="{{legend}}" wx:key="key" class="ab-legend-item"><view class="ab-rdot {{item.cls}}"></view><text>{{item.label}}</text></view>
+      </view>
+
+      <view class="section-head ab-head"><text class="section-title">每次都带着</text><text class="t-caption c-2 num">{{always.length}} 组</text></view>
+      <view class="t-caption c-2 ab-sub">你说的每句话它都带着这些，最常用、最快</view>
+      <view wx:for="{{always}}" wx:key="id" class="card ab-group {{item.tone}}">
+        <view class="row ab-group-head">
+          <view class="icon-tile"><image class="clay" src="{{item.clay}}" mode="aspectFit" /></view>
+          <view class="grow ab-group-info">
+            <view class="ab-group-title">{{item.title}}</view>
+            <view class="t-caption c-2 ab-group-desc">{{item.desc}}</view>
+          </view>
+          <text wx:if="{{item.used}}" class="t-micro c-tone num ab-used">用了 {{item.used}} 次</text>
+        </view>
+        <view class="ab-tools">
+          <view wx:for="{{item.tools}}" wx:for-item="t" wx:key="name" class="ab-tool" aria-label="{{t.title}}，{{t.riskLabel}}">
+            <view class="ab-rdot {{t.cls}}"></view><text>{{t.title}}</text>
+          </view>
+        </view>
+      </view>
+
+      <view class="section-head ab-head"><text class="section-title">用到时再拿</text><text class="t-caption c-2 num">{{later.length}} 组</text></view>
+      <view class="t-caption c-2 ab-sub">说到钱、邮件、要算一算这些事时，它自己拿出来用</view>
+      <view wx:for="{{later}}" wx:key="id" class="card ab-group {{item.tone}} {{item.available ? '' : 'ab-off'}}">
+        <view class="row ab-group-head">
+          <view class="icon-tile"><image class="clay" src="{{item.clay}}" mode="aspectFit" /></view>
+          <view class="grow ab-group-info">
+            <view class="ab-group-title">{{item.title}}</view>
+            <view class="t-caption c-2 ab-group-desc">{{item.desc}}</view>
+          </view>
+          <text wx:if="{{!item.available}}" class="tag ab-na">没开通</text>
+          <text wx:elif="{{item.used}}" class="t-micro c-tone num ab-used">用了 {{item.used}} 次</text>
+        </view>
+        <view wx:if="{{item.tools.length}}" class="ab-tools">
+          <view wx:for="{{item.tools}}" wx:for-item="t" wx:key="name" class="ab-tool" aria-label="{{t.title}}，{{t.riskLabel}}">
+            <view class="ab-rdot {{t.cls}}"></view><text>{{t.title}}</text>
+          </view>
+        </view>
+        <view wx:if="{{!item.available && item.note}}" class="t-caption c-2 ab-note">{{item.note}}</view>
+      </view>
+    </view>
+  </block>
+</view>

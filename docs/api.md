@@ -372,6 +372,69 @@ Reminder 的 repeat 多一种 `{"freq": "yearly", "time": "09:00", "month": 3, "
 }
 ```
 
+### 它会做的事、算一算、看网页、分头查、自动化（第十一批：agent 架构）
+
+```jsonc
+// ToolGroup：它会用的工具，按用途分组（「它会做的事」页）
+{
+  "id": "money", "title": "钱", "desc": "记账、预算、固定支出、月度花销",
+  "feature": "money",          // 功能色，同 utils/tones.js；新增 code（算一算）、web（查资料）、auto（自动化）、core（基础）
+  "always": false,             // true：每次对话都带着；false：用到时它自己拿出来（说到钱、账单时会自动带上）
+  "available": true,           // 服务端没开通时 false
+  "note": "",                  // available=false 时的原因，如「服务端没装浏览器」
+  "tools": [ { "name": "add_expense", "title": "记一笔", "risk": "write", "used_7d": 6 } ]
+}
+// risk：read 只看不改 | write 会改你的数据（「做过的事」里能撤销）| confirm 要你点头才办（发邮件、替你联系人、外部服务的改动）
+// Capabilities
+{
+  "groups": [ToolGroup],
+  "stats": { "tools": 63, "always": 27, "calls_7d": 38, "ok_rate": 97,
+             "top": [ { "name": "web_search", "title": "搜索", "count": 21, "avg_ms": 1800 } ] }
+}
+
+// 聊天里新增的 action
+// code_ran：它写了段 Python 跑了一下（算数、分析表格、画图）
+{ "type": "code_ran", "title": "算房贷月供", "code": "import math\n...", "ok": true, "stdout": "月供 6,882.4 元\n...", "error": "",
+  "ms": 840, "images": [Attachment], "files": [Attachment] }   // images：画出的图（kind=image）；files：生成的表格、文档
+// browsed：它用浏览器打开了网页（能看需要 JS 才显示的内容、点开、翻页）
+{ "type": "browsed", "url": "https://...", "title": "页面标题", "site": "example.com",
+  "screenshot": Attachment | null,                 // 最后一屏的截图（手机尺寸，390×844 的两倍图）
+  "steps": ["打开 example.com", "点了「价格」", "往下翻了一屏"] }
+// automation_created / automation_updated：{ "automation": Automation }
+// automation_ran：只出现在推送消息里 { "automation": { "id", "title", "feature" }, "run": AutomationRun }
+
+// Task 增加 plan：后台任务先拆成几条线分头查，再汇总
+{
+  "plan": { "branches": [ { "id": 1, "title": "东京 12 月天气和穿衣", "status": "queued" | "running" | "done" | "failed",
+                            "steps_count": 3, "summary": "白天 8–13°，早晚冷，带羽绒服" } ] } | null,   // 简单任务不拆，为 null
+  "steps": [ { "at": ISO, "kind": "plan" | "search" | "read" | "browse" | "code" | "think" | "write" | "tool",
+               "label": "…", "detail": "…", "branch": 1 | null } ]     // branch：属于哪条线；null 是总的（拆分、汇总）
+}
+
+// Automation：「当……就……」，它在后台自己办
+{
+  "id": 3,
+  "title": "招行账单来了就记下",
+  "trigger": { "type": "email", "from": "招商银行", "subject": "账单" },
+  // type：email 收到邮件（from?、subject?）| expense 记了一笔（category?、min_amount?）
+  //       saved 收藏了东西（tag?、site?）| schedule 定时（repeat，同提醒的 repeat）
+  "trigger_text": "收到「招商银行」发来、标题带「账单」的邮件",
+  "action": "读出本期应还金额和最后还款日，记成固定支出，还款日前一天提醒我",
+  "tools": ["bill_save", "create_reminder"],    // 这条自动化里允许它改数据的工具；其余只能看
+  "tools_text": ["记固定支出", "设提醒"],
+  "enabled": true,
+  "feature": "money",                           // 按动作推出的功能色
+  "runs": 4,
+  "last_run": { "at_text": "昨天 09:12", "status": "done", "summary": "记下招行信用卡 3,241.5 元，12 月 8 日前还" } | null,
+  "next_text": "每周五 17:00",                   // 只有 schedule 有，其余为 ""
+  "created_at": ISO
+}
+// AutomationRun：它每次被触发后办了什么
+{ "id": 21, "at": ISO, "at_text": "昨天 09:12", "status": "done" | "failed" | "skipped" | "queued" | "running",
+  "trigger_text": "收到邮件：招商银行信用卡 11 月电子账单", "summary": "记下招行信用卡 3,241.5 元，12 月 8 日前还",
+  "actions": [Action] }       // 这次替你做的事，格式同聊天里的 action（reminder_created、bill_saved……）
+```
+
 ## 登录与设置
 
 - `POST /api/auth/login` `{ "code": "<wx.login 的 code>" }`
@@ -438,6 +501,10 @@ Reminder 的 repeat 多一种 `{"freq": "yearly", "time": "09:00", "month": 3, "
   | `email_sent` | `to`、`subject` | 小条「邮件已发给 xxx：标题」 |
   | `email_digest` | `emails: [MailSummary + "why": "要在 12 月 8 日前还款"]` | 只出现在推送消息里：「今天邮箱里要看的」卡片，每封一行 + why |
   | `doc_saved` | `doc`（不带 content）、`updated: bool` | 文档卡片：类型、标题、两行预览，「打开」「用 Word 发出去」；updated=true 时标题前写「改好了」 |
+  | `code_ran` | 见「第十一批」 | 代码卡片：标题、「Python · 0.8 秒」、可展开的代码、输出（等宽，超 10 行折叠）、画出的图（点开预览）、生成的文件（点开） |
+  | `browsed` | `url`、`title`、`site`、`screenshot`、`steps` | 浏览器卡片：顶上一条像浏览器地址栏（站点），截图（裁上半截，点开看全图），标题，走过的几步 |
+  | `automation_created` / `automation_updated` | `automation` | 自动化卡片：「当 <trigger_text> → 就 <action>」，开关状态，点开自动化页 |
+  | `automation_ran` | `automation`、`run` | 只出现在推送消息里：「自动化「标题」办了」+ summary + 这次做的事（小条），点开自动化页 |
 
   另有 `status` 事件 `{"text": "正在看你发的图…"}`：模型在调用工具或处理附件时发出，前端显示在聊天顶部名字下面；`done` 后恢复常态。
 
@@ -649,3 +716,15 @@ Reminder 的 repeat 多一种 `{"freq": "yearly", "time": "09:00", "month": 3, "
 - `pages/invite/index?token=<token>`
 - `pages/onboarding/index`（首次设置；`?edit=1` 从「我的」进来修改）
 - `pages/activity/index`（小盯做过的事）
+
+## 它会做的事
+
+- `GET /api/capabilities` → `Capabilities`
+
+## 自动化
+
+- `GET /api/automations` → `{ "items": [Automation], "examples": [ { "title": "招行账单来了就记下", "trigger_text": "收到招商银行的账单邮件", "action_text": "记成固定支出、到期前一天提醒", "feature": "money", "prompt": "以后收到招商银行的信用卡账单邮件，就帮我记成固定支出，还款日前一天提醒我" } ] }`
+  examples 给空状态和列表底部「试试这些」用，点一条 → `app.draftToChat(prompt)`（自动化在聊天里说一句就能建）
+- `GET /api/automations/{id}` → `{ "automation": Automation, "runs": [AutomationRun] }`（最近 20 次）
+- `PATCH /api/automations/{id}` `{ "enabled"?: bool, "title"?: "..." }` → `Automation`
+- `DELETE /api/automations/{id}` → `{ "ok": true }`

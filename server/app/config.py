@@ -86,6 +86,16 @@ class Settings(BaseSettings):
     proactive_every_hours: int = 3
     task_concurrency: int = 2
 
+    # 算一算（模型写 Python 跑）：docker 一次性容器（正式部署用这个）| local 本机子进程，尽力隔离 | off 不提供
+    code_sandbox: str = "local"
+    code_docker_image: str = "personal-agent-sandbox:latest"  # 见 server/sandbox/Dockerfile
+    code_docker_bin: str = "docker"
+    code_python: str = ""  # local 方式用哪个 Python（装了 pandas、matplotlib 的那个）；不填用服务本身的
+    code_timeout: int = 30
+    code_memory_mb: int = 768
+    # 用浏览器看（Playwright 无头 Chromium）：装了 playwright 才生效
+    browser_enabled: bool = True
+
     history_limit: int = 20
     worker_interval_sec: int = 15
     fallback_url: str = "https://mp.weixin.qq.com"

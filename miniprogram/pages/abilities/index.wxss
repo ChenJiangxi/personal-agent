@@ -1,0 +1,72 @@
+/* 它会做的事（第十一批）。颜色只用 app.wxss 的变量和 tone-*。 */
+.ab-page { padding-top: 24rpx; }
+.ab-sk { height: 480rpx; margin-top: 32rpx; border-radius: var(--radius-xl); }
+
+/* ---------- 四个大数字 ---------- */
+.ab-fig { align-items: baseline; }
+.ab-art { width: 132rpx; height: 132rpx; right: -8rpx; bottom: -8rpx; }
+.ab-ok { align-items: center; }
+.ab-ring { --ring-size: 128rpx; }
+.ab-pct { font-size: 20rpx; font-weight: 700; margin-left: 2rpx; color: var(--ink-2); }
+.ab-ok-meta { margin: 0 0 0 20rpx; }
+
+/* ---------- 最常用 ---------- */
+.ab-top { padding: 12rpx 32rpx 20rpx; }
+.ab-top-row { display: flex; align-items: center; padding: 18rpx 0; }
+.ab-rank { width: 48rpx; flex: none; }
+.ab-bar {
+  height: 10rpx;
+  margin-top: 12rpx;
+  border-radius: 999rpx;
+  background: var(--sunk);
+  overflow: hidden;
+}
+.ab-bar-fill {
+  height: 100%;
+  border-radius: 999rpx;
+  background: var(--sky);
+}
+.ab-top-row:first-child .ab-bar-fill { background: var(--accent); }
+
+/* ---------- 会不会改你的数据：小圆点 ---------- */
+.ab-legend {
+  display: flex;
+  flex-wrap: wrap;
+  margin: 48rpx 8rpx 0;
+  padding: 20rpx 24rpx;
+  border-radius: var(--radius-m);
+  background: var(--sunk);
+  font-size: 24rpx;
+  color: var(--ink-2);
+}
+.ab-legend-item { display: flex; align-items: center; margin-right: 32rpx; line-height: 1.6; }
+.ab-rdot { flex: none; width: 14rpx; height: 14rpx; margin-right: 10rpx; border-radius: 50%; }
+.ab-r-read { background: var(--ink-3); }
+.ab-r-write { background: var(--ok); }
+.ab-r-confirm { background: var(--accent); box-shadow: 0 0 0 4rpx var(--accent-soft); }
+
+/* ---------- 一组工具 ---------- */
+.ab-head { margin-top: 48rpx; margin-bottom: 4rpx; }
+.ab-sub { margin: 0 8rpx 20rpx; }
+.ab-group { padding: 28rpx 28rpx 20rpx; margin-bottom: 20rpx; }
+.ab-group-head { align-items: flex-start; }
+.ab-group-info { margin-left: 20rpx; }
+.ab-group-title { font-size: 31rpx; font-weight: 600; line-height: 1.35; }
+.ab-group-desc { margin-top: 2rpx; }
+.ab-used { flex: none; margin-left: 12rpx; padding-top: 6rpx; }
+.ab-na { flex: none; margin-left: 12rpx; }
+.ab-tools { display: flex; flex-wrap: wrap; margin-top: 20rpx; }
+.ab-tool {
+  display: flex;
+  align-items: center;
+  height: 52rpx;
+  margin: 0 12rpx 12rpx 0;
+  padding: 0 18rpx 0 16rpx;
+  border-radius: 999rpx;
+  background: var(--tone-soft);
+  font-size: 24rpx;
+  color: var(--tone-ink);
+}
+.ab-off { box-shadow: none; background: transparent; border: 2rpx dashed var(--line); }
+.ab-off .icon-tile, .ab-off .ab-tools { opacity: 0.45; filter: grayscale(0.6); }
+.ab-note { margin-top: 8rpx; }

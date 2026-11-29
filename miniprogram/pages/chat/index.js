@@ -16,7 +16,7 @@ const FLUSH_MS = 60
 const SEPARATOR_GAP = 15 * 60 * 1000 // 隔 15 分钟以上显示一行时间
 
 // 四类各一句，故意不只是日程：存东西、记住身边的人、替你写和做、看邮箱。attach 的点了先填字，再打开「＋」选文件
-const { feature, spaceTone } = require('../../utils/tones')
+const { FEATURES, feature, spaceTone } = require('../../utils/tones')
 
 // 示例：f 决定拼块和小图标的颜色、软陶图标（utils/tones.js）
 const SUGGESTIONS = [
@@ -37,7 +37,20 @@ const CARD_FEATURE = {
 const CARD_CLAY = { proposal: '/assets/clay/lists.png' }
 const SPACE_FILE_ICON = { wallet: 'money', layout: 'star' }
 
+// 第十一批的卡片：功能色优先用 tones.js 里的 code / web / auto，没有就退回相近的
+function lookOf(key, fallback) {
+  return feature(FEATURES[key] ? key : fallback)
+}
+
 function withLook(card) {
+  if (card && (card.kind === 'code' || card.kind === 'browse' || card.kind === 'auto' || card.kind === 'autorun')) {
+    const f = card.kind === 'code' ? lookOf('code', 'docs')
+      : card.kind === 'browse' ? lookOf('web', 'mail')
+        : lookOf(card.feature, FEATURES.auto ? 'auto' : 'remind')
+    card.lookTone = f.tone
+    card.lookClay = f.clay
+    return card
+  }
   if (!card || !CARD_FEATURE[card.kind]) {
     if (card && card.goalSync) withLook(card.goalSync)
     return card
@@ -58,17 +71,21 @@ function shareDefault() {
   return { title: currentAgentName() + ' · 住在微信里的私人助理', path: '/pages/chat/index' }
 }
 
-// 自定义导航：头像的中心对齐右上角胶囊按钮的中心
-function headerTop() {
+// 自定义导航：头像、名字和状态排成一行，和右上角胶囊按钮同高同行
+function headerBox() {
   let win = {}
   try { win = (wx.getWindowInfo ? wx.getWindowInfo() : wx.getSystemInfoSync()) || {} } catch (e) { /* 用默认值 */ }
   const statusBar = win.statusBarHeight || 20
   const width = win.windowWidth || 375
   let menu = null
   try { menu = wx.getMenuButtonBoundingClientRect ? wx.getMenuButtonBoundingClientRect() : null } catch (e) { /* 用默认值 */ }
-  if (!menu || !menu.height) menu = { top: statusBar + 4, height: 32 }
-  const avatarPx = 72 * width / 750
-  return Math.max(statusBar, Math.round(menu.top + menu.height / 2 - avatarPx / 2))
+  if (!menu || !menu.height) menu = { top: statusBar + 4, height: 32, left: width - 95 }
+  const left = menu.left || width - 95
+  return {
+    headTop: Math.max(statusBar, Math.round(menu.top)),
+    headH: Math.round(menu.height),
+    headRight: Math.max(0, Math.round(width - left + 8))
+  }
 }
 
 let seq = 0
@@ -245,6 +262,157 @@ function moneyShort(n) {
   return formatMoney(n).replace(/\.00$/, '')
 }
 
+// ---------- 第十一批：算一算、用浏览器看、自动化 ----------
+
+const OUT_LINES = 10 // 输出超过这么多行先折起来
+
+function secondsText(ms) {
+  if (typeof ms !== 'number' || ms < 0) return ''
+  const s = ms / 1000
+  return (s < 10 ? Math.max(0.1, s).toFixed(1) : String(Math.round(s))) + ' 秒'
+}
+
+function trimEnd(text) {
+  return String(text || '').replace(/\s+$/, '')
+}
+
+function fileView(a) {
+  const name = a.name || '文件'
+  const dot = name.lastIndexOf('.')
+  return {
+    id: a.id,
+    url: a.url || '',
+    name,
+    ext: dot > 0 ? name.slice(dot + 1, dot + 5).toUpperCase() : 'FILE',
+    sizeText: a.size ? formatSize(a.size) : ''
+  }
+}
+
+function codeCard(a) {
+  const ok = a.ok !== false
+  const output = trimEnd(a.stdout)
+  const lines = output ? output.split('\n') : []
+  const code = trimEnd(a.code)
+  const secs = secondsText(a.ms)
+  const error = ok ? '' : trimEnd(a.error).split('\n').slice(-6).join('\n')
+  return {
+    kind: 'code',
+    title: a.title || '算了一下',
+    ok,
+    meta: ok ? 'Python' + (secs ? ' · ' + secs : '') : '没跑通',
+    output,
+    outHead: lines.slice(0, OUT_LINES).join('\n'),
+    outLong: lines.length > OUT_LINES,
+    outLines: lines.length,
+    outOpen: false,
+    error,
+    code,
+    codeLines: code ? code.split('\n').length : 0,
+    codeOpen: false,
+    images: (a.images || []).filter((x) => x && x.url).map((x) => ({ id: x.id, url: x.url })),
+    files: (a.files || []).filter((x) => x && x.url).map(fileView)
+  }
+}
+
+function hostOf(url) {
+  const m = /^https?:\/\/([^/?#]+)/i.exec(url || '')
+  return m ? m[1].replace(/^www\./, '') : ''
+}
+
+function browseCard(a) {
+  const shot = a.screenshot && a.screenshot.url ? a.screenshot.url : ''
+  return {
+    kind: 'browse',
+    url: a.url || '',
+    site: a.site || hostOf(a.url) || '网页',
+    title: a.title || a.url || '网页',
+    shot,
+    steps: (a.steps || []).filter(Boolean).slice(0, 6).map((x) => clip(x, 18))
+  }
+}
+
+function autoCard(au, updated) {
+  if (!au || !au.id) return null
+  const toolsText = (au.tools_text || []).join('、')
+  return {
+    kind: 'auto',
+    id: au.id,
+    feature: au.feature || '',
+    title: au.title || '自动化',
+    triggerText: au.trigger_text || '',
+    action: au.action || '',
+    enabled: au.enabled !== false,
+    updated: !!updated,
+    footText: au.next_text ? '下次 ' + au.next_text : (toolsText ? '它能改：' + toolsText + '，别的只看不动' : '在后台自己办，办完告诉你')
+  }
+}
+
+const RUN_STATUS = {
+  done: { text: '自动化办了一次', tone: 'c-tone' },
+  failed: { text: '自动化这次没办成', tone: 'c-warn' },
+  skipped: { text: '自动化看了一眼，没有要办的', tone: 'c-3' },
+  running: { text: '自动化正在办', tone: 'c-tone' },
+  queued: { text: '自动化马上办', tone: 'c-tone' }
+}
+
+function autoRanCard(a) {
+  const au = a.automation || {}
+  const run = a.run || {}
+  if (!au.id) return null
+  const st = RUN_STATUS[run.status] || RUN_STATUS.done
+  const chips = (run.actions || []).map(buildAction)
+    .filter((c) => c && c.kind === 'chip')
+    .slice(0, 4)
+    .map((c) => ({ icon: c.icon, label: c.label }))
+  return {
+    kind: 'autorun',
+    id: au.id,
+    feature: au.feature || '',
+    title: au.title || '自动化',
+    statusText: st.text,
+    statusTone: st.tone,
+    triggerText: run.trigger_text || '',
+    summary: run.summary || '',
+    chips,
+    timeText: run.at_text || ''
+  }
+}
+
+// 代码跑出的文件：手机能打开的（Word、Excel、PPT、PDF）用微信自带的查看器打开，其余复制链接
+const OPENABLE = { doc: 1, docx: 1, xls: 1, xlsx: 1, ppt: 1, pptx: 1, pdf: 1 }
+
+function openFile(url, name) {
+  const ext = (String(name || '').split('.').pop() || '').toLowerCase()
+  if (!OPENABLE[ext]) {
+    wx.setClipboardData({
+      data: url,
+      success: () => wx.showToast({ title: '手机上打不开这种文件，链接已复制，可以在电脑上打开', icon: 'none' })
+    })
+    return
+  }
+  wx.showLoading({ title: '正在打开', mask: true })
+  wx.downloadFile({
+    url,
+    success: (res) => {
+      wx.hideLoading()
+      if (res.statusCode !== 200) {
+        wx.showToast({ title: '文件找不到了', icon: 'none' })
+        return
+      }
+      wx.openDocument({
+        filePath: res.tempFilePath,
+        fileType: ext,
+        showMenu: true,
+        fail: () => wx.showToast({ title: '这台手机打不开这个文件', icon: 'none' })
+      })
+    },
+    fail: () => {
+      wx.hideLoading()
+      wx.showToast({ title: '网络不太好，稍后再试', icon: 'none' })
+    }
+  })
+}
+
 // 工具结果 → 气泡下的小条或卡片。link：board 去「今天」；goal:/doc:/person:/saved: 带 id 去详情；
 // memory/intents/skills 去各自页面；其余（lists/expenses/habits/goals/docs）是「记录」页的哪一段
 function actionChip(a) {
@@ -367,6 +535,15 @@ function buildAction(a) {
     }
     case 'list_shared':
       return chip('「' + clip(a.list, 8) + '」和家人共享了', { icon: 'family', link: 'family' })
+    case 'code_ran':
+      return codeCard(a)
+    case 'browsed':
+      return browseCard(a)
+    case 'automation_created':
+    case 'automation_updated':
+      return autoCard(a.automation, a.type === 'automation_updated')
+    case 'automation_ran':
+      return autoRanCard(a)
     case 'invite_created': {
       const inv = a.invite || {}
       return {
@@ -398,8 +575,10 @@ Page({
     scrollIntoView: '',
     agentName: '',
     avatar: '/assets/avatars/persimmon.png',
-    // 顶部：头像 + 名字 + 一行状态
+    // 顶部一行：头像 + 名字 + 状态，和胶囊按钮对齐
     headTop: 20,
+    headH: 32,
+    headRight: 100,
     statusText: '',
     statusTone: 'c-2',
     statusLive: false,
@@ -422,7 +601,7 @@ Page({
     this.skipNextShowRefresh = true
     this.liveStatus = ''
     this.idle = null
-    this.setData(Object.assign({ headTop: headerTop() }, identity()))
+    this.setData(Object.assign(headerBox(), identity()))
     this.renderStatus()
     this.loadLatest()
   },
@@ -835,9 +1014,9 @@ Page({
   onChipTap(e) {
     const link = e.currentTarget.dataset.link
     if (!link) return
-    const detail = /^(goal|doc|person|saved|space|task):(\d+)$/.exec(link)
+    const detail = /^(goal|doc|person|saved|space|task|automation):(\d+)$/.exec(link)
     if (detail) {
-      const page = { goal: '/pages/goal/index', doc: '/pages/doc/index', person: '/pages/person/index', saved: '/pages/saved/detail', space: '/pages/space/index', task: '/pages/task/index' }
+      const page = { goal: '/pages/goal/index', doc: '/pages/doc/index', person: '/pages/person/index', saved: '/pages/saved/detail', space: '/pages/space/index', task: '/pages/task/index', automation: '/pages/automation/index' }
       wx.navigateTo({ url: page[detail[1]] + '?id=' + detail[2] })
       return
     }
@@ -939,6 +1118,37 @@ Page({
       data: url,
       success: () => wx.showToast({ title: '链接已复制，可以到浏览器打开', icon: 'none' })
     })
+  },
+
+  // ---------- 算一算、用浏览器看、自动化卡片 ----------
+
+  onCodeToggle(e) {
+    const { msg, act } = e.currentTarget.dataset
+    const card = ((this.data.messages[msg] || {}).actions || [])[act]
+    if (card) this.setData({ ['messages[' + msg + '].actions[' + act + '].codeOpen']: !card.codeOpen })
+  },
+
+  onCodeOut(e) {
+    const { msg, act } = e.currentTarget.dataset
+    this.setData({ ['messages[' + msg + '].actions[' + act + '].outOpen']: true })
+  },
+
+  // 画出的图：一张卡片里的几张图一起预览，可以左右滑
+  onCodeImage(e) {
+    const { msg, act, url } = e.currentTarget.dataset
+    const card = ((this.data.messages[msg] || {}).actions || [])[act]
+    const urls = card && card.images ? card.images.map((x) => x.url) : [url]
+    if (url) wx.previewImage({ current: url, urls })
+  },
+
+  onCodeFile(e) {
+    const { url, name } = e.currentTarget.dataset
+    if (url) openFile(url, name)
+  },
+
+  onAutoOpen(e) {
+    const id = e.currentTarget.dataset.id
+    if (id) wx.navigateTo({ url: '/pages/automation/index?id=' + id })
   },
 
   onTaskExpand(e) {

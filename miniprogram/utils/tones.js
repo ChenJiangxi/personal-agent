@@ -13,7 +13,12 @@ const FEATURES = {
   lists: { tone: 'berry', clay: 'lists', label: '清单' },
   habits: { tone: 'sage', clay: 'habits', label: '习惯' },
   memory: { tone: 'berry', clay: 'memory', label: '它了解的你' },
-  spaces: { tone: 'persimmon', clay: 'spaces', label: '专属页面' }
+  spaces: { tone: 'persimmon', clay: 'spaces', label: '专属页面' },
+  // 第十一批：它会做的事、自动化
+  code: { tone: 'lilac', clay: 'code', label: '算一算' },
+  web: { tone: 'sky', clay: 'web', label: '查资料' },
+  auto: { tone: 'amber', clay: 'auto', label: '自动化' },
+  core: { tone: 'persimmon', clay: 'calendar', label: '基础' }
 }
 
 // 专属页面的 icon → 颜色

@@ -15,3 +15,4 @@ asyncpg>=0.29  # 用 PostgreSQL 时需要
 mcp>=1.9  # 接外部 MCP 工具服务
 python-docx>=1.1  # 文档导出 Word
 lunar_python>=1.4  # 农历生日换算公历
+playwright>=1.45  # 用浏览器看网页；还要 playwright install chromium 才能用（Linux 再加 playwright install-deps 和中文字体）

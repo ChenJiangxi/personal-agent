@@ -1,5 +1,7 @@
 """一轮对话：系统提示 + 最近聊天记录 + 用户这句话 → 模型 → （工具 → 模型）… → 回复。"""
 
+import asyncio
+import copy
 import json
 import logging
 from collections.abc import Awaitable, Callable
@@ -11,7 +13,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from ..config import get_settings
 from ..models import Attachment, ConversationSummary, Message, Task, User
-from . import llm, prompts, tools
+from . import llm, prompts, registry, tools
 
 log = logging.getLogger(__name__)
 
@@ -55,6 +57,14 @@ TOOL_STATUS = {
     "bill_save": "记下了…",
     "money_overview": "正在算账…",
     "share_list": "正在共享…",
+    "run_python": "正在算…",
+    "browse": "正在用浏览器看…",
+    "automation_create": "正在建自动化…",
+    "automation_list": "正在看自动化…",
+    "automation_update": "正在改自动化…",
+    "find_tools": "正在找合适的工具…",
+    "memory_search": "正在翻记忆…",
+    "conversation_search": "正在翻聊天记录…",
 }
 
 
@@ -125,16 +135,75 @@ async def history(s: AsyncSession, user_id: int, limit: int) -> list[dict]:
     return out
 
 
+TOOL_CTX_BUDGET = 40000  # 一轮里所有工具结果加起来超过这么多字，就把早先的结果压成一小段
+
+
+def _compact(messages: list[dict]) -> None:
+    """多步任务里工具结果越积越多：保留最近两个完整的，更早的超长结果只留开头。"""
+    tool_msgs = [m for m in messages if m.get("role") == "tool"]
+    total = sum(len(m["content"]) for m in tool_msgs)
+    for m in tool_msgs[:-2]:
+        if total <= TOOL_CTX_BUDGET:
+            break
+        if len(m["content"]) > 600:
+            total -= len(m["content"]) - 420
+            m["content"] = m["content"][:400] + "…（早先的结果，已省略；需要的话再查一次）"
+
+
+async def _call_one(s, user, c, allowed: set[str], gate_writes: bool):
+    if c["name"] not in allowed:
+        return {"ok": False, "error": "这里不能用这个工具"}, None
+    return await tools.execute(s, user, c["name"], c["arguments"], gate_writes=gate_writes)
+
+
+_parallel_sem = asyncio.Semaphore(6)  # 全进程同时并行的工具调用上限：每个都要一个数据库连接
+
+
+async def _call_isolated(user_id: int, c, allowed: set[str], gate_writes: bool):
+    """并行时每个调用用自己的数据库会话：一个 AsyncSession 不能被几个协程同时用。
+    取完用户马上提交，把连接还回连接池，工具跑网络请求的时候不占着连接。"""
+    from .. import db
+
+    async with _parallel_sem:
+        async with db.session() as s2:
+            u2 = await s2.get(User, user_id)
+            await s2.commit()
+            return await _call_one(s2, u2, c, allowed, gate_writes)
+
+
+def _find_tools(raw_args: str, loaded: list[str], toolset: list[dict]) -> tuple[dict, list[dict]]:
+    try:
+        args = json.loads(raw_args or "{}")
+    except ValueError:
+        args = {}
+    if not isinstance(args, dict):
+        args = {}
+    new, result = registry.find(args.get("groups"), str(args.get("query") or ""), loaded)
+    have = {t["function"]["name"] for t in toolset}
+    added = [d for d in registry.defs_for(new) if d["function"]["name"] not in have]
+    loaded.extend(new)
+    return result, added
+
+
 async def _loop(s, user, messages, toolset, on_delta, on_action, on_status=None, gate_writes=False,
-                max_steps: int = MAX_STEPS, model: str | None = None, on_tool=None) -> AgentResult:
-    """on_tool(name, raw_args, result)：每次工具调用完成后调用（后台任务用来记办事过程）。"""
+                max_steps: int = MAX_STEPS, model: str | None = None, on_tool=None,
+                loaded: list[str] | None = None) -> AgentResult:
+    """模型 →（工具 → 模型）… 的循环。
+
+    - on_tool(name, raw_args, result)：每次工具调用完成后调用（后台任务用来记办事过程）
+    - loaded：这一轮已经拿出来的工具组；给了才支持 find_tools（对话用），模型拿出新组后同一轮就能用
+    - 同一步里模型一次要了几个只读工具（比如同时搜三样东西），就同时跑；有会改数据的就按顺序来
+    """
     texts: list[str] = []
     actions: list[dict] = []
+    toolset = list(toolset or [])
     from ..services import usage as usage_svc
 
     for _step in range(max_steps):
+        if _step:
+            _compact(messages)
         content, calls, used = "", [], {}
-        async for ev in llm.stream(messages, toolset, model=model):
+        async for ev in llm.stream(messages, toolset or None, model=model):
             if ev["type"] == "delta":
                 if on_delta:
                     await on_delta(ev["text"])
@@ -157,13 +226,41 @@ async def _loop(s, user, messages, toolset, on_delta, on_action, on_status=None,
             }
         )
         allowed = {t["function"]["name"] for t in toolset}
-        for c in calls:
+        # 结果按调用在列表里的位置存：有的服务商会给几个调用同一个 id
+        results: dict[int, tuple[dict, dict | None]] = {}
+        for i, c in enumerate(calls):
+            if c["name"] == "find_tools" and loaded is not None and "find_tools" in allowed:
+                if on_status:
+                    await on_status(TOOL_STATUS["find_tools"])
+                res, added = _find_tools(c["arguments"], loaded, toolset)
+                toolset += added
+                registry.touch_groups(user.id, res.get("loaded") or [])
+                results[i] = (res, None)
+        allowed = {t["function"]["name"] for t in toolset}
+        rest = [(i, c) for i, c in enumerate(calls) if i not in results]
+        parallel = len(rest) > 1 and all(c["name"] in allowed and registry.parallel_ok(c["name"]) for _, c in rest)
+        if parallel:
+            first = rest[0][1]
             if on_status:
-                await on_status(_status_for(c["name"], c["arguments"]))
-            if c["name"] in allowed:
-                result, action = await tools.execute(s, user, c["name"], c["arguments"], gate_writes=gate_writes)
-            else:
-                result, action = {"ok": False, "error": "这里不能用这个工具"}, None
+                await on_status(f"{_status_for(first['name'], first['arguments']).rstrip('…')}等 {len(rest)} 件事，同时在办…")
+            outs = await asyncio.gather(*(_call_isolated(user.id, c, allowed, gate_writes) for _, c in rest),
+                                        return_exceptions=True)
+            for (i, c), o in zip(rest, outs):
+                if isinstance(o, asyncio.CancelledError):
+                    raise o
+                if isinstance(o, BaseException):
+                    log.warning("并行工具 %s 出错：%s", c["name"], o.__class__.__name__)
+                    o = ({"ok": False, "error": f"执行出错：{o.__class__.__name__}"}, None)
+                results[i] = o
+            await s.refresh(user)
+        else:
+            for i, c in rest:
+                if on_status:
+                    await on_status(_status_for(c["name"], c["arguments"]))
+                results[i] = await _call_one(s, user, c, allowed, gate_writes)
+        registry.touch(user.id, [c["name"] for _, c in rest if c["name"] in allowed])
+        for i, c in enumerate(calls):
+            result, action = results[i]
             log.info("工具 %s → %s", c["name"], str(result)[:300])
             if on_tool:
                 await on_tool(c["name"], c["arguments"], result)
@@ -171,7 +268,8 @@ async def _loop(s, user, messages, toolset, on_delta, on_action, on_status=None,
                 actions.append(action)
                 if on_action:
                     await on_action(action)
-            messages.append({"role": "tool", "tool_call_id": c["id"], "content": json.dumps(result, ensure_ascii=False)})
+            messages.append({"role": "tool", "tool_call_id": c["id"],
+                             "content": json.dumps(result, ensure_ascii=False, default=str)})
         # 工具之后模型往往还会接着说话；中间穿插一个换行，前端拼接时不粘连
         if on_delta and texts:
             await on_delta("\n")
@@ -194,12 +292,15 @@ async def run(
     fired_intents: list | None = None,
     inbox_text: str = "",
 ) -> AgentResult:
+    # 只带常用的几组工具 + 这句话提到的 + 最近用过的；其余在系统提示里列个目录，要用时 find_tools 拿
+    loaded = registry.pick_groups(user.id, user_text)
     system = await prompts.system_prompt(s, user, channel, query=user_text[:500], fired_intents=fired_intents,
-                                         inbox_text=inbox_text)
+                                         inbox_text=inbox_text, tool_menu=registry.menu(loaded))
     messages = [{"role": "system", "content": system}]
     messages += past
     messages.append({"role": "user", "content": user_text})
-    return await _loop(s, user, messages, tools.all_tools(), on_delta, on_action, on_status, gate_writes)
+    return await _loop(s, user, messages, registry.defs_for(loaded), on_delta, on_action, on_status, gate_writes,
+                       loaded=loaded)
 
 
 async def generate_push(s: AsyncSession, user: User, task_prompt: str) -> str:
@@ -216,7 +317,7 @@ async def generate_push(s: AsyncSession, user: User, task_prompt: str) -> str:
 
 TASK_PROMPT = (
     "（后台任务，用户不在线，做完会把结果推给他）\n任务：{goal}\n"
-    "可以多步搜索、读网页、查天气、看记忆和技能。最后只输出给用户的结果：结构清楚（小标题或编号），"
+    "可以多步搜索、读网页、用浏览器看、写代码算、查天气、看记忆和技能。最后只输出给用户的结果：结构清楚（小标题或编号），"
     "说明信息来源，800 字以内；做不到的部分直说。"
 )
 
@@ -243,8 +344,20 @@ def _step_of(name: str, raw_args: str, result: dict) -> tuple[dict, list[dict]]:
         step = {"kind": "read", "label": f"读网页：{title[:30]}", "detail": (result or {}).get("site", "")}
         if (result or {}).get("ok"):
             sources.append({"title": title[:80], "url": result.get("url", ""), "site": result.get("site", "")})
+    elif name == "browse":
+        title = (result or {}).get("title") or args.get("url", "")
+        n = len(args.get("steps") or []) if isinstance(args.get("steps"), list) else 0
+        step = {"kind": "browse", "label": f"用浏览器看：{title[:28]}",
+                "detail": f"点了 {n} 步" if n else (urlparse((result or {}).get("url") or "").hostname or "")}
+        if (result or {}).get("ok"):
+            sources.append({"title": title[:80], "url": result.get("url", ""),
+                            "site": (urlparse(result.get("url", "")).hostname or "").removeprefix("www.")})
+    elif name == "run_python":
+        step = {"kind": "code", "label": f"算：{(args.get('title') or '跑了段代码')[:28]}",
+                "detail": (((result or {}).get("stdout") or "").strip().splitlines() or [""])[-1][:60]}
     elif name in ("memory_search", "conversation_search", "search_saved", "read_saved", "person_find", "goals_overview",
-                  "find_documents", "read_document", "skill_view", "space_read", "money_overview", "show_lists"):
+                  "find_documents", "read_document", "skill_view", "space_read", "money_overview", "show_lists",
+                  "expense_summary", "habit_stats", "email_search", "email_read", "automation_list"):
         step = {"kind": "think", "label": _status_for(name, raw_args).rstrip("…"), "detail": ""}
     else:
         step = {"kind": "tool", "label": _status_for(name, raw_args).rstrip("…"), "detail": ""}
@@ -253,41 +366,177 @@ def _step_of(name: str, raw_args: str, result: dict) -> tuple[dict, list[dict]]:
     return step, sources
 
 
+PLAN_PROMPT = """把下面这件要在后台办的事拆成 2 到 4 条可以分头去查、互不依赖的线（比如「比价」拆成每家一条，「做攻略」拆成交通、住宿、天气）。
+事情本身简单、一条线就能办完的，只输出一项。
+
+只输出 JSON 数组：[{{"title": "12 字以内", "focus": "这条线要查清楚什么，一两句"}}]
+
+任务：{goal}"""
+
+BRANCH_PROMPT = (
+    "（后台任务的一条线，用户不在线）\n总任务：{goal}\n这条线只负责：{title}——{focus}\n"
+    "用工具查清楚（可以搜索、读网页、用浏览器看、写代码算）。最后只输出这条线查到的东西：第一行一句话结论（30 字以内），"
+    "下面列要点，带来源网址，400 字以内；查不到的直说。"
+)
+
+MERGE_PROMPT = (
+    "（后台任务，用户不在线，做完会把结果推给他）\n任务：{goal}\n\n下面是分头查到的：\n\n{findings}\n\n"
+    "整理成给用户的最终结果：结构清楚（小标题或编号），说明信息来源，800 字以内；几条线说法矛盾的指出来；做不到的部分直说。"
+)
+
+MAX_BRANCHES = 4
+
+
+class _Cancelled(Exception):
+    pass
+
+
+async def _plan(s: AsyncSession, user: User, goal: str) -> list[dict]:
+    """用便宜模型拆线。拆不出来（或只有一条）就返回 []，按一条线办。"""
+    from ..services import usage
+    from ..services.ideas import _parse_list
+
+    try:
+        raw = await llm.complete([{"role": "user", "content": PLAN_PROMPT.format(goal=goal[:1500])}],
+                                 model=llm.cheap_model())
+        await usage.add(s, user, 1)
+        await s.commit()
+    except Exception as e:  # noqa: BLE001
+        log.warning("任务拆分失败：%s", e.__class__.__name__)
+        return []
+    out = []
+    for it in _parse_list(raw)[:MAX_BRANCHES]:
+        if isinstance(it, dict) and str(it.get("title") or "").strip():
+            out.append({"title": str(it["title"]).strip()[:24], "focus": str(it.get("focus") or "").strip()[:200]})
+    return out if len(out) >= 2 else []
+
+
 async def run_task(s: AsyncSession, user: User, task: Task) -> str:
-    """后台任务：步数上限更高、只读工具；每一步写进 task.steps 和 task.progress，查到的来源写进 task.sources，
-    小程序「办事过程」页实时显示。"""
+    """后台任务：先拆成几条线，每条线一个小 agent 同时去查（各用各的数据库会话），最后汇总。
+    简单的事不拆，一个 agent 多步办完。每一步写进 task.steps（带 branch），各条线的进度写进 task.plan，
+    查到的来源写进 task.sources，小程序「办事过程」页实时显示。用户取消后，各条线最多 3 秒内停下，不再汇总。"""
+    from .. import db
     from ..timeutil import iso_local, utcnow
 
     log_steps: list[dict] = list(task.steps or [])
     sources: list[dict] = list(task.sources or [])
+    lock = asyncio.Lock()
+    state = {"cancelled": False}
+    plan: dict | None = None
 
-    async def add_step(step: dict):
+    async def refresh_cancelled() -> bool:
+        """在锁里调用。"""
         await s.refresh(task, ["status"])
         if task.status == "cancelled":
-            return  # 用户取消了：不再追加步骤，也不覆盖「已取消」
-        step = {"at": iso_local(utcnow(), user.timezone), **step}
-        log_steps.append(step)
-        task.steps = log_steps[-40:]  # 整份重新赋值，JSON 列才会落库
-        task.progress = f"第 {len(log_steps)} 步：{step['label']}"[:200]
-        await s.commit()
+            state["cancelled"] = True
+        return state["cancelled"]
 
-    async def on_tool(name, raw_args, result):
-        step, found = _step_of(name, raw_args, result)
-        for src in found:
-            if src["url"] and all(x["url"] != src["url"] for x in sources):
-                sources.append(src)
-        task.sources = sources[:12]
-        await add_step(step)
+    async def add_step(step: dict, branch: int | None = None):
+        async with lock:  # 几条线同时在记，用主会话按顺序写；对 plan 的改动也只在锁里做
+            if await refresh_cancelled():
+                return  # 用户取消了：不再追加步骤，也不覆盖「已取消」
+            if plan is not None and branch is not None:
+                plan["branches"][branch - 1]["steps_count"] += 1
+                task.plan = copy.deepcopy(plan)
+            step = {"at": iso_local(utcnow(), user.timezone), **step, "branch": branch}
+            log_steps.append(step)
+            task.steps = log_steps[-60:]  # 整份重新赋值，JSON 列才会落库
+            task.sources = sources[:12]
+            task.progress = f"第 {len(log_steps)} 步：{step['label']}"[:200]
+            await s.commit()
 
-    await add_step({"kind": "think", "label": "看了一下要办的事，开始查", "detail": ""})
+    def on_tool_for(branch: int | None):
+        async def on_tool(name, raw_args, result):
+            if state["cancelled"]:
+                raise _Cancelled
+            step, found = _step_of(name, raw_args, result)
+            for src in found:
+                if src["url"] and all(x["url"] != src["url"] for x in sources):
+                    sources.append(src)
+            await add_step(step, branch)
+            if state["cancelled"]:
+                raise _Cancelled
+        return on_tool
 
-    messages = [
-        {"role": "system", "content": await prompts.system_prompt(s, user, "push", query=task.goal[:300])},
-        {"role": "user", "content": TASK_PROMPT.format(goal=task.goal)},
-    ]
-    result = await _loop(s, user, messages, tools.readonly_tools(), None, None, max_steps=14, on_tool=on_tool)
-    await add_step({"kind": "write", "label": "整理成结果", "detail": f"{len(result.text)} 字"})
-    return result.text
+    await add_step({"kind": "think", "label": "看了一下要办的事", "detail": ""})
+    system = await prompts.system_prompt(s, user, "push", query=task.goal[:300])
+    lines = await _plan(s, user, task.goal)
+
+    if not lines:
+        messages = [{"role": "system", "content": system}, {"role": "user", "content": TASK_PROMPT.format(goal=task.goal)}]
+        try:
+            result = await _loop(s, user, messages, tools.readonly_tools(), None, None, max_steps=14,
+                                 on_tool=on_tool_for(None))
+        except _Cancelled:
+            return ""
+        await add_step({"kind": "write", "label": "整理成结果", "detail": f"{len(result.text)} 字"})
+        return "" if state["cancelled"] else result.text
+
+    plan = {"branches": [{"id": i + 1, "title": b["title"], "status": "queued", "steps_count": 0, "summary": ""}
+                         for i, b in enumerate(lines)]}
+    async with lock:
+        task.plan = copy.deepcopy(plan)
+    await add_step({"kind": "plan", "label": f"拆成 {len(lines)} 条线分头查", "detail": "、".join(b["title"] for b in lines)})
+
+    async def set_branch(i: int, **kw):
+        async with lock:
+            if state["cancelled"]:
+                return
+            plan["branches"][i].update(kw)
+            task.plan = copy.deepcopy(plan)
+            await s.commit()
+
+    async def branch(i: int, line: dict) -> str:
+        await set_branch(i, status="running")
+        try:
+            async with db.session() as s2:
+                u2 = await s2.get(User, user.id)
+                await s2.commit()  # 把连接还回去，模型思考的时候不占着
+                msgs = [{"role": "system", "content": system},
+                        {"role": "user", "content": BRANCH_PROMPT.format(goal=task.goal, **line)}]
+                res = await _loop(s2, u2, msgs, tools.readonly_tools(), None, None, max_steps=8,
+                                  on_tool=on_tool_for(i + 1))
+        except (_Cancelled, asyncio.CancelledError):
+            raise
+        except Exception as e:  # noqa: BLE001  一条线出错不影响别的线
+            log.warning("任务 %s 第 %s 条线出错：%s", task.id, i + 1, e.__class__.__name__)
+            await set_branch(i, status="failed", summary="这条线没查成")
+            return ""
+        text = res.text.strip()
+        first = next((ln.strip(" #*-") for ln in text.splitlines() if ln.strip()), "")
+        await set_branch(i, status="done", summary=first[:60])
+        return text
+
+    jobs = [asyncio.create_task(branch(i, ln)) for i, ln in enumerate(lines)]
+
+    async def watch_cancel():
+        # 线在等模型回话时不会经过 on_tool，所以另外每 3 秒看一次「取消」，看到就把各条线都停掉
+        while not all(j.done() for j in jobs):
+            await asyncio.sleep(3)
+            async with lock:
+                cancelled = await refresh_cancelled()
+            if cancelled:
+                for j in jobs:
+                    j.cancel()
+                return
+
+    watcher = asyncio.create_task(watch_cancel())
+    outs = await asyncio.gather(*jobs, return_exceptions=True)
+    watcher.cancel()
+    async with lock:
+        if await refresh_cancelled() or any(isinstance(o, (_Cancelled, asyncio.CancelledError)) for o in outs):
+            for j in jobs:
+                j.cancel()
+            return ""
+    findings = "\n\n".join(f"## {ln['title']}\n{o if isinstance(o, str) and o else '（这条线没查到东西）'}"
+                            for ln, o in zip(lines, outs))
+    await add_step({"kind": "write", "label": "把几条线汇总成结果", "detail": ""})
+    if state["cancelled"]:
+        return ""
+    merged = await _loop(s, user, [{"role": "system", "content": system},
+                                   {"role": "user", "content": MERGE_PROMPT.format(goal=task.goal, findings=findings[:12000])}],
+                         [], None, None, max_steps=1)
+    return merged.text
 
 
 WATCH_PROMPT = (

@@ -356,6 +356,7 @@ class Task(Base):
     doc_id: Mapped[int | None] = mapped_column(Integer)  # 办完后结果存成的文档
     steps: Mapped[list | None] = mapped_column(JSON)  # 办事过程：[{at, kind, label, detail}]
     sources: Mapped[list | None] = mapped_column(JSON)  # 查过的来源：[{title, url, site}]
+    plan: Mapped[dict | None] = mapped_column(JSON)  # 拆成几条线分头查：{"branches": [{id, title, status, steps_count, summary}]}
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
     started_at: Mapped[datetime | None] = mapped_column(DateTime)
     finished_at: Mapped[datetime | None] = mapped_column(DateTime)
@@ -497,6 +498,8 @@ class MailAccount(Base):
     can_send: Mapped[bool] = mapped_column(Boolean, default=False)  # 默认只读；打开后才能在用户点头后发信
     last_digest_on: Mapped[str | None] = mapped_column(String(10))  # 用户时区的 YYYY-MM-DD
     last_seen_uid: Mapped[int] = mapped_column(Integer, default=0)
+    auto_seen_uid: Mapped[int] = mapped_column(Integer, default=0)  # 自动化看过的最新一封（和每日整理分开记）
+    auto_checked_at: Mapped[datetime | None] = mapped_column(DateTime)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
 
 
@@ -613,3 +616,52 @@ class Idea(Base):
     status: Mapped[str] = mapped_column(String(12), default="new", index=True)  # new | accepted | dismissed | expired
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
     decided_at: Mapped[datetime | None] = mapped_column(DateTime)
+
+
+class Automation(Base):
+    """自动化：「当……就……」。触发了就排一次 AutomationRun，后台作业按 action 去办。"""
+
+    __tablename__ = "automations"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    title: Mapped[str] = mapped_column(String(60))
+    trigger: Mapped[dict] = mapped_column(JSON)  # {"type": email|expense|saved|schedule, ...条件}
+    action: Mapped[str] = mapped_column(Text)  # 用户定的规则，原话或整理过的一句话
+    tools: Mapped[list | None] = mapped_column(JSON)  # 这条自动化里允许改数据的工具
+    enabled: Mapped[bool] = mapped_column(Boolean, default=True)
+    next_at: Mapped[datetime | None] = mapped_column(DateTime, index=True)  # 定时触发的下次时间（UTC）
+    runs: Mapped[int] = mapped_column(Integer, default=0)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+    updated_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+
+
+class AutomationRun(Base):
+    """自动化的一次运行。触发时只记一条 queued，模型调用放到后台作业里，不拖慢触发它的那次操作。"""
+
+    __tablename__ = "automation_runs"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    automation_id: Mapped[int] = mapped_column(ForeignKey("automations.id", ondelete="CASCADE"), index=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    status: Mapped[str] = mapped_column(String(12), default="queued", index=True)  # queued | running | done | failed | skipped
+    trigger_text: Mapped[str] = mapped_column(String(200), default="")
+    payload: Mapped[dict | None] = mapped_column(JSON)  # 触发它的东西：邮件摘要、那笔账、那条收藏
+    dedupe: Mapped[str] = mapped_column(String(120), default="")  # 同一封邮件、同一笔账只触发一次
+    summary: Mapped[str] = mapped_column(Text, default="")
+    actions: Mapped[list | None] = mapped_column(JSON)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow, index=True)
+    finished_at: Mapped[datetime | None] = mapped_column(DateTime)
+
+
+class ToolCall(Base):
+    """每次工具调用记一行：用了什么、成没成、多久。给「它会做的事」页的统计和排查用，保留 30 天。"""
+
+    __tablename__ = "tool_calls"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    name: Mapped[str] = mapped_column(String(80))
+    ok: Mapped[bool] = mapped_column(Boolean, default=True)
+    ms: Mapped[int] = mapped_column(Integer, default=0)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow, index=True)

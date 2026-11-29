@@ -5,6 +5,10 @@ handle(method, path, query, body) -> dict | None
 
 
 def handle(method, path, query, body):
+    import mock_arch  # 第十一批：它会做的事、自动化、分头查的任务（在 mock_arch.py）
+    out = mock_arch.handle(method, path, query, body)
+    if out is not None:
+        return out
     # 上半部分 _briefing_ideas（早报、它想到的），下半部分 _tasks_insights（办事过程、回顾）
     for name in ("_briefing_ideas", "_tasks_insights"):
         fn = globals().get(name)

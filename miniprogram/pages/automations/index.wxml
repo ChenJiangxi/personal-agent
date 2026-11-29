@@ -1,0 +1,119 @@
+<view class="au">
+  <!-- 头部：几条开着、一共办了几次 -->
+  <view class="au-hero sky-tone tone-amber">
+    <view class="row">
+      <view class="grow">
+        <view class="row au-hero-fig">
+          <text class="figure figure-xl c-tone">{{loading ? '–' : onCount}}</text>
+          <text class="figure-unit">条开着</text>
+        </view>
+        <view class="t-caption c-2 num au-hero-meta">{{items.length ? '一共替你办了 ' + runTotal + ' 次' : '说一句「以后……就……」，它在后台自己办'}}</view>
+      </view>
+      <image class="clay clay-xl au-hero-art" src="/assets/clay/auto.png" mode="aspectFit" />
+    </view>
+  </view>
+
+  <view class="page au-page">
+    <view wx:if="{{loading}}">
+      <view class="skeleton au-sk"></view>
+      <view class="skeleton au-sk"></view>
+    </view>
+
+    <view wx:elif="{{error}}" class="state">
+      <view class="state-title">没加载出来</view>
+      <view class="state-text">{{error}}</view>
+      <button class="btn btn-soft btn-small" hover-class="btn-pressed" bindtap="onRetry">重试</button>
+    </view>
+
+    <block wx:else>
+      <view wx:if="{{!items.length}}" class="state au-empty">
+        <image class="state-mascot" src="{{avatarHappy}}" mode="aspectFit" />
+        <view class="state-title">还没有自动化</view>
+        <view class="state-text">比如「以后收到信用卡账单邮件，就记下来、到期前提醒我」</view>
+      </view>
+
+      <!-- 每条规则：当（触发）→ 就（动作），开关在右上 -->
+      <view
+        wx:for="{{items}}"
+        wx:key="id"
+        class="card au-card {{item.tone}} {{item.enabled ? '' : 'au-off'}} rise rise-{{index < 5 ? index + 1 : 6}}"
+        hover-class="pressed"
+        hover-stay-time="80"
+        data-id="{{item.id}}"
+        bindtap="open"
+        aria-role="link"
+        aria-label="{{item.title}}，{{item.enabled ? '开着' : '停了'}}"
+      >
+        <view class="row au-top">
+          <view class="icon-tile"><image class="clay" src="{{item.clay}}" mode="aspectFit" /></view>
+          <view class="grow au-title ellipsis">{{item.title}}</view>
+          <view class="au-switch-wrap" catchtap="noop">
+            <switch
+              class="au-switch"
+              checked="{{item.enabled}}"
+              color="#1F1C18"
+              disabled="{{busyId === item.id}}"
+              data-id="{{item.id}}"
+              bindchange="onToggle"
+              aria-label="{{item.title}}开关"
+            />
+          </view>
+        </view>
+
+        <view class="au-flow">
+          <view class="au-step">
+            <view class="au-rail">
+              <view class="au-node"><image class="icon-s" src="{{item.triggerIcon}}" mode="aspectFit" /></view>
+              <view class="au-line"></view>
+            </view>
+            <view class="grow au-step-body au-text"><text class="au-key">当</text>{{item.triggerText}}</view>
+          </view>
+          <view class="au-step">
+            <view class="au-rail">
+              <view class="au-node au-node-do"><image class="icon-s" src="/assets/icons/bolt.svg" mode="aspectFit" /></view>
+            </view>
+            <view class="grow au-step-body au-text au-clamp"><text class="au-key">就</text>{{item.action}}</view>
+          </view>
+        </view>
+
+        <view class="row au-foot">
+          <block wx:if="{{item.last}}">
+            <view class="au-dot {{item.last.tone}}"></view>
+            <text class="grow t-caption c-2 ellipsis num">{{item.last.atText}} · {{item.last.summary || item.last.statusText}}</text>
+          </block>
+          <text wx:elif="{{item.nextText}}" class="grow t-caption c-2 num">下次 {{item.nextText}}</text>
+          <text wx:else class="grow t-caption c-3">还没触发过</text>
+          <text wx:if="{{item.last && item.nextText}}" class="t-micro c-3 num au-next">下次 {{item.nextText}}</text>
+        </view>
+      </view>
+
+      <!-- 试试这些：点了带到聊天，在那里说一句就建好 -->
+      <block wx:if="{{examples.length}}">
+        <view class="section-head">
+          <text class="section-title">试试这些</text>
+          <text class="section-link" bindtap="onNew" aria-role="button">自己说一条</text>
+        </view>
+        <view class="card">
+          <view
+            wx:for="{{examples}}"
+            wx:key="key"
+            class="cell {{index ? 'line au-ex-line' : ''}}"
+            hover-class="pressed"
+            hover-stay-time="80"
+            data-index="{{index}}"
+            bindtap="onExample"
+            aria-role="button"
+            aria-label="试试：{{item.title}}"
+          >
+            <view class="icon-tile {{item.tone}} au-ex-lead"><image class="clay" src="{{item.clay}}" mode="aspectFit" /></view>
+            <view class="grow">
+              <view class="t-body ellipsis">{{item.title}}</view>
+              <view class="t-caption c-2 au-ex-rule">当{{item.triggerText}}，就{{item.actionText}}</view>
+            </view>
+            <image class="icon-s au-ex-go" src="/assets/icons/chevron.svg" mode="aspectFit" />
+          </view>
+        </view>
+      </block>
+    </block>
+  </view>
+</view>

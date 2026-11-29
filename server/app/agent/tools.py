@@ -155,6 +155,10 @@ async def create_reminder(s, user, args):
     if not at and not repeat:
         raise ToolError("要么给 at（一次性），要么给 repeat（重复）")
     kind = args.get("kind") or "notify"
+    from ..services.automations import in_run
+
+    if kind == "agent" and in_run.get():
+        raise ToolError("自动化里只能设普通提醒（到点提醒一句），不能设到点由你生成内容的提醒")
     r = Reminder(
         user_id=user.id,
         title=(args.get("title") or "提醒").strip()[:100],
@@ -284,13 +288,15 @@ _EXECUTORS = {
 }
 
 
-from . import mcp_tools, tools_home, tools_life, tools_mind, tools_more, tools_work  # noqa: E402  扩展工具，放在文件末尾避免循环导入
+from . import (  # noqa: E402  扩展工具，放在文件末尾避免循环导入
+    mcp_tools, tools_auto, tools_compute, tools_home, tools_life, tools_mind, tools_more, tools_work,
+)
 
-TOOLS += tools_more.TOOLS + tools_mind.TOOLS + tools_work.TOOLS + tools_life.TOOLS + tools_home.TOOLS
-for _m in (tools_more, tools_mind, tools_work, tools_life, tools_home):
+_MODULES = (tools_more, tools_mind, tools_work, tools_life, tools_home, tools_compute, tools_auto)
+for _m in _MODULES:
+    TOOLS += _m.TOOLS
     _EXECUTORS.update(_m.EXECUTORS)
-READONLY = (tools_more.READONLY | tools_mind.READONLY | tools_work.READONLY | tools_life.READONLY
-            | tools_home.READONLY)
+READONLY = set().union(*(_m.READONLY for _m in _MODULES))
 # 定时生成内容（每日简报、跟进、后台任务）时只给只读工具
 READONLY_TOOLS = [t for t in TOOLS if t["function"]["name"] in READONLY]
 # 后台回顾只能动记忆和技能
@@ -317,10 +323,55 @@ def can_propose(name: str) -> bool:
     return name in _EXECUTORS and name not in READONLY and name not in ("propose_actions", "decide_proposal")
 
 
+RESULT_CAP = 8000  # 单次工具结果最多给模型看多少字，超了把最长的字段截短
+
+
+def fit_result(result: dict) -> dict:
+    """工具结果太长（网页全文、代码输出、长邮件）时截短，免得一个结果把上下文撑满。"""
+    dump = lambda r: json.dumps(r, ensure_ascii=False, default=str)  # noqa: E731
+    text = dump(result)
+    if len(text) <= RESULT_CAP:
+        return result
+    r = dict(result)
+    for _ in range(8):
+        over = len(dump(r)) - RESULT_CAP
+        strs = [(k, v) for k, v in r.items() if isinstance(v, str) and len(v) > 400]
+        if over <= 0 or not strs:
+            break
+        k, v = max(strs, key=lambda kv: len(kv[1]))
+        r[k] = v[: max(300, len(v) - over - 60)] + "…（太长，截短了）"
+    if len(dump(r)) > RESULT_CAP:
+        return {"ok": result.get("ok", True), "truncated": True, "preview": text[: RESULT_CAP - 200] + "…"}
+    r["truncated"] = True
+    return r
+
+
 async def execute(
     s: AsyncSession, user: User, name: str, raw_args: str, *, confirmed: bool = False, gate_writes: bool = False
 ) -> tuple[dict, dict | None]:
-    """confirmed：从确认卡片执行；gate_writes：这一轮的事来自图片或文件，改数据前必须先问。"""
+    """confirmed：从确认卡片执行；gate_writes：这一轮的事来自图片或文件，改数据前必须先问。
+    每次调用记一行 ToolCall（成没成、多久），结果太长截短。"""
+    import time
+
+    t0 = time.monotonic()
+    result, action = await _execute(s, user, name, raw_args, confirmed=confirmed, gate_writes=gate_writes)
+    try:
+        from ..models import ToolCall
+
+        s.add(ToolCall(user_id=user.id, name=name[:80], ok=bool(result.get("ok", True)),
+                       ms=int((time.monotonic() - t0) * 1000)))
+        await s.commit()
+    except Exception:  # noqa: BLE001  记录失败不影响工具本身
+        log.warning("工具调用记录没写进去：%s", name)
+        await _rollback(s, user)
+    return fit_result(result), action
+
+
+async def _execute(s: AsyncSession, user: User, name: str, raw_args: str, *, confirmed: bool, gate_writes: bool):
+    import asyncio
+
+    from . import registry
+
     if mcp_tools.known(name):
         return await _execute_mcp(s, user, name, raw_args, confirmed=confirmed)
     fn = _EXECUTORS.get(name)
@@ -335,7 +386,7 @@ async def execute(
     except ValueError:
         return {"ok": False, "error": "参数不是合法的 JSON 对象"}, None
     try:
-        result, action = await fn(s, user, args)
+        result, action = await asyncio.wait_for(fn(s, user, args), registry.timeout_of(name))
         if action:
             from ..services import activities
 
@@ -347,6 +398,10 @@ async def execute(
     except ToolError as e:
         await _rollback(s, user)
         return {"ok": False, "error": str(e)}, None
+    except TimeoutError:
+        await _rollback(s, user)
+        log.warning("工具 %s 超时", name)
+        return {"ok": False, "error": f"超过 {int(registry.timeout_of(name))} 秒没办完，停了。可以换个办法或者少做一点再试"}, None
     except Exception as e:  # noqa: BLE001
         await _rollback(s, user)
         log.exception("工具 %s 执行出错", name)

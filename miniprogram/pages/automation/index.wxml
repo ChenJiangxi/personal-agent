@@ -1,0 +1,105 @@
+<view class="ad">
+  <view wx:if="{{loading}}" class="page">
+    <view class="skeleton ad-sk-hero"></view>
+    <view class="skeleton ad-sk-body"></view>
+  </view>
+
+  <view wx:elif="{{error}}" class="page">
+    <view class="state">
+      <view class="state-title">打不开这条自动化</view>
+      <view class="state-text">{{error}}</view>
+      <button class="btn btn-soft btn-small" hover-class="btn-pressed" bindtap="onRetry">重试</button>
+    </view>
+  </view>
+
+  <block wx:elif="{{a}}">
+    <!-- 头部：功能色浅底，大图标、名字（点了改名）、开关 -->
+    <view class="ad-hero sky-tone {{a.tone}}">
+      <view class="row">
+        <view class="icon-tile icon-tile-l"><image class="clay" src="{{a.clay}}" mode="aspectFit" /></view>
+        <view class="grow"></view>
+        <switch class="ad-switch" checked="{{a.enabled}}" color="#1F1C18" disabled="{{busy}}" bindchange="onToggle" aria-label="开关" />
+      </view>
+      <view class="ad-title break" hover-class="pressed-fade" hover-stay-time="80" bindtap="onRename" aria-role="button" aria-label="{{a.title}}，点了改名">{{a.title}}</view>
+      <view class="row ad-meta">
+        <text class="chip-tone ad-state {{a.enabled ? '' : 'ad-state-off'}}">{{a.enabled ? '开着' : '停了'}}</text>
+        <text class="t-caption c-2 num">办了 {{a.runs}} 次<text wx:if="{{a.nextText}}"> · 下次 {{a.nextText}}</text></text>
+      </view>
+    </view>
+
+    <view class="page ad-page">
+      <!-- 规则：当 → 就 → 它能改什么 -->
+      <view class="card ad-rule {{a.tone}} rise">
+        <view class="ad-step">
+          <view class="ad-rail">
+            <view class="ad-node"><image class="icon-m" src="{{a.triggerIcon}}" mode="aspectFit" /></view>
+            <view class="ad-line"></view>
+          </view>
+          <view class="grow ad-step-body">
+            <view class="t-micro c-tone">当 · {{a.triggerLabel}}</view>
+            <view class="ad-step-text break">{{a.triggerText}}</view>
+          </view>
+        </view>
+        <view class="ad-step">
+          <view class="ad-rail">
+            <view class="ad-node ad-node-do"><image class="icon-m" src="/assets/icons/bolt.svg" mode="aspectFit" /></view>
+            <view class="ad-line"></view>
+          </view>
+          <view class="grow ad-step-body">
+            <view class="t-micro c-tone">就</view>
+            <view class="ad-step-text break">{{a.action}}</view>
+          </view>
+        </view>
+        <view class="ad-step">
+          <view class="ad-rail">
+            <view class="ad-node ad-node-lock"><image class="icon-m" src="/assets/icons/check.svg" mode="aspectFit" /></view>
+          </view>
+          <view class="grow ad-step-body ad-step-last">
+            <view class="t-micro c-tone">它能改的</view>
+            <view wx:if="{{a.toolsText.length}}" class="ad-tools">
+              <text wx:for="{{a.toolsText}}" wx:key="*this" class="chip-tone ad-tool">{{item}}</text>
+            </view>
+            <view class="t-caption c-2 ad-tools-note">{{a.toolsText.length ? '其余只看不改，办过的都能在「做过的事」里撤销' : '只看不改你的数据，办完发你一句话'}}</view>
+          </view>
+        </view>
+        <view class="ad-edit" hover-class="pressed" hover-stay-time="80" bindtap="onEditRule" aria-role="button">
+          <text class="t-caption">在聊天里改规则</text>
+          <image class="icon-s" src="/assets/icons/chevron.svg" mode="aspectFit" />
+        </view>
+      </view>
+
+      <!-- 办过的：每次被触发后做了什么 -->
+      <view class="section-head rise rise-1">
+        <text class="section-title">办过的</text>
+        <text wx:if="{{runs.length}}" class="t-caption c-2 num">最近 {{runs.length}} 次</text>
+      </view>
+      <view wx:if="{{!runs.length}}" class="card ad-none rise rise-2">
+        <text class="t-caption c-2">还没被触发过。{{a.triggerType === 'schedule' ? '到点会自己跑一次。' : '等事情来了，它会自己办。'}}</text>
+      </view>
+      <view wx:else class="card ad-runs rise rise-2">
+        <view wx:for="{{runs}}" wx:key="id" class="ad-run {{item.tone}}">
+          <view class="ad-run-rail">
+            <view class="ad-run-dot {{item.live ? 'ad-run-live' : ''}}"></view>
+            <view wx:if="{{index < runs.length - 1}}" class="ad-run-line"></view>
+          </view>
+          <view class="grow ad-run-body">
+            <view class="row">
+              <text class="grow t-caption c-2 num">{{item.atText}}</text>
+              <text class="chip-tone ad-run-state">{{item.statusText}}</text>
+            </view>
+            <view class="t-caption c-2 ad-run-trigger break">{{item.triggerText}}</view>
+            <view wx:if="{{item.summary}}" class="ad-run-summary break">{{item.summary}}</view>
+            <view wx:if="{{item.actions.length}}" class="ad-run-acts">
+              <view wx:for="{{item.actions}}" wx:for-item="act" wx:key="key" class="ad-act">
+                <image class="icon-s" src="/assets/icons/check.svg" mode="aspectFit" />
+                <text class="ellipsis">{{act.label}}</text>
+              </view>
+            </view>
+          </view>
+        </view>
+      </view>
+
+      <button class="btn btn-soft btn-block ad-delete" hover-class="btn-pressed" disabled="{{busy}}" bindtap="onDelete">删掉这条自动化</button>
+    </view>
+  </block>
+</view>

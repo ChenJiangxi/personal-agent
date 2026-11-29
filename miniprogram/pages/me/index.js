@@ -40,6 +40,8 @@ Page({
     memoryCount: null,
     intentCount: null,
     skillCount: null,
+    autoCount: null,
+    toolCount: null,
     activeCount: null,
     mailText: '连上后每天帮你挑出要处理的邮件',
     mailTone: 'c-2',
@@ -75,6 +77,13 @@ Page({
       api.get('/api/skills').then((res) => {
         this.setData({ skillCount: (res.items || []).length })
       }).catch(() => {}),
+      api.get('/api/automations').then((res) => {
+        this.setData({ autoCount: (res.items || []).filter((a) => a.enabled).length })
+      }).catch(() => {}),
+      api.get('/api/capabilities').then((res) => {
+        const st = res.stats || {}
+        this.setData({ toolCount: st.tools || (res.groups || []).reduce((n, g) => n + (g.tools || []).length, 0) })
+      }).catch(() => {}),
       api.get('/api/mail').then((res) => {
         const acc = res.account
         if (!acc) this.setData({ mailText: '连上后每天帮你挑出要处理的邮件', mailTone: 'c-2' })
@@ -102,6 +111,14 @@ Page({
 
   openIntents() {
     wx.navigateTo({ url: '/pages/intents/index' })
+  },
+
+  openAutomations() {
+    wx.navigateTo({ url: '/pages/automations/index' })
+  },
+
+  openAbilities() {
+    wx.navigateTo({ url: '/pages/abilities/index' })
   },
 
   openSkills() {

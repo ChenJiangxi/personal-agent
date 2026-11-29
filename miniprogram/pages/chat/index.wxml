@@ -1,8 +1,8 @@
 <view class="chat">
   <!-- 自定义导航：头像、名字、它此刻在做什么。点一下进看板 -->
-  <view class="head" style="padding-top: {{headTop}}px">
+  <view class="head" style="padding-top: {{headTop}}px; padding-right: {{headRight}}px">
     <view
-      class="head-id"
+      class="head-id" style="height: {{headH}}px"
       hover-class="pressed-fade"
       hover-stay-time="80"
       bindtap="openBoard"
@@ -13,8 +13,10 @@
         <image class="head-avatar {{streaming ? 'mascot-busy' : 'mascot-idle'}}" src="{{avatar}}" mode="aspectFit" />
         <view wx:if="{{streaming}}" class="mascot-dots" aria-hidden="true"><view></view><view></view><view></view></view>
       </view>
-      <view class="head-name ellipsis">{{agentName}}</view>
-      <view class="head-status t-micro num {{statusTone}} {{statusLive ? 'head-live' : ''}}" aria-live="polite">{{statusText}}</view>
+      <view class="head-text">
+        <view class="head-name ellipsis">{{agentName}}</view>
+        <view class="head-status t-micro num {{statusTone}} {{statusLive ? 'head-live' : ''}}" aria-live="polite">{{statusText}}</view>
+      </view>
     </view>
   </view>
 
@@ -579,6 +581,196 @@
                     <image class="icon-s" src="/assets/icons/link.svg" mode="aspectFit" />
                     <text class="t-micro c-2">读过全文 · 点了复制链接</text>
                   </view>
+                </view>
+              </view>
+              <!-- 它写了段代码跑了一下：结果、图、文件在前，代码收起来 -->
+              <view wx:elif="{{act.kind === 'code'}}" class="codec card {{act.lookTone}}">
+                <view class="row cardx-head">
+                  <view class="icon-tile cardx-tile"><image class="clay" src="{{act.lookClay}}" mode="aspectFit" /></view>
+                  <text class="t-micro c-tone cardx-label">算了一下</text>
+                  <view class="grow"></view>
+                  <text class="t-micro num codec-meta {{act.ok ? 'c-3' : 'c-warn'}}">{{act.meta}}</text>
+                </view>
+                <view class="t-title break codec-title">{{act.title}}</view>
+                <view wx:if="{{act.output}}" class="codec-out {{act.outLong && !act.outOpen ? 'codec-out-folded' : ''}}">
+                  <text class="codec-mono" user-select="{{true}}" space="nbsp">{{act.outLong && !act.outOpen ? act.outHead : act.output}}</text>
+                </view>
+                <view
+                  wx:if="{{act.outLong && !act.outOpen}}"
+                  class="codec-more t-caption"
+                  hover-class="pressed-fade"
+                  data-msg="{{index}}"
+                  data-act="{{ai}}"
+                  bindtap="onCodeOut"
+                  aria-role="button"
+                >展开全部 · {{act.outLines}} 行</view>
+                <view wx:if="{{act.error}}" class="codec-err">
+                  <text class="codec-mono" user-select="{{true}}" space="nbsp">{{act.error}}</text>
+                </view>
+                <image
+                  wx:for="{{act.images}}"
+                  wx:for-item="img"
+                  wx:for-index="ii"
+                  wx:key="ii"
+                  class="codec-img"
+                  src="{{img.url}}"
+                  mode="widthFix"
+                  lazy-load
+                  data-msg="{{index}}"
+                  data-act="{{ai}}"
+                  data-url="{{img.url}}"
+                  bindtap="onCodeImage"
+                  aria-role="img"
+                  aria-label="画出的图，点开看大图"
+                />
+                <view
+                  wx:for="{{act.files}}"
+                  wx:for-item="f"
+                  wx:for-index="fi"
+                  wx:key="fi"
+                  class="row codec-file"
+                  hover-class="pressed"
+                  hover-stay-time="80"
+                  data-url="{{f.url}}"
+                  data-name="{{f.name}}"
+                  bindtap="onCodeFile"
+                  aria-role="button"
+                  aria-label="打开文件：{{f.name}}"
+                >
+                  <view class="codec-ext num">{{f.ext}}</view>
+                  <view class="grow codec-file-text">
+                    <view class="t-caption ellipsis">{{f.name}}</view>
+                    <view wx:if="{{f.sizeText}}" class="t-micro c-3 num">{{f.sizeText}}</view>
+                  </view>
+                  <image class="icon-s" src="/assets/icons/chevron.svg" mode="aspectFit" />
+                </view>
+                <view wx:if="{{act.code}}" class="codec-code-wrap">
+                  <view
+                    class="row codec-toggle"
+                    hover-class="pressed-fade"
+                    hover-stay-time="80"
+                    data-msg="{{index}}"
+                    data-act="{{ai}}"
+                    bindtap="onCodeToggle"
+                    aria-role="button"
+                    aria-expanded="{{act.codeOpen}}"
+                  >
+                    <text class="codec-glyph num">›_</text>
+                    <text class="grow t-caption c-2 num">{{act.codeOpen ? '收起代码' : '看看代码'}} · {{act.codeLines}} 行</text>
+                    <image class="icon-s codec-chev {{act.codeOpen ? 'codec-chev-open' : ''}}" src="/assets/icons/chevron.svg" mode="aspectFit" />
+                  </view>
+                  <scroll-view wx:if="{{act.codeOpen}}" class="codec-code" scroll-x enhanced show-scrollbar="{{false}}">
+                    <text class="codec-mono codec-pre" user-select="{{true}}" space="nbsp">{{act.code}}</text>
+                  </scroll-view>
+                </view>
+              </view>
+              <!-- 用浏览器看过的网页：像个小浏览器窗口，截图只露上半截 -->
+              <view wx:elif="{{act.kind === 'browse'}}" class="brc card">
+                <view class="row brc-bar">
+                  <view class="brc-lights" aria-hidden="true"><view></view><view></view><view></view></view>
+                  <view
+                    class="row grow brc-url"
+                    hover-class="pressed-fade"
+                    hover-stay-time="80"
+                    data-url="{{act.url}}"
+                    bindtap="onCopyLink"
+                    aria-role="button"
+                    aria-label="复制链接：{{act.site}}"
+                  >
+                    <image class="brc-globe" src="/assets/icons/globe.svg" mode="aspectFit" />
+                    <text class="t-micro c-2 ellipsis">{{act.site}}</text>
+                  </view>
+                </view>
+                <view
+                  wx:if="{{act.shot}}"
+                  class="brc-shot"
+                  data-url="{{act.shot}}"
+                  bindtap="onMadeImage"
+                  aria-role="img"
+                  aria-label="网页截图，点开看全图"
+                >
+                  <image class="brc-shot-img" src="{{act.shot}}" mode="widthFix" lazy-load />
+                  <view class="brc-shot-fade"></view>
+                  <text class="brc-shot-tag t-micro">看全图</text>
+                </view>
+                <view class="brc-body">
+                  <view class="t-body brc-title">{{act.title}}</view>
+                  <view wx:if="{{act.steps.length}}" class="brc-steps">
+                    <block wx:for="{{act.steps}}" wx:for-item="st" wx:for-index="sti" wx:key="sti">
+                      <text wx:if="{{sti}}" class="brc-sep t-micro c-3">›</text>
+                      <text class="brc-step t-micro c-2">{{st}}</text>
+                    </block>
+                  </view>
+                </view>
+              </view>
+              <!-- 自动化：当……就……，点开看每次办了什么 -->
+              <view
+                wx:elif="{{act.kind === 'auto'}}"
+                class="autoc card {{act.lookTone}}"
+                hover-class="pressed"
+                hover-stay-time="80"
+                data-id="{{act.id}}"
+                bindtap="onAutoOpen"
+                aria-role="button"
+                aria-label="自动化：{{act.title}}，点开看看"
+              >
+                <view class="row cardx-head">
+                  <view class="icon-tile cardx-tile"><image class="clay" src="{{act.lookClay}}" mode="aspectFit" /></view>
+                  <text class="t-micro c-tone cardx-label">{{act.updated ? '自动化改好了' : '设好了自动化'}}</text>
+                  <view class="grow"></view>
+                  <view class="row autoc-state {{act.enabled ? 'autoc-on' : ''}}">
+                    <view class="autoc-dot"></view>
+                    <text class="t-micro">{{act.enabled ? '开着' : '暂停了'}}</text>
+                  </view>
+                </view>
+                <view class="t-title break autoc-title">{{act.title}}</view>
+                <view class="autoc-flow">
+                  <view class="autoc-step autoc-step-when">
+                    <view class="autoc-k">当</view>
+                    <text class="grow t-body break autoc-v">{{act.triggerText}}</text>
+                  </view>
+                  <view class="autoc-step">
+                    <view class="autoc-k autoc-k-do">就</view>
+                    <text class="grow t-body break autoc-v">{{act.action}}</text>
+                  </view>
+                </view>
+                <view class="row autoc-foot">
+                  <text class="grow t-micro c-3 autoc-foot-text">{{act.footText}}</text>
+                  <text class="spc-link t-caption">查看</text>
+                </view>
+              </view>
+              <!-- 自动化在后台办了一次（推送消息里） -->
+              <view
+                wx:elif="{{act.kind === 'autorun'}}"
+                class="autoc card {{act.lookTone}}"
+                hover-class="pressed"
+                hover-stay-time="80"
+                data-id="{{act.id}}"
+                bindtap="onAutoOpen"
+                aria-role="button"
+                aria-label="{{act.statusText}}：{{act.title}}，点开看看"
+              >
+                <view class="row cardx-head">
+                  <view class="icon-tile cardx-tile"><image class="clay" src="{{act.lookClay}}" mode="aspectFit" /></view>
+                  <text class="t-micro cardx-label {{act.statusTone}}">{{act.statusText}}</text>
+                  <view class="grow"></view>
+                  <text wx:if="{{act.timeText}}" class="t-micro c-3 num">{{act.timeText}}</text>
+                </view>
+                <view class="t-title break autoc-title">{{act.title}}</view>
+                <view wx:if="{{act.triggerText}}" class="row autoc-trig">
+                  <view class="autoc-k autoc-k-s">当</view>
+                  <text class="grow t-caption c-2 break">{{act.triggerText}}</text>
+                </view>
+                <view wx:if="{{act.summary}}" class="t-body break autoc-summary">{{act.summary}}</view>
+                <view wx:if="{{act.chips.length}}" class="autoc-chips">
+                  <view wx:for="{{act.chips}}" wx:for-item="c" wx:for-index="ci" wx:key="ci" class="row autoc-chip">
+                    <image class="icon-s" src="/assets/icons/{{c.icon}}.svg" mode="aspectFit" />
+                    <text class="grow t-caption c-2 num ellipsis">{{c.label}}</text>
+                  </view>
+                </view>
+                <view class="row autoc-foot">
+                  <text class="grow t-micro c-3">点开看每次办了什么</text>
+                  <text class="spc-link t-caption">查看</text>
                 </view>
               </view>
               <view

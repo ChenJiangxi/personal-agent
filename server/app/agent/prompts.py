@@ -34,6 +34,7 @@ async def system_prompt(
     query: str = "",
     fired_intents: list | None = None,
     inbox_text: str = "",
+    tool_menu: str = "",
 ) -> str:
     """query：用户这句话，用来检索相关记忆；fired_intents：本轮命中的事件约定；inbox_text：你不在时没发出去的。
 
@@ -68,6 +69,7 @@ async def system_prompt(
         f"- 主动跟进：{'开' if user.followups_enabled else '关（不要约跟进）'}\n"
         f"- 邮箱：{('已连 ' + acc.address + ('（可以找信读信，也能在用户点头后发信）' if acc.can_send else '（只读：能找信读信，不能发；要发信请他在邮箱页打开「允许替我发信」）')) if acc else '没连（用户想让你看邮件，就请他在小程序「资料 → 连接邮箱」里连上）'}\n"
         f"- 做图：{'可以用 create_image' if images.available() else '还没开通，用户要图就直说'}\n"
+        f"- 算一算（run_python）：{await _code_note()}\n"
         f"- 家庭：{fam or '还没有（想和家人共享清单，请他在小程序「资料 → 家庭」里建一个，把家人拉进来）'}"
     )
 
@@ -172,5 +174,18 @@ async def system_prompt(
     if inbox_text:
         parts.append("## 你不在时没能发出去的消息（先简短带一句，再回应用户这句话）\n\n" + inbox_text)
 
+    if tool_menu:
+        parts.append("## 还没拿出来的能力\n\n" + tool_menu)
     parts.append(f"## 现在\n\n当前时间：{describe_now(tz)}")
     return "\n\n".join(parts)
+
+
+async def _code_note() -> str:
+    from . import sandbox
+
+    ok, note = sandbox.available()
+    if not ok:
+        return f"没开通（{note}），要精确计算就一步步列式子"
+    libs = await sandbox.libraries()
+    return "能用，" + ("可用的库：" + "、".join(libs) if libs else "只有 Python 标准库（没有 pandas、matplotlib）") + \
+        "；要精确计算、处理表格、画图时用它"

@@ -1,0 +1,7 @@
+# 「算一算」在本机方式（CODE_SANDBOX=local）下用的库：装进 CODE_PYTHON 指向的那个 Python（可以是单独的虚拟环境）
+numpy>=1.26
+pandas>=2.2
+matplotlib>=3.8
+openpyxl>=3.1
+pillow>=10.3
+python-docx>=1.1

@@ -121,6 +121,14 @@ def describe(action: dict) -> tuple[str, str, dict | None] | None:
         return t, f"做了一张图：{(action.get('prompt') or '')[:40]}", None
     if t == "email_sent":
         return t, f"发了邮件给 {action.get('to', '')}：{action.get('subject', '')}", None
+    if t == "automation_created":
+        a = action.get("automation") or {}
+        return t, f"建了自动化：{a.get('title', '')}（{a.get('trigger_text', '')}）", {"automation_id": a.get("id")}
+    if t == "automation_updated":
+        a = action.get("automation") or {}
+        return t, f"{'改了' if a.get('enabled') else '暂停了'}自动化：{a.get('title', '')}", None
+    if t == "automation_deleted":
+        return t, f"删了自动化：{action.get('title', '')}", None
     if t == "mcp_called":
         tool = (action.get("tool") or "").removeprefix(f"mcp_{action.get('server', '')}_")
         return t, f"通过外部服务 {action.get('server', '')} 办了：{tool}", None
@@ -141,6 +149,7 @@ UNDOABLE = {
     "memory_forgotten", "list_added", "list_done", "list_removed", "expense_added", "habit_created",
     "habit_checked", "invite_created", "profile_updated", "intent_created", "skill_saved", "task_started",
     "goal_created", "doc_created", "doc_updated", "item_saved", "person_created", "space_created", "bill_created",
+    "automation_created",
 }
 
 
@@ -236,6 +245,10 @@ async def undo(s: AsyncSession, user: User, a: Activity) -> None:
         if r is None:
             raise ValueError("要撤销的东西已经不在了")
         r.state = "archived"
+    elif k == "automation_created":
+        from ..models import Automation
+
+        await s.delete(await own(Automation, ref.get("automation_id")))
     elif k == "task_started":
         from ..models import Task
 

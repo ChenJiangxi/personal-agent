@@ -32,6 +32,7 @@
             <text wx:if="{{task.elapsedText}}">{{task.live ? '已用' : '用了'}} {{task.elapsedText}}</text>
             <text wx:if="{{task.elapsedText && task.steps.length}}"> · </text>
             <text wx:if="{{task.steps.length}}">{{task.steps.length}} 步</text>
+            <text wx:if="{{task.branches}}"> · 分 {{task.branches.length}} 条线</text>
             <text wx:if="{{task.sources.length}}"> · 查了 {{task.sources.length}} 个地方</text>
           </view>
         </view>
@@ -73,19 +74,59 @@
         </view>
       </block>
 
+      <!-- 分头查：拆成几条线同时查，每条线一张卡；点一条只看它的步骤 -->
+      <block wx:if="{{task.branches}}">
+        <view class="section-head rise rise-1">
+          <text class="section-title">分头查</text>
+          <text class="t-caption c-2 num">{{task.branches.length}} 条线同时查</text>
+        </view>
+        <view class="tk-lanes rise rise-1">
+          <view
+            wx:for="{{task.branches}}"
+            wx:key="id"
+            class="card tk-lane {{item.tone}} {{filter === item.id ? 'tk-lane-on' : ''}} {{item.waiting ? 'tk-lane-wait' : ''}}"
+            hover-class="pressed"
+            hover-stay-time="80"
+            data-id="{{item.id}}"
+            bindtap="onBranch"
+            aria-role="button"
+            aria-label="第 {{item.no}} 条线：{{item.title}}，{{item.statusText}}"
+          >
+            <view class="tk-lane-no figure">{{item.no}}</view>
+            <view class="grow tk-lane-body">
+              <view class="tk-lane-title break">{{item.title}}</view>
+              <view class="row tk-lane-meta">
+                <view class="chip-tone tk-lane-state {{item.failed ? 'tk-lane-failed' : ''}}">
+                  <view wx:if="{{item.live}}" class="tk-pulse" aria-hidden="true"></view>
+                  <image wx:elif="{{item.status === 'done'}}" class="tk-lane-check" src="/assets/icons/check.svg" mode="aspectFit" />
+                  <text>{{item.statusText}}</text>
+                </view>
+                <text wx:if="{{item.stepsText}}" class="t-micro c-3 num tk-lane-steps">{{item.stepsText}}</text>
+              </view>
+              <view wx:if="{{item.summary}}" class="t-caption c-2 tk-lane-sum break">{{item.summary}}</view>
+            </view>
+            <view wx:if="{{item.live}}" class="tk-lane-band" aria-hidden="true"><view class="tk-band-light"></view></view>
+          </view>
+        </view>
+      </block>
+
       <!-- 过程：每一步一行，最新的一步高亮；进行中最后一行是「正在想下一步」 -->
       <view class="section-head rise rise-1">
         <text class="section-title">过程</text>
-        <text wx:if="{{task.steps.length}}" class="t-caption c-2 num">{{task.steps.length}} 步</text>
+        <text wx:if="{{task.filterNo}}" class="section-link" bindtap="onAllBranches" aria-role="button">只看第 {{task.filterNo}} 条线 · 看全部</text>
+        <text wx:elif="{{task.steps.length}}" class="t-caption c-2 num">{{task.steps.length}} 步</text>
       </view>
       <view class="card tk-steps rise rise-2">
+        <block wx:for="{{task.steps}}" wx:key="key">
         <view
-          wx:for="{{task.steps}}"
-          wx:key="key"
+          wx:if="{{!item.hidden}}"
           class="tk-step {{item.tone}} {{item.latest && task.live ? 'tk-step-latest' : ''}}"
         >
           <view class="tk-rail">
-            <view class="tk-node"><image class="tk-node-icon" src="{{item.icon}}" mode="aspectFit" /></view>
+            <view class="tk-node">
+              <image class="tk-node-icon" src="{{item.icon}}" mode="aspectFit" />
+              <view wx:if="{{item.branchNo}}" class="tk-bno {{item.branchTone}}" aria-label="第 {{item.branchNo}} 条线">{{item.branchNo}}</view>
+            </view>
             <view wx:if="{{!item.latest || task.live}}" class="tk-line"></view>
           </view>
           <view class="grow tk-step-body">
@@ -94,6 +135,7 @@
           </view>
           <text class="t-micro c-3 num tk-step-time">{{item.ago}}</text>
         </view>
+        </block>
 
         <view wx:if="{{task.live}}" class="tk-step tk-step-next tone-persimmon">
           <view class="tk-rail">

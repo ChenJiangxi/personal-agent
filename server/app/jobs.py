@@ -9,6 +9,9 @@
 - 邮箱整理：连了邮箱、开了每天整理的用户，到设定时间（默认 08:30）挑出要处理的邮件推一条
 - 外部服务（MCP）：每 10 分钟刷新一次工具列表
 - 法定节假日：每天看一次今年和明年的安排公布了没有，拿到新数据就重算「工作日」提醒
+- 自动化：到点的定时自动化排上；有邮件类自动化的每 5 分钟看一次新邮件（最多 3 个邮箱同时看）；
+  排着的运行放到后台办（最多 2 个用户同时，不占用户的聊天锁）
+- 清理：每小时删 30 天前的工具调用记录、60 天前的自动化运行记录
 
 单实例运行；用户正在对话时（锁被占）跳过这个用户，下一轮再来。
 """
@@ -31,13 +34,23 @@ from .timeutil import to_local, utcnow
 log = logging.getLogger(__name__)
 INTERVAL = 60
 _running_tasks: set[int] = set()
+_running_auto: set[int] = set()
+_polling: set[int] = set()
+_last_prune = 0.0
 
 
 async def run(stop: asyncio.Event) -> None:
     log.info("后台作业启动")
+    try:
+        from .services import automations as auto
+
+        async with db.session() as s:
+            await auto.reset_stuck(s)
+    except Exception:  # noqa: BLE001
+        log.exception("整理上次中断的自动化出错")
     while not stop.is_set():
-        for step in (reviews, consolidations, tasks, proactive_checks, briefings, mail_digests, bill_checks,
-                     mcp_tools.refresh, holiday_refresh):
+        for step in (reviews, consolidations, tasks, automation_jobs, proactive_checks, briefings, mail_digests,
+                     bill_checks, mcp_tools.refresh, holiday_refresh, prune):
             try:
                 await step()
             except Exception:  # noqa: BLE001
@@ -46,6 +59,106 @@ async def run(stop: asyncio.Event) -> None:
             await asyncio.wait_for(stop.wait(), timeout=INTERVAL)
         except TimeoutError:
             pass
+
+
+async def automation_jobs() -> None:
+    from .models import Automation, MailAccount
+    from .services import automations as auto
+
+    async with db.session() as s:
+        await auto.enqueue_schedules(s)
+        rows = (await s.execute(select(Automation.user_id, Automation.trigger).where(Automation.enabled.is_(True)))).all()
+        email_users = {uid for uid, t in rows if (t or {}).get("type") == "email"}
+        due = []
+        if email_users:
+            # 到点该看的邮箱：按上次看的时间排，最久没看的先来（不会总是只轮到编号小的那些人）
+            due = (await s.execute(
+                select(MailAccount.user_id).where(
+                    MailAccount.user_id.in_(email_users),
+                    or_(MailAccount.auto_checked_at.is_(None),
+                        MailAccount.auto_checked_at < utcnow() - auto.EMAIL_EVERY))
+                .order_by(MailAccount.auto_checked_at.is_not(None), MailAccount.auto_checked_at).limit(20)
+            )).scalars().all()
+        queued = await auto.queued_users(s)
+    for uid in due:
+        if len(_polling) >= 3:
+            break
+        if uid not in _polling:
+            _polling.add(uid)
+            spawn(_poll_mail(uid), name=f"automail:{uid}")
+    for uid in queued:
+        if len(_running_auto) >= 2:
+            break
+        if uid not in _running_auto:
+            _running_auto.add(uid)
+            spawn(_run_automations(uid), name=f"auto:{uid}")
+
+
+async def _poll_mail(user_id: int) -> None:
+    """看新邮件不占用户的聊天锁，也不在主循环里等 IMAP：慢的邮箱不耽误早报和别人。"""
+    from .services import automations as auto
+
+    try:
+        async with db.session() as s:
+            user = await s.get(User, user_id)
+            if user is not None:
+                n = await auto.poll_email(s, user)
+                if n:
+                    log.info("用户 %s 新邮件触发了 %s 次自动化", user_id, n)
+    except Exception:  # noqa: BLE001  邮箱连不上不耽误别人
+        log.warning("用户 %s 看新邮件出错", user_id, exc_info=True)
+    finally:
+        _polling.discard(user_id)
+
+
+async def _run_automations(user_id: int) -> None:
+    """一个用户排着的运行，一次最多办 3 个（按先后），剩下的下一轮再来。
+    不拿用户的聊天锁（一次可能要几分钟），同一个用户同时只有一批在办；和后台任务一样各用各的会话。"""
+    from .models import AutomationRun
+    from .services import automations as auto
+
+    try:
+        async with db.session() as s:
+            user = await s.get(User, user_id)
+            if user is None:
+                return
+            ids = (await s.execute(select(AutomationRun.id).where(
+                AutomationRun.user_id == user_id, AutomationRun.status == "queued").order_by(AutomationRun.id).limit(3)
+            )).scalars().all()
+            for rid in ids:
+                run = await s.get(AutomationRun, rid)
+                if run is None or run.status != "queued":
+                    continue
+                try:
+                    await auto.execute(s, user, run)
+                except Exception:  # noqa: BLE001
+                    log.exception("自动化运行 %s 出错", rid)
+                    await s.rollback()
+                    await s.refresh(user)
+                    run = await s.get(AutomationRun, rid)
+                    if run is not None and run.status in ("queued", "running"):
+                        run.status, run.summary, run.finished_at = "failed", "办的时候出错了", utcnow()
+                        await s.commit()
+    finally:
+        _running_auto.discard(user_id)
+
+
+async def prune() -> None:
+    global _last_prune
+    import time
+
+    from sqlalchemy import delete
+
+    from .models import AutomationRun, ToolCall
+
+    if time.time() - _last_prune < 3600:
+        return
+    _last_prune = time.time()
+    async with db.session() as s:
+        await s.execute(delete(ToolCall).where(ToolCall.created_at < utcnow() - timedelta(days=30)))
+        await s.execute(delete(AutomationRun).where(AutomationRun.created_at < utcnow() - timedelta(days=60),
+                                                    AutomationRun.status.in_(("done", "failed", "skipped"))))
+        await s.commit()
 
 
 async def mail_digests() -> None:

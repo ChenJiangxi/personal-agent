@@ -134,6 +134,11 @@ async def add_expense(s, user: User, amount: float, category: str, note: str = "
     )
     s.add(e)
     await s.flush()
+    from . import automations
+
+    await automations.emit_safe(s, user, "expense", {"amount": cents / 100, "category": e.category, "note": e.note},
+                                f"记了一笔：{e.category} {cents / 100:g} 元" + (f"（{e.note[:30]}）" if e.note else ""),
+                                dedupe=f"e{e.id}")
     return e
 
 

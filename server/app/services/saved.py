@@ -96,6 +96,12 @@ async def _finish(s: AsyncSession, user: User, it: SavedItem) -> SavedItem:
     it.embedding = vec[0] if vec else None
     s.add(it)
     await s.flush()
+    from . import automations
+
+    await automations.emit_safe(s, user, "saved", {"title": it.title, "source": it.source or "", "url": it.url or "",
+                                                    "tags": list(it.tags or []), "summary": (it.summary or "")[:300],
+                                                    "item_id": it.id},
+                                f"收藏了：《{it.title[:40]}》", dedupe=f"s{it.id}")
     return it
 
 

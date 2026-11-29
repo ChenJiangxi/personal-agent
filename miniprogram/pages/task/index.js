@@ -23,7 +23,41 @@ const KINDS = {
   read: { icon: '/assets/icons/link.svg', tone: 'tone-amber' },
   think: { icon: '/assets/icons/sparkle.svg', tone: 'tone-lilac' },
   write: { icon: '/assets/icons/note.svg', tone: 'tone-sage' },
-  tool: { icon: '/assets/icons/layout.svg', tone: 'tone-berry' }
+  tool: { icon: '/assets/icons/layout.svg', tone: 'tone-berry' },
+  // 第十一批：拆成几条线、用浏览器看、写段代码算
+  plan: { icon: '/assets/icons/branch.svg', tone: 'tone-persimmon' },
+  browse: { icon: '/assets/icons/browser.svg', tone: 'tone-sky' },
+  code: { icon: '/assets/icons/code.svg', tone: 'tone-lilac' }
+}
+
+// 分头查的每条线一种颜色（按顺序），步骤上的小号码跟着线的颜色
+const BRANCH_TONES = ['tone-sky', 'tone-amber', 'tone-sage', 'tone-lilac', 'tone-berry', 'tone-coral']
+const BRANCH_STATUS = {
+  queued: { text: '排队', live: false, waiting: true },
+  running: { text: '在查', live: true },
+  done: { text: '查完了', live: false },
+  failed: { text: '没查到', live: false }
+}
+
+function decorateBranches(plan) {
+  const list = (plan && plan.branches) || []
+  if (list.length < 2) return null // 不拆的任务照旧一条线
+  return list.map((b, i) => {
+    const st = BRANCH_STATUS[b.status] || BRANCH_STATUS.queued
+    return {
+      id: b.id,
+      no: i + 1,
+      title: b.title || '',
+      status: b.status,
+      statusText: st.text,
+      live: st.live,
+      waiting: !!st.waiting,
+      failed: b.status === 'failed',
+      tone: BRANCH_TONES[i % BRANCH_TONES.length],
+      stepsText: b.steps_count ? b.steps_count + ' 步' : '',
+      summary: b.summary || ''
+    }
+  })
 }
 
 function ago(iso, now) {
@@ -46,11 +80,15 @@ function initialOf(site) {
   return m ? m[0].toUpperCase() : '·'
 }
 
-function decorate(t, now) {
+function decorate(t, now, filter) {
   const st = STATUS[t.status] || STATUS.running
   const raw = t.steps || []
+  const branches = decorateBranches(t.plan)
+  const byId = {}
+  ;(branches || []).forEach((b) => { byId[b.id] = b })
   const steps = raw.map((s, i) => {
     const k = KINDS[s.kind] || KINDS.tool
+    const b = s.branch != null ? byId[s.branch] : null
     return {
       key: i,
       label: s.label || '',
@@ -58,7 +96,11 @@ function decorate(t, now) {
       ago: ago(s.at, now),
       icon: k.icon,
       tone: k.tone,
-      latest: i === raw.length - 1
+      latest: i === raw.length - 1,
+      branchNo: b ? b.no : 0,
+      branchTone: b ? b.tone : '',
+      // 只看某条线时：别的线的步骤藏起来，总的（拆分、汇总）留着
+      hidden: !!(filter && b && b.id !== filter)
     }
   })
   const sources = (t.sources || []).map((s, i) => {
@@ -81,7 +123,10 @@ function decorate(t, now) {
     blocks: parseMd(result),
     docId: t.doc_id || null,
     failed: t.status === 'failed',
-    cancelled: t.status === 'cancelled'
+    cancelled: t.status === 'cancelled',
+    branches,
+    filterNo: filter && byId[filter] ? byId[filter].no : 0,
+    shownSteps: steps.filter((x) => !x.hidden).length
   }
 }
 
@@ -93,7 +138,8 @@ Page({
     avatar: '/assets/avatars/persimmon.png',
     avatarHappy: '/assets/avatars/persimmon-happy.png',
     cheer: false, // 刚办完的那一下：小盯跳一下
-    busy: false
+    busy: false,
+    filter: null // 只看哪条线（branch id）
   },
 
   onLoad(options) {
@@ -126,7 +172,8 @@ Page({
     if (!this.id) return Promise.resolve()
     return api.get('/api/tasks/' + this.id).then((t) => {
       const wasLive = !!(this.data.task && this.data.task.live)
-      const task = decorate(t, Date.now())
+      this.raw = t
+      const task = decorate(t, Date.now(), this.data.filter)
       this.setData({ task, loading: false, error: '' })
       if (task.live) {
         this.schedule()
@@ -160,6 +207,19 @@ Page({
   onRetryLoad() {
     this.setData({ loading: true, error: '' })
     this.load()
+  },
+
+  // 点一条线：过程里只看这条线；再点一次（或点「全部」）恢复
+  onBranch(e) {
+    const id = e.currentTarget.dataset.id
+    const filter = this.data.filter === id ? null : id
+    this.setData({ filter })
+    if (this.raw) this.setData({ task: decorate(this.raw, Date.now(), filter) })
+  },
+
+  onAllBranches() {
+    this.setData({ filter: null })
+    if (this.raw) this.setData({ task: decorate(this.raw, Date.now(), null) })
   },
 
   onCopySource(e) {

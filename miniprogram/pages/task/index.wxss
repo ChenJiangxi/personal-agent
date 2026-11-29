@@ -238,6 +238,72 @@
 }
 .tk-src-site { margin-top: auto; padding-top: 12rpx; }
 
+/* ---------- 分头查（第十一批）：每条线一张卡，左边线号，进行中底下一道光 ---------- */
+.tk-lanes { display: flex; flex-direction: column; }
+.tk-lane {
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  padding: 24rpx 28rpx;
+  margin-bottom: 16rpx;
+  border-radius: var(--radius-l);
+  transition: box-shadow 160ms var(--ease);
+}
+.tk-lane-on { box-shadow: inset 0 0 0 3rpx var(--tone), var(--shadow-1); }
+.tk-lane-wait .tk-lane-no, .tk-lane-wait .tk-lane-title { opacity: 0.55; }
+.tk-lane-no {
+  flex: none;
+  width: 56rpx;
+  height: 56rpx;
+  margin-right: 20rpx;
+  border-radius: 18rpx;
+  background: var(--tone);
+  color: #fff;
+  font-size: 30rpx;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.tk-lane-body { padding-top: 4rpx; }
+.tk-lane-title { font-size: 29rpx; font-weight: 600; line-height: 1.4; }
+.tk-lane-meta { margin-top: 12rpx; }
+.tk-lane-state { height: 40rpx; padding: 0 16rpx; font-size: 22rpx; }
+.tk-lane-state .tk-pulse { width: 10rpx; height: 10rpx; margin-right: 8rpx; }
+.tk-lane-check { width: 24rpx; height: 24rpx; margin-right: 6rpx; }
+.tk-lane-failed { background: var(--coral-soft); color: var(--coral-ink); }
+.tk-lane-steps { margin-left: 14rpx; }
+.tk-lane-sum { margin-top: 10rpx; }
+.tk-lane-band {
+  position: absolute;
+  left: 28rpx;
+  right: 28rpx;
+  bottom: 0;
+  height: 5rpx;
+  border-radius: 999rpx;
+  overflow: hidden;
+  background: var(--tone-soft);
+}
+
+/* 步骤图标角上的线号 */
+.tk-node { position: relative; }
+.tk-bno {
+  position: absolute;
+  top: -10rpx;
+  right: -12rpx;
+  min-width: 30rpx;
+  height: 30rpx;
+  padding: 0 6rpx;
+  box-sizing: border-box;
+  border-radius: 999rpx;
+  border: 3rpx solid var(--card);
+  background: var(--tone);
+  color: #fff;
+  font-size: 18rpx;
+  font-weight: 700;
+  line-height: 24rpx;
+  text-align: center;
+}
+
 button.btn.tk-cancel { margin-top: 56rpx !important; }
 
 @media (prefers-reduced-motion: reduce) {

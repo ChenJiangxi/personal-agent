@@ -26,7 +26,10 @@
     "pages/calendar/index",
     "pages/briefing/index",
     "pages/task/index",
-    "pages/insights/index"
+    "pages/insights/index",
+    "pages/automations/index",
+    "pages/automation/index",
+    "pages/abilities/index"
   ],
   "window": {
     "navigationBarTitleText": "小盯",

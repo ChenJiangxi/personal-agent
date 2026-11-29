@@ -1,0 +1,129 @@
+/* 一条自动化（第十一批）。颜色只用 app.wxss 的变量和 tone-*。 */
+.ad-sk-hero { height: 300rpx; margin-top: 16rpx; border-radius: var(--radius-xl); }
+.ad-sk-body { height: 520rpx; margin-top: 32rpx; border-radius: var(--radius-xl); }
+
+/* ---------- 头部 ---------- */
+.ad-hero { padding: 32rpx 40rpx 36rpx; }
+.ad-switch { transform: scale(0.95); transform-origin: right center; }
+.ad-title {
+  margin-top: 28rpx;
+  font-size: 44rpx;
+  font-weight: 700;
+  line-height: 1.3;
+  letter-spacing: -0.01em;
+}
+.ad-meta { margin-top: 18rpx; }
+.ad-state { margin-right: 16rpx; }
+.ad-state-off { background: var(--sunk); color: var(--ink-2); }
+.ad-page { padding-top: 8rpx; }
+
+/* ---------- 规则：三个节点竖着连起来 ---------- */
+.ad-rule { padding: 32rpx 32rpx 0; }
+.ad-step { display: flex; align-items: stretch; }
+.ad-rail {
+  flex: none;
+  width: 72rpx;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  margin-right: 24rpx;
+}
+.ad-node {
+  flex: none;
+  width: 72rpx;
+  height: 72rpx;
+  border-radius: 24rpx;
+  background: var(--tone-soft);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.ad-node-do { background: var(--tone); }
+.ad-node-do .icon-m { filter: brightness(0) invert(1); }
+.ad-node-lock { background: var(--sunk); }
+.ad-line {
+  flex: 1;
+  width: 3rpx;
+  min-height: 20rpx;
+  margin: 6rpx 0;
+  border-radius: 999rpx;
+  background: var(--tone-soft);
+}
+.ad-step-body { padding: 4rpx 0 28rpx; }
+.ad-step-last { padding-bottom: 32rpx; }
+.ad-step-text { margin-top: 6rpx; font-size: 30rpx; line-height: 1.55; }
+.ad-tools { display: flex; flex-wrap: wrap; margin-top: 12rpx; }
+.ad-tool { margin: 0 12rpx 12rpx 0; height: 52rpx; padding: 0 22rpx; font-size: 25rpx; }
+.ad-tools-note { margin-top: 4rpx; }
+.ad-edit {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 88rpx;
+  margin: 0 -32rpx;
+  border-top: 1rpx solid var(--line);
+  color: var(--ink-2);
+}
+.ad-edit .icon-s { margin-left: 6rpx; opacity: 0.7; }
+
+/* ---------- 办过的 ---------- */
+.ad-none { padding: 32rpx; }
+.ad-runs { padding: 28rpx 32rpx 4rpx; }
+.ad-run { display: flex; align-items: stretch; }
+.au-tone-quiet { --tone: var(--ink-3); --tone-soft: var(--sunk); --tone-ink: var(--ink-2); }
+.ad-run-rail {
+  flex: none;
+  width: 28rpx;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  margin-right: 24rpx;
+  padding-top: 12rpx;
+}
+.ad-run-dot {
+  flex: none;
+  width: 18rpx;
+  height: 18rpx;
+  border-radius: 50%;
+  background: var(--tone);
+  box-shadow: 0 0 0 6rpx var(--tone-soft);
+}
+.ad-run-live { animation: ad-pulse 1.4s ease-out infinite; }
+@keyframes ad-pulse {
+  0% { box-shadow: 0 0 0 0 var(--tone); }
+  70% { box-shadow: 0 0 0 12rpx transparent; }
+  100% { box-shadow: 0 0 0 0 transparent; }
+}
+.ad-run-line {
+  flex: 1;
+  width: 3rpx;
+  min-height: 24rpx;
+  margin: 12rpx 0 0;
+  border-radius: 999rpx;
+  background: var(--line);
+}
+.ad-run-body { padding-bottom: 32rpx; }
+.ad-run-state { height: 40rpx; padding: 0 16rpx; font-size: 22rpx; margin-left: 12rpx; }
+.ad-run-trigger { margin-top: 4rpx; }
+.ad-run-summary { margin-top: 10rpx; font-size: 29rpx; line-height: 1.55; }
+.ad-run-acts { margin-top: 14rpx; }
+.ad-act {
+  display: flex;
+  align-items: center;
+  max-width: 100%;
+  box-sizing: border-box;
+  height: 56rpx;
+  margin-top: 8rpx;
+  padding: 0 18rpx;
+  border-radius: 16rpx;
+  background: var(--paper);
+  font-size: 25rpx;
+  color: var(--ink);
+}
+.ad-act .icon-s { width: 26rpx; height: 26rpx; margin-right: 10rpx; }
+
+button.btn.ad-delete { margin-top: 56rpx !important; color: var(--warn) !important; }
+
+@media (prefers-reduced-motion: reduce) {
+  .ad-run-live { animation: none; }
+}
