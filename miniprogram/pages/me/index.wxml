@@ -116,6 +116,17 @@
     <view class="section-label">什么时候来找你</view>
     <view class="card">
       <view class="cell">
+        <view class="icon-tile tone-amber me-lead"><image class="clay" src="/assets/clay/wx-sun.png" mode="aspectFit" /></view>
+        <view class="grow">
+          <view class="cell-label">早报</view>
+          <view class="t-caption c-2">每天把今天的事做成一组卡片，一页页翻</view>
+        </view>
+        <picker wx:if="{{user.briefing}}" mode="time" value="{{user.briefing_time}}" disabled="{{!!saving}}" bindchange="onBriefingTime">
+          <view class="quiet-time num me-brief-time" hover-class="pressed-fade" hover-stay-time="80" aria-role="button" aria-label="早报时间 {{user.briefing_time}}">{{user.briefing_time}}</view>
+        </picker>
+        <switch class="cell-switch" checked="{{user.briefing}}" color="#1F1C18" disabled="{{saving === 'briefing'}}" bindchange="onBriefing" aria-label="早报" />
+      </view>
+      <view class="cell line me-line">
         <view class="icon-tile tone-lilac me-lead"><image class="icon-m" src="/assets/icons/sparkle.svg" mode="aspectFit" /></view>
         <view class="grow">
           <view class="cell-label">主动找我</view>

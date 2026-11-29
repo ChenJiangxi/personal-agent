@@ -1,0 +1,184 @@
+<view class="bf {{slides[cur].type === 'cover' ? 'sky ' + sky : 'bf-tint ' + slides[cur].tone}}">
+  <!-- 顶栏：关闭 + 小头像 + 早报 · 日期；右边是微信的胶囊按钮 -->
+  <view class="bf-head" style="top: {{headTop}}px; height: {{headHeight}}px">
+    <view class="bf-close" hover-class="pressed-fade" hover-stay-time="80" bindtap="close" aria-role="button" aria-label="关闭早报">
+      <image class="icon-m" src="/assets/icons/close.svg" mode="aspectFit" />
+    </view>
+    <image class="bf-head-face" src="{{avatarHappy}}" mode="aspectFit" />
+    <text class="bf-head-title">早报</text>
+    <text class="t-micro c-2 num bf-head-time">{{timeText}}{{paused ? ' · 已暂停' : ''}}</text>
+  </view>
+
+  <!-- 分段进度条：看过的满格，当前的走动，后面的空着 -->
+  <view wx:if="{{slides.length}}" class="bf-bars {{paused ? 'bf-paused' : ''}}" style="top: {{barsTop}}px" aria-hidden="true">
+    <view wx:for="{{slides}}" wx:key="index" class="bf-seg">
+      <view
+        class="bf-seg-fill {{index < cur ? 'bf-seg-done' : (index === cur ? 'bf-seg-run' : '')}}"
+        style="{{index === cur ? 'animation-duration: ' + durations[index] + 'ms' : ''}}"
+      ></view>
+    </view>
+  </view>
+
+  <view wx:if="{{loading}}" class="bf-state">
+    <image class="bf-state-face mascot-idle" src="{{avatar}}" mode="aspectFit" />
+    <view class="t-caption c-2">在翻今天的事…</view>
+  </view>
+
+  <view wx:elif="{{error || empty}}" class="bf-state">
+    <image class="bf-state-face" src="{{avatar}}" mode="aspectFit" />
+    <view class="state-title">{{error ? '没加载出来' : '早报还没准备好'}}</view>
+    <view class="state-text">{{error || '每天早上会把今天的事整理好，到时再来翻'}}</view>
+    <button class="btn btn-ink btn-small" hover-class="btn-pressed" bindtap="close">回到今天</button>
+  </view>
+
+  <view
+    wx:else
+    class="bf-stage"
+    style="padding-top: {{stageTop}}px"
+    bindtap="onTap"
+    bindlongpress="onHold"
+    bindtouchend="onRelease"
+    bindtouchcancel="onRelease"
+    aria-role="button"
+    aria-label="早报第 {{cur + 1}} 页，共 {{slides.length}} 页。点右边下一页，点左边上一页，按住暂停"
+  >
+    <block wx:for="{{slides}}" wx:for-item="s" wx:key="index">
+      <view wx:if="{{index === cur}}" class="bf-slide">
+
+        <!-- 封面：问候、日期、天气，大号小盯说一句开场白 -->
+        <block wx:if="{{s.type === 'cover'}}">
+          <view class="bf-cover-top">
+            <view class="grow">
+              <view class="bf-hello bf-in">{{s.hello}}</view>
+              <view class="t-body c-2 num bf-in bf-in-1">{{s.date_text}}</view>
+            </view>
+            <image class="bf-mascot mascot-idle bf-in bf-in-1" src="{{avatarHappy}}" mode="aspectFit" />
+          </view>
+          <view wx:if="{{s.weather}}" class="bf-weather bf-in bf-in-2">
+            <image class="bf-wx-icon" src="{{s.weather.icon}}" mode="aspectFit" />
+            <view class="bf-wx-temp figure">{{s.weather.temp}}</view>
+            <view class="grow bf-wx-text">
+              <view class="t-title">{{s.weather.city}} {{s.weather.text}}</view>
+              <view class="t-caption c-2 num">{{s.weather.range}}{{s.weather.rain ? ' · ' + s.weather.rain : ''}}</view>
+            </view>
+          </view>
+          <view wx:if="{{s.intro}}" class="bf-say bf-in bf-in-3">
+            <image class="bf-say-face" src="{{avatar}}" mode="aspectFit" />
+            <view class="bf-say-bubble">{{s.intro}}</view>
+          </view>
+          <view class="t-micro c-3 bf-hint bf-in bf-in-4">点右边翻页 · 按住暂停</view>
+        </block>
+
+        <!-- 今天的安排：时间轴 -->
+        <block wx:elif="{{s.type === 'schedule'}}">
+          <view class="bf-kicker c-tone bf-in">{{s.kicker}}</view>
+          <view class="row bf-big bf-in bf-in-1"><text class="figure figure-xl">{{s.count}}</text><text class="figure-unit bf-unit">件事</text></view>
+          <view class="card bf-panel bf-in bf-in-2">
+            <view wx:for="{{s.shown}}" wx:for-item="it" wx:key="index" class="bf-tl">
+              <text class="figure figure-s bf-tl-time">{{it.time}}</text>
+              <view class="bf-tl-rail {{it.dot}}"><view class="bf-tl-dot"></view><view wx:if="{{index < s.shown.length - 1}}" class="bf-tl-line"></view></view>
+              <view class="grow t-body bf-tl-title">{{it.title}}</view>
+            </view>
+            <view wx:if="{{s.more}}" class="t-caption c-2 bf-more">还有 {{s.more}} 件，在「今天」里</view>
+          </view>
+          <image class="bf-art" src="{{s.clay}}" mode="aspectFit" />
+        </block>
+
+        <!-- 快到的日子：大数字倒计时 -->
+        <block wx:elif="{{s.type === 'dates'}}">
+          <view class="bf-kicker c-tone bf-in">{{s.kicker}}</view>
+          <view class="row bf-big bf-in bf-in-1">
+            <text class="figure figure-xl c-tone bf-giant">{{s.lead.figure}}</text>
+            <text wx:if="{{s.lead.unit}}" class="figure-unit bf-unit">{{s.lead.unit}}</text>
+          </view>
+          <view class="bf-lead-name bf-in bf-in-2">{{s.lead.name}}的{{s.lead.label}}</view>
+          <view class="row bf-in bf-in-2">
+            <text class="t-body c-2 num">{{s.lead.next_text}}</text>
+            <text wx:if="{{s.lead.lunar}}" class="chip-tone bf-chip">农历</text>
+          </view>
+          <view wx:if="{{s.rest.length}}" class="card bf-panel bf-in bf-in-3">
+            <view wx:for="{{s.rest}}" wx:for-item="it" wx:key="index" class="row bf-row {{index ? 'bf-row-line' : ''}}">
+              <view class="grow t-body">{{it.name}} · {{it.label}}</view>
+              <text class="figure figure-s c-tone">{{it.days_left}}</text><text class="figure-unit">天</text>
+            </view>
+          </view>
+          <view class="bf-ask t-caption c-tone bf-in bf-in-4">想送什么、写句祝福，回聊天跟我说</view>
+          <image class="bf-art bf-art-big" src="{{s.clay}}" mode="aspectFit" />
+        </block>
+
+        <!-- 钱：本月花费大数字 + 预算环 + 快到期的固定支出 -->
+        <block wx:elif="{{s.type === 'money'}}">
+          <view class="bf-kicker c-tone bf-in">这个月花了</view>
+          <view class="row bf-money bf-in bf-in-1">
+            <view class="grow">
+              <view class="row bf-big"><text class="figure-unit bf-yen">¥</text><text class="figure figure-xl {{s.over ? 'c-warn' : ''}}">{{s.total}}</text></view>
+              <view class="t-caption c-2 num">{{s.budgetText}}</view>
+            </view>
+            <view wx:if="{{s.pctText}}" class="ring ring-l bf-ring" style="--p: {{s.pct}}; --ring-bg: var(--tone-soft)">
+              <view class="ring-center"><text class="figure figure-s {{s.over ? 'c-warn' : ''}}">{{s.pctText}}</text></view>
+            </view>
+          </view>
+          <view wx:if="{{s.bills.length}}" class="card bf-panel bf-in bf-in-2">
+            <view class="t-micro c-2 bf-panel-head">快到期的固定支出</view>
+            <view wx:for="{{s.bills}}" wx:for-item="b" wx:key="index" class="row bf-row {{index ? 'bf-row-line' : ''}}">
+              <view class="grow">
+                <view class="t-body">{{b.name}}<text wx:if="{{b.auto}}" class="chip-tone bf-chip bf-chip-s">自动续费</text></view>
+                <view class="t-caption num {{b.soon ? 'c-accent' : 'c-2'}}">{{b.when}}</view>
+              </view>
+              <text class="figure figure-s">¥{{b.amount}}</text>
+            </view>
+          </view>
+          <image class="bf-art" src="{{s.clay}}" mode="aspectFit" />
+        </block>
+
+        <!-- 目标：今天该推进的那一步 -->
+        <block wx:elif="{{s.type === 'goals'}}">
+          <view class="bf-kicker c-tone bf-in">{{s.kicker}}</view>
+          <view wx:for="{{s.shown}}" wx:for-item="g" wx:key="index" class="card bf-goal bf-in bf-in-{{index + 1}}">
+            <view class="t-micro c-tone">{{g.goal}}</view>
+            <view class="bf-goal-step">{{g.step}}</view>
+            <text class="chip-tone {{g.overdue ? 'tone-persimmon' : ''}} bf-chip">{{g.due_text}}</text>
+          </view>
+          <view class="bf-ask t-caption c-tone bf-in bf-in-4">做完了跟我说一声，我帮你勾掉</view>
+          <image class="bf-art bf-art-big" src="{{s.clay}}" mode="aspectFit" />
+        </block>
+
+        <!-- 它想到的：每条一张卡，「好，帮我做」 -->
+        <block wx:elif="{{s.type === 'ideas'}}">
+          <view class="bf-kicker c-tone bf-in">{{s.kicker}}</view>
+          <view class="bf-sub t-body c-2 bf-in bf-in-1">根据你说过的事，我可以先帮你做这几件</view>
+          <view
+            wx:for="{{s.shown}}"
+            wx:for-item="it"
+            wx:key="id"
+            wx:if="{{!it.gone}}"
+            class="bf-idea {{it.tone}} bf-in bf-in-{{index + 2}}"
+            catchtap="noop"
+          >
+            <view class="row">
+              <image class="clay clay-m bf-idea-clay" src="{{it.clay}}" mode="aspectFit" />
+              <view class="grow">
+                <view class="t-title">{{it.title}}</view>
+                <view class="t-caption c-2 bf-idea-why">{{it.why}}</view>
+              </view>
+            </view>
+            <view wx:if="{{it.done}}" class="t-caption c-tone bf-idea-done">{{it.done}}</view>
+            <view wx:else class="row bf-idea-actions">
+              <button
+                class="btn btn-ink btn-small"
+                hover-class="btn-pressed"
+                disabled="{{it.busy}}"
+                data-index="{{index}}"
+                catchtap="onIdeaAccept"
+                aria-label="好，帮我做：{{it.title}}"
+              >好，帮我做</button>
+              <text class="t-caption c-2 bf-idea-no" hover-class="pressed-fade" data-index="{{index}}" catchtap="onIdeaDismiss" aria-role="button">不用</text>
+            </view>
+          </view>
+          <view wx:if="{{cur === slides.length - 1}}" class="bf-end" catchtap="close" hover-class="pressed-fade" aria-role="button">回到今天 ›</view>
+        </block>
+
+      </view>
+    </block>
+  </view>
+</view>

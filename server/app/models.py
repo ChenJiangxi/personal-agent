@@ -32,6 +32,8 @@ class User(Base):
     avatar: Mapped[str] = mapped_column(String(16), default="persimmon")
     onboarded: Mapped[bool] = mapped_column(Boolean, default=False)
     calendar_token: Mapped[str | None] = mapped_column(String(40), unique=True)  # 订阅日历链接里的密钥；None 表示没开
+    briefing_enabled: Mapped[bool] = mapped_column(Boolean, default=True)  # 每天早上做早报
+    briefing_time: Mapped[str] = mapped_column(String(5), default="07:30")
     # 主动性
     proactive_enabled: Mapped[bool] = mapped_column(Boolean, default=True)
     quiet_start: Mapped[str] = mapped_column(String(5), default="23:00")
@@ -352,6 +354,8 @@ class Task(Base):
     progress: Mapped[str] = mapped_column(String(200), default="")
     result: Mapped[str] = mapped_column(Text, default="")
     doc_id: Mapped[int | None] = mapped_column(Integer)  # 办完后结果存成的文档
+    steps: Mapped[list | None] = mapped_column(JSON)  # 办事过程：[{at, kind, label, detail}]
+    sources: Mapped[list | None] = mapped_column(JSON)  # 查过的来源：[{title, url, site}]
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
     started_at: Mapped[datetime | None] = mapped_column(DateTime)
     finished_at: Mapped[datetime | None] = mapped_column(DateTime)
@@ -447,6 +451,7 @@ class SavedItem(Base):
     tags: Mapped[list | None] = mapped_column(JSON)
     note: Mapped[str] = mapped_column(String(500), default="")
     attachment_id: Mapped[int | None] = mapped_column(ForeignKey("attachments.id", ondelete="SET NULL"))
+    cover: Mapped[str | None] = mapped_column(String(1000))  # 文章的封面图（og:image）
     embedding: Mapped[list | None] = mapped_column(JSON)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow, index=True)
 
@@ -575,3 +580,36 @@ class SharedList(Base):
     name: Mapped[str] = mapped_column(String(32))
     created_by: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+
+
+class Briefing(Base):
+    """每天的早报：几页卡片的数据（生成时取好，当天不变）和它写的开场白。"""
+
+    __tablename__ = "briefings"
+    __table_args__ = (UniqueConstraint("user_id", "day"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    day: Mapped[str] = mapped_column(String(10))  # 用户时区的 YYYY-MM-DD
+    intro: Mapped[str] = mapped_column(String(300), default="")
+    slides: Mapped[list | None] = mapped_column(JSON)
+    pushed: Mapped[bool] = mapped_column(Boolean, default=False)
+    read_at: Mapped[datetime | None] = mapped_column(DateTime)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+
+
+class Idea(Base):
+    """它根据记着的事主动想到、可以替用户办的事（参考 Muse 的 Ideas）。用户点「好」就开始办。"""
+
+    __tablename__ = "ideas"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    title: Mapped[str] = mapped_column(String(40))
+    why: Mapped[str] = mapped_column(String(120), default="")
+    prompt: Mapped[str] = mapped_column(Text)  # 用户点「好」时，相当于用户对它说的这句话
+    feature: Mapped[str] = mapped_column(String(16), default="remind")
+    kind: Mapped[str] = mapped_column(String(8), default="chat")  # task 放后台办 | chat 在聊天里接着办
+    status: Mapped[str] = mapped_column(String(12), default="new", index=True)  # new | accepted | dismissed | expired
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+    decided_at: Mapped[datetime | None] = mapped_column(DateTime)

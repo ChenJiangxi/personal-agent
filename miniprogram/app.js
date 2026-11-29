@@ -111,8 +111,10 @@ App({
   },
 
   // 跳回聊天并在输入框填好一句话，用户看一眼再发
-  draftToChat(text) {
+  // send=true：到了聊天页直接发出去（「它想到的」点了「好，帮我做」）；否则只填进输入框让用户看一眼
+  draftToChat(text, send) {
     this.globalData.chatDraft = text || ''
+    this.globalData.chatDraftSend = !!send
     wx.switchTab({ url: '/pages/chat/index' })
   },
 

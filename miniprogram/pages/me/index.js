@@ -154,6 +154,15 @@ Page({
     })
   },
 
+  onBriefing(e) {
+    this.save('briefing', !!e.detail.value)
+  },
+
+  onBriefingTime(e) {
+    const v = e.detail.value
+    if (v && v !== (this.data.user && this.data.user.briefing_time)) this.save('briefing_time', v)
+  },
+
   onFollowups(e) {
     this.save('followups', !!e.detail.value)
   },
@@ -164,7 +173,7 @@ Page({
 
   applyUser(user, config) {
     // 免打扰没返回时按默认 23:00–08:00 显示
-    user = Object.assign({ quiet_start: '23:00', quiet_end: '08:00', proactive: true }, user)
+    user = Object.assign({ quiet_start: '23:00', quiet_end: '08:00', proactive: true, briefing: true, briefing_time: '07:30' }, user)
     const tzs = timezoneList(user.timezone)
     const i = INTERVALS.indexOf(user.nag_interval_min)
     const m = MAX_NAGS.indexOf(user.nag_max)

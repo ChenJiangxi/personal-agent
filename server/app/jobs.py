@@ -4,6 +4,7 @@
 - 夜间整理：用户当地 03:00，当天活跃过的用户
 - 主动检查：活跃时段、3 天内说过话、距上次检查够久、不在免打扰
 - 后台任务：排队的任务并发跑，做完推送结果卡片
+- 早报：用户当地的早报时间（默认 07:30），近 14 天用过的用户；先想当天的点子，再生成早报并推一条
 - 固定支出：到提醒那天的 09:00 推一条；过了到期日自动顺延到下一期（自动续费的同时记一笔账）
 - 邮箱整理：连了邮箱、开了每天整理的用户，到设定时间（默认 08:30）挑出要处理的邮件推一条
 - 外部服务（MCP）：每 10 分钟刷新一次工具列表
@@ -35,8 +36,8 @@ _running_tasks: set[int] = set()
 async def run(stop: asyncio.Event) -> None:
     log.info("后台作业启动")
     while not stop.is_set():
-        for step in (reviews, consolidations, proactive_checks, tasks, mail_digests, bill_checks, mcp_tools.refresh,
-                     holiday_refresh):
+        for step in (reviews, consolidations, tasks, proactive_checks, briefings, mail_digests, bill_checks,
+                     mcp_tools.refresh, holiday_refresh):
             try:
                 await step()
             except Exception:  # noqa: BLE001
@@ -67,6 +68,44 @@ async def mail_digests() -> None:
 
     for uid in due[:5]:
         await _with_user(uid, go)
+
+
+async def briefings() -> None:
+    from .models import Briefing
+    from .services import briefing
+
+    now = utcnow()
+    async with db.session() as s:
+        active = set((await s.execute(select(Message.user_id).where(
+            Message.role == "user", Message.created_at >= now - timedelta(days=14)).distinct())).scalars().all())
+        users = (await s.execute(select(User).where(User.id.in_(active), User.briefing_enabled.is_(True)))).scalars().all()
+        # 已经推过的（用户, 当地日期）：按各自时区的「今天」排除，免得每分钟重复检查、挤掉还没推的人
+        pushed = set((await s.execute(select(Briefing.user_id, Briefing.day).where(
+            Briefing.pushed.is_(True), Briefing.day >= (now - timedelta(days=2)).strftime("%Y-%m-%d")))).all())
+    due = []
+    for u in users:
+        if (u.id, briefing.today_str(u)) in pushed:
+            continue
+        if not u.briefing_enabled or not briefing.in_push_window(u) or proactive.in_quiet(u):
+            continue
+        due.append(u.id)
+
+    async def go(s, user):
+        b = await briefing.today(s, user)
+        if b is not None and b.pushed:
+            return
+        if b is None or not b.slides:
+            b = await briefing.build(s, user)
+            await s.commit()  # 先存早报，再推送
+        await briefing.push(s, user, b)
+        await s.commit()
+        log.info("用户 %s 早报已推送", user.id)
+
+    for uid in due[:10]:
+        try:
+            await _with_user(uid, go)
+        except Exception:  # noqa: BLE001  一个人出错不耽误后面的人
+            log.exception("用户 %s 早报出错", uid)
 
 
 async def bill_checks() -> None:
@@ -291,7 +330,10 @@ async def _run_task(task_id: int) -> None:
                 result = await runner.run_task(s, user, t)
             except Exception:  # noqa: BLE001
                 log.exception("后台任务 %s 失败", task_id)
+                await s.rollback()
                 await s.refresh(t)
+                if t.status == "cancelled":
+                    return
                 t.status, t.finished_at, t.progress = "failed", utcnow(), "出错了"
                 t.result = "没办成：查资料时出错了，可能是搜索服务还没开通或网络不稳，可以稍后再让我试一次。"
                 await s.commit()

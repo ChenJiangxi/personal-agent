@@ -241,7 +241,7 @@ async def undo(s: AsyncSession, user: User, a: Activity) -> None:
 
         t = await own(Task, ref.get("task_id"))
         if t.status in ("queued", "running"):
-            t.status = "cancelled"
+            t.status, t.progress, t.finished_at = "cancelled", "已取消", utcnow()
     elif k == "space_created":
         from ..models import Space
 

@@ -126,7 +126,8 @@ async def history(s: AsyncSession, user_id: int, limit: int) -> list[dict]:
 
 
 async def _loop(s, user, messages, toolset, on_delta, on_action, on_status=None, gate_writes=False,
-                max_steps: int = MAX_STEPS, model: str | None = None) -> AgentResult:
+                max_steps: int = MAX_STEPS, model: str | None = None, on_tool=None) -> AgentResult:
+    """on_tool(name, raw_args, result)：每次工具调用完成后调用（后台任务用来记办事过程）。"""
     texts: list[str] = []
     actions: list[dict] = []
     from ..services import usage as usage_svc
@@ -164,6 +165,8 @@ async def _loop(s, user, messages, toolset, on_delta, on_action, on_status=None,
             else:
                 result, action = {"ok": False, "error": "这里不能用这个工具"}, None
             log.info("工具 %s → %s", c["name"], str(result)[:300])
+            if on_tool:
+                await on_tool(c["name"], c["arguments"], result)
             if action:
                 actions.append(action)
                 if on_action:
@@ -218,20 +221,72 @@ TASK_PROMPT = (
 )
 
 
-async def run_task(s: AsyncSession, user: User, task: Task) -> str:
-    """后台任务：步数上限更高、只读工具；每用一次工具把进度写进 task.progress。"""
-    steps = {"n": 0}
+def _step_of(name: str, raw_args: str, result: dict) -> tuple[dict, list[dict]]:
+    """一次工具调用 → 办事过程里的一步，和查到的来源。"""
+    from urllib.parse import urlparse
 
-    async def on_status(text: str):
-        steps["n"] += 1
-        task.progress = f"第 {steps['n']} 步：{text.rstrip('…')}"[:200]
+    try:
+        args = json.loads(raw_args or "{}")
+    except ValueError:
+        args = {}
+    if not isinstance(args, dict):
+        args = {}
+    sources = []
+    if name == "web_search":
+        step = {"kind": "search", "label": f"搜索：{(args.get('query') or '')[:30]}",
+                "detail": f"找到 {len((result or {}).get('results') or [])} 条"}
+        for r in ((result or {}).get("results") or [])[:4]:
+            sources.append({"title": (r.get("title") or "")[:80], "url": r.get("url", ""),
+                            "site": (urlparse(r.get("url", "")).hostname or "").removeprefix("www.")})
+    elif name == "read_webpage":
+        title = (result or {}).get("title") or args.get("url", "")
+        step = {"kind": "read", "label": f"读网页：{title[:30]}", "detail": (result or {}).get("site", "")}
+        if (result or {}).get("ok"):
+            sources.append({"title": title[:80], "url": result.get("url", ""), "site": result.get("site", "")})
+    elif name in ("memory_search", "conversation_search", "search_saved", "read_saved", "person_find", "goals_overview",
+                  "find_documents", "read_document", "skill_view", "space_read", "money_overview", "show_lists"):
+        step = {"kind": "think", "label": _status_for(name, raw_args).rstrip("…"), "detail": ""}
+    else:
+        step = {"kind": "tool", "label": _status_for(name, raw_args).rstrip("…"), "detail": ""}
+    if isinstance(result, dict) and result.get("ok") is False:
+        step["detail"] = (result.get("error") or "没成功")[:60]
+    return step, sources
+
+
+async def run_task(s: AsyncSession, user: User, task: Task) -> str:
+    """后台任务：步数上限更高、只读工具；每一步写进 task.steps 和 task.progress，查到的来源写进 task.sources，
+    小程序「办事过程」页实时显示。"""
+    from ..timeutil import iso_local, utcnow
+
+    log_steps: list[dict] = list(task.steps or [])
+    sources: list[dict] = list(task.sources or [])
+
+    async def add_step(step: dict):
+        await s.refresh(task, ["status"])
+        if task.status == "cancelled":
+            return  # 用户取消了：不再追加步骤，也不覆盖「已取消」
+        step = {"at": iso_local(utcnow(), user.timezone), **step}
+        log_steps.append(step)
+        task.steps = log_steps[-40:]  # 整份重新赋值，JSON 列才会落库
+        task.progress = f"第 {len(log_steps)} 步：{step['label']}"[:200]
         await s.commit()
+
+    async def on_tool(name, raw_args, result):
+        step, found = _step_of(name, raw_args, result)
+        for src in found:
+            if src["url"] and all(x["url"] != src["url"] for x in sources):
+                sources.append(src)
+        task.sources = sources[:12]
+        await add_step(step)
+
+    await add_step({"kind": "think", "label": "看了一下要办的事，开始查", "detail": ""})
 
     messages = [
         {"role": "system", "content": await prompts.system_prompt(s, user, "push", query=task.goal[:300])},
         {"role": "user", "content": TASK_PROMPT.format(goal=task.goal)},
     ]
-    result = await _loop(s, user, messages, tools.readonly_tools(), None, None, on_status=on_status, max_steps=14)
+    result = await _loop(s, user, messages, tools.readonly_tools(), None, None, max_steps=14, on_tool=on_tool)
+    await add_step({"kind": "write", "label": "整理成结果", "detail": f"{len(result.text)} 字"})
     return result.text
 
 

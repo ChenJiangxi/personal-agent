@@ -1,0 +1,245 @@
+/* 办事过程（第十批）。颜色只用 app.wxss 的变量和 tone-*。 */
+.tk-sk-hero { height: 320rpx; margin-top: 16rpx; border-radius: var(--radius-xl); }
+.tk-sk-body { height: 640rpx; margin-top: 32rpx; border-radius: var(--radius-xl); }
+
+/* ---------- 头部 ---------- */
+.tk-hero {
+  padding: 40rpx 40rpx 36rpx;
+}
+.tk-hero-top {
+  display: flex;
+  align-items: center;
+}
+.tk-mascot-wrap {
+  position: relative;
+  flex: none;
+  width: 136rpx;
+  height: 136rpx;
+  margin-right: 28rpx;
+}
+.tk-mascot {
+  width: 136rpx;
+  height: 136rpx;
+  display: block;
+}
+/* 干活时轻轻上下晃 */
+.tk-working .tk-mascot { animation: tk-bob 1.6s ease-in-out infinite; }
+@keyframes tk-bob {
+  0%, 100% { transform: translateY(0) rotate(0); }
+  30% { transform: translateY(-8rpx) rotate(-3deg); }
+  60% { transform: translateY(-2rpx) rotate(2deg); }
+}
+/* 办完跳一下 */
+.tk-cheer .tk-mascot { animation: tk-jump 900ms var(--ease) 1; }
+@keyframes tk-jump {
+  0% { transform: translateY(0) scale(1); }
+  30% { transform: translateY(-28rpx) scale(1.06, 0.96); }
+  55% { transform: translateY(0) scale(0.96, 1.04); }
+  75% { transform: translateY(-8rpx) scale(1); }
+  100% { transform: translateY(0) scale(1); }
+}
+/* 头顶的思考泡泡 */
+.tk-bubble {
+  position: absolute;
+  top: -6rpx;
+  right: -14rpx;
+  display: flex;
+  align-items: center;
+  height: 40rpx;
+  padding: 0 12rpx;
+  border-radius: 999rpx;
+  background: var(--card);
+  box-shadow: var(--shadow-1);
+}
+.tk-dot {
+  width: 9rpx;
+  height: 9rpx;
+  margin: 0 3rpx;
+  border-radius: 50%;
+  background: var(--tone);
+  animation: tk-dots 1.2s ease-in-out infinite;
+}
+.tk-dot:nth-child(2) { animation-delay: 160ms; }
+.tk-dot:nth-child(3) { animation-delay: 320ms; }
+@keyframes tk-dots {
+  0%, 60%, 100% { opacity: 0.3; transform: translateY(0); }
+  30% { opacity: 1; transform: translateY(-5rpx); }
+}
+
+.tk-hero-info { min-width: 0; }
+.tk-status { height: 48rpx; padding: 0 20rpx; font-size: 24rpx; }
+.tk-pulse {
+  width: 12rpx;
+  height: 12rpx;
+  margin-right: 10rpx;
+  border-radius: 50%;
+  background: var(--tone);
+  animation: tk-pulse 1.4s ease-out infinite;
+}
+@keyframes tk-pulse {
+  0% { box-shadow: 0 0 0 0 var(--tone); opacity: 1; }
+  70% { box-shadow: 0 0 0 12rpx transparent; opacity: 0.6; }
+  100% { box-shadow: 0 0 0 0 transparent; opacity: 1; }
+}
+.tk-meta { margin-top: 14rpx; }
+.tk-goal {
+  margin-top: 28rpx;
+  font-size: 44rpx;
+  font-weight: 700;
+  line-height: 1.3;
+  letter-spacing: -0.01em;
+}
+/* 进行中的光带：浅轨道上一道亮光来回走 */
+.tk-band {
+  position: relative;
+  height: 8rpx;
+  margin-top: 32rpx;
+  border-radius: 999rpx;
+  overflow: hidden;
+  background: rgba(31, 28, 24, 0.07);
+}
+.tk-band-light {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 36%;
+  border-radius: 999rpx;
+  background: var(--tone);
+  opacity: 0.8;
+  animation: tk-sweep 1.8s var(--ease) infinite;
+}
+@keyframes tk-sweep {
+  0% { left: -36%; }
+  100% { left: 100%; }
+}
+
+.tk-page { padding-top: 8rpx; }
+
+/* ---------- 结果 ---------- */
+.tk-result { padding: 36rpx 36rpx 16rpx; }
+.tk-result-failed { box-shadow: inset 0 0 0 2rpx var(--coral-soft), var(--shadow-1); }
+.tk-actions { margin-top: 24rpx; }
+.tk-actions button.btn.tk-act { flex: 1; width: 0 !important; height: 88rpx; }
+.tk-actions button.btn.tk-act + button.btn.tk-act { margin-left: 16rpx !important; }
+
+/* 正文的简单 Markdown（和文档页同一套） */
+.md-h1, .md-h2, .md-h3, .md-p { display: block; white-space: pre-wrap; word-break: break-word; }
+.md-h1 { margin: 28rpx 0 14rpx; font-size: 38rpx; font-weight: 600; line-height: 1.3; }
+.md-h2 { margin: 28rpx 0 12rpx; font-size: 34rpx; font-weight: 600; line-height: 1.35; }
+.md-h3 { margin: 24rpx 0 8rpx; font-size: 30rpx; font-weight: 600; line-height: 1.45; }
+.md-p { margin: 0 0 20rpx; font-size: 30rpx; line-height: 1.75; }
+.md-b { font-weight: 600; }
+.md-list { margin: 0 0 20rpx; }
+.md-li { display: flex; align-items: flex-start; margin-bottom: 8rpx; }
+.md-dot { width: 10rpx; height: 10rpx; margin: 21rpx 20rpx 0 8rpx; border-radius: 999rpx; background: var(--ink-2); flex: none; }
+.md-num { width: 48rpx; flex: none; font-size: 30rpx; line-height: 1.75; color: var(--ink-2); }
+.md-text { font-size: 30rpx; line-height: 1.75; word-break: break-word; }
+.md-hr { height: 1rpx; margin: 28rpx 0; background: var(--line); }
+.tk-result > .md-h1:first-child, .tk-result > .md-h2:first-child, .tk-result > .md-h3:first-child { margin-top: 0; }
+
+/* ---------- 过程时间线 ---------- */
+.tk-steps { padding: 28rpx 32rpx 12rpx; }
+.tk-step {
+  display: flex;
+  align-items: flex-start;
+}
+.tk-rail {
+  position: relative;
+  flex: none;
+  width: 64rpx;
+  align-self: stretch;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  margin-right: 20rpx;
+}
+.tk-node {
+  flex: none;
+  width: 56rpx;
+  height: 56rpx;
+  border-radius: 18rpx;
+  background: var(--tone-soft);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.tk-node-icon { width: 30rpx; height: 30rpx; }
+.tk-line {
+  flex: 1;
+  width: 3rpx;
+  min-height: 24rpx;
+  margin: 6rpx 0;
+  border-radius: 999rpx;
+  background: var(--line);
+}
+.tk-step-body { padding: 8rpx 0 28rpx; }
+.tk-step-label { font-size: 29rpx; line-height: 1.45; }
+.tk-step-detail {
+  margin-top: 4rpx;
+  word-break: break-all;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+}
+.tk-step-time { flex: none; margin-left: 16rpx; padding-top: 12rpx; }
+/* 进行中时最新的一步：图标底加一圈呼吸光 */
+.tk-step-latest .tk-node {
+  background: var(--tone);
+  animation: tk-glow 1.6s ease-in-out infinite;
+}
+.tk-step-latest .tk-step-label { font-weight: 600; }
+@keyframes tk-glow {
+  0%, 100% { box-shadow: 0 0 0 0 var(--tone-soft); }
+  50% { box-shadow: 0 0 0 10rpx var(--tone-soft); }
+}
+.tk-node-next {
+  background: var(--card);
+  box-shadow: inset 0 0 0 2rpx var(--tone-soft);
+}
+.tk-node-next .tk-dot { width: 8rpx; height: 8rpx; margin: 0 2rpx; }
+.tk-empty { padding: 8rpx 0 24rpx; }
+
+/* ---------- 查过的地方：两列小卡片 ---------- */
+.tk-sources {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 20rpx;
+}
+.tk-src {
+  padding: 24rpx;
+  border-radius: var(--radius-l);
+  display: flex;
+  flex-direction: column;
+  min-height: 200rpx;
+  box-sizing: border-box;
+}
+.tk-src-mark {
+  width: 56rpx;
+  height: 56rpx;
+  border-radius: 16rpx;
+  background: var(--tone-soft);
+  color: var(--tone-ink);
+  font-size: 28rpx;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.tk-src-title {
+  margin-top: 18rpx;
+  font-size: 27rpx;
+  font-weight: 600;
+  line-height: 1.4;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+}
+.tk-src-site { margin-top: auto; padding-top: 12rpx; }
+
+button.btn.tk-cancel { margin-top: 56rpx !important; }
+
+@media (prefers-reduced-motion: reduce) {
+  .tk-working .tk-mascot, .tk-cheer .tk-mascot, .tk-dot, .tk-pulse, .tk-band-light, .tk-step-latest .tk-node { animation: none; }
+}

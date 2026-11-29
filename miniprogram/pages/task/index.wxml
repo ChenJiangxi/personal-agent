@@ -1,0 +1,147 @@
+<view class="tk">
+  <view wx:if="{{loading}}" class="page">
+    <view class="skeleton tk-sk-hero"></view>
+    <view class="skeleton tk-sk-body"></view>
+  </view>
+
+  <view wx:elif="{{error}}" class="page">
+    <view class="state">
+      <image class="state-mascot" src="{{avatar}}" mode="aspectFit" />
+      <view class="state-title">打不开这件事</view>
+      <view class="state-text">{{error}}</view>
+      <button class="btn btn-soft btn-small" hover-class="btn-pressed" bindtap="onRetryLoad">重试</button>
+    </view>
+  </view>
+
+  <block wx:elif="{{task}}">
+    <!-- 头部：状态色浅底，小盯在干活时晃、办完跳一下 -->
+    <view class="tk-hero sky-tone {{task.statusTone}}">
+      <view class="tk-hero-top">
+        <view class="tk-mascot-wrap {{task.live ? 'tk-working' : ''}} {{cheer ? 'tk-cheer' : ''}}">
+          <image class="tk-mascot" src="{{task.live || task.failed ? avatar : avatarHappy}}" mode="aspectFit" />
+          <view wx:if="{{task.live}}" class="tk-bubble" aria-hidden="true">
+            <view class="tk-dot"></view><view class="tk-dot"></view><view class="tk-dot"></view>
+          </view>
+        </view>
+        <view class="grow tk-hero-info">
+          <view class="chip-tone tk-status">
+            <view wx:if="{{task.live}}" class="tk-pulse" aria-hidden="true"></view>
+            <text>{{task.statusText}}</text>
+          </view>
+          <view class="t-caption c-2 num tk-meta">
+            <text wx:if="{{task.elapsedText}}">{{task.live ? '已用' : '用了'}} {{task.elapsedText}}</text>
+            <text wx:if="{{task.elapsedText && task.steps.length}}"> · </text>
+            <text wx:if="{{task.steps.length}}">{{task.steps.length}} 步</text>
+            <text wx:if="{{task.sources.length}}"> · 查了 {{task.sources.length}} 个地方</text>
+          </view>
+        </view>
+      </view>
+      <view class="tk-goal break">{{task.goal}}</view>
+      <!-- 进行中：一道光在进度条上来回走 -->
+      <view wx:if="{{task.live}}" class="tk-band" aria-hidden="true"><view class="tk-band-light"></view></view>
+    </view>
+
+    <view class="page tk-page">
+      <!-- 结果：办完后放最上面 -->
+      <block wx:if="{{task.hasResult && !task.live}}">
+        <view class="section-head rise"><text class="section-title">{{task.failed ? '没办成' : '它交出的'}}</text></view>
+        <view class="card tk-result rise rise-1 {{task.failed ? 'tk-result-failed' : ''}}">
+          <block wx:for="{{task.blocks}}" wx:for-item="b" wx:for-index="bi" wx:key="bi">
+            <view wx:if="{{b.type === 'hr'}}" class="md-hr"></view>
+            <view wx:elif="{{b.type === 'ul'}}" class="md-list">
+              <view wx:for="{{b.items}}" wx:for-item="it" wx:for-index="ii" wx:key="ii" class="md-li">
+                <view class="md-dot"></view>
+                <text class="grow md-text" user-select="{{true}}"><block wx:for="{{it}}" wx:for-item="s" wx:for-index="si" wx:key="si"><text class="{{s.bold ? 'md-b' : ''}}">{{s.text}}</text></block></text>
+              </view>
+            </view>
+            <view wx:elif="{{b.type === 'ol'}}" class="md-list">
+              <view wx:for="{{b.items}}" wx:for-item="it" wx:for-index="ii" wx:key="ii" class="md-li">
+                <text class="md-num num">{{it.num}}.</text>
+                <text class="grow md-text" user-select="{{true}}"><block wx:for="{{it.spans}}" wx:for-item="s" wx:for-index="si" wx:key="si"><text class="{{s.bold ? 'md-b' : ''}}">{{s.text}}</text></block></text>
+              </view>
+            </view>
+            <text wx:else class="md-{{b.type}}" user-select="{{true}}"><block wx:for="{{b.spans}}" wx:for-item="s" wx:for-index="si" wx:key="si"><text class="{{s.bold ? 'md-b' : ''}}">{{s.text}}</text></block></text>
+          </block>
+        </view>
+        <view class="row tk-actions rise rise-2">
+          <block wx:if="{{task.docId}}">
+            <button class="btn btn-ink tk-act" hover-class="btn-pressed" bindtap="onOpenDoc">打开文档</button>
+            <button class="btn btn-soft tk-act" hover-class="btn-pressed" bindtap="onWord">用 Word 发出去</button>
+          </block>
+          <button wx:elif="{{task.failed}}" class="btn btn-ink tk-act" hover-class="btn-pressed" bindtap="onRetryTask">让它再试一次</button>
+          <button wx:else class="btn btn-soft tk-act" hover-class="btn-pressed" bindtap="onFollowUp">接着聊</button>
+        </view>
+      </block>
+
+      <!-- 过程：每一步一行，最新的一步高亮；进行中最后一行是「正在想下一步」 -->
+      <view class="section-head rise rise-1">
+        <text class="section-title">过程</text>
+        <text wx:if="{{task.steps.length}}" class="t-caption c-2 num">{{task.steps.length}} 步</text>
+      </view>
+      <view class="card tk-steps rise rise-2">
+        <view
+          wx:for="{{task.steps}}"
+          wx:key="key"
+          class="tk-step {{item.tone}} {{item.latest && task.live ? 'tk-step-latest' : ''}}"
+        >
+          <view class="tk-rail">
+            <view class="tk-node"><image class="tk-node-icon" src="{{item.icon}}" mode="aspectFit" /></view>
+            <view wx:if="{{!item.latest || task.live}}" class="tk-line"></view>
+          </view>
+          <view class="grow tk-step-body">
+            <view class="tk-step-label break">{{item.label}}</view>
+            <view wx:if="{{item.detail}}" class="t-caption c-2 tk-step-detail">{{item.detail}}</view>
+          </view>
+          <text class="t-micro c-3 num tk-step-time">{{item.ago}}</text>
+        </view>
+
+        <view wx:if="{{task.live}}" class="tk-step tk-step-next tone-persimmon">
+          <view class="tk-rail">
+            <view class="tk-node tk-node-next">
+              <view class="tk-dot"></view><view class="tk-dot"></view><view class="tk-dot"></view>
+            </view>
+          </view>
+          <view class="grow tk-step-body">
+            <view class="tk-step-label c-tone">{{task.status === 'queued' ? '排队中，马上开始' : '正在想下一步'}}</view>
+            <view wx:if="{{task.progress}}" class="t-caption c-2 tk-step-detail">{{task.progress}}</view>
+          </view>
+        </view>
+
+        <view wx:if="{{!task.steps.length && !task.live}}" class="t-caption c-2 tk-empty">这件事没有留下过程记录</view>
+      </view>
+
+      <!-- 查过的地方 -->
+      <block wx:if="{{task.sources.length}}">
+        <view class="section-head rise rise-3">
+          <text class="section-title">查过的地方</text>
+          <text class="t-caption c-2 num">{{task.sources.length}} 个</text>
+        </view>
+        <view class="tk-sources rise rise-4">
+          <view
+            wx:for="{{task.sources}}"
+            wx:key="key"
+            class="card tk-src {{item.tone}}"
+            hover-class="pressed"
+            hover-stay-time="80"
+            data-url="{{item.url}}"
+            bindtap="onCopySource"
+            aria-role="button"
+            aria-label="复制链接：{{item.title}}"
+          >
+            <view class="tk-src-mark">{{item.initial}}</view>
+            <view class="tk-src-title break">{{item.title}}</view>
+            <view class="t-micro c-3 ellipsis tk-src-site">{{item.site}}</view>
+          </view>
+        </view>
+      </block>
+
+      <button
+        wx:if="{{task.live}}"
+        class="btn btn-soft btn-block tk-cancel"
+        hover-class="btn-pressed"
+        disabled="{{busy}}"
+        bindtap="onCancel"
+      >不用办了</button>
+    </view>
+  </block>
+</view>

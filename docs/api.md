@@ -206,6 +206,7 @@ Task 增加 `doc_id`：后台任务办完后结果会存成一份文档，这里
   "summary": "- 褪黑素只对倒时差有用\n- 先固定起床时间\n- 睡前 1 小时不看手机",   // 2-4 行要点，每行以「- 」开头
   "tags": ["睡眠", "健康"],
   "image_url": "https://.../files/9?..." | null,   // kind=image 时的图片（签名链接，1 小时有效）
+  "cover": "https://mmbiz.qpic.cn/..." | null,       // 文章的封面图（第十批起）
   "note": "",                         // 用户自己加的一句话
   "content": "全文……",                 // 只有 GET /api/saved/{id} 返回
   "created_at": ISO
@@ -314,12 +315,70 @@ ListItem 增加 `shared: bool`、`by: "老婆" | null`（共享清单里别人�
 
 Reminder 的 repeat 多一种 `{"freq": "yearly", "time": "09:00", "month": 3, "day": 15}`，repeat_text 为「每年 3月15日 09:00」。
 
+
+### 早报、它想到的、办事过程、回顾（第十批：让人看见它在干活）
+
+```jsonc
+// Briefing：每天早上的早报，一页页翻（像手机上的「快拍」）
+{
+  "day": "2026-11-29",
+  "intro": "早，今天有 2 件事要办，妈妈生日还有 5 天，晚上可能下雨。",   // 它写的开场白
+  "slides": [Slide],
+  "read": false
+}
+// Slide：type 决定字段，只出现有内容的那几页，cover 一定有、在第一页
+{ "type": "cover", "hello": "早上好", "date_text": "11月29日 周日", "weather": Weather | null }
+{ "type": "schedule", "title": "今天的安排", "items": [ { "time": "09:30", "title": "交房租", "kind": "notify" } ] }
+{ "type": "dates", "title": "快到的日子", "items": [ { "person_id": 5, "name": "妈妈", "label": "生日", "days_left": 5, "next_text": "12月4日（周五）", "lunar": true } ] }
+{ "type": "money", "title": "钱", "month_total": 631.3, "budget": 8000 | null, "bills_due": [Bill] }
+{ "type": "goals", "title": "今天推进一步", "items": [ { "goal_id": 3, "goal": "12 月考过 N2", "step": "背完核心词汇", "due_text": "已过 1 天", "overdue": true } ] }
+{ "type": "ideas", "title": "它想到的", "items": [Idea] }
+
+// Weather（早报和天气卡片共用）
+{ "city": "上海", "temp": 14, "text": "多云", "icon": "partly", "high": 16, "low": 9, "rain_chance": 20,
+  "days": [ { "date": "2026-11-29", "label": "今天", "text": "多云", "icon": "partly", "high": 16, "low": 9, "rain_chance": 20 } ] }
+// icon：sun 晴 | partly 晴转多云 | cloud 阴、多云 | rain 雨 | snow 雪 | storm 雷雨 | fog 雾 | moon 夜里晴；对应 assets/clay/wx-<icon>.png
+
+// Idea：它根据记着的事主动想到、可以替你办的事（参考 Muse 的 Ideas）
+{
+  "id": 12,
+  "title": "帮妈妈挑生日礼物",                  // 20 字以内，动词开头
+  "why": "妈妈生日还有 5 天，她膝盖不好、喜欢普洱",  // 它为什么想到这个，引用记着的事
+  "feature": "people",                         // 对应功能色：people / goals / money / saved / docs / remind / family / lists / habits / spaces
+  "kind": "task",                              // task 放到后台办 | chat 在聊天里接着办
+  "created_at": ISO
+}
+
+// Task 增加（GET /api/tasks/{id} 返回完整的；列表和看板里 steps 只给最后 3 步）
+{
+  "steps": [ { "at": ISO, "kind": "search" | "read" | "think" | "write" | "tool", "label": "搜索：东京 12 月 天气", "detail": "" } ],
+  "sources": [ { "title": "东京 12 月天气指南", "url": "https://...", "site": "jalan.net" } ],
+  "elapsed_text": "2 分 13 秒"
+}
+
+// Insights：回顾
+{
+  "range": "week",                       // week 本周 | month 本月
+  "label": "11月23日 – 11月29日",
+  "highlight": "这周花了 1,236 元，比上周少 12%；读书连续 12 天。",
+  "spending": { "total": 1236.5, "prev_total": 1405.0, "by_day": [ { "day": "2026-11-23", "label": "一", "total": 120.5 } ],
+                "by_category": [ { "category": "餐饮", "total": 560.0, "pct": 45 } ] },
+  "habits": [ { "id": 1, "name": "跑步", "days": [ { "day": "2026-11-02", "done": true } ], "rate": 71 } ],   // 最近 28 天
+  "goals": [ { "id": 3, "title": "12 月考过 N2", "done": 2, "total": 6, "pct": 33, "moved": 1 } ],          // moved：这段时间勾掉几步
+  "reminders": { "done": 18, "missed": 2, "on_time_rate": 90 },
+  "agent": { "total": 23, "by_kind": [ { "label": "设提醒", "count": 8 } ] },   // 它替你做了多少件事（来自「做过的事」）
+  "saved": { "count": 5, "top_tags": ["睡眠", "装修"] },
+  "people": { "contacted": 3, "upcoming": 2 }
+}
+```
+
 ## 登录与设置
 
 - `POST /api/auth/login` `{ "code": "<wx.login 的 code>" }`
   → `{ "token": "...", "user": User, "config": AppConfig }`
 - `GET /api/me` → `{ "user": User, "config": AppConfig }`
-- `PATCH /api/me` `{ "timezone"?, "nag_interval_min"?, "nag_max"?, "city"?, "followups"?, "weekly_preview"?, "agent_name"?, "agent_style"?, "avatar"?, "onboarded"?, "proactive"?, "quiet_start"?, "quiet_end"? }` → `{ "user": User, "config": AppConfig }`
+- `PATCH /api/me` `{ "timezone"?, "nag_interval_min"?, "nag_max"?, "city"?, "followups"?, "weekly_preview"?, "agent_name"?, "agent_style"?, "avatar"?, "onboarded"?, "proactive"?, "quiet_start"?, "quiet_end"?, "briefing"?: bool, "briefing_time"?: "07:30" }` → `{ "user": User, "config": AppConfig }`
+- User 增加 `briefing: true`（每天早上做早报）、`briefing_time: "07:30"`
 
 ## 聊天
 
@@ -369,6 +428,9 @@ Reminder 的 repeat 多一种 `{"freq": "yearly", "time": "09:00", "month": 3, "
   | `budget_set` | `budget`（Budget） | 小条「餐饮预算每月 2000」 |
   | `bill_saved` | `bill`（Bill） | 小条「记下固定支出：房租 每月 5 号 3200」，点开「钱」页 |
   | `list_shared` | `list`、`family` | 小条「「家庭购物」和家人共享了」 |
+  | `searched` | `query`、`results: [{ "title", "url", "site" }]`（最多 3 条） | 聊天回答下面的「过程」一行：搜了什么，展开看来源 |
+  | `read` | `url`、`title`、`site`、`image`（封面图，可为空） | 链接预览卡片（封面图、标题、站点），点了复制链接 |
+  | `weather` | `weather`（Weather，带 days） | 天气卡片：大温度、软陶天气图标、三天预报 |
   | `item_saved` | `item`（SavedItem，不带 content） | 收藏卡片：类型 · 来源、标题、要点（最多 3 行）、标签，点开收藏详情 |
   | `person_saved` | `person`、`created: bool`、`changes: ["记下生日：农历十月初八", "喜欢喝普洱"]` | 小条「记在妈妈名下：喜欢喝普洱」，点开这个人 |
   | `image_created` | `attachment`（Attachment，kind=image）、`prompt` | 图片卡片：大图，点开预览（预览里长按可转发、保存），下面一行小字写 prompt 前 30 字 |
@@ -383,7 +445,7 @@ Reminder 的 repeat 多一种 `{"freq": "yearly", "time": "09:00", "month": 3, "
 
 - `GET /api/board` → `{ "proposals": [Proposal], "pending": [Occurrence], "tasks": [Task], "watches": [Reminder], "upcoming": [Reminder], "recent": [Occurrence], "goals": [Goal], "usage": { "calls": 37, "limit": 400 } }`
   - `goals`：进行中的目标（不带 steps，带 next_step），下一步有截止日期且最近的排前面，最多 5 个
-  - `weather`：`{ "city": "上海", "temp": 14.2, "text": "多云", "high": 16, "low": 9, "rain_chance": 20 } | null`（设了城市才有；第三版视觉放在顶部问候旁边）
+  - `weather`：`{ "city": "上海", "temp": 14.2, "text": "多云", "icon": "partly", "high": 16, "low": 9, "rain_chance": 20 } | null`（icon 同 Weather）（设了城市才有；第三版视觉放在顶部问候旁边）
   - `proposals`：还在等你点头的确认卡片（status=pending），可在看板上直接「好，办吧 / 不用」
   - `tasks`：排队中、进行中，以及 24 小时内办完或失败的后台任务
   - `usage`：今天已经用了多少次模型调用、每天上限多少（超了会提示明天再来）
@@ -513,6 +575,28 @@ Reminder 的 repeat 多一种 `{"freq": "yearly", "time": "09:00", "month": 3, "
 - `POST /api/family/invite` → `{ "token": "…", "family": Family }`（owner 换一个新邀请码）
 - 共享清单里的项家人都能看、能勾、能删；`GET /api/lists` 会一起返回，`shared: true`。
 
+## 早报
+
+- `GET /api/briefing/today` → `{ "briefing": Briefing | null }`（到了早报时间还没生成就当场生成；没到时间或关掉了为 null）
+- `POST /api/briefing/today/read` → `{ "ok": true }`
+- 每天 `briefing_time` 后台生成，推一条「今天的早报」，链接到 `pages/briefing/index`
+
+## 它想到的
+
+- `GET /api/ideas` → `{ "items": [Idea] }`（还没处理的，最多 5 个，新的在前）
+- `POST /api/ideas/{id}/accept` → kind=task 时 `{ "task": Task }`（已放到后台办）；kind=chat 时 `{ "chat_text": "妈妈生日快到了，按她的喜好帮我挑 3 个礼物" }`（前端填进聊天并发出）
+- `POST /api/ideas/{id}/dismiss` → `{ "ok": true }`
+- `POST /api/ideas/refresh` → `{ "items": [Idea] }`（重新想一批；6 小时内最多一次，太频繁返回原来的）
+- 每天和早报一起生成；3 天没处理的自动过期
+
+## 办事过程
+
+- `GET /api/tasks/{id}` → `Task`（带完整 steps 和 sources；进行中时前端每 3 秒刷新一次）
+
+## 回顾
+
+- `GET /api/insights?range=week|month` → `Insights`
+
 ## 帮家人设提醒
 
 - `GET /api/invites` → `{ "items": [Invite] }`（我发起的）
@@ -558,6 +642,9 @@ Reminder 的 repeat 多一种 `{"freq": "yearly", "time": "09:00", "month": 3, "
 - `pages/money/index`（钱：预算、固定支出、本月花费）
 - `pages/family/index`（家庭）、`pages/family/join?token=<token>`（加入家庭）
 - `pages/calendar/index`（订阅日历）
+- `pages/briefing/index`（早报，一页页翻）
+- `pages/task/index?id=<task_id>`（办事过程）
+- `pages/insights/index?range=week|month`（回顾）
 - `pages/doc/index?id=<doc_id>`（文档详情）
 - `pages/invite/index?token=<token>`
 - `pages/onboarding/index`（首次设置；`?edit=1` 从「我的」进来修改）

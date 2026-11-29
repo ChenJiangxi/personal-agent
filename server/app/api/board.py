@@ -98,6 +98,7 @@ async def _weather(user: User) -> dict | None:
         return hit[1] if hit else None
     today = (w.get("days") or [{}])[0]
     out = {"city": user.city or "", "temp": w["now"].get("temp"), "text": w["now"].get("weather") or "",
+           "icon": w["now"].get("icon") or "cloud",
            "high": today.get("high"), "low": today.get("low"), "rain_chance": today.get("rain_chance")}
     if len(_WEATHER_CACHE) > 2000:
         _WEATHER_CACHE.clear()

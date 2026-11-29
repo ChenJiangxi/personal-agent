@@ -862,3 +862,179 @@ button.btn.invite-btn {
 @media (prefers-reduced-motion: reduce) {
   .head-live, .typing-dot { animation: none; }
 }
+
+/* ======================================================================
+   第十批：小盯动起来、过程行（来源）、天气卡片、链接预览、空状态的点子
+   ====================================================================== */
+
+/* ---------- 顶部小盯：平时浮动呼吸；回复时左右晃 + 头顶三个点 ---------- */
+.mascot-head { position: relative; }
+@keyframes mascot-float {
+  0% { transform: translateY(0) scale(1); }
+  50% { transform: translateY(-4rpx) scale(1.03); }
+  100% { transform: translateY(0) scale(1); }
+}
+@keyframes mascot-wiggle {
+  0% { transform: rotate(0deg); }
+  25% { transform: rotate(-7deg) translateY(-2rpx); }
+  75% { transform: rotate(7deg) translateY(-2rpx); }
+  100% { transform: rotate(0deg); }
+}
+.mascot-idle { animation: mascot-float 3600ms ease-in-out infinite; transform-origin: 50% 90%; }
+.mascot-busy { animation: mascot-wiggle 700ms ease-in-out infinite; transform-origin: 50% 90%; }
+.mascot-dots {
+  position: absolute;
+  top: -6rpx;
+  right: -30rpx;
+  display: flex;
+  align-items: center;
+  padding: 6rpx 8rpx;
+  border-radius: 999rpx;
+  background: var(--card);
+  box-shadow: var(--shadow-1);
+}
+.mascot-dots view {
+  width: 8rpx;
+  height: 8rpx;
+  margin: 0 2rpx;
+  border-radius: 50%;
+  background: var(--accent);
+  animation: mascot-dot 1000ms ease-in-out infinite;
+}
+.mascot-dots view:nth-child(2) { animation-delay: 160ms; }
+.mascot-dots view:nth-child(3) { animation-delay: 320ms; }
+@keyframes mascot-dot {
+  0%, 60%, 100% { opacity: 0.3; transform: translateY(0); }
+  30% { opacity: 1; transform: translateY(-4rpx); }
+}
+
+/* ---------- 过程行：搜了几次 · 读了几个网页，点开看来源 ---------- */
+.proc {
+  align-self: stretch;
+  margin-top: 12rpx;
+  border-radius: var(--radius-m);
+  background: var(--sunk);
+  overflow: hidden;
+}
+.proc-head { padding: 14rpx 20rpx; }
+.proc-stack { display: flex; margin-right: 14rpx; }
+.proc-dot {
+  width: 36rpx;
+  height: 36rpx;
+  border-radius: 50%;
+  margin-left: -10rpx;
+  border: 3rpx solid var(--sunk);
+  font-size: 18rpx;
+  font-weight: 700;
+  line-height: 30rpx;
+  text-align: center;
+  color: var(--paper);
+  text-transform: uppercase;
+}
+.proc-dot:first-child { margin-left: 0; }
+.proc-dot-0 { background: var(--sky); }
+.proc-dot-1 { background: var(--sage); }
+.proc-dot-2 { background: var(--amber); }
+.proc-summary { font-weight: 600; }
+.proc-chev { transition: transform 200ms var(--ease); }
+.proc-open .proc-chev { transform: rotate(90deg); }
+.proc-body { padding: 0 12rpx 12rpx; }
+.proc-queries { display: flex; flex-wrap: wrap; padding: 0 8rpx 8rpx; }
+.proc-q {
+  margin: 0 10rpx 10rpx 0;
+  padding: 4rpx 14rpx;
+  border-radius: 999rpx;
+  background: var(--card);
+  color: var(--ink-2);
+}
+.proc-src {
+  padding: 14rpx 12rpx;
+  border-radius: 16rpx;
+  background: var(--card);
+  margin-top: 8rpx;
+}
+.proc-n {
+  flex: none;
+  width: 36rpx;
+  height: 36rpx;
+  margin-right: 16rpx;
+  border-radius: 10rpx;
+  background: var(--sunk);
+  color: var(--ink-2);
+  text-align: center;
+  line-height: 36rpx;
+}
+.proc-src-text { min-width: 0; }
+
+/* ---------- 天气卡片 ---------- */
+.wxc {
+  align-self: stretch;
+  margin-top: 12rpx;
+  padding: 28rpx 28rpx 20rpx;
+  border-radius: var(--radius-xl);
+  background: linear-gradient(160deg, var(--sky-soft) 0%, var(--card) 70%);
+  box-shadow: var(--shadow-1);
+}
+.wxc-now { align-items: center; }
+.wxc-icon { flex: none; width: 168rpx; height: 168rpx; margin: -12rpx 16rpx -12rpx -12rpx; }
+.wxc-temp { font-size: 112rpx; }
+.wxc-text { font-weight: 600; margin-top: 4rpx; }
+.wxc-days {
+  display: flex;
+  margin-top: 20rpx;
+  padding-top: 16rpx;
+  box-shadow: inset 0 1rpx 0 var(--line);
+}
+.wxc-day {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+.wxc-day-icon { width: 72rpx; height: 72rpx; margin: 4rpx 0; }
+.wxc-day-hi { font-size: 32rpx; }
+.wxc-rain { margin-top: 4rpx; color: var(--sky-ink); }
+
+/* ---------- 链接预览 ---------- */
+.linkc {
+  align-self: stretch;
+  margin-top: 12rpx;
+  padding: 0;
+  overflow: hidden;
+  border-radius: var(--radius-l);
+  display: flex;
+}
+.linkc-cover { flex: none; width: 200rpx; min-height: 200rpx; background: var(--sunk); }
+.linkc-body { flex: 1; min-width: 0; padding: 22rpx 24rpx; display: flex; flex-direction: column; }
+.linkc-site { text-transform: lowercase; }
+.linkc-title {
+  margin-top: 6rpx;
+  font-weight: 600;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+}
+.linkc-foot { margin-top: auto; padding-top: 12rpx; }
+.linkc-foot .icon-s { margin-right: 8rpx; }
+
+/* ---------- 空状态：它想到的前两条 ---------- */
+.welcome-thought { align-self: stretch; margin: 40rpx 0 8rpx; }
+.welcome-thought-head { margin: 0 8rpx 12rpx; }
+.welcome-thought-card {
+  display: flex;
+  align-items: center;
+  margin-bottom: 16rpx;
+  padding: 20rpx 20rpx 20rpx 20rpx;
+  border-radius: var(--radius-l);
+  background: var(--card);
+  box-shadow: var(--shadow-1);
+  border-left: 8rpx solid var(--tone);
+}
+.welcome-thought-text { margin: 0 16rpx; min-width: 0; }
+.welcome-thought-title { font-weight: 600; }
+
+@media (prefers-reduced-motion: reduce) {
+  .mascot-idle, .mascot-busy, .mascot-dots view { animation: none; }
+}
+.welcome-thought { text-align: left; }

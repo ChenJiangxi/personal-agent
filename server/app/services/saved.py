@@ -38,6 +38,7 @@ def item_out(it: SavedItem, tz: str, att: Attachment | None = None, *, with_cont
         "id": it.id, "kind": it.kind, "kind_text": KINDS.get(it.kind, "收藏"), "title": it.title or "（无标题）",
         "url": it.url, "source": it.source or "", "summary": it.summary or "", "tags": it.tags or [],
         "image_url": signed_url(att) if (att is not None and it.kind == "image") else None,
+        "cover": it.cover or None,
         "note": it.note or "", "created_at": iso_local(it.created_at, tz),
     }
     if with_content:
@@ -125,6 +126,7 @@ async def save_link(s: AsyncSession, user: User, url: str, note: str = "") -> tu
     it = SavedItem(user_id=user.id, kind="link", url=url[:1000], note=(note or "")[:500])
     if page.get("ok"):
         it.title, it.content, it.source = page.get("title") or "", page.get("text") or "", page.get("site") or ""
+        it.cover = page.get("image") or None
     else:
         it.title, it.content = "", ""
         it.source = re.sub(r"^https?://(www\.)?([^/]+).*$", r"\2", url)[:100]

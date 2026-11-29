@@ -1,0 +1,304 @@
+/* 回顾（第十批）：一份有图表的小报告。图表全是 CSS；颜色只用 app.wxss 的变量和 tone-*。 */
+
+/* ---------- 头部 ---------- */
+.ins-hero {
+  padding: 32rpx 40rpx 40rpx;
+}
+.ins-seg {
+  display: inline-flex;
+  padding: 6rpx;
+  border-radius: 999rpx;
+  background: rgba(31, 28, 24, 0.06);
+}
+.ins-seg-item {
+  min-width: 128rpx;
+  height: 60rpx;
+  padding: 0 24rpx;
+  border-radius: 999rpx;
+  font-size: 26rpx;
+  font-weight: 600;
+  color: var(--ink-2);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: background-color 160ms var(--ease), color 160ms var(--ease);
+}
+.ins-seg-on {
+  background: var(--card);
+  color: var(--ink);
+  box-shadow: var(--shadow-1);
+}
+.ins-hero-row {
+  display: flex;
+  align-items: flex-end;
+  margin-top: 36rpx;
+}
+.ins-highlight {
+  margin-top: 12rpx;
+  font-size: 42rpx;
+  font-weight: 700;
+  line-height: 1.35;
+  letter-spacing: -0.01em;
+}
+.ins-mascot {
+  flex: none;
+  width: 152rpx;
+  height: 152rpx;
+  margin-left: 16rpx;
+  margin-bottom: -12rpx;
+}
+
+.ins-page { padding-top: 8rpx; }
+.ins-sk { height: 520rpx; border-radius: var(--radius-xl); margin-top: 24rpx; }
+.ins-sk-2 { height: 360rpx; }
+
+/* ---------- 卡片通用 ---------- */
+.ins-card {
+  margin-top: 24rpx;
+  padding: 32rpx;
+  border-radius: var(--radius-xl);
+}
+.ins-head {
+  display: flex;
+  align-items: center;
+  margin-bottom: 20rpx;
+}
+.ins-head .icon-tile { width: 64rpx; height: 64rpx; border-radius: 20rpx; margin-right: 18rpx; }
+.ins-head .icon-tile .clay { width: 46rpx; height: 46rpx; }
+.ins-title { font-size: 32rpx; font-weight: 700; }
+
+/* ---------- 花费 ---------- */
+.ins-delta {
+  display: inline-flex;
+  align-items: center;
+  height: 48rpx;
+  padding: 0 18rpx;
+  border-radius: 999rpx;
+  font-size: 24rpx;
+  font-weight: 600;
+  background: var(--sunk);
+  color: var(--ink-2);
+}
+/* 花多了是珊瑚色，花少了是青绿 */
+.ins-delta-up { background: var(--coral-soft); color: var(--coral-ink); }
+.ins-delta-down { background: var(--sage-soft); color: var(--sage-ink); }
+.ins-arrow { margin-right: 6rpx; font-weight: 700; }
+.ins-total { display: flex; align-items: baseline; margin-top: 4rpx; }
+.ins-yen { font-size: 36rpx; font-weight: 700; margin-right: 6rpx; color: var(--ink-2); }
+
+/* 柱状图：三条细网格线 + 圆角柱子，最高的一根用功能色、上面标数字 */
+.ins-chart {
+  position: relative;
+  margin-top: 36rpx;
+  padding-left: 0;
+}
+.ins-grid {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  height: 240rpx;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  pointer-events: none;
+}
+.ins-gridline {
+  position: relative;
+  height: 0;
+  border-top: 1rpx dashed rgba(31, 28, 24, 0.1);
+}
+.ins-gridline:last-child { border-top-style: solid; border-top-color: rgba(31, 28, 24, 0.14); }
+.ins-gridlabel {
+  position: absolute;
+  right: 0;
+  top: -30rpx;
+  font-size: 20rpx;
+  color: var(--ink-3);
+}
+.ins-bars {
+  position: relative;
+  display: flex;
+  align-items: flex-end;
+  gap: 16rpx;
+  padding-right: 80rpx; /* 右边留给网格线的金额 */
+}
+.ins-bars-month { gap: 6rpx; }
+.ins-col {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+.ins-col-track {
+  position: relative;
+  width: 100%;
+  height: 240rpx;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+}
+.ins-bar {
+  position: relative;
+  width: 100%;
+  max-width: 56rpx;
+  border-radius: 12rpx 12rpx 6rpx 6rpx;
+  background: var(--tone);
+  opacity: 0.32;
+  transform-origin: bottom;
+  animation: ins-grow 520ms var(--ease) both;
+}
+.ins-bars-month .ins-bar { border-radius: 6rpx 6rpx 3rpx 3rpx; }
+.ins-bar-max { opacity: 1; }
+@keyframes ins-grow {
+  from { transform: scaleY(0); }
+  to { transform: scaleY(1); }
+}
+.ins-bar-val {
+  position: absolute;
+  left: 50%;
+  bottom: 100%;
+  transform: translate(-50%, -8rpx);
+  padding: 4rpx 12rpx;
+  border-radius: 999rpx;
+  background: var(--ink);
+  color: var(--paper);
+  font-size: 20rpx;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.ins-col-label {
+  height: 32rpx;
+  margin-top: 10rpx;
+  font-size: 22rpx;
+  color: var(--ink-3);
+  white-space: nowrap;
+}
+
+/* 分类环 + 图例 */
+.ins-cat {
+  display: flex;
+  align-items: center;
+  margin-top: 36rpx;
+  padding-top: 32rpx;
+  border-top: 1rpx solid var(--line);
+}
+.ins-donut {
+  position: relative;
+  flex: none;
+  width: 200rpx;
+  height: 200rpx;
+  border-radius: 50%;
+  margin-right: 32rpx;
+}
+.ins-donut-hole {
+  position: absolute;
+  inset: 34rpx;
+  border-radius: 50%;
+  background: var(--card);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+}
+.ins-donut-top { font-size: 28rpx; font-weight: 700; margin-top: 2rpx; }
+.ins-legend { min-width: 0; }
+.ins-leg {
+  display: flex;
+  align-items: center;
+  height: 52rpx;
+}
+.ins-leg-dot {
+  flex: none;
+  width: 18rpx;
+  height: 18rpx;
+  margin-right: 14rpx;
+  border-radius: 6rpx;
+  background: var(--tone);
+}
+.ins-leg-name { font-size: 26rpx; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.ins-leg-amt { margin-left: 12rpx; }
+.ins-leg-pct { width: 72rpx; text-align: right; font-size: 26rpx; font-weight: 600; }
+
+/* ---------- 习惯：一行 28 格，每 7 格之间多留一点缝 ---------- */
+.ins-habit + .ins-habit { margin-top: 28rpx; }
+.ins-habit-top { margin-bottom: 14rpx; align-items: baseline; }
+.ins-habit-name { font-size: 28rpx; font-weight: 600; }
+.ins-cells {
+  display: flex;
+  align-items: center;
+}
+.ins-cell {
+  flex: 1;
+  height: 36rpx;
+  margin-right: 5rpx;
+  border-radius: 7rpx;
+  background: rgba(31, 28, 24, 0.07);
+}
+.ins-cell:last-child { margin-right: 0; }
+.ins-cell-on { background: var(--tone); }
+.ins-cell-gap { margin-right: 14rpx; }
+/* 今天这一格加个描边 */
+.ins-cell-today { box-shadow: 0 0 0 3rpx var(--card), 0 0 0 5rpx var(--tone); }
+
+/* ---------- 目标 ---------- */
+.ins-goal {
+  display: flex;
+  align-items: center;
+  padding: 16rpx 0;
+}
+.ins-goal + .ins-goal { border-top: 1rpx solid var(--line); }
+.ins-goal-ring { margin-right: 24rpx; }
+.ins-ring-num { font-size: 22rpx; font-weight: 700; }
+.ins-goal-body { min-width: 0; margin-right: 16rpx; }
+.ins-goal-title { font-size: 29rpx; font-weight: 600; margin-bottom: 4rpx; }
+
+/* ---------- 拼块 ---------- */
+.ins-bento { margin-top: 24rpx; }
+.ins-rem {
+  flex-direction: row;
+  align-items: center;
+  min-height: 0;
+}
+.ins-rem-nums { margin-top: 20rpx; align-items: flex-end; }
+.ins-rem-miss { margin-left: 56rpx; }
+.ins-rem-ring { --ring-size: 168rpx; --ring-width: 18rpx; margin-left: 24rpx; }
+.ins-rem-center { flex-direction: column; }
+.ins-pct { font-size: 22rpx; margin-left: 2rpx; }
+.ins-tags { margin-top: 14rpx; display: flex; flex-wrap: wrap; gap: 8rpx; position: relative; z-index: 1; }
+.ins-tag { background: var(--card); }
+.ins-art { width: 128rpx; height: 128rpx; right: -16rpx; bottom: -16rpx; opacity: 0.9; }
+
+/* ---------- 它替你做的：横条 ---------- */
+.ins-agent-total { display: flex; align-items: baseline; margin-bottom: 20rpx; }
+.ins-hbar {
+  display: flex;
+  align-items: center;
+  height: 56rpx;
+}
+.ins-hbar-label { width: 168rpx; flex: none; font-size: 26rpx; color: var(--ink-2); }
+.ins-hbar-track {
+  height: 20rpx;
+  border-radius: 999rpx;
+  background: rgba(31, 28, 24, 0.06);
+  overflow: hidden;
+}
+.ins-hbar-fill {
+  height: 100%;
+  border-radius: 999rpx;
+  background: var(--tone);
+  opacity: 0.45;
+  transform-origin: left;
+  animation: ins-grow-x 520ms var(--ease) both;
+}
+.ins-hbar-top { opacity: 1; }
+@keyframes ins-grow-x {
+  from { transform: scaleX(0); }
+  to { transform: scaleX(1); }
+}
+.ins-hbar-count { width: 64rpx; flex: none; text-align: right; font-size: 26rpx; font-weight: 600; }
+
+@media (prefers-reduced-motion: reduce) {
+  .ins-bar, .ins-hbar-fill { animation: none; }
+}

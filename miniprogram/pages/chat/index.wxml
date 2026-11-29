@@ -9,7 +9,10 @@
       aria-role="button"
       aria-label="{{agentName}}，{{statusText}}，打开今天"
     >
-      <image class="head-avatar" src="{{avatar}}" mode="aspectFit" />
+      <view class="mascot-head">
+        <image class="head-avatar {{streaming ? 'mascot-busy' : 'mascot-idle'}}" src="{{avatar}}" mode="aspectFit" />
+        <view wx:if="{{streaming}}" class="mascot-dots" aria-hidden="true"><view></view><view></view><view></view></view>
+      </view>
       <view class="head-name ellipsis">{{agentName}}</view>
       <view class="head-status t-micro num {{statusTone}} {{statusLive ? 'head-live' : ''}}" aria-live="polite">{{statusText}}</view>
     </view>
@@ -39,6 +42,28 @@
       <image class="welcome-mascot rise" src="{{avatar}}" mode="aspectFit" aria-label="{{agentName}}" />
       <view class="welcome-title rise rise-1">我是{{agentName}}</view>
       <view class="t-body c-2 welcome-text rise rise-2">存东西、记人、写东西、办事，直接跟我说。</view>
+      <view wx:if="{{emptyIdeas.length}}" class="welcome-thought rise rise-3">
+        <view class="t-micro c-2 welcome-thought-head">我想到可以先帮你做这些</view>
+        <view
+          wx:for="{{emptyIdeas}}"
+          wx:key="id"
+          class="welcome-thought-card {{item.tone}}"
+        >
+          <view class="icon-tile"><image class="clay" src="{{item.clay}}" mode="aspectFit" /></view>
+          <view class="grow welcome-thought-text">
+            <view class="t-body welcome-thought-title">{{item.title}}</view>
+            <view class="t-caption c-2 ellipsis">{{item.why}}</view>
+          </view>
+          <button
+            class="btn btn-ink btn-small"
+            hover-class="btn-pressed"
+            disabled="{{item.busy}}"
+            data-index="{{index}}"
+            bindtap="onEmptyIdea"
+            aria-label="好，帮我做：{{item.title}}"
+          >帮我做</button>
+        </view>
+      </view>
       <view class="bento welcome-ideas">
         <view
           wx:for="{{suggestions}}"
@@ -162,6 +187,50 @@
                 </view>
               </view>
 
+              <!-- 过程：搜了几次、读了几个网页，点开看来源 -->
+              <view wx:if="{{item.process}}" class="proc {{item.process.open ? 'proc-open' : ''}}">
+                <view
+                  class="row proc-head"
+                  hover-class="pressed-fade"
+                  hover-stay-time="80"
+                  data-msg="{{index}}"
+                  bindtap="onProcessToggle"
+                  aria-role="button"
+                  aria-expanded="{{item.process.open}}"
+                  aria-label="{{item.process.summary}}，{{item.process.open ? '收起来源' : '展开来源'}}"
+                >
+                  <view class="proc-stack">
+                    <view wx:for="{{item.process.sources}}" wx:for-item="src" wx:for-index="si" wx:key="si" wx:if="{{si < 3}}" class="proc-dot proc-dot-{{si}}">{{src.site ? src.site[0] : '·'}}</view>
+                  </view>
+                  <text class="grow t-caption c-2 proc-summary">{{item.process.summary}}</text>
+                  <image class="icon-s proc-chev" src="/assets/icons/chevron.svg" mode="aspectFit" />
+                </view>
+                <view wx:if="{{item.process.open}}" class="proc-body">
+                  <view wx:if="{{item.process.queries.length}}" class="proc-queries">
+                    <text wx:for="{{item.process.queries}}" wx:for-item="q" wx:key="*this" class="proc-q t-micro">“{{q}}”</text>
+                  </view>
+                  <view
+                    wx:for="{{item.process.sources}}"
+                    wx:for-item="src"
+                    wx:for-index="si"
+                    wx:key="si"
+                    class="row proc-src"
+                    hover-class="pressed"
+                    hover-stay-time="80"
+                    data-url="{{src.url}}"
+                    bindtap="onCopyLink"
+                    aria-role="button"
+                    aria-label="复制链接：{{src.title}}"
+                  >
+                    <text class="proc-n t-micro num">{{si + 1}}</text>
+                    <view class="grow proc-src-text">
+                      <view class="t-caption ellipsis">{{src.title}}</view>
+                      <view class="t-micro c-3 ellipsis">{{src.site}}{{src.read ? ' · 读过全文' : ''}}</view>
+                    </view>
+                  </view>
+                </view>
+              </view>
+
               <block wx:for="{{item.actions}}" wx:for-item="act" wx:for-index="ai" wx:key="ai">
               <!-- 帮家人设提醒：带分享按钮的卡片 -->
               <view wx:if="{{act.kind === 'invite'}}" class="invite card {{act.lookTone}}">
@@ -266,6 +335,15 @@
                     bindtap="onDocOpen"
                     aria-role="button"
                   >打开文档</text>
+                  <text
+                    wx:if="{{act.id}}"
+                    class="task-link t-caption"
+                    hover-class="pressed-fade"
+                    data-id="{{act.id}}"
+                    bindtap="onTaskProcess"
+                    aria-role="button"
+                    aria-label="看过程：{{act.goal}}"
+                  >看过程</text>
                   <text
                     class="task-link t-caption"
                     hover-class="pressed-fade"
@@ -460,6 +538,47 @@
                   </view>
                   <view class="t-body mlc-subject ellipsis">{{em.subjectText}}</view>
                   <view wx:if="{{em.why}}" class="t-caption c-accent ellipsis">{{em.why}}</view>
+                </view>
+              </view>
+              <!-- 天气：大号软陶图标、大温度、三天预报 -->
+              <view wx:elif="{{act.kind === 'weather'}}" class="wxc card">
+                <view class="row wxc-now">
+                  <image class="wxc-icon" src="{{act.icon}}" mode="aspectFit" />
+                  <view class="grow">
+                    <view class="figure wxc-temp">{{act.temp}}</view>
+                    <view class="t-body wxc-text">{{act.city}} {{act.text}}</view>
+                    <view class="t-caption c-2 num">{{act.range}}{{act.rain ? ' · ' + act.rain : ''}}</view>
+                  </view>
+                </view>
+                <view wx:if="{{act.days.length}}" class="wxc-days">
+                  <view wx:for="{{act.days}}" wx:for-item="d" wx:for-index="di" wx:key="di" class="wxc-day">
+                    <text class="t-micro c-2">{{d.label}}</text>
+                    <image class="wxc-day-icon" src="{{d.icon}}" mode="aspectFit" />
+                    <text class="figure figure-s wxc-day-hi">{{d.hi}}</text>
+                    <text class="t-caption c-3 num">{{d.lo}}</text>
+                    <text wx:if="{{d.rain}}" class="t-micro wxc-rain num">雨 {{d.rain}}</text>
+                  </view>
+                </view>
+              </view>
+              <!-- 读过的网页：链接预览 -->
+              <view
+                wx:elif="{{act.kind === 'link' && !act.hidden}}"
+                class="linkc card {{act.image ? 'linkc-img' : ''}}"
+                hover-class="pressed-fade"
+                hover-stay-time="80"
+                data-url="{{act.url}}"
+                bindtap="onCopyLink"
+                aria-role="button"
+                aria-label="读过的网页：{{act.title}}，点了复制链接"
+              >
+                <image wx:if="{{act.image}}" class="linkc-cover" src="{{act.image}}" mode="aspectFill" lazy-load />
+                <view class="linkc-body">
+                  <view class="t-micro c-3 ellipsis linkc-site">{{act.site || '网页'}}</view>
+                  <view class="t-body linkc-title">{{act.title}}</view>
+                  <view class="row linkc-foot">
+                    <image class="icon-s" src="/assets/icons/link.svg" mode="aspectFit" />
+                    <text class="t-micro c-2">读过全文 · 点了复制链接</text>
+                  </view>
                 </view>
               </view>
               <view

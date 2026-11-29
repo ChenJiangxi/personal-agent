@@ -479,7 +479,43 @@ function formatMoney(n) {
   return (v < 0 ? '-' : '') + int.replace(/\B(?=(\d{3})+(?!\d))/g, ',') + '.' + dec
 }
 
+// ---------- 天气（第十批：聊天里的天气卡片、早报封面） ----------
+
+const WX_ICONS = ['sun', 'partly', 'cloud', 'rain', 'snow', 'storm', 'fog', 'moon']
+
+function wxIcon(icon) {
+  return '/assets/clay/wx-' + (WX_ICONS.indexOf(icon) >= 0 ? icon : 'cloud') + '.png'
+}
+
+function roundDeg(n) {
+  return n === null || n === undefined || n === '' ? '' : Math.round(Number(n)) + '°'
+}
+
+// Weather → 卡片用的样子：大温度、图标、高低温、降雨；days 最多 3 天
+function weatherView(w) {
+  if (!w) return null
+  const days = (w.days || []).slice(0, 3).map((d, i) => ({
+    label: d.label || (i === 0 ? '今天' : i === 1 ? '明天' : '后天'),
+    text: d.text || '',
+    icon: wxIcon(d.icon),
+    hi: roundDeg(d.high),
+    lo: roundDeg(d.low),
+    rain: d.rain_chance !== null && d.rain_chance !== undefined && d.rain_chance >= 20 ? d.rain_chance + '%' : ''
+  }))
+  return {
+    city: w.city || '',
+    text: w.text || '',
+    temp: roundDeg(w.temp),
+    icon: wxIcon(w.icon),
+    range: w.low !== undefined && w.high !== undefined && w.low !== null && w.high !== null ? roundDeg(w.low) + ' / ' + roundDeg(w.high) : '',
+    rain: w.rain_chance >= 50 ? '降雨 ' + w.rain_chance + '%' : '',
+    days
+  }
+}
+
 module.exports = {
+  weatherView,
+  wxIcon,
   decorateSpace,
   spaceCard,
   spaceIcon,

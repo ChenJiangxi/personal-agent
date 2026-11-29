@@ -9,6 +9,8 @@ const { skyOf } = require('../../utils/tones')
 const { identity } = require('../../utils/avatar')
 const { todayText, offsetOf, toEpoch } = require('../../utils/time')
 const { updateBoardBadge } = require('../../utils/badge')
+const { decorateIdea, acceptIdea, dismissIdea } = require('../../utils/ideas')
+const { burst } = require('../../utils/confetti')
 
 const TASK_POLL_MS = 10000
 const TASK_RECENT_MS = 24 * 3600 * 1000
@@ -116,6 +118,33 @@ function heroOf(pending, todayItems) {
 // 时间轴上的圆点：跟进用天蓝，习惯用青绿，其余提醒用柿子橙
 const DOT_TONE = { followup: 'tone-sky', habit: 'tone-sage', watch: 'tone-lilac' }
 
+// 早报入口：快拍那样的一圈；看过了圈变灰
+function decorateBrief(b) {
+  if (!b || !(b.slides || []).length) return null
+  return { read: !!b.read, intro: b.intro || '今天的事都在这里', count: b.slides.length }
+}
+
+// 回顾小组件：本周花费和上周比、提醒按时完成率、它替你做了多少件事
+function decorateWeek(ins) {
+  if (!ins) return null
+  const sp = ins.spending || {}
+  const total = Number(sp.total) || 0
+  const prev = Number(sp.prev_total) || 0
+  let delta = ''
+  if (prev > 0) {
+    const d = Math.round((total - prev) * 100 / prev)
+    delta = d === 0 ? '和上周差不多' : '比上周' + (d < 0 ? '少 ' : '多 ') + Math.abs(d) + '%'
+  }
+  const rate = ins.reminders && ins.reminders.on_time_rate
+  return {
+    spent: '¥' + formatMoney(Math.round(total)).replace(/\.00$/, ''),
+    delta,
+    down: prev > 0 && total < prev,
+    rate: typeof rate === 'number' ? rate : null,
+    agent: (ins.agent && ins.agent.total) || 0
+  }
+}
+
 function usageLine(usage) {
   if (!usage || !usage.limit) return { usageText: '', usageHot: false }
   const calls = usage.calls || 0
@@ -162,7 +191,14 @@ Page({
     wDate: null,
     wMoney: null,
     wGoal: null,
-    halfCount: 0
+    halfCount: 0,
+    // 第十批：早报入口、它想到的、回顾小组件、小盯完成时跳一下撒彩屑
+    brief: null,
+    ideas: [],
+    ideasBusy: false,
+    wWeek: null,
+    celebrate: false,
+    confetti: []
   },
 
   onLoad() {
@@ -197,6 +233,7 @@ Page({
   onUnload() {
     this.visible = false
     this.stopPoll()
+    clearTimeout(this.cheerTimer)
   },
 
   onPullDownRefresh() {
@@ -205,6 +242,7 @@ Page({
 
   // 小组件：快到的日子、这个月的钱。和看板分开取，轮询后台任务时不重复取
   loadWidgets() {
+    this.loadExtras()
     return Promise.all([
       api.get('/api/library').catch(() => null),
       api.get('/api/money').catch(() => null)
@@ -233,6 +271,74 @@ Page({
       }
       this.setData({ wDate, wMoney, halfCount: (wDate ? 1 : 0) + (wMoney ? 1 : 0) })
     })
+  },
+
+  // 第十批：早报、它想到的、本周回顾。各自取，取不到就不显示，不影响主列表
+  loadExtras() {
+    return Promise.all([
+      api.get('/api/briefing/today').catch(() => null),
+      api.get('/api/ideas').catch(() => null),
+      api.get('/api/insights', { range: 'week' }).catch(() => null)
+    ]).then(([b, ideas, ins]) => {
+      this.setData({
+        brief: decorateBrief(b && b.briefing),
+        ideas: ((ideas && ideas.items) || []).slice(0, 5).map(decorateIdea),
+        wWeek: decorateWeek(ins)
+      })
+    })
+  },
+
+  openBriefing() {
+    wx.navigateTo({ url: '/pages/briefing/index' })
+  },
+
+  openInsights() {
+    wx.navigateTo({ url: '/pages/insights/index?range=week' })
+  },
+
+  ideaIndex(id) {
+    return this.data.ideas.findIndex((x) => x.id === id)
+  },
+
+  onIdeaAccept(e) {
+    const i = this.ideaIndex(e.currentTarget.dataset.id)
+    const idea = this.data.ideas[i]
+    if (!idea || idea.busy) return
+    this.setData({ ['ideas[' + i + '].busy']: true })
+    acceptIdea(idea).then(() => {
+      this.setData({ ideas: this.data.ideas.filter((x) => x.id !== idea.id) })
+      this.load() // 放到后台的任务出现在「后台在办」
+    }).catch((err) => {
+      const j = this.ideaIndex(idea.id)
+      if (j >= 0) this.setData({ ['ideas[' + j + '].busy']: false })
+      wx.showToast({ title: err.message, icon: 'none' })
+    })
+  },
+
+  onIdeaDismiss(e) {
+    const id = e.currentTarget.dataset.id
+    const idea = this.data.ideas.find((x) => x.id === id)
+    if (!idea) return
+    dismissIdea(idea)
+    this.setData({ ideas: this.data.ideas.filter((x) => x.id !== id) })
+  },
+
+  onIdeasRefresh() {
+    if (this.data.ideasBusy) return
+    this.setData({ ideasBusy: true })
+    api.post('/api/ideas/refresh').then((res) => {
+      this.setData({ ideas: ((res && res.items) || []).slice(0, 5).map(decorateIdea), ideasBusy: false })
+    }).catch((err) => {
+      this.setData({ ideasBusy: false })
+      wx.showToast({ title: err.message, icon: 'none' })
+    })
+  },
+
+  // 完成一件事：小盯跳一下，旁边撒一小把彩屑（1 秒内结束，不挡操作）
+  cheer() {
+    clearTimeout(this.cheerTimer)
+    this.setData({ celebrate: true, confetti: burst(14) })
+    this.cheerTimer = setTimeout(() => this.setData({ celebrate: false, confetti: [] }), 1100)
   },
 
   // 第一次显示整页加载；之后静默刷新，不清空已有内容
@@ -320,6 +426,12 @@ Page({
   stopPoll() {
     if (this.pollTimer) clearInterval(this.pollTimer)
     this.pollTimer = null
+  },
+
+  // 后台在办的卡片：点开看办事过程
+  onOpenTask(e) {
+    const id = e.currentTarget.dataset.id
+    if (id) wx.navigateTo({ url: '/pages/task/index?id=' + id })
   },
 
   onExpandTask(e) {
@@ -458,6 +570,7 @@ Page({
     if (!item) return
     const optimistic = decorateOccurrence(Object.assign({}, item, { status: 'confirmed' }))
     this.applyLists({ pending: prev.pending.filter((p) => p.id !== id), recent: [optimistic].concat(prev.recent) })
+    this.cheer()
 
     api.post('/api/occurrences/' + id + '/confirm').then((occ) => {
       const fresh = decorateOccurrence(occ)

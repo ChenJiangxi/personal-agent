@@ -6,7 +6,8 @@ const { reminderShort, clip, decorateOccurrence, decorateProposal, watchEvery, t
 const { openDocx } = require('../../utils/docfile')
 const { updateBoardBadge } = require('../../utils/badge')
 const { upload, formatSize } = require('../../utils/upload')
-const { formatMoney } = require('../../utils/format')
+const { formatMoney, weatherView } = require('../../utils/format')
+const { decorateIdea, acceptIdea, dismissIdea } = require('../../utils/ideas')
 const { identity, currentAgentName } = require('../../utils/avatar')
 
 const PAGE_SIZE = 30
@@ -86,8 +87,34 @@ function decorateAttachment(a) {
   }
 }
 
-function fromServer(m) {
+// 一条回复里「查了什么、读了哪些网页」合成一行：搜了 2 次 · 读了 1 个网页，点开看来源（像 Perplexity 的来源条）。
+// 读过的网页只给第一个出链接预览卡片，其余只进来源列表，免得刷屏
+function processOf(actions, prev) {
+  const srcs = actions.filter((a) => a && a.kind === 'src')
+  const links = actions.filter((a) => a && a.kind === 'link')
+  links.forEach((l, i) => { l.hidden = i > 0 })
+  if (!srcs.length && !links.length) return null
+  const parts = []
+  if (srcs.length) parts.push('搜了 ' + srcs.length + ' 次')
+  if (links.length) parts.push('读了 ' + links.length + ' 个网页')
+  const seen = {}
+  const sources = []
+  srcs.forEach((s) => (s.results || []).forEach((r) => {
+    if (r && r.url && !seen[r.url]) { seen[r.url] = true; sources.push({ title: r.title || r.url, site: r.site || '', url: r.url }) }
+  }))
+  links.forEach((l) => {
+    if (l.url && !seen[l.url]) { seen[l.url] = true; sources.push({ title: l.title || l.url, site: l.site || '', url: l.url, read: true }) }
+  })
   return {
+    summary: parts.join(' · '),
+    queries: srcs.map((s) => s.query).filter(Boolean).slice(0, 4),
+    sources: sources.slice(0, 8),
+    open: !!(prev && prev.open)
+  }
+}
+
+function fromServer(m) {
+  const out = {
     key: 'm' + m.id,
     id: m.id,
     role: m.role,
@@ -101,6 +128,8 @@ function fromServer(m) {
     // 服务端若在消息里存了当时的工具结果（和流式 action 事件同形），重新加载后小条和卡片还在
     actions: (m.actions || []).map(actionChip).filter(Boolean)
   }
+  out.process = processOf(out.actions)
+  return out
 }
 
 // 列表结构变化时重算：时间分隔、是否显示头像、同一次提醒只留最新一张卡片
@@ -261,14 +290,28 @@ function buildAction(a) {
       return chip('打卡 · ' + clip(h.name, 10) + (h.streak ? ' · 连续 ' + h.streak + ' 天' : ''), { link: 'habits' })
     }
     case 'searched':
-      return chip('查了：' + clip(a.query, 18), { icon: 'sparkle' })
+      // 不单独出小条，合进回答下面的「过程」行
+      return { kind: 'src', query: a.query || '', results: a.results || [] }
+    case 'read':
+      return {
+        kind: 'link',
+        url: a.url || '',
+        title: a.title || a.url || '',
+        site: a.site || '',
+        image: a.image || '',
+        hidden: false
+      }
+    case 'weather': {
+      const w = weatherView(a.weather)
+      return w ? Object.assign({ kind: 'weather' }, w) : null
+    }
     case 'watch_created': {
       const every = watchEvery(r)
       return chip('开始盯着：' + clip(r && r.title, 12) + (every ? ' · ' + every + '看一次' : ''), { icon: 'sparkle' })
     }
     case 'task_started': {
       const t = a.task || {}
-      return chip('后台在办：' + clip(t.goal, 16), { icon: 'sparkle', link: 'board' })
+      return chip('后台在办：' + clip(t.goal, 16) + ' · 看过程', { icon: 'sparkle', link: t.id ? 'task:' + t.id : 'board' })
     }
     case 'task_done':
       return taskCard(a.task)
@@ -363,6 +406,8 @@ Page({
     templateId: '',
     lowCredits: false,
     suggestions: SUGGESTIONS,
+    // 空状态上面的「它想到的」前两条
+    emptyIdeas: [],
     inputFocused: false,
     // 待发送的附件：{ key, kind, path, name, sizeText, progress, status: uploading|done|error, id, url }
     pending: [],
@@ -418,8 +463,44 @@ Page({
     const app = getApp()
     const draft = app.globalData.chatDraft
     if (!draft || this.data.streaming) return
+    const send = !!app.globalData.chatDraftSend
     app.globalData.chatDraft = ''
+    app.globalData.chatDraftSend = false
+    if (send) {
+      // 「它想到的」点了「好，帮我做」：直接发出去；历史还在加载的话等加载完再发，免得被刷新盖掉
+      if (this.data.loading) this.pendingSend = draft
+      else this.startStream(draft, [])
+      return
+    }
     this.setData({ input: draft, hasInput: true }, () => this.syncComposer())
+  },
+
+  // 空状态：取「它想到的」前两条，放在建议拼块上面
+  loadEmptyIdeas() {
+    api.get('/api/ideas').then((res) => {
+      this.setData({ emptyIdeas: ((res && res.items) || []).slice(0, 2).map(decorateIdea) })
+    }).catch(() => {})
+  },
+
+  onEmptyIdea(e) {
+    const i = e.currentTarget.dataset.index
+    const idea = this.data.emptyIdeas[i]
+    if (!idea || idea.busy || this.data.streaming) return
+    this.setData({ ['emptyIdeas[' + i + '].busy']: true })
+    acceptIdea(idea, true).then((r) => {
+      this.setData({ emptyIdeas: this.data.emptyIdeas.filter((x) => x.id !== idea.id) })
+      if (r.kind === 'chat' && r.text) this.startStream(r.text, [])
+    }).catch((err) => {
+      this.setData({ ['emptyIdeas[' + i + '].busy']: false })
+      wx.showToast({ title: err.message, icon: 'none' })
+    })
+  },
+
+  onEmptyIdeaDismiss(e) {
+    const idea = this.data.emptyIdeas[e.currentTarget.dataset.index]
+    if (!idea) return
+    dismissIdea(idea)
+    this.setData({ emptyIdeas: this.data.emptyIdeas.filter((x) => x.id !== idea.id) })
   },
 
   syncConfig() {
@@ -487,7 +568,16 @@ Page({
         messages: decorateList(raw.map(fromServer), this.offset),
         hasMore: !!res.has_more,
         loading: false
-      }, () => this.scrollToBottom())
+      }, () => {
+        this.scrollToBottom()
+        if (this.pendingSend) {
+          const text = this.pendingSend
+          this.pendingSend = ''
+          this.startStream(text, [])
+        } else if (!raw.length) {
+          this.loadEmptyIdeas()
+        }
+      })
     }).catch((err) => {
       this.setData({ loading: false, loadError: err.message })
     })
@@ -613,7 +703,7 @@ Page({
     const attachments = atts || []
     const now = Date.now()
     const userMsg = { key: localKey('u'), id: null, role: 'user', channel: 'mp', text, ts: now, occ: null, attachments, status: 'done', errorText: '', actions: [] }
-    const botMsg = { key: localKey('a'), id: null, role: 'assistant', channel: 'mp', text: '', ts: now, occ: null, attachments: [], status: 'streaming', errorText: '', actions: [] }
+    const botMsg = { key: localKey('a'), id: null, role: 'assistant', channel: 'mp', text: '', ts: now, occ: null, attachments: [], status: 'streaming', errorText: '', actions: [], process: null }
     const messages = decorateList(this.data.messages.concat([userMsg, botMsg]), this.offset)
     this.botIndex = messages.length - 1
     this.botText = ''
@@ -683,8 +773,12 @@ Page({
     if (!chip) return
     if (chip.goalSync) this.syncGoalCards(chip.goalSync)
     const i = this.botIndex
-    const current = (this.data.messages[i] && this.data.messages[i].actions) || []
-    this.setData({ ['messages[' + i + '].actions']: current.concat([chip]) }, () => this.scrollToBottom())
+    const msg = this.data.messages[i] || {}
+    const actions = (msg.actions || []).concat([chip])
+    this.setData({
+      ['messages[' + i + '].actions']: actions,
+      ['messages[' + i + '].process']: processOf(actions, msg.process)
+    }, () => this.scrollToBottom())
     this.actionsChanged = true
   },
 
@@ -741,9 +835,9 @@ Page({
   onChipTap(e) {
     const link = e.currentTarget.dataset.link
     if (!link) return
-    const detail = /^(goal|doc|person|saved|space):(\d+)$/.exec(link)
+    const detail = /^(goal|doc|person|saved|space|task):(\d+)$/.exec(link)
     if (detail) {
-      const page = { goal: '/pages/goal/index', doc: '/pages/doc/index', person: '/pages/person/index', saved: '/pages/saved/detail', space: '/pages/space/index' }
+      const page = { goal: '/pages/goal/index', doc: '/pages/doc/index', person: '/pages/person/index', saved: '/pages/saved/detail', space: '/pages/space/index', task: '/pages/task/index' }
       wx.navigateTo({ url: page[detail[1]] + '?id=' + detail[2] })
       return
     }
@@ -824,6 +918,29 @@ Page({
   },
 
   // 后台任务结果卡片：展开全文
+  // 后台任务卡片「看过程」：计划、每一步、查了哪些网站
+  onTaskProcess(e) {
+    const id = e.currentTarget.dataset.id
+    if (id) wx.navigateTo({ url: '/pages/task/index?id=' + id })
+  },
+
+  // 回答下面的「过程」行：展开 / 收起来源
+  onProcessToggle(e) {
+    const i = e.currentTarget.dataset.msg
+    const p = this.data.messages[i] && this.data.messages[i].process
+    if (p) this.setData({ ['messages[' + i + '].process.open']: !p.open })
+  },
+
+  // 来源和链接预览卡片：小程序里打不开外部网页，复制链接
+  onCopyLink(e) {
+    const url = e.currentTarget.dataset.url
+    if (!url) return
+    wx.setClipboardData({
+      data: url,
+      success: () => wx.showToast({ title: '链接已复制，可以到浏览器打开', icon: 'none' })
+    })
+  },
+
   onTaskExpand(e) {
     const { msg, act } = e.currentTarget.dataset
     this.setData({ ['messages[' + msg + '].actions[' + act + '].expanded']: true })

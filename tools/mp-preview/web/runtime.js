@@ -130,6 +130,19 @@
       }
       if (node.nodeType !== 1) continue
       const a = (n) => node.getAttribute(n)
+      // 和微信一样：wx:for 和 wx:if 写在同一个元素上时先循环，wx:if 对每一项单独判断
+      if (node.hasAttribute('wx:for') && node.hasAttribute('wx:if')) {
+        chain = null
+        const list = interp(a('wx:for'), scope) || []
+        const item = a('wx:for-item') || 'item'
+        const index = a('wx:for-index') || 'index'
+        const arr = Array.isArray(list) ? list : typeof list === 'number' ? Array.from({ length: list }, (_, i) => i) : Object.values(list)
+        arr.forEach((v, i) => {
+          const sc = Object.assign({}, scope, { [item]: v, [index]: i })
+          if (interp(a('wx:if'), sc)) renderElement(node, sc, parent, ctx)
+        })
+        continue
+      }
       if (node.hasAttribute('wx:if')) {
         chain = !!interp(a('wx:if'), scope)
         if (!chain) continue

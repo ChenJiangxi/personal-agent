@@ -316,7 +316,13 @@ async def web_search(s, user, args):
     if not q:
         raise ToolError("要搜什么")
     out = await info.web_search(q)
-    return out, ({"type": "searched", "query": q} if out.get("ok") else None)
+    if not out.get("ok"):
+        return out, None
+    from urllib.parse import urlparse
+
+    top = [{"title": r.get("title", "")[:80], "url": r.get("url", ""),
+            "site": (urlparse(r.get("url", "")).hostname or "").removeprefix("www.")} for r in out.get("results", [])[:3]]
+    return out, {"type": "searched", "query": q, "results": top}
 
 
 async def get_weather(s, user, args):
@@ -334,11 +340,15 @@ async def get_weather(s, user, args):
         w = await info.weather(lat, lon, int(args.get("days") or 3))
     except Exception:  # noqa: BLE001
         raise ToolError("天气服务暂时不可用") from None
-    return {"ok": True, "city": name, **w}, None
+    return {"ok": True, "city": name, **w}, {"type": "weather", "weather": info.weather_card(name, w)}
 
 
 async def read_webpage(s, user, args):
-    return await info.read_webpage(args.get("url") or ""), None
+    out = await info.read_webpage(args.get("url") or "")
+    if not out.get("ok"):
+        return out, None
+    return out, {"type": "read", "url": out["url"], "title": (out.get("title") or "")[:80], "site": out.get("site", ""),
+                 "image": out.get("image", "")}
 
 
 async def create_invite(s, user, args):

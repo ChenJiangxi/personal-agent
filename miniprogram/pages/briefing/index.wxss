@@ -1,0 +1,257 @@
+/* 早报：全屏、一页页翻。底色：封面用天色（.sky-*），其余页用功能色浅底淡到纸色 */
+page { background: var(--paper); }
+
+.bf {
+  position: relative;
+  min-height: 100vh;
+  overflow: hidden;
+  transition: background 360ms var(--ease);
+}
+.bf.sky { border-radius: 0; }
+.bf-tint { background: linear-gradient(180deg, var(--tone-soft) 0%, var(--tone-soft) 46%, var(--paper) 100%); }
+
+/* ---------- 顶栏 ---------- */
+.bf-head {
+  position: fixed;
+  left: 16rpx;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+}
+.bf-close {
+  width: 64rpx;
+  height: 64rpx;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.bf-head-face {
+  width: 48rpx;
+  height: 48rpx;
+  margin-left: 4rpx;
+  border-radius: 50%;
+  background: rgba(255, 253, 249, 0.7);
+}
+.bf-head-title {
+  margin-left: 12rpx;
+  font-size: 28rpx;
+  font-weight: 700;
+}
+.bf-head-time { margin-left: 12rpx; }
+
+/* ---------- 分段进度条 ---------- */
+.bf-bars {
+  position: fixed;
+  left: 32rpx;
+  right: 32rpx;
+  z-index: 20;
+  display: flex;
+  gap: 8rpx;
+}
+.bf-seg {
+  flex: 1;
+  height: 6rpx;
+  border-radius: 3rpx;
+  overflow: hidden;
+  background: rgba(31, 28, 24, 0.12);
+}
+.bf-seg-fill {
+  width: 0;
+  height: 100%;
+  border-radius: 3rpx;
+  background: var(--ink);
+}
+.bf-seg-done { width: 100%; }
+.bf-seg-run { animation: bf-fill 6000ms linear forwards; }
+.bf-paused .bf-seg-run { animation-play-state: paused; }
+@keyframes bf-fill {
+  from { width: 0; }
+  to { width: 100%; }
+}
+
+/* ---------- 舞台 ---------- */
+.bf-stage {
+  position: relative;
+  height: 100vh;
+  box-sizing: border-box;
+  padding-left: 40rpx;
+  padding-right: 40rpx;
+  padding-bottom: 64rpx;
+}
+.bf-slide {
+  position: relative;
+  z-index: 1;
+  height: 100%;
+}
+/* 每页的内容一层层浮上来 */
+@keyframes bf-rise {
+  from { opacity: 0; transform: translateY(32rpx); }
+  to { opacity: 1; transform: none; }
+}
+.bf-in { position: relative; z-index: 2; animation: bf-rise 520ms var(--ease) both; }
+.bf-in-1 { animation-delay: 80ms; }
+.bf-in-2 { animation-delay: 160ms; }
+.bf-in-3 { animation-delay: 240ms; }
+.bf-in-4 { animation-delay: 320ms; }
+.bf-in-5 { animation-delay: 400ms; }
+
+.bf-kicker {
+  margin-top: 24rpx;
+  font-size: 32rpx;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+.bf-sub { margin-top: 12rpx; }
+.bf-big { align-items: baseline; margin-top: 16rpx; }
+.bf-unit { font-size: 32rpx; margin-left: 12rpx; }
+.bf-giant { font-size: 200rpx; }
+.bf-yen { font-size: 48rpx; margin: 0 8rpx 0 0; color: var(--ink); font-weight: 800; }
+.bf-panel {
+  margin-top: 40rpx;
+  padding: 16rpx 32rpx;
+  border-radius: var(--radius-xl);
+  box-shadow: var(--shadow-2);
+}
+.bf-panel-head { padding: 16rpx 0 4rpx; }
+.bf-row { padding: 24rpx 0; align-items: center; }
+.bf-row-line { box-shadow: inset 0 1rpx 0 var(--line); }
+.bf-chip { margin-left: 16rpx; }
+.bf-chip-s { height: 36rpx; padding: 0 12rpx; font-size: 20rpx; vertical-align: 4rpx; }
+.bf-more { padding: 8rpx 0 20rpx 136rpx; }
+.bf-ask { margin-top: 40rpx; font-weight: 600; }
+.bf-end {
+  margin-top: 40rpx;
+  font-size: 30rpx;
+  font-weight: 600;
+  color: var(--ink-2);
+}
+
+/* 角落里的大软陶图标，半露出来 */
+.bf-art {
+  position: absolute;
+  right: -40rpx;
+  bottom: 120rpx;
+  z-index: 0;
+  width: 280rpx;
+  height: 280rpx;
+  transform: rotate(-8deg);
+  opacity: 0.95;
+}
+.bf-art-big { width: 360rpx; height: 360rpx; right: -60rpx; bottom: 80rpx; }
+
+/* ---------- 封面 ---------- */
+.bf-cover-top { display: flex; align-items: flex-start; margin-top: 32rpx; }
+.bf-hello {
+  font-size: 96rpx;
+  font-weight: 800;
+  line-height: 1.1;
+  letter-spacing: -0.03em;
+}
+.bf-mascot { flex: none; width: 260rpx; height: 260rpx; margin: -24rpx -24rpx 0 0; }
+.bf-weather {
+  display: flex;
+  align-items: center;
+  margin-top: 48rpx;
+  padding: 24rpx 32rpx 24rpx 16rpx;
+  border-radius: var(--radius-xl);
+  background: rgba(255, 253, 249, 0.72);
+}
+.bf-wx-icon { flex: none; width: 144rpx; height: 144rpx; }
+.bf-wx-temp { font-size: 104rpx; margin: 0 24rpx 0 8rpx; }
+.bf-wx-text { min-width: 0; }
+.bf-say { display: flex; align-items: flex-end; margin-top: 48rpx; }
+.bf-say-face { flex: none; width: 72rpx; height: 72rpx; margin-right: 16rpx; }
+.bf-say-bubble {
+  position: relative;
+  flex: 1;
+  padding: 28rpx 32rpx;
+  border-radius: 40rpx 40rpx 40rpx 12rpx;
+  background: var(--card);
+  box-shadow: var(--shadow-2);
+  font-size: 34rpx;
+  line-height: 1.55;
+  font-weight: 500;
+}
+.bf-hint { margin-top: 48rpx; text-align: center; }
+
+/* ---------- 今天的安排：时间轴 ---------- */
+.bf-tl { display: flex; align-items: flex-start; min-height: 96rpx; padding-top: 20rpx; }
+.bf-tl-time { flex: none; width: 120rpx; line-height: 44rpx; }
+.bf-tl-rail { flex: none; position: relative; width: 40rpx; align-self: stretch; }
+.bf-tl-dot {
+  position: absolute;
+  left: 8rpx;
+  top: 10rpx;
+  width: 24rpx;
+  height: 24rpx;
+  border-radius: 50%;
+  background: var(--tone);
+  box-shadow: 0 0 0 8rpx var(--tone-soft);
+}
+.bf-tl-line {
+  position: absolute;
+  left: 19rpx;
+  top: 44rpx;
+  bottom: -20rpx;
+  width: 2rpx;
+  background: var(--line);
+}
+.bf-tl-title { padding: 0 0 20rpx 16rpx; line-height: 44rpx; }
+
+/* ---------- 快到的日子 ---------- */
+.bf-lead-name { margin-top: 8rpx; font-size: 52rpx; font-weight: 700; line-height: 1.25; }
+
+/* ---------- 钱 ---------- */
+.bf-money { align-items: flex-end; }
+.bf-ring { --ring-size: 200rpx; --ring-width: 22rpx; margin-left: 24rpx; }
+
+/* ---------- 目标 ---------- */
+.bf-goal {
+  margin-top: 28rpx;
+  padding: 28rpx 32rpx;
+  border-radius: var(--radius-xl);
+  box-shadow: var(--shadow-2);
+}
+.bf-goal-step { margin: 8rpx 0 16rpx; font-size: 38rpx; font-weight: 700; line-height: 1.35; }
+.bf-goal .bf-chip { margin-left: 0; }
+
+/* ---------- 它想到的 ---------- */
+.bf-idea {
+  margin-top: 24rpx;
+  padding: 28rpx;
+  border-radius: var(--radius-xl);
+  background: var(--card);
+  box-shadow: var(--shadow-2);
+  border-left: 10rpx solid var(--tone);
+}
+.bf-idea-clay { margin-right: 20rpx; }
+.bf-idea-why { margin-top: 6rpx; }
+.bf-idea-actions { margin-top: 20rpx; padding-left: 92rpx; }
+.bf-idea-no { margin-left: 32rpx; padding: 16rpx 8rpx; }
+.bf-idea-done { margin-top: 16rpx; padding-left: 92rpx; font-weight: 600; }
+
+/* ---------- 加载、空状态 ---------- */
+.bf-state {
+  height: 100vh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 0 64rpx;
+  text-align: center;
+}
+.bf-state-face { width: 200rpx; height: 200rpx; margin-bottom: 32rpx; }
+
+/* ---------- 小盯：平时轻轻浮动、呼吸 ---------- */
+@keyframes mascot-float {
+  0% { transform: translateY(0) scale(1); }
+  50% { transform: translateY(-10rpx) scale(1.025); }
+  100% { transform: translateY(0) scale(1); }
+}
+.mascot-idle { animation: mascot-float 3600ms ease-in-out infinite; transform-origin: 50% 90%; }
+
+@media (prefers-reduced-motion: reduce) {
+  .mascot-idle, .bf-in { animation: none; }
+  .bf-seg-run { animation-duration: 1ms !important; }
+}

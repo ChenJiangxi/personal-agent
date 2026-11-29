@@ -23,7 +23,10 @@
     "pages/money/index",
     "pages/family/index",
     "pages/family/join",
-    "pages/calendar/index"
+    "pages/calendar/index",
+    "pages/briefing/index",
+    "pages/task/index",
+    "pages/insights/index"
   ],
   "window": {
     "navigationBarTitleText": "小盯",

@@ -88,13 +88,23 @@ async def list_tasks(user: User = Depends(current_user), s: AsyncSession = Depen
     return {"items": [task_out(t, user.timezone) for t in rows]}
 
 
+@router.get("/tasks/{task_id}")
+async def get_task(task_id: int, user: User = Depends(current_user), s: AsyncSession = Depends(get_session)):
+    t = await s.get(Task, task_id)
+    if t is None or t.user_id != user.id:
+        raise HTTPException(404, "找不到这个任务")
+    return task_out(t, user.timezone, full=True)
+
+
 @router.delete("/tasks/{task_id}")
 async def cancel_task(task_id: int, user: User = Depends(current_user), s: AsyncSession = Depends(get_session)):
     t = await s.get(Task, task_id)
     if t is None or t.user_id != user.id:
         raise HTTPException(404, "找不到这个任务")
     if t.status in ("queued", "running"):
-        t.status, t.progress = "cancelled", "已取消"
+        from ..timeutil import utcnow
+
+        t.status, t.progress, t.finished_at = "cancelled", "已取消", utcnow()
     await s.commit()
     return {"ok": True}
 

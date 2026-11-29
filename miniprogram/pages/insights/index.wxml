@@ -1,0 +1,207 @@
+<view class="ins">
+  <!-- 头部：周 / 月切换，一句话总结，笑眼小盯 -->
+  <view class="ins-hero sky-tone tone-lilac">
+    <view class="ins-seg" role="tablist">
+      <view
+        wx:for="{{ranges}}"
+        wx:key="key"
+        class="ins-seg-item {{range === item.key ? 'ins-seg-on' : ''}}"
+        hover-class="pressed-fade"
+        data-key="{{item.key}}"
+        bindtap="onRange"
+        aria-role="tab"
+        aria-selected="{{range === item.key}}"
+      >{{item.label}}</view>
+    </view>
+    <view class="ins-hero-row">
+      <view class="grow">
+        <view class="t-micro c-tone num">{{view ? view.label : ' '}}</view>
+        <view class="ins-highlight break">{{view && view.highlight ? view.highlight : (range === 'month' ? '这个月过得怎么样' : '这一周过得怎么样')}}</view>
+      </view>
+      <image class="ins-mascot" src="{{avatarHappy}}" mode="aspectFit" />
+    </view>
+  </view>
+
+  <view class="page ins-page">
+    <view wx:if="{{loading}}">
+      <view class="skeleton ins-sk"></view>
+      <view class="skeleton ins-sk ins-sk-2"></view>
+    </view>
+
+    <view wx:elif="{{error && !view}}" class="state">
+      <view class="state-title">回顾没拿到</view>
+      <view class="state-text">{{error}}</view>
+      <button class="btn btn-soft btn-small" hover-class="btn-pressed" bindtap="onRetry">重试</button>
+    </view>
+
+    <block wx:elif="{{view}}">
+      <!-- 花费：总额、和上期比、每天的柱子、分类环 -->
+      <view class="card ins-card tone-mint rise" hover-class="none">
+        <view class="ins-head" bindtap="onMoney" hover-class="pressed-fade" aria-role="link" aria-label="看钱">
+          <view class="icon-tile"><image class="clay" src="/assets/clay/money.png" mode="aspectFit" /></view>
+          <text class="ins-title">花费</text>
+          <view class="grow"></view>
+          <view wx:if="{{view.spend.deltaText}}" class="ins-delta {{view.spend.up ? 'ins-delta-up' : ''}} {{view.spend.down ? 'ins-delta-down' : ''}}">
+            <text wx:if="{{view.spend.up}}" class="ins-arrow">↑</text>
+            <text wx:if="{{view.spend.down}}" class="ins-arrow">↓</text>
+            <text>{{view.spend.deltaText}}</text>
+          </view>
+        </view>
+        <view class="ins-total">
+          <text class="ins-yen">¥</text><text class="figure figure-l">{{view.spend.totalText}}</text>
+        </view>
+        <view wx:if="{{view.spend.prevText}}" class="t-caption c-2 num">{{view.spend.prevText}}</view>
+
+        <view wx:if="{{view.spend.hasBars}}" class="ins-chart">
+          <view class="ins-grid" aria-hidden="true">
+            <view wx:for="{{view.spend.grid}}" wx:key="key" class="ins-gridline">
+              <text class="ins-gridlabel num">{{item.label}}</text>
+            </view>
+          </view>
+          <view class="ins-bars {{range === 'month' ? 'ins-bars-month' : ''}}">
+            <view wx:for="{{view.spend.bars}}" wx:key="key" class="ins-col">
+              <view class="ins-col-track">
+                <view class="ins-bar {{item.isMax ? 'ins-bar-max' : ''}}" style="height: {{item.h}}%">
+                  <view wx:if="{{item.isMax}}" class="ins-bar-val num">{{item.valueText}}</view>
+                </view>
+              </view>
+              <text class="ins-col-label num">{{item.showLabel ? item.label : ''}}</text>
+            </view>
+          </view>
+        </view>
+
+        <view wx:if="{{view.spend.legend.length}}" class="ins-cat">
+          <view class="ins-donut" style="{{view.spend.donutStyle}}">
+            <view class="ins-donut-hole">
+              <text class="t-micro c-2">最多</text>
+              <text class="ins-donut-top">{{view.spend.topCat}}</text>
+            </view>
+          </view>
+          <view class="grow ins-legend">
+            <view wx:for="{{view.spend.legend}}" wx:key="key" class="ins-leg {{item.tone}}">
+              <view class="ins-leg-dot"></view>
+              <text class="grow ins-leg-name">{{item.name}}</text>
+              <text class="t-caption c-2 num ins-leg-amt">{{item.amount}}</text>
+              <text class="ins-leg-pct num">{{item.pct}}%</text>
+            </view>
+          </view>
+        </view>
+      </view>
+
+      <!-- 习惯：最近 28 天的打卡格子 -->
+      <view wx:if="{{view.habits.length}}" class="card ins-card tone-sage rise rise-1">
+        <view class="ins-head">
+          <view class="icon-tile"><image class="clay" src="/assets/clay/habits.png" mode="aspectFit" /></view>
+          <text class="ins-title">习惯</text>
+          <view class="grow"></view>
+          <text class="t-caption c-2">最近 28 天</text>
+        </view>
+        <view wx:for="{{view.habits}}" wx:key="key" class="ins-habit">
+          <view class="row ins-habit-top">
+            <text class="grow ins-habit-name ellipsis">{{item.name}}</text>
+            <text class="figure figure-s c-tone">{{item.rate}}</text><text class="figure-unit">%</text>
+          </view>
+          <view class="ins-cells" aria-label="{{item.name}}：28 天里打卡 {{item.done}} 天">
+            <view
+              wx:for="{{item.cells}}"
+              wx:for-item="c"
+              wx:key="key"
+              class="ins-cell {{c.done ? 'ins-cell-on' : ''}} {{c.last ? 'ins-cell-today' : ''}} {{c.gap ? 'ins-cell-gap' : ''}}"
+            ></view>
+          </view>
+        </view>
+      </view>
+
+      <!-- 目标：每个目标一个环 -->
+      <view wx:if="{{view.goals.length}}" class="card ins-card tone-sage rise rise-2">
+        <view class="ins-head">
+          <view class="icon-tile"><image class="clay" src="/assets/clay/goals.png" mode="aspectFit" /></view>
+          <text class="ins-title">目标</text>
+        </view>
+        <view
+          wx:for="{{view.goals}}"
+          wx:key="key"
+          class="ins-goal"
+          hover-class="pressed-fade"
+          data-id="{{item.id}}"
+          bindtap="onGoal"
+          aria-role="link"
+          aria-label="{{item.title}}，完成 {{item.pct}}%"
+        >
+          <view class="ring ring-s ins-goal-ring" style="--p: {{item.pct}}">
+            <view class="ring-center"><text class="ins-ring-num num">{{item.pct}}</text></view>
+          </view>
+          <view class="grow ins-goal-body">
+            <view class="ins-goal-title ellipsis">{{item.title}}</view>
+            <view class="t-caption {{item.moved ? 'c-tone' : 'c-2'}}">{{item.moved ? (range === 'month' ? '这个月推进了 ' : '这周推进了 ') + item.moved + ' 步' : (range === 'month' ? '这个月没动' : '这周没动')}}</view>
+          </view>
+          <text class="t-caption c-2 num">{{item.done}}/{{item.total}}</text>
+        </view>
+      </view>
+
+      <!-- 提醒 + 收藏 + 人：拼块 -->
+      <view class="bento ins-bento rise rise-3">
+        <view class="tile tile-tint tone-persimmon span-2 ins-rem">
+          <view class="grow">
+            <view class="tile-label">提醒</view>
+            <view class="row ins-rem-nums">
+              <view>
+                <text class="figure figure-l">{{view.reminders.done}}</text>
+                <view class="t-caption c-2">按时完成</view>
+              </view>
+              <view class="ins-rem-miss">
+                <text class="figure figure-m {{view.reminders.missed ? 'c-warn' : ''}}">{{view.reminders.missed}}</text>
+                <view class="t-caption c-2">错过</view>
+              </view>
+            </view>
+          </view>
+          <view class="ring ins-rem-ring" style="--p: {{view.reminders.rate}}; --ring-bg: var(--tone-soft)">
+            <view class="ring-center ins-rem-center">
+              <text class="figure figure-s">{{view.reminders.rate}}<text class="ins-pct">%</text></text>
+              <text class="t-micro c-2">按时</text>
+            </view>
+          </view>
+        </view>
+
+        <view class="tile tile-tint tone-amber" hover-class="press-scale" bindtap="onSaved" aria-role="link" aria-label="收藏">
+          <view class="tile-label">新收藏</view>
+          <view class="tile-body">
+            <text class="figure figure-l">{{view.saved.count}}</text><text class="figure-unit">条</text>
+            <view wx:if="{{view.saved.tags.length}}" class="ins-tags">
+              <text wx:for="{{view.saved.tags}}" wx:key="*this" class="chip-tone ins-tag">{{item}}</text>
+            </view>
+          </view>
+          <image class="tile-art ins-art" src="/assets/clay/saved.png" mode="aspectFit" />
+        </view>
+
+        <view class="tile tile-tint tone-coral" hover-class="press-scale" bindtap="onPeople" aria-role="link" aria-label="身边的人">
+          <view class="tile-label">联系了</view>
+          <view class="tile-body">
+            <text class="figure figure-l">{{view.people.contacted}}</text><text class="figure-unit">个人</text>
+            <view wx:if="{{view.people.upcoming}}" class="tile-meta">{{view.people.upcoming}} 个日子快到了</view>
+          </view>
+          <image class="tile-art ins-art" src="/assets/clay/people.png" mode="aspectFit" />
+        </view>
+      </view>
+
+      <!-- 它替你做的：总数 + 横条 -->
+      <view class="card ins-card tone-berry rise rise-4" bindtap="onActivity" hover-class="none">
+        <view class="ins-head">
+          <view class="icon-tile"><image class="clay" src="/assets/clay/memory.png" mode="aspectFit" /></view>
+          <text class="ins-title">它替你做的</text>
+        </view>
+        <view class="ins-agent-total">
+          <text class="figure figure-l c-tone">{{view.agent.total}}</text><text class="figure-unit">件事</text>
+        </view>
+        <view wx:for="{{view.agent.bars}}" wx:key="key" class="ins-hbar">
+          <text class="ins-hbar-label ellipsis">{{item.label}}</text>
+          <view class="grow ins-hbar-track">
+            <view class="ins-hbar-fill {{item.top ? 'ins-hbar-top' : ''}}" style="width: {{item.w}}%"></view>
+          </view>
+          <text class="ins-hbar-count num">{{item.count}}</text>
+        </view>
+        <view wx:if="{{!view.agent.bars.length}}" class="t-caption c-2">这段时间还没替你做什么</view>
+      </view>
+    </block>
+  </view>
+</view>

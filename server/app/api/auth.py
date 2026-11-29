@@ -56,6 +56,8 @@ class MePatch(BaseModel):
     proactive: bool | None = None
     quiet_start: str | None = Field(default=None, pattern=r"^\d{2}:\d{2}$")
     quiet_end: str | None = Field(default=None, pattern=r"^\d{2}:\d{2}$")
+    briefing: bool | None = None
+    briefing_time: str | None = Field(default=None, pattern=r"^([01]\d|2[0-3]):[0-5]\d$")
 
 
 @router.patch("/me")
@@ -101,5 +103,9 @@ async def update_me(body: MePatch, user: User = Depends(current_user), s: AsyncS
         user.quiet_start = body.quiet_start
     if body.quiet_end:
         user.quiet_end = body.quiet_end
+    if body.briefing is not None:
+        user.briefing_enabled = body.briefing
+    if body.briefing_time:
+        user.briefing_time = body.briefing_time
     await s.commit()
     return {"user": user_out(user, await users.credits(s, user.id)), "config": config_out()}

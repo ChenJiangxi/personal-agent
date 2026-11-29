@@ -114,3 +114,4 @@ button.btn.me-edit {
   height: 320rpx;
   margin-top: 48rpx;
 }
+.me-brief-time { margin-right: 16rpx; }

@@ -16,10 +16,40 @@
           </view>
         </view>
       </view>
-      <image class="td-mascot rise rise-1" src="{{needsYou ? avatar : avatarHappy}}" mode="aspectFit" aria-label="{{agentName}}" />
+      <!-- 小盯：平时轻轻浮动；完成一件事时跳一下，旁边撒一小把彩屑 -->
+      <view class="mascot-wrap rise rise-1">
+        <image class="td-mascot {{celebrate ? 'mascot-hop' : 'mascot-idle'}}" src="{{needsYou && !celebrate ? avatar : avatarHappy}}" mode="aspectFit" aria-label="{{agentName}}" />
+        <view wx:if="{{confetti.length}}" class="mascot-confetti" aria-hidden="true">
+          <view wx:for="{{confetti}}" wx:key="key" class="mascot-bit {{item.cls}}" style="{{item.style}}"></view>
+        </view>
+      </view>
     </view>
     <view wx:if="{{loaded}}" class="td-summary rise rise-2">{{summary}}</view>
     <view wx:else class="skeleton td-summary-sk"></view>
+
+    <!-- 早报入口：像快拍那样一圈，没看过时是彩色的圈 -->
+    <view
+      wx:if="{{brief}}"
+      class="td-brief rise rise-3"
+      hover-class="press-scale"
+      hover-stay-time="80"
+      bindtap="openBriefing"
+      aria-role="link"
+      aria-label="今天的早报，{{brief.count}} 页{{brief.read ? '' : '，还没看'}}"
+    >
+      <view class="td-brief-ring {{brief.read ? 'td-brief-seen' : ''}}">
+        <view class="td-brief-face-bg"><image class="td-brief-face" src="{{avatarHappy}}" mode="aspectFit" /></view>
+      </view>
+      <view class="grow td-brief-text">
+        <view class="row">
+          <text class="td-brief-title">今天的早报</text>
+          <text wx:if="{{!brief.read}}" class="chip-tone tone-persimmon td-brief-new">新</text>
+        </view>
+        <view class="t-caption c-2 ellipsis">{{brief.intro}}</view>
+      </view>
+      <view class="td-brief-pages t-micro c-3 num">{{brief.count}} 页</view>
+      <image class="icon-s" src="/assets/icons/chevron.svg" mode="aspectFit" />
+    </view>
   </view>
 
   <view class="td-body">
@@ -34,7 +64,7 @@
     <button class="btn btn-soft btn-small" hover-class="btn-pressed" bindtap="onRetry">重试</button>
   </view>
 
-  <view wx:elif="{{!proposals.length && !pending.length && !upcoming.length && !recent.length && !watches.length && !tasks.length && !goals.length && !wDate && !wMoney}}" class="state">
+  <view wx:elif="{{!proposals.length && !pending.length && !upcoming.length && !recent.length && !watches.length && !tasks.length && !goals.length && !wDate && !wMoney && !ideas.length && !wWeek}}" class="state">
     <view class="state-title">今天还没有事</view>
     <view class="state-text">要提醒的、要查的、要盯着的，在聊天里说一句就行</view>
     <button class="btn btn-ink" hover-class="btn-pressed" bindtap="goChat">去聊天</button>
@@ -191,10 +221,56 @@
       </view>
     </block>
 
+    <!-- 它想到的：根据记着的事主动想到、可以替你办的点子，点一下它就开始做 -->
+    <block wx:if="{{ideas.length}}">
+      <view class="section-head">
+        <text class="section-title">它想到的</text>
+        <text class="section-link" hover-class="pressed-fade" bindtap="onIdeasRefresh" aria-role="button">{{ideasBusy ? '在想…' : '换一批'}}</text>
+      </view>
+      <scroll-view class="td-ideas" scroll-x enhanced show-scrollbar="{{false}}">
+        <view class="td-ideas-row">
+          <view
+            wx:for="{{ideas}}"
+            wx:key="id"
+            class="td-idea tile-tint {{item.tone}}"
+          >
+            <view class="row td-idea-head">
+              <image class="clay clay-m" src="{{item.clay}}" mode="aspectFit" />
+              <text class="grow t-micro c-tone td-idea-kind">{{item.kind === 'task' ? '放到后台办' : '在聊天里办'}}</text>
+            </view>
+            <view class="td-idea-title">{{item.title}}</view>
+            <view class="t-caption c-2 td-idea-why">{{item.why}}</view>
+            <view class="row td-idea-actions">
+              <button
+                class="btn btn-ink btn-small"
+                hover-class="btn-pressed"
+                disabled="{{item.busy}}"
+                data-id="{{item.id}}"
+                bindtap="onIdeaAccept"
+                aria-label="好，帮我做：{{item.title}}"
+              >好，帮我做</button>
+              <text class="t-caption c-2 td-idea-no" hover-class="pressed-fade" data-id="{{item.id}}" bindtap="onIdeaDismiss" aria-role="button" aria-label="不用：{{item.title}}">不用</text>
+            </view>
+          </view>
+        </view>
+      </scroll-view>
+    </block>
+
     <!-- 后台在办：查资料、比价、整理这类多步的事 -->
     <block wx:if="{{tasks.length}}">
       <view class="section-head"><text class="section-title">后台在办</text></view>
-      <view wx:for="{{tasks}}" wx:key="id" class="card tcard">
+      <!-- 点卡片看办事过程（pages/task）；取消、展开用 catchtap，不触发跳转 -->
+      <view
+        wx:for="{{tasks}}"
+        wx:key="id"
+        class="card tcard"
+        hover-class="pressed"
+        hover-stay-time="80"
+        data-id="{{item.id}}"
+        bindtap="onOpenTask"
+        aria-role="link"
+        aria-label="看办事过程：{{item.goal}}"
+      >
         <view class="tcard-head">
           <view class="grow t-title break">{{item.goal}}</view>
           <button
@@ -203,13 +279,15 @@
             hover-class="btn-pressed"
             disabled="{{item.busy}}"
             data-id="{{item.id}}"
-            bindtap="onCancelTask"
+            catchtap="onCancelTask"
             aria-label="取消：{{item.goal}}"
           >取消</button>
         </view>
         <view class="row tcard-status">
           <view wx:if="{{item.status === 'running'}}" class="live-dot" aria-hidden="true"></view>
-          <text class="t-caption num {{item.tone}}">{{item.statusLine}}</text>
+          <text class="grow t-caption num ellipsis {{item.tone}}">{{item.statusLine}}</text>
+          <text class="t-caption c-2">看过程</text>
+          <image class="icon-s" src="/assets/icons/chevron.svg" mode="aspectFit" />
         </view>
         <block wx:if="{{item.result && !item.live}}">
           <!-- 截断放在里层：放在带内边距的外框上，第 4 行会露在底部内边距里 -->
@@ -223,7 +301,7 @@
             class="tcard-more t-caption"
             hover-class="pressed-fade"
             data-id="{{item.id}}"
-            bindtap="onExpandTask"
+            catchtap="onExpandTask"
             aria-role="button"
           >{{item.expanded ? '收起' : '展开'}}</text>
         </block>
@@ -262,7 +340,7 @@
     </block>
 
     <!-- 小组件：快到的日子、这个月的钱、目标。没数据的块不出现；只剩一个半宽块时它占满一行 -->
-    <view wx:if="{{wDate || wMoney || wGoal}}" class="bento td-widgets">
+    <view wx:if="{{wDate || wMoney || wGoal || wWeek}}" class="bento td-widgets">
       <view
         wx:if="{{wDate}}"
         class="tile tile-tint tone-coral {{halfCount === 1 ? 'span-2' : ''}}"
@@ -320,6 +398,37 @@
         </view>
         <view class="ring td-w-ring" style="--p: {{wGoal.pct}}; --ring-bg: var(--tone-soft)">
           <view class="ring-center"><text class="figure figure-s">{{wGoal.progressText}}</text></view>
+        </view>
+      </view>
+      <!-- 本周回顾：花了多少、和上周比、提醒按时完成率、它替你做了多少件事 -->
+      <view
+        wx:if="{{wWeek}}"
+        class="tile tile-tint tone-lilac span-2 td-w-week"
+        hover-class="press-scale"
+        hover-stay-time="80"
+        bindtap="openInsights"
+        aria-role="link"
+        aria-label="本周回顾：花了 {{wWeek.spent}}，{{wWeek.delta}}"
+      >
+        <view class="row">
+          <view class="grow">
+            <view class="tile-label">本周回顾</view>
+            <view class="row td-week-fig">
+              <text class="figure figure-m">{{wWeek.spent}}</text>
+              <text wx:if="{{wWeek.delta}}" class="t-caption td-week-delta {{wWeek.down ? 'c-ok' : 'c-accent'}}">{{wWeek.delta}}</text>
+            </view>
+            <view class="tile-meta">它这周替你做了 {{wWeek.agent}} 件事</view>
+          </view>
+          <view wx:if="{{wWeek.rate !== null}}" class="ring td-w-ring" style="--p: {{wWeek.rate}}; --ring-bg: var(--tone-soft)">
+            <view class="ring-center td-week-rate">
+              <text class="figure figure-s">{{wWeek.rate}}%</text>
+              <text class="t-micro c-2">按时完成</text>
+            </view>
+          </view>
+        </view>
+        <view class="row td-week-go">
+          <text class="t-caption c-tone">看回顾</text>
+          <image class="icon-s" src="/assets/icons/chevron.svg" mode="aspectFit" />
         </view>
       </view>
     </view>

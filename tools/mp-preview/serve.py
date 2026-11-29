@@ -992,13 +992,35 @@ class Handler(BaseHTTPRequestHandler):
         self.wfile.write(body)
 
     def _body(self):
+        # 请求体只能读一次：_extra 先读了的话，后面的处理直接用读好的
+        if hasattr(self, "_cached_body"):
+            return self._cached_body
         n = int(self.headers.get("Content-Length") or 0)
         try:
-            return json.loads(self.rfile.read(n) or b"{}") if n else {}
+            self._cached_body = json.loads(self.rfile.read(n) or b"{}") if n else {}
         except ValueError:
-            return {}
+            self._cached_body = {}
+        return self._cached_body
+
+    def _extra(self, method):
+        """mock_extra.py 里的接口优先（第十批起新接口的示例数据放那里，免得这个文件越来越长）。"""
+        try:
+            import mock_extra
+        except ImportError:
+            return False
+        path, _, query = self.path.partition("?")
+        # 只有 JSON 请求体才先读（上传是 multipart，要留给 _upload 自己读）
+        is_json = "json" in (self.headers.get("Content-Type") or "")
+        body = self._body() if method in ("POST", "PATCH", "PUT") and is_json else {}
+        out = mock_extra.handle(method, unquote(path), query, body)
+        if out is None:
+            return False
+        self._json(out)
+        return True
 
     def do_GET(self):
+        if self._extra("GET"):
+            return
         path, _, query = self.path.partition("?")
         if path in ("/", "/index.html"):
             return self._file(WEB / "index.html")
@@ -1136,6 +1158,8 @@ class Handler(BaseHTTPRequestHandler):
         self.wfile.write(body)
 
     def do_POST(self):
+        if self._extra("POST"):
+            return
         path = self.path.partition("?")[0]
         body = self._body()
         if path == "/api/auth/login":
@@ -1319,6 +1343,8 @@ class Handler(BaseHTTPRequestHandler):
         return self._json({"attachment": att})
 
     def do_PATCH(self):
+        if self._extra("PATCH"):
+            return
         path = self.path.partition("?")[0]
         body = self._body()
         m = re.fullmatch(r"/api/people/(\d+)", path)
@@ -1451,6 +1477,8 @@ class Handler(BaseHTTPRequestHandler):
         return self._json({"user": USER, "config": CONFIG})
 
     def do_PUT(self):
+        if self._extra("PUT"):
+            return
         path = self.path.partition("?")[0]
         body = self._body()
         if path == "/api/budgets":
@@ -1464,6 +1492,8 @@ class Handler(BaseHTTPRequestHandler):
         return self._json({"detail": "not found"}, 404)
 
     def do_DELETE(self):
+        if self._extra("DELETE"):
+            return
         path = unquote(self.path.partition("?")[0])
         if path == "/api/mail":
             MAIL["account"] = None
@@ -1624,10 +1654,38 @@ class Handler(BaseHTTPRequestHandler):
             DOCS.append(d)
             send("action", {"type": "doc_saved", "doc": doc_out(d), "updated": False})
             reply = "写好了，你看下，要改哪里直接说。"
+        elif "链接" in text or "http" in text:
+            send("status", {"text": "正在读网页…"})
+            time.sleep(0.6)
+            send("action", {"type": "read", "url": "https://mp.weixin.qq.com/s/sleep-melatonin",
+                            "title": "睡不好的人，先别急着吃褪黑素", "site": "丁香医生",
+                            "image": "http://" + (self.headers.get("Host") or f"127.0.0.1:{PORT}") + "/mock/card.svg"})
+            reply = "读完了，三个要点：褪黑素主要对倒时差有用；先固定起床时间；睡前 1 小时放下手机。要存进收藏吗？"
+        elif "搜" in text or "查一下" in text:
+            send("status", {"text": "正在搜索：东京 12 月…"})
+            time.sleep(0.5)
+            send("action", {"type": "searched", "query": "东京 12 月下旬 天气 穿衣", "results": [
+                {"title": "东京 12 月天气与穿衣指南", "url": "https://www.jnto.org.cn/weather", "site": "jnto.org.cn"},
+                {"title": "12 月去东京穿什么？", "url": "https://www.mafengwo.cn/tokyo-dec", "site": "mafengwo.cn"},
+                {"title": "東京の12月の気温", "url": "https://tenki.jp/tokyo", "site": "tenki.jp"}]})
+            send("status", {"text": "正在搜索：东京 圣诞 灯光…"})
+            time.sleep(0.4)
+            send("action", {"type": "searched", "query": "东京 圣诞 灯光 2026", "results": [
+                {"title": "2026 东京圣诞灯光秀合集", "url": "https://www.timeout.jp/tokyo/xmas", "site": "timeout.jp"}]})
+            send("status", {"text": "正在读网页…"})
+            time.sleep(0.4)
+            send("action", {"type": "read", "url": "https://www.jnto.org.cn/weather", "title": "东京 12 月天气与穿衣指南",
+                            "site": "jnto.org.cn", "image": ""})
+            reply = "12 月下旬东京白天 9–13°C，早晚 3–5°C，基本不下雨。薄羽绒或厚大衣加毛衣就够；六本木和丸之内的灯光到 12 月 25 日。"
         elif "天气" in text:
             send("status", {"text": "正在查天气…"})
             time.sleep(0.6)
-            reply = "上海明天小雨，12–16°C，早上出门记得带伞。"
+            send("action", {"type": "weather", "weather": {
+                "city": "上海", "temp": 14, "text": "多云转小雨", "icon": "partly", "high": 16, "low": 9, "rain_chance": 60,
+                "days": [{"date": ymd(0), "label": "今天", "text": "多云转小雨", "icon": "partly", "high": 16, "low": 9, "rain_chance": 60},
+                         {"date": ymd(1), "label": "明天", "text": "小雨", "icon": "rain", "high": 13, "low": 8, "rain_chance": 80},
+                         {"date": ymd(2), "label": "后天", "text": "晴", "icon": "sun", "high": 15, "low": 7, "rain_chance": 0}]}})
+            reply = "今晚开始下雨，明天小雨 8–13°C，早上出门记得带伞；后天转晴。"
         elif "盯" in text:
             send("status", {"text": "正在设置…"})
             time.sleep(0.4)

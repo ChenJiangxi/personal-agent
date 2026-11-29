@@ -92,7 +92,7 @@ async def weather(lat: float, lon: float, days: int = 3) -> dict:
     params = {
         "latitude": lat,
         "longitude": lon,
-        "current": "temperature_2m,weather_code",
+        "current": "temperature_2m,weather_code,is_day",
         "daily": "weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max",
         "timezone": "auto",
         "forecast_days": max(1, min(7, days)),
@@ -113,10 +113,51 @@ async def weather(lat: float, lon: float, days: int = 3) -> dict:
                 "rain_chance": (daily.get("precipitation_probability_max") or [None])[i],
             }
         )
+    for i, d in enumerate(out_days):
+        d["icon"] = weather_icon((daily.get("weather_code") or [None])[i])
     return {
-        "now": {"temp": cur.get("temperature_2m"), "weather": WMO.get(cur.get("weather_code"), "未知")},
+        "now": {"temp": cur.get("temperature_2m"), "weather": WMO.get(cur.get("weather_code"), "未知"),
+                "icon": weather_icon(cur.get("weather_code"), night=not cur.get("is_day", 1))},
         "days": out_days,
     }
+
+
+def weather_card(city: str, w: dict) -> dict:
+    """给前端天气卡片和早报用的形状（见 docs/api.md 的 Weather）。"""
+    labels = ["今天", "明天", "后天"]
+    days = []
+    for i, d in enumerate(w.get("days") or []):
+        days.append({"date": d["date"], "label": labels[i] if i < 3 else d["date"][5:], "text": d["weather"],
+                     "icon": d.get("icon", "cloud"), "high": _r(d.get("high")), "low": _r(d.get("low")),
+                     "rain_chance": d.get("rain_chance")})
+    first = days[0] if days else {}
+    now = w.get("now") or {}
+    return {"city": city or "", "temp": _r(now.get("temp")), "text": now.get("weather") or "",
+            "icon": now.get("icon", "cloud"), "high": first.get("high"), "low": first.get("low"),
+            "rain_chance": first.get("rain_chance"), "days": days[:3]}
+
+
+def _r(v):
+    return None if v is None else round(v)
+
+
+def weather_icon(code, night: bool = False) -> str:
+    """WMO 天气代码 → 前端软陶天气图标（assets/clay/wx-<icon>.png）。"""
+    if code is None:
+        return "cloud"
+    if code in (0, 1):
+        return "moon" if night else ("sun" if code == 0 else "partly")
+    if code == 2:
+        return "partly"
+    if code == 3:
+        return "cloud"
+    if code in (45, 48):
+        return "fog"
+    if code in (71, 73, 75, 77, 85, 86):
+        return "snow"
+    if code >= 95:
+        return "storm"
+    return "rain"
 
 
 # ---------- 读网页 ----------
@@ -163,7 +204,21 @@ async def read_webpage(url: str, limit: int = 6000) -> dict:
     title, text = _html_to_text(raw)
     if len(text) > limit:
         text = text[:limit] + "……"
-    return {"ok": True, "url": current, "title": title, "text": text, "site": _site_name(raw, current)}
+    return {"ok": True, "url": current, "title": title, "text": text, "site": _site_name(raw, current),
+            "image": _cover(raw, current)}
+
+
+def _cover(raw: str, url: str) -> str:
+    """og:image 或公众号的封面图；只要 https 的（小程序里 http 图片显示不出来）。"""
+    for pat in (r'<meta[^>]+property="og:image"[^>]+content="([^"]+)"', r'var msg_cdn_url\s*=\s*"([^"]+)"',
+                r'<meta[^>]+name="twitter:image"[^>]+content="([^"]+)"'):
+        m = re.search(pat, raw)
+        if m:
+            img = urljoin(url, html.unescape(m.group(1)).strip())
+            if img.startswith("http://"):
+                img = "https://" + img[len("http://"):]
+            return img[:1000] if img.startswith("https://") else ""
+    return ""
 
 
 def _site_name(raw: str, url: str) -> str:

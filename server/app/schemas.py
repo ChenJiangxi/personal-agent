@@ -24,6 +24,8 @@ def user_out(u: User, credits: int) -> dict:
         "proactive": bool(u.proactive_enabled),
         "quiet_start": u.quiet_start or "23:00",
         "quiet_end": u.quiet_end or "08:00",
+        "briefing": bool(u.briefing_enabled),
+        "briefing_time": u.briefing_time or "07:30",
     }
 
 
