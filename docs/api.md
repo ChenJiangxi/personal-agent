@@ -435,6 +435,56 @@ Reminder 的 repeat 多一种 `{"freq": "yearly", "time": "09:00", "month": 3, "
   "actions": [Action] }       // 这次替你做的事，格式同聊天里的 action（reminder_created、bill_saved……）
 ```
 
+### 微信运动、晚间复盘、话题订阅、一键办出去、导出和注销（第十二批）
+
+```jsonc
+// User 增加
+{ "werun": false,                 // 同步微信运动（用户在小程序里点过授权并打开）
+  "step_goal": 8000,              // 每天步数目标，0 表示没设
+  "reflection": true,             // 晚间复盘：每晚问一句今天怎么样
+  "reflection_time": "21:30" }
+
+// Steps：最近的步数
+{ "today": 6423, "goal": 8000, "pct": 80, "synced_at_text": "3 分钟前" | "",
+  "days": [ { "day": "2026-11-29", "label": "日", "steps": 6423, "hit": false } ],   // 最近 7 天，从早到晚
+  "avg_7d": 7210, "best": { "day": "2026-11-27", "steps": 12034 }, "streak": 3 }        // streak：连续达标天数
+
+// JournalEntry：一天一篇
+{ "id": 7, "day": "2026-11-29", "day_text": "11月29日 周日", "mood": 4,   // 1 很差 2 不太好 3 一般 4 不错 5 很好；null 没选
+  "text": "……", "highlights": ["和妈妈视频", "跑了 5 公里"],               // 它从对话里挑的要点，最多 5 条
+  "source": "chat" | "page",                                                // 在聊天里聊出来的，还是在日记页写的
+  "updated_at": ISO }
+
+// Topic：关注的话题，每天早上查一次，结果进早报
+{ "id": 2, "title": "AI 圈新闻", "query": "人工智能 大模型 最新进展",
+  "enabled": true,
+  "latest": { "day_text": "今天 07:20", "items": [ { "title": "……", "summary": "一两句", "url": "https://…", "site": "36kr.com" } ] } | null,
+  "created_at": ISO }
+
+// Insights 增加（回顾）
+{ "steps": { "avg": 7210, "goal": 8000, "hit_days": 4, "days": [ { "day": "…", "label": "一", "steps": 8123, "hit": true } ] } | null,
+  "moods": { "avg": 3.8, "days": [ { "day": "…", "label": "一", "mood": 4 | null } ], "top": ["和妈妈视频"] } | null }
+
+// Briefing 新增一页：{ "type": "topics", "title": "你关注的", "items": [ { "topic": "AI 圈新闻", "title": "…", "summary": "…", "url": "…", "site": "…" } ] }
+// 早报封面增加 "steps_yesterday": 9123 | null
+
+// 聊天里新增的 action
+// journal_saved：{ "entry": JournalEntry, "created": bool }          → 小条「记进今天的日记 · 心情不错」，点开日记页
+// topic_followed / topic_unfollowed：{ "topic": Topic }               → 小条「开始关注：AI 圈新闻，每天早报里给你」
+// handoff：交给手机去办的一步
+{ "type": "handoff", "kind": "call" | "navigate" | "copy" | "contact",
+  "label": "给妈妈打电话",
+  "phone": "13800001234",                    // call、contact
+  "name": "妈妈",                             // contact、navigate（地点名）
+  "address": "上海市徐汇区…",                  // navigate
+  "lat": 31.19, "lon": 121.43,               // navigate；没有坐标时为 null，只能复制地址
+  "text": "取件码 3-2-1108" }                 // copy
+// 卡片：大按钮「拨打 138 0000 1234」→ wx.makePhoneCall；「导航过去」→ wx.openLocation（没坐标就是「复制地址」）；
+//       「复制」→ wx.setClipboardData；「存到通讯录」→ wx.addPhoneContact
+
+// Person 增加 "phone": "13800001234" | "", "address": "…" | ""
+```
+
 ## 登录与设置
 
 - `POST /api/auth/login` `{ "code": "<wx.login 的 code>" }`
@@ -505,6 +555,9 @@ Reminder 的 repeat 多一种 `{"freq": "yearly", "time": "09:00", "month": 3, "
   | `browsed` | `url`、`title`、`site`、`screenshot`、`steps` | 浏览器卡片：顶上一条像浏览器地址栏（站点），截图（裁上半截，点开看全图），标题，走过的几步 |
   | `automation_created` / `automation_updated` | `automation` | 自动化卡片：「当 <trigger_text> → 就 <action>」，开关状态，点开自动化页 |
   | `automation_ran` | `automation`、`run` | 只出现在推送消息里：「自动化「标题」办了」+ summary + 这次做的事（小条），点开自动化页 |
+  | `journal_saved` | `entry`、`created` | 小条「记进今天的日记 · 心情不错」，点开 pages/journal/index |
+  | `topic_followed` / `topic_unfollowed` | `topic` | 小条「开始关注：xxx，每天早报里给你」/「不再关注：xxx」，点开 pages/topics/index |
+  | `handoff` | 见「第十二批」 | 交给手机去办的卡片：拨号、导航、复制、存通讯录 |
 
   另有 `status` 事件 `{"text": "正在看你发的图…"}`：模型在调用工具或处理附件时发出，前端显示在聊天顶部名字下面；`done` 后恢复常态。
 
@@ -728,3 +781,34 @@ Reminder 的 repeat 多一种 `{"freq": "yearly", "time": "09:00", "month": 3, "
 - `GET /api/automations/{id}` → `{ "automation": Automation, "runs": [AutomationRun] }`（最近 20 次）
 - `PATCH /api/automations/{id}` `{ "enabled"?: bool, "title"?: "..." }` → `Automation`
 - `DELETE /api/automations/{id}` → `{ "ok": true }`
+
+## 微信运动
+
+- `POST /api/werun` `{ "code": "wx.login 拿到的 code", "encrypted_data": "…", "iv": "…" }` → `Steps`
+  前端顺序：先 `wx.login` 拿 code，再 `wx.getWeRunData` 拿加密数据（顺序反了会用旧的会话密钥加密，解不开）。
+  第一次要 `wx.authorize({ scope: 'scope.werun' })`；同步成功后服务端把 `werun` 设为 true。打开「今天」页时如果 `werun` 为 true 且离上次同步超过 30 分钟就同步一次。
+- `GET /api/steps` → `Steps`（没同步过时 `today` 为 null）
+- `PATCH /api/me` 增加 `werun`（关掉后不再同步，已有数据保留）、`step_goal`（0–50000）
+
+## 日记（晚间复盘）
+
+- `GET /api/journal?before=YYYY-MM-DD&limit=30` → `{ "items": [JournalEntry], "has_more": bool, "today": JournalEntry | null }`
+- `PUT /api/journal/{day}` `{ "mood"?: 1-5 | null, "text"?: "…" }` → `JournalEntry`（日记页手写；day 只能是今天或过去 7 天）
+- `DELETE /api/journal/{day}` → `{ "ok": true }`
+- `PATCH /api/me` 增加 `reflection`、`reflection_time`
+  到复盘时间（不在免打扰里、服务号窗口开着）推一句因人而异的问话，用户在聊天里回答，它记进当天的日记。
+
+## 话题订阅
+
+- `GET /api/topics` → `{ "items": [Topic], "examples": [ { "title": "AI 圈新闻", "query": "…" } ] }`（最多 5 个话题）
+- `POST /api/topics` `{ "title": "…", "query"?: "…" }` → `Topic`（query 不填就用 title）
+- `PATCH /api/topics/{id}` `{ "title"?, "query"?, "enabled"? }` → `Topic`
+- `DELETE /api/topics/{id}` → `{ "ok": true }`
+- `POST /api/topics/{id}/refresh` → `Topic`（马上查一次；每个话题 1 小时内最多一次）
+
+## 导出和注销
+
+- `GET /api/me/export` → zip 文件（`wx.downloadFile` 带登录头下载，再 `wx.shareFileMessage` 发到「文件传输助手」保存）。
+  里面：`README.txt`、`data.json`（资料、记忆、聊天记录、提醒、清单、账、习惯、目标、文档、收藏、人、日记、步数、自动化、话题……）、
+  `documents/*.md`、`files/`（还在保留期内的原文件，总共最多 100 MB，超出的只列清单）。10 分钟内最多导出一次。
+- `POST /api/me/delete` `{ "confirm": "注销" }` → `{ "ok": true }`。立刻删除这个账号的全部数据和上传的文件，退出家庭（建家庭的人退出时交给最早加入的成员，没人就解散），之后这个微信再进来是新账号。前端删除后清掉本地登录信息、回到首次设置页。

@@ -569,3 +569,86 @@ button.btn.tcard-cancel {
   .mascot-idle, .mascot-hop, .mascot-bit { animation: none; }
   .mascot-confetti { display: none; }
 }
+
+/* ======================================================================
+   第十二批：微信运动
+   ====================================================================== */
+.td-steps { min-height: 0; }
+.td-steps-top { align-items: center; }
+.td-steps-center { flex-direction: column; }
+.td-steps-center .t-micro { margin-top: 4rpx; font-size: 18rpx; letter-spacing: 0; }
+/* 最近 7 天：细柱子 + 一条虚线目标线，今天那根用实色 */
+.td-steps-plot {
+  position: relative;
+  display: flex;
+  align-items: flex-end;
+  height: 96rpx;
+  margin-top: 28rpx;
+  gap: 18rpx;
+}
+.td-steps-goal {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 0;
+  border-top: 2rpx dashed rgba(31, 28, 24, 0.18);
+  pointer-events: none;
+}
+.td-steps-track {
+  flex: 1;
+  height: 100%;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+}
+.td-steps-bar {
+  width: 100%;
+  max-width: 44rpx;
+  border-radius: 10rpx 10rpx 4rpx 4rpx;
+  background: var(--tone);
+  opacity: 0.28;
+  transform-origin: bottom;
+  animation: td-steps-grow 520ms var(--ease) both;
+}
+.td-steps-hit { opacity: 0.55; }
+.td-steps-now { opacity: 1; }
+@keyframes td-steps-grow {
+  from { transform: scaleY(0); }
+  to { transform: scaleY(1); }
+}
+.td-steps-labels {
+  display: flex;
+  gap: 18rpx;
+  margin-top: 8rpx;
+}
+.td-steps-label {
+  flex: 1;
+  text-align: center;
+  font-size: 20rpx;
+  color: var(--ink-3);
+}
+.td-steps-label-now { color: var(--tone-ink); font-weight: 600; }
+
+.td-steps-invite {
+  min-height: 0;
+  flex-direction: row;
+  align-items: center;
+  padding-right: 20rpx;
+}
+.td-steps-icon { flex: none; background: var(--card); margin-right: 20rpx; }
+.td-steps-invite-text { min-width: 0; }
+.td-steps-invite .td-w-name { margin-top: 0; }
+button.btn.td-steps-btn { flex: none; margin: 0 0 0 16rpx !important; }
+.td-steps-x {
+  flex: none;
+  width: 56rpx;
+  height: 56rpx;
+  margin-left: 4rpx;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  opacity: 0.5;
+}
+@media (prefers-reduced-motion: reduce) {
+  .td-steps-bar { animation: none; }
+}

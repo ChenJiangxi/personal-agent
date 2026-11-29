@@ -5,8 +5,16 @@ handle(method, path, query, body) -> dict | None
 
 
 def handle(method, path, query, body):
+    import mock_b12a  # 第十二批 A：微信运动、日记、回顾里的步数和心情
+    out = mock_b12a.handle(method, path, query, body)
+    if out is not None:
+        return out
     import mock_arch  # 第十一批：它会做的事、自动化、分头查的任务（在 mock_arch.py）
     out = mock_arch.handle(method, path, query, body)
+    if out is not None:
+        return out
+    import mock_b12b  # 第十二批 B：关注的话题、导出注销、人的电话地址、早报的「你关注的」（在 mock_b12b.py）
+    out = mock_b12b.handle(method, path, query, body)
     if out is not None:
         return out
     # 上半部分 _briefing_ideas（早报、它想到的），下半部分 _tasks_insights（办事过程、回顾）

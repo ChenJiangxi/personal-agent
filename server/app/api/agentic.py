@@ -21,7 +21,10 @@ async def get_briefing(user: User = Depends(current_user), s: AsyncSession = Dep
         async with user_lock(user.id):
             b = await briefing.today(s, user)
             if b is None:
-                b = await briefing.build(s, user)
+                from .. import tracing
+
+                async with tracing.trace("briefing", user.id, "打开时当场生成"):
+                    b = await briefing.build(s, user, refresh_topics=False)
                 await s.commit()
     if b is None or not user.briefing_enabled:
         return {"briefing": None}
@@ -98,7 +101,10 @@ async def dismiss_idea(idea_id: int, user: User = Depends(current_user), s: Asyn
 
 @router.post("/ideas/refresh")
 async def refresh_ideas(user: User = Depends(current_user), s: AsyncSession = Depends(get_session)):
-    rows = await ideas.generate(s, user)  # 6 小时内想过就直接返回原来的
+    from .. import tracing
+
+    async with tracing.trace("ideas", user.id, "换一批"):
+        rows = await ideas.generate(s, user)  # 6 小时内想过就直接返回原来的
     await s.commit()
     return {"items": [ideas.idea_out(i, user.timezone) for i in rows]}
 

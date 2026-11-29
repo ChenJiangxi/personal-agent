@@ -1,0 +1,119 @@
+/* 关注的话题（第十二批）。颜色只用 app.wxss 的变量和 tone-*。 */
+.tp-hero { padding: 24rpx 40rpx 8rpx; }
+.tp-hero-fig { align-items: baseline; }
+.tp-hero-meta { margin-top: 12rpx; }
+.tp-hero-art { margin-right: -16rpx; }
+.tp-page { padding-top: 16rpx; }
+.tp-sk { height: 320rpx; margin-bottom: 24rpx; border-radius: var(--radius-l); }
+.tp-empty { padding-top: 24rpx; }
+
+/* ---------- 一个话题 ---------- */
+.tp-card { padding: 28rpx 28rpx 20rpx; margin-bottom: 24rpx; transition: opacity 200ms var(--ease); }
+.tp-off .tp-digest, .tp-off .tp-lead, .tp-off .tp-none { opacity: 0.45; }
+.tp-top { align-items: center; }
+.tp-lead { flex: none; background: var(--tone-soft); }
+.tp-head { min-width: 0; margin-left: 20rpx; }
+.tp-title { font-size: 32rpx; font-weight: 600; line-height: 1.35; }
+.tp-query { margin-top: 4rpx; }
+.tp-switch-wrap { flex: none; margin-left: 12rpx; }
+.tp-switch { transform: scale(0.85); transform-origin: right center; }
+.tp-more {
+  flex: none;
+  width: 56rpx;
+  height: 56rpx;
+  margin-left: 4rpx;
+  margin-right: -12rpx;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+}
+
+/* 最近一次查到的几条：左边一道功能色细线，像摘录 */
+.tp-digest {
+  margin-top: 20rpx;
+  padding-left: 22rpx;
+  border-left: 4rpx solid var(--tone-soft);
+}
+.tp-item { position: relative; padding: 14rpx 0; }
+.tp-item-line { border-top: 1rpx solid var(--line); }
+.tp-item-top { min-height: 0; }
+.tp-site {
+  padding: 2rpx 12rpx;
+  border-radius: 999rpx;
+  background: var(--tone-soft);
+  color: var(--tone-ink);
+  font-weight: 600;
+}
+.tp-item-title { margin-top: 8rpx; font-size: 28rpx; font-weight: 600; line-height: 1.45; }
+.tp-item-sum {
+  margin-top: 4rpx;
+  line-height: 1.5;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+}
+.tp-none { margin-top: 20rpx; padding: 20rpx 24rpx; border-radius: var(--radius-m); background: var(--sunk); }
+
+.tp-foot {
+  margin-top: 16rpx;
+  padding-top: 16rpx;
+  border-top: 1rpx solid var(--line);
+  align-items: center;
+}
+button.btn.tp-refresh { flex: none; margin: 0 !important; }
+
+/* 再关注一个：虚线框，和卡片同宽 */
+.tp-add {
+  display: flex;
+  align-items: center;
+  height: 104rpx;
+  padding: 0 28rpx;
+  margin-bottom: 8rpx;
+  border: 2rpx dashed rgba(31, 28, 24, 0.16);
+  border-radius: var(--radius-l);
+}
+.tp-add-text { flex: 1; margin-left: 16rpx; }
+.tp-add-full { opacity: 0.5; }
+
+/* ---------- 试试这些 ---------- */
+.tp-ex-lead { margin-right: 24rpx; background: var(--tone-soft); }
+.tp-ex-line::before { left: 128rpx !important; }
+.tp-ex-go { flex: none; margin-left: 16rpx; font-weight: 600; color: var(--accent-ink); }
+
+/* ---------- 添加 / 修改 ---------- */
+.tp-mask {
+  position: fixed;
+  left: 0;
+  right: 0;
+  top: 0;
+  bottom: 0;
+  background: rgba(31, 28, 24, 0.32);
+  z-index: 10;
+}
+.tp-sheet {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 11;
+  padding: 40rpx 32rpx calc(32rpx + env(safe-area-inset-bottom));
+  border-radius: var(--radius-l) var(--radius-l) 0 0;
+  background: var(--card);
+}
+.tp-flabel { margin: 28rpx 0 12rpx; }
+.tp-input {
+  height: 88rpx;
+  padding: 0 24rpx;
+  border-radius: var(--radius-m);
+  background: var(--sunk);
+  font-size: 30rpx;
+  line-height: 88rpx;
+  box-sizing: border-box;
+}
+.tp-ph { color: var(--ink-3); }
+.tp-hint { margin-top: 12rpx; line-height: 1.5; }
+.tp-sheet-btns { margin-top: 40rpx; }
+.tp-sheet-btns button.btn.tp-sheet-btn { flex: 1; width: 0 !important; height: 96rpx; }
+.tp-sheet-btns button.btn.tp-sheet-btn + button.btn.tp-sheet-btn { margin-left: 16rpx !important; }

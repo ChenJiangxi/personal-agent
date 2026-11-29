@@ -1,0 +1,51 @@
+<view class="page ac">
+  <!-- 导出我的数据 -->
+  <view class="section-label">导出我的数据</view>
+  <view class="card ac-card">
+    <view class="row ac-head">
+      <view class="icon-tile ac-tile"><image class="icon-m" src="/assets/icons/export.svg" mode="aspectFit" /></view>
+      <view class="grow">
+        <view class="t-title">打包成一个文件</view>
+        <view class="t-caption c-2">发到「文件传输助手」，在电脑上也能打开</view>
+      </view>
+    </view>
+    <view class="ac-list">
+      <view class="row ac-li"><view class="ac-dot"></view><text class="grow t-body">资料、{{agentName}}记着的事、聊天记录</text></view>
+      <view class="row ac-li"><view class="ac-dot"></view><text class="grow t-body">提醒、清单、账、习惯、目标、自动化、关注的话题</text></view>
+      <view class="row ac-li"><view class="ac-dot"></view><text class="grow t-body">文档（每份一个文件）、收藏、身边的人、日记、步数</text></view>
+      <view class="row ac-li"><view class="ac-dot"></view><text class="grow t-body">还在保留期内的图片和文件（最多 100 MB，多的只列清单）</text></view>
+    </view>
+    <block wx:if="{{exportPath}}">
+      <view class="row ac-ready">
+        <image class="icon-s" src="/assets/icons/check.svg" mode="aspectFit" />
+        <text class="grow t-caption ac-ready-text num">打包好了{{exportSize ? ' · ' + exportSize : ''}}</text>
+      </view>
+      <button class="btn btn-ink btn-large btn-block ac-btn" hover-class="btn-pressed" bindtap="onShare">发到微信保存</button>
+    </block>
+    <button wx:else class="btn btn-ink btn-large btn-block ac-btn" hover-class="btn-pressed" disabled="{{exporting}}" bindtap="onExport">{{exporting ? '正在打包…' : '打包我的数据'}}</button>
+    <view class="t-micro c-3 ac-note">10 分钟内只能导出一次</view>
+  </view>
+
+  <!-- 注销账号 -->
+  <view id="delete" class="section-label">注销账号</view>
+  <view class="card ac-card ac-danger">
+    <view class="t-title">注销后会删掉</view>
+    <view class="ac-list">
+      <view class="row ac-li"><view class="ac-dot ac-dot-warn"></view><text class="grow t-body">聊天记录、{{agentName}}记着的事，提醒、清单、账、习惯、目标、文档、收藏、日记，全部删除</text></view>
+      <view class="row ac-li"><view class="ac-dot ac-dot-warn"></view><text class="grow t-body">你发过的图片和文件一起删掉</text></view>
+      <view class="row ac-li"><view class="ac-dot ac-dot-warn"></view><text class="grow t-body">退出家庭。你建的家庭交给最早加入的人，没有其他人就解散</text></view>
+      <view class="row ac-li"><view class="ac-dot ac-dot-warn"></view><text class="grow t-body">服务号和小程序都不会再给你发提醒</text></view>
+    </view>
+    <view class="ac-warn t-caption">删了不能恢复。之后再打开，就是一个全新的账号。</view>
+    <view class="row ac-tip" hover-class="pressed-fade" bindtap="scrollToExport" aria-role="button">
+      <text class="grow t-caption c-2">想留一份？先导出再注销</text>
+      <text class="t-caption ac-tip-link">去导出 ›</text>
+    </view>
+
+    <view class="t-micro c-2 ac-flabel">输入「注销」两个字确认</view>
+    <input class="ac-input" value="{{confirmText}}" maxlength="4" placeholder="注销" placeholder-class="ac-ph" bindinput="onConfirmInput" aria-label="输入注销两个字确认" />
+    <button class="btn btn-block btn-large ac-del {{canDelete ? 'ac-del-on' : ''}}" hover-class="btn-pressed" disabled="{{!canDelete || deleting}}" bindtap="onDelete">{{deleting ? '正在注销…' : '注销账号'}}</button>
+  </view>
+
+  <view class="footer t-micro c-3">有问题也可以先在聊天里跟{{agentName}}说</view>
+</view>

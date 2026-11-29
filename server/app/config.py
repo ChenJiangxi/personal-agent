@@ -34,6 +34,11 @@ class Settings(BaseSettings):
     llm_model: str
     llm_temperature: float = 0.5
     llm_timeout: float = 60.0
+    # 备用模型服务（OpenAI 兼容）：主用出错时自动换过去；三项都填才生效
+    llm_fallback_base_url: str = ""
+    llm_fallback_api_key: str = ""
+    llm_fallback_model: str = ""
+    llm_fallback_cheap_model: str = ""  # 后台回顾等便宜活在备用服务上用哪个模型；不填用 llm_fallback_model
 
     # 看图（OpenAI 兼容、支持 image_url 的模型）；base/key 留空时沿用 llm_*
     vision_model: str = ""
@@ -95,6 +100,9 @@ class Settings(BaseSettings):
     code_memory_mb: int = 768
     # 用浏览器看（Playwright 无头 Chromium）：装了 playwright 才生效
     browser_enabled: bool = True
+    # 腾讯位置服务 WebService key：把人的地址换成坐标，聊天里的「导航过去」才能直接打开地图；不填只能复制地址
+    map_key: str = ""
+    trace_retention_days: int = 14  # 全链路记录保留几天
 
     history_limit: int = 20
     worker_interval_sec: int = 15

@@ -34,6 +34,13 @@ class User(Base):
     calendar_token: Mapped[str | None] = mapped_column(String(40), unique=True)  # 订阅日历链接里的密钥；None 表示没开
     briefing_enabled: Mapped[bool] = mapped_column(Boolean, default=True)  # 每天早上做早报
     briefing_time: Mapped[str] = mapped_column(String(5), default="07:30")
+    werun: Mapped[bool] = mapped_column(Boolean, default=False)  # 同步微信运动（用户授权并打开）
+    werun_synced_at: Mapped[datetime | None] = mapped_column(DateTime)
+    step_goal: Mapped[int] = mapped_column(Integer, default=0)  # 每天步数目标，0 表示没设
+    reflection_enabled: Mapped[bool] = mapped_column(Boolean, default=True)  # 晚间复盘
+    reflection_time: Mapped[str] = mapped_column(String(5), default="21:30")
+    last_reflection_on: Mapped[str | None] = mapped_column(String(10))  # 哪天试过问（用户时区），不管发没发出去
+    reflection_sent_on: Mapped[str | None] = mapped_column(String(10))  # 哪天真的问出去了
     # 主动性
     proactive_enabled: Mapped[bool] = mapped_column(Boolean, default=True)
     quiet_start: Mapped[str] = mapped_column(String(5), default="23:00")
@@ -471,6 +478,10 @@ class Person(Base):
     notes: Mapped[str] = mapped_column(Text, default="")  # 一行一条
     last_contact_at: Mapped[datetime | None] = mapped_column(DateTime)
     contact_every_days: Mapped[int] = mapped_column(Integer, default=0)
+    phone: Mapped[str] = mapped_column(String(32), default="")
+    address: Mapped[str] = mapped_column(String(200), default="")
+    lat: Mapped[float | None] = mapped_column(Float)  # 地址的坐标（配了地图服务才有），导航用
+    lon: Mapped[float | None] = mapped_column(Float)
     reminded: Mapped[dict | None] = mapped_column(JSON)  # 主动检查提过哪些日子，如 {"生日:2026-11-16": true}
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
     updated_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
@@ -665,3 +676,86 @@ class ToolCall(Base):
     ok: Mapped[bool] = mapped_column(Boolean, default=True)
     ms: Mapped[int] = mapped_column(Integer, default=0)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow, index=True)
+
+
+class StepDay(Base):
+    """微信运动：每天的步数。只能在用户打开小程序时同步（服务端拿不到），所以总是最近 30 天里同步过的那些。"""
+
+    __tablename__ = "step_days"
+    __table_args__ = (UniqueConstraint("user_id", "day"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    day: Mapped[str] = mapped_column(String(10))  # 用户时区的 YYYY-MM-DD
+    steps: Mapped[int] = mapped_column(Integer, default=0)
+    updated_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+
+
+class JournalEntry(Base):
+    """日记：一天一篇。晚间复盘时在聊天里聊出来的（它整理），或用户在日记页自己写的。"""
+
+    __tablename__ = "journal_entries"
+    __table_args__ = (UniqueConstraint("user_id", "day"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    day: Mapped[str] = mapped_column(String(10))
+    mood: Mapped[int | None] = mapped_column(Integer)  # 1 很差 … 5 很好
+    text: Mapped[str] = mapped_column(Text, default="")
+    highlights: Mapped[list | None] = mapped_column(JSON)
+    source: Mapped[str] = mapped_column(String(8), default="chat")  # chat | page
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+    updated_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+
+
+class Topic(Base):
+    """关注的话题：每天早上搜一次、挑几条新的，进早报。"""
+
+    __tablename__ = "topics"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    title: Mapped[str] = mapped_column(String(40))
+    query: Mapped[str] = mapped_column(String(200))
+    enabled: Mapped[bool] = mapped_column(Boolean, default=True)
+    latest: Mapped[dict | None] = mapped_column(JSON)  # {"at": ISO(UTC), "items": [{title, summary, url, site}]}
+    seen_urls: Mapped[list | None] = mapped_column(JSON)  # 最近给过的链接，不重复给
+    last_run_at: Mapped[datetime | None] = mapped_column(DateTime)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+
+
+class Trace(Base):
+    """一次完整的运行（一轮对话、一个后台任务、一次自动化、一份早报……）：调了几次模型、多少 token、多久、哪步出错。
+    明细在 TraceSpan。保留 14 天，用 scripts/traces.py 看。"""
+
+    __tablename__ = "traces"
+
+    id: Mapped[str] = mapped_column(String(32), primary_key=True)
+    user_id: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    kind: Mapped[str] = mapped_column(String(16), index=True)  # chat | task | automation | briefing | review | …
+    title: Mapped[str] = mapped_column(String(120), default="")
+    status: Mapped[str] = mapped_column(String(8), default="ok")  # ok | error
+    error: Mapped[str] = mapped_column(String(300), default="")
+    started_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow, index=True)
+    ms: Mapped[int] = mapped_column(Integer, default=0)
+    llm_calls: Mapped[int] = mapped_column(Integer, default=0)
+    tool_calls: Mapped[int] = mapped_column(Integer, default=0)
+    tokens_in: Mapped[int] = mapped_column(Integer, default=0)
+    tokens_out: Mapped[int] = mapped_column(Integer, default=0)
+    fallback_used: Mapped[bool] = mapped_column(Boolean, default=False)
+
+
+class TraceSpan(Base):
+    __tablename__ = "trace_spans"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    trace_id: Mapped[str] = mapped_column(ForeignKey("traces.id", ondelete="CASCADE"), index=True)
+    kind: Mapped[str] = mapped_column(String(8))  # llm | tool
+    name: Mapped[str] = mapped_column(String(80))  # 模型名 / 工具名
+    provider: Mapped[str] = mapped_column(String(16), default="")  # llm：primary | fallback
+    ok: Mapped[bool] = mapped_column(Boolean, default=True)
+    ms: Mapped[int] = mapped_column(Integer, default=0)
+    tokens_in: Mapped[int] = mapped_column(Integer, default=0)
+    tokens_out: Mapped[int] = mapped_column(Integer, default=0)
+    detail: Mapped[str] = mapped_column(String(300), default="")  # 出错原因、工具参数摘要
+    offset_ms: Mapped[int] = mapped_column(Integer, default=0)  # 离这次运行开始多久

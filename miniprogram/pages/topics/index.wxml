@@ -1,0 +1,148 @@
+<view class="tp">
+  <!-- 头部：关注了几个，每天早上查一次 -->
+  <view class="tp-hero sky-tone tone-sky">
+    <view class="row">
+      <view class="grow">
+        <view class="row tp-hero-fig">
+          <text class="figure figure-xl c-tone">{{loading ? '–' : items.length}}</text>
+          <text class="figure-unit">个话题</text>
+        </view>
+        <view class="t-caption c-2 num tp-hero-meta">{{items.length ? '每天早上替你查一次，放进早报' : '告诉它你关心什么，每天早上查好给你'}}</view>
+      </view>
+      <image class="clay clay-xl tp-hero-art" src="/assets/clay/web.png" mode="aspectFit" />
+    </view>
+  </view>
+
+  <view class="page tp-page">
+    <view wx:if="{{loading}}">
+      <view class="skeleton tp-sk"></view>
+      <view class="skeleton tp-sk"></view>
+    </view>
+
+    <view wx:elif="{{error}}" class="state">
+      <view class="state-title">没加载出来</view>
+      <view class="state-text">{{error}}</view>
+      <button class="btn btn-soft btn-small" hover-class="btn-pressed" bindtap="onRetry">重试</button>
+    </view>
+
+    <block wx:else>
+      <view wx:if="{{!items.length}}" class="state tp-empty">
+        <image class="state-mascot" src="{{avatarHappy}}" mode="aspectFit" />
+        <view class="state-title">还没有关注的话题</view>
+        <view class="state-text">比如「AI 圈新闻」「我买的基金」「东京机票价格」</view>
+        <button class="btn btn-ink btn-small" hover-class="btn-pressed" bindtap="onAdd">关注一个</button>
+      </view>
+
+      <!-- 每个话题：名字、搜什么、开关；下面是最近一次查到的 -->
+      <view
+        wx:for="{{items}}"
+        wx:key="id"
+        class="card tp-card tone-sky {{item.enabled ? '' : 'tp-off'}} rise rise-{{index < 5 ? index + 1 : 6}}"
+      >
+        <view class="row tp-top">
+          <view class="icon-tile tp-lead"><image class="icon-m" src="/assets/icons/globe.svg" mode="aspectFit" /></view>
+          <view class="grow tp-head">
+            <view class="tp-title ellipsis">{{item.title}}</view>
+            <view wx:if="{{item.queryText}}" class="t-micro c-3 ellipsis tp-query">搜：{{item.queryText}}</view>
+          </view>
+          <view class="tp-switch-wrap" catchtap="noop">
+            <switch
+              class="tp-switch"
+              checked="{{item.enabled}}"
+              color="#1F1C18"
+              disabled="{{busyId === item.id}}"
+              data-id="{{item.id}}"
+              bindchange="onToggle"
+              aria-label="{{item.title}}，每天查"
+            />
+          </view>
+          <view class="tp-more" hover-class="pressed-fade" data-id="{{item.id}}" bindtap="onMore" aria-role="button" aria-label="{{item.title}}的更多操作">
+            <image class="icon-s" src="/assets/icons/more.svg" mode="aspectFit" />
+          </view>
+        </view>
+
+        <view wx:if="{{item.items.length}}" class="tp-digest">
+          <view
+            wx:for="{{item.items}}"
+            wx:for-item="it"
+            wx:for-index="ii"
+            wx:key="ii"
+            class="tp-item {{ii ? 'tp-item-line' : ''}}"
+            hover-class="pressed"
+            hover-stay-time="80"
+            data-url="{{it.url}}"
+            bindtap="onItem"
+            aria-role="button"
+            aria-label="{{it.title}}，点了复制链接"
+          >
+            <view class="row tp-item-top">
+              <text wx:if="{{it.site}}" class="tp-site t-micro">{{it.site}}</text>
+            </view>
+            <view class="tp-item-title break">{{it.title}}</view>
+            <view wx:if="{{it.summary}}" class="t-caption c-2 tp-item-sum">{{it.summary}}</view>
+          </view>
+        </view>
+        <view wx:else class="t-caption c-3 tp-none">{{item.latest ? '上次没查到新东西' : '还没查过，明早的早报里会有'}}</view>
+
+        <view class="row tp-foot">
+          <text class="grow t-micro c-3 num">{{item.latestText}}</text>
+          <button
+            class="btn btn-soft btn-small tp-refresh"
+            hover-class="btn-pressed"
+            disabled="{{item.refreshing || !item.enabled}}"
+            data-id="{{item.id}}"
+            bindtap="onRefresh"
+          >{{item.refreshing ? '正在查…' : '现在查一次'}}</button>
+        </view>
+      </view>
+
+      <view wx:if="{{items.length}}" class="tp-add {{room ? '' : 'tp-add-full'}}" hover-class="pressed" bindtap="onAdd" aria-role="button">
+        <image class="icon-s" src="/assets/icons/plus.svg" mode="aspectFit" />
+        <text class="t-body tp-add-text">{{room ? '再关注一个' : '最多 5 个，已经满了'}}</text>
+        <text wx:if="{{room}}" class="t-micro c-3 num">还能加 {{room}} 个</text>
+      </view>
+
+      <!-- 试试这些：点一下就关注 -->
+      <block wx:if="{{examples.length && room}}">
+        <view class="section-head">
+          <text class="section-title">试试这些</text>
+        </view>
+        <view class="card">
+          <view
+            wx:for="{{examples}}"
+            wx:key="title"
+            class="cell {{index ? 'line tp-ex-line' : ''}}"
+            hover-class="pressed"
+            hover-stay-time="80"
+            data-index="{{index}}"
+            bindtap="onExample"
+            aria-role="button"
+            aria-label="关注：{{item.title}}"
+          >
+            <view class="icon-tile tone-sky tp-ex-lead"><image class="icon-m" src="/assets/icons/globe.svg" mode="aspectFit" /></view>
+            <view class="grow">
+              <view class="t-body ellipsis">{{item.title}}</view>
+              <view class="t-caption c-3 ellipsis">搜：{{item.query}}</view>
+            </view>
+            <text class="t-caption tp-ex-go">关注</text>
+          </view>
+        </view>
+      </block>
+    </block>
+  </view>
+
+  <!-- 添加 / 修改 -->
+  <view wx:if="{{sheet}}" class="tp-mask" bindtap="closeForm"></view>
+  <view wx:if="{{sheet}}" class="tp-sheet">
+    <view class="t-title">{{form.id ? '改一下这个话题' : '关注一个话题'}}</view>
+    <view class="tp-flabel t-micro c-2">关注什么</view>
+    <input class="tp-input" value="{{form.title}}" maxlength="20" placeholder="比如：AI 圈新闻" placeholder-class="tp-ph" bindinput="onTitle" aria-label="话题名字" />
+    <view class="tp-flabel t-micro c-2">搜什么（可以不填）</view>
+    <input class="tp-input" value="{{form.query}}" maxlength="60" placeholder="不填就按上面的名字搜" placeholder-class="tp-ph" bindinput="onQuery" aria-label="搜索关键词" />
+    <view class="t-micro c-3 tp-hint">关键词写具体一点查得更准，比如「人工智能 大模型 最新进展」</view>
+    <view class="row tp-sheet-btns">
+      <button class="btn btn-soft tp-sheet-btn" hover-class="btn-pressed" bindtap="closeForm">取消</button>
+      <button class="btn btn-ink tp-sheet-btn" hover-class="btn-pressed" disabled="{{busy}}" bindtap="onSave">{{form.id ? '保存' : '关注'}}</button>
+    </view>
+  </view>
+</view>

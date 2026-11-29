@@ -9,9 +9,10 @@
 - 邮箱整理：连了邮箱、开了每天整理的用户，到设定时间（默认 08:30）挑出要处理的邮件推一条
 - 外部服务（MCP）：每 10 分钟刷新一次工具列表
 - 法定节假日：每天看一次今年和明年的安排公布了没有，拿到新数据就重算「工作日」提醒
+- 晚间复盘：各自的复盘时间（默认 21:30）后 2 小时内，服务号窗口开着就问一句今天怎么样
 - 自动化：到点的定时自动化排上；有邮件类自动化的每 5 分钟看一次新邮件（最多 3 个邮箱同时看）；
   排着的运行放到后台办（最多 2 个用户同时，不占用户的聊天锁）
-- 清理：每小时删 30 天前的工具调用记录、60 天前的自动化运行记录
+- 清理：每小时删 30 天前的工具调用记录、60 天前的自动化运行记录、14 天前的全链路记录
 
 单实例运行；用户正在对话时（锁被占）跳过这个用户，下一轮再来。
 """
@@ -36,6 +37,7 @@ INTERVAL = 60
 _running_tasks: set[int] = set()
 _running_auto: set[int] = set()
 _polling: set[int] = set()
+_topic_running: set[int] = set()
 _last_prune = 0.0
 
 
@@ -49,8 +51,8 @@ async def run(stop: asyncio.Event) -> None:
     except Exception:  # noqa: BLE001
         log.exception("整理上次中断的自动化出错")
     while not stop.is_set():
-        for step in (reviews, consolidations, tasks, automation_jobs, proactive_checks, briefings, mail_digests,
-                     bill_checks, mcp_tools.refresh, holiday_refresh, prune):
+        for step in (reviews, consolidations, tasks, automation_jobs, proactive_checks, topic_refreshes, briefings,
+                     reflections, mail_digests, bill_checks, mcp_tools.refresh, holiday_refresh, prune):
             try:
                 await step()
             except Exception:  # noqa: BLE001
@@ -130,7 +132,10 @@ async def _run_automations(user_id: int) -> None:
                 if run is None or run.status != "queued":
                     continue
                 try:
-                    await auto.execute(s, user, run)
+                    from . import tracing
+
+                    async with tracing.trace("automation", user.id, (run.trigger_text or "")[:60]):
+                        await auto.execute(s, user, run)
                 except Exception:  # noqa: BLE001
                     log.exception("自动化运行 %s 出错", rid)
                     await s.rollback()
@@ -149,16 +154,78 @@ async def prune() -> None:
 
     from sqlalchemy import delete
 
-    from .models import AutomationRun, ToolCall
+    from .models import AutomationRun, ToolCall, Trace
 
     if time.time() - _last_prune < 3600:
         return
     _last_prune = time.time()
     async with db.session() as s:
         await s.execute(delete(ToolCall).where(ToolCall.created_at < utcnow() - timedelta(days=30)))
+        # 全链路记录：明细随记录一起删（外键级联）
+        await s.execute(delete(Trace).where(Trace.started_at < utcnow() - timedelta(days=get_settings().trace_retention_days)))
         await s.execute(delete(AutomationRun).where(AutomationRun.created_at < utcnow() - timedelta(days=60),
                                                     AutomationRun.status.in_(("done", "failed", "skipped"))))
         await s.commit()
+
+
+async def topic_refreshes() -> None:
+    """关注的话题：早报前 2 小时内（没开早报的按 07:30 算）各查一次，放在后台任务里跑，最多 3 个人同时，
+    不占用户锁、不拖住这一轮别的作业。早报生成时直接用查好的结果。"""
+    from .models import Topic
+    from .services import topics
+    from .timeutil import now_local
+
+    async with db.session() as s:
+        uids = set((await s.execute(select(Topic.user_id).where(Topic.enabled.is_(True)).distinct())).scalars().all())
+        users = (await s.execute(select(User).where(User.id.in_(uids)))).scalars().all() if uids else []
+    for u in users:
+        if u.id in _topic_running or len(_topic_running) >= 3:
+            continue
+        local = now_local(u.timezone)
+        hh, mm = (int(x) for x in ((u.briefing_time if u.briefing_enabled else "07:30") or "07:30").split(":"))
+        at = local.replace(hour=hh, minute=mm, second=0, microsecond=0)
+        if local < at - timedelta(hours=2):
+            continue  # 还没到；之后一整天里每分钟看一次，今天查过的会直接跳过
+        _topic_running.add(u.id)
+
+        async def go(uid=u.id):
+            try:
+                async with db.session() as s:
+                    user = await s.get(User, uid)
+                    if user is not None:
+                        from . import tracing
+
+                        async with tracing.trace("topic", uid, "每天查一次"):
+                            await topics.refresh_due(s, user, budget=90)
+            except Exception:  # noqa: BLE001
+                log.warning("用户 %s 话题刷新出错", uid, exc_info=True)
+            finally:
+                _topic_running.discard(uid)
+
+        spawn(go(), name=f"topics:{u.id}")
+
+
+async def reflections() -> None:
+    """晚间复盘：到了各自的复盘时间（之后 2 小时内）、近 14 天说过话、不在免打扰，问一句今天怎么样。"""
+    from .services import journal
+
+    now = utcnow()
+    async with db.session() as s:
+        active = set((await s.execute(select(Message.user_id).where(
+            Message.role == "user", Message.created_at >= now - timedelta(days=14)).distinct())).scalars().all())
+        users = (await s.execute(select(User).where(User.id.in_(active), User.reflection_enabled.is_(True)))).scalars().all()
+    due = [u.id for u in users if journal.due(u) and not proactive.in_quiet(u)]
+
+    async def go(s, user):
+        if journal.due(user):  # 拿到锁以后再看一次，免得重复问
+            sent = await journal.ask(s, user)
+            log.info("用户 %s 晚间复盘%s", user.id, "已问" if sent else "跳过（写过日记或服务号窗口没开）")
+
+    for uid in due[:20]:
+        try:
+            await _with_user(uid, go, kind="reflection")
+        except Exception:  # noqa: BLE001
+            log.exception("用户 %s 晚间复盘出错", uid)
 
 
 async def mail_digests() -> None:
@@ -180,7 +247,7 @@ async def mail_digests() -> None:
         log.info("用户 %s 邮箱整理：%s", user.id, outcome)
 
     for uid in due[:5]:
-        await _with_user(uid, go)
+        await _with_user(uid, go, kind="maildigest")
 
 
 async def briefings() -> None:
@@ -216,7 +283,7 @@ async def briefings() -> None:
 
     for uid in due[:10]:
         try:
-            await _with_user(uid, go)
+            await _with_user(uid, go, kind="briefing")
         except Exception:  # noqa: BLE001  一个人出错不耽误后面的人
             log.exception("用户 %s 早报出错", uid)
 
@@ -287,7 +354,7 @@ async def bill_checks() -> None:
                 await s.refresh(user)
 
     for uid in list(due_users)[:20]:
-        await _with_user(uid, go)
+        await _with_user(uid, go, kind="bills")
 
 
 async def holiday_refresh() -> None:
@@ -311,7 +378,10 @@ async def holiday_refresh() -> None:
     log.info("节假日数据更新，重算了 %s 个工作日提醒", n)
 
 
-async def _with_user(user_id: int, fn) -> None:
+async def _with_user(user_id: int, fn, kind: str = "job") -> None:
+    """拿用户锁跑一件事；整件事记一条全链路记录（kind 区分是哪种后台作业）。"""
+    from . import tracing
+
     lock = user_lock(user_id)
     if lock.locked():
         return
@@ -319,7 +389,8 @@ async def _with_user(user_id: int, fn) -> None:
         async with db.session() as s:
             user = await s.get(User, user_id)
             if user is not None:
-                await fn(s, user)
+                async with tracing.trace(kind, user_id):
+                    await fn(s, user)
 
 
 async def reviews() -> None:
@@ -336,7 +407,7 @@ async def reviews() -> None:
         ).all()
     due = [uid for uid, n, last in rows if n >= st.review_every_msgs or (last and now - last > timedelta(minutes=30))]
     for uid in due[:5]:
-        await _with_user(uid, review.review)
+        await _with_user(uid, review.review, kind="review")
 
 
 async def consolidations() -> None:
@@ -362,7 +433,7 @@ async def consolidations() -> None:
         log.info("用户 %s 夜间整理：%s", user.id, done)
 
     for uid in due[:5]:
-        await _with_user(uid, go)
+        await _with_user(uid, go, kind="consolidate")
 
 
 async def proactive_checks() -> None:
@@ -406,7 +477,7 @@ async def proactive_checks() -> None:
             log.info("用户 %s 主动检查：%s", user.id, outcome)
 
     for uid in due[:10]:
-        await _with_user(uid, go)
+        await _with_user(uid, go, kind="proactive")
 
 
 async def tasks() -> None:
@@ -439,8 +510,11 @@ async def _run_task(task_id: int) -> None:
                 return
             t.status, t.started_at, t.progress = "running", utcnow(), "开始了"
             await s.commit()
+            from . import tracing
+
             try:
-                result = await runner.run_task(s, user, t)
+                async with tracing.trace("task", user.id, t.goal[:60]):
+                    result = await runner.run_task(s, user, t)
             except Exception:  # noqa: BLE001
                 log.exception("后台任务 %s 失败", task_id)
                 await s.rollback()

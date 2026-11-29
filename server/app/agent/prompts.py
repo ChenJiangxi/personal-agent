@@ -70,6 +70,8 @@ async def system_prompt(
         f"- 邮箱：{('已连 ' + acc.address + ('（可以找信读信，也能在用户点头后发信）' if acc.can_send else '（只读：能找信读信，不能发；要发信请他在邮箱页打开「允许替我发信」）')) if acc else '没连（用户想让你看邮件，就请他在小程序「资料 → 连接邮箱」里连上）'}\n"
         f"- 做图：{'可以用 create_image' if images.available() else '还没开通，用户要图就直说'}\n"
         f"- 算一算（run_python）：{await _code_note()}\n"
+        f"- 微信运动：{('已接上，每天目标 ' + str(user.step_goal) + ' 步' if user.step_goal else '已接上') if user.werun else '没接（想看步数请他在「我的」里打开同步微信运动）'}\n"
+        f"- 晚间复盘：{('每晚 ' + (user.reflection_time or '21:30') + ' 问一句今天怎么样') if user.reflection_enabled else '关了'}\n"
         f"- 家庭：{fam or '还没有（想和家人共享清单，请他在小程序「资料 → 家庭」里建一个，把家人拉进来）'}"
     )
 
@@ -174,6 +176,11 @@ async def system_prompt(
     if inbox_text:
         parts.append("## 你不在时没能发出去的消息（先简短带一句，再回应用户这句话）\n\n" + inbox_text)
 
+    from ..services import journal
+
+    if channel != "push" and await journal.asked_tonight(s, user):
+        parts.append("## 今晚的复盘\n\n你今晚问过用户今天过得怎么样，还没记日记。用户接下来说的今天的事、心情，"
+                     "用 journal_save 记进今天的日记（看得出心情就填 mood），再简短回应一两句，别追问太多。")
     if tool_menu:
         parts.append("## 还没拿出来的能力\n\n" + tool_menu)
     parts.append(f"## 现在\n\n当前时间：{describe_now(tz)}")

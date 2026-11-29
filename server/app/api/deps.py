@@ -17,26 +17,31 @@ async def get_session() -> AsyncIterator[AsyncSession]:
 
 
 def issue_token(user_id: int) -> str:
+    """token 里带签发时间（iat）：注销后编号可能被新用户复用，旧 token 签发得比新账号创建早，校验时拒掉。"""
     st = get_settings()
-    exp = (utcnow() + timedelta(days=st.jwt_days)).replace(tzinfo=UTC)
-    return jwt.encode({"uid": user_id, "exp": exp}, st.jwt_secret, algorithm="HS256")
+    now = utcnow().replace(tzinfo=UTC)
+    exp = now + timedelta(days=st.jwt_days)
+    return jwt.encode({"uid": user_id, "iat": int(now.timestamp()), "exp": exp}, st.jwt_secret, algorithm="HS256")
 
 
-def user_id_from(authorization: str | None) -> int:
+def claims_from(authorization: str | None) -> tuple[int, int]:
+    """返回 (用户编号, 签发时间)。"""
     if not authorization or not authorization.lower().startswith("bearer "):
         raise HTTPException(401, "未登录")
     try:
-        payload = jwt.decode(authorization[7:], get_settings().jwt_secret, algorithms=["HS256"])
-        return int(payload["uid"])
-    except (jwt.PyJWTError, KeyError, ValueError):
+        payload = jwt.decode(authorization[7:], get_settings().jwt_secret, algorithms=["HS256"],
+                             options={"require": ["iat", "exp"]})
+        return int(payload["uid"]), int(payload["iat"])
+    except (jwt.PyJWTError, KeyError, ValueError, TypeError):
         raise HTTPException(401, "登录已失效") from None
 
 
 async def current_user(
     authorization: str | None = Header(default=None), s: AsyncSession = Depends(get_session)
 ) -> User:
-    user = await s.get(User, user_id_from(authorization))
-    if user is None:
-        # 账号被合并后旧 token 指向的用户已不存在，让前端重新登录
+    uid, iat = claims_from(authorization)
+    user = await s.get(User, uid)
+    # 账号被合并或注销后旧 token 指向的用户已不存在；编号被新用户复用时，旧 token 签发在新账号创建之前
+    if user is None or iat < int(user.created_at.replace(tzinfo=UTC).timestamp()) - 5:
         raise HTTPException(401, "登录已失效")
     return user

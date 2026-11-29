@@ -115,3 +115,6 @@ button.btn.me-edit {
   margin-top: 48rpx;
 }
 .me-brief-time { margin-right: 16rpx; }
+
+/* 隐私与数据：不用功能色，灰底图标 */
+.me-plain { background: var(--sunk); }

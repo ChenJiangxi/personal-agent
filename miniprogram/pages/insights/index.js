@@ -3,6 +3,7 @@
 const api = require('../../utils/api')
 const { identity } = require('../../utils/avatar')
 const navtint = require('../../utils/navtint')
+const { moodOf } = require('../../utils/mood')
 
 // 分类环的配色顺序（app.wxss 的功能色）
 const PALETTE = ['mint', 'amber', 'coral', 'sky', 'lilac', 'sage', 'berry']
@@ -117,6 +118,68 @@ function agent(a) {
   }
 }
 
+function thousands(n) {
+  return String(Math.round(Number(n) || 0)).replace(/\B(?=(\d{3})+(?!\d))/g, ',')
+}
+
+// 第十二批：步数。柱子 + 一条目标虚线，达标的柱子用实色
+function stepsView(st, range) {
+  if (!st) return null
+  const days = st.days || []
+  const goal = Number(st.goal) || 0
+  const maxVal = days.reduce((m, d) => Math.max(m, Number(d.steps) || 0), 0)
+  const top = niceMax(Math.max(maxVal, goal))
+  return {
+    avgText: thousands(st.avg),
+    goalText: goal ? thousands(goal) : '',
+    hitDays: st.hit_days || 0,
+    dayCount: days.length,
+    goalLine: goal ? Math.round((goal / top) * 100) : 0,
+    hasBars: maxVal > 0,
+    bars: days.map((d, i) => {
+      const v = Number(d.steps) || 0
+      return {
+        key: i,
+        label: d.label || '',
+        h: v > 0 ? Math.max(3, Math.round((v / top) * 100)) : 0,
+        hit: !!d.hit,
+        isMax: v > 0 && v === maxVal,
+        valueText: thousands(v),
+        showLabel: range === 'week' || i === 0 || (i + 1) % 5 === 0 || i === days.length - 1
+      }
+    })
+  }
+}
+
+// 第十二批：心情。每天一根细杆，杆头是那天的心情脸（月视图太密，用圆点）
+function moodsView(md, range) {
+  if (!md) return null
+  const days = md.days || []
+  const avg = Number(md.avg) || 0
+  const avgMood = moodOf(avg)
+  const marked = days.filter((d) => moodOf(d.mood)).length
+  return {
+    avgText: avg ? avg.toFixed(1) : '',
+    avgLabel: avgMood ? avgMood.label : '',
+    avgTone: avgMood ? avgMood.tone : 'tone-lilac',
+    avgMood: avgMood ? avgMood.v : 3,
+    marked,
+    top: md.top || [],
+    dense: range === 'month',
+    cols: days.map((d, i) => {
+      const m = moodOf(d.mood)
+      return {
+        key: i,
+        label: d.label || '',
+        mood: m ? m.v : 0,
+        tone: m ? m.tone : '',
+        h: m ? 12 + (m.v - 1) * 22 : 0,
+        showLabel: range === 'week' || i === 0 || (i + 1) % 5 === 0 || i === days.length - 1
+      }
+    })
+  }
+}
+
 function decorate(d, range) {
   const r = d.reminders || {}
   return {
@@ -128,7 +191,9 @@ function decorate(d, range) {
     reminders: { done: r.done || 0, missed: r.missed || 0, rate: Math.round(Number(r.on_time_rate || 0)) },
     agent: agent(d.agent),
     saved: { count: (d.saved && d.saved.count) || 0, tags: (d.saved && d.saved.top_tags) || [] },
-    people: { contacted: (d.people && d.people.contacted) || 0, upcoming: (d.people && d.people.upcoming) || 0 }
+    people: { contacted: (d.people && d.people.contacted) || 0, upcoming: (d.people && d.people.upcoming) || 0 },
+    steps: stepsView(d.steps, range),
+    moods: moodsView(d.moods, range)
   }
 }
 
@@ -202,5 +267,9 @@ Page({
 
   onPeople() {
     wx.navigateTo({ url: '/pages/people/index' })
+  },
+
+  onJournal() {
+    wx.navigateTo({ url: '/pages/journal/index' })
   }
 })

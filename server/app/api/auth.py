@@ -58,6 +58,10 @@ class MePatch(BaseModel):
     quiet_end: str | None = Field(default=None, pattern=r"^\d{2}:\d{2}$")
     briefing: bool | None = None
     briefing_time: str | None = Field(default=None, pattern=r"^([01]\d|2[0-3]):[0-5]\d$")
+    werun: bool | None = None  # 只能关；打开要走 POST /api/werun（带上微信给的加密数据）
+    step_goal: int | None = Field(default=None, ge=0, le=50000)
+    reflection: bool | None = None
+    reflection_time: str | None = Field(default=None, pattern=r"^([01]\d|2[0-3]):[0-5]\d$")
 
 
 @router.patch("/me")
@@ -107,5 +111,13 @@ async def update_me(body: MePatch, user: User = Depends(current_user), s: AsyncS
         user.briefing_enabled = body.briefing
     if body.briefing_time:
         user.briefing_time = body.briefing_time
+    if body.werun is False:
+        user.werun = False
+    if body.step_goal is not None:
+        user.step_goal = body.step_goal
+    if body.reflection is not None:
+        user.reflection_enabled = body.reflection
+    if body.reflection_time:
+        user.reflection_time = body.reflection_time
     await s.commit()
     return {"user": user_out(user, await users.credits(s, user.id)), "config": config_out()}

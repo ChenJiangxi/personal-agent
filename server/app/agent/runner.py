@@ -65,6 +65,13 @@ TOOL_STATUS = {
     "find_tools": "正在找合适的工具…",
     "memory_search": "正在翻记忆…",
     "conversation_search": "正在翻聊天记录…",
+    "steps_stats": "正在看步数…",
+    "journal_save": "记进日记…",
+    "journal_read": "正在翻日记…",
+    "topic_follow": "记下了…",
+    "topic_list": "正在看关注的话题…",
+    "topic_unfollow": "取消关注…",
+    "handoff": "正在准备按钮…",
 }
 
 
@@ -293,7 +300,10 @@ async def run(
     inbox_text: str = "",
 ) -> AgentResult:
     # 只带常用的几组工具 + 这句话提到的 + 最近用过的；其余在系统提示里列个目录，要用时 find_tools 拿
-    loaded = registry.pick_groups(user.id, user_text)
+    from ..services import journal
+
+    reflecting = channel != "push" and await journal.asked_tonight(s, user)
+    loaded = registry.pick_groups(user.id, user_text, ["journal"] if reflecting else None)
     system = await prompts.system_prompt(s, user, channel, query=user_text[:500], fired_intents=fired_intents,
                                          inbox_text=inbox_text, tool_menu=registry.menu(loaded))
     messages = [{"role": "system", "content": system}]
@@ -311,7 +321,10 @@ async def generate_push(s: AsyncSession, user: User, task_prompt: str) -> str:
         *await history(s, user.id, min(10, st.history_limit)),
         {"role": "user", "content": f"（定时任务，不是用户此刻说的话）{task_prompt}"},
     ]
-    result = await _loop(s, user, messages, tools.readonly_tools(), None, None)
+    from .. import tracing
+
+    async with tracing.trace("push", user.id, task_prompt[:60]):
+        result = await _loop(s, user, messages, tools.readonly_tools(), None, None)
     return result.text
 
 
@@ -357,7 +370,8 @@ def _step_of(name: str, raw_args: str, result: dict) -> tuple[dict, list[dict]]:
                 "detail": (((result or {}).get("stdout") or "").strip().splitlines() or [""])[-1][:60]}
     elif name in ("memory_search", "conversation_search", "search_saved", "read_saved", "person_find", "goals_overview",
                   "find_documents", "read_document", "skill_view", "space_read", "money_overview", "show_lists",
-                  "expense_summary", "habit_stats", "email_search", "email_read", "automation_list"):
+                  "expense_summary", "habit_stats", "email_search", "email_read", "automation_list", "steps_stats",
+                  "journal_read", "topic_list"):
         step = {"kind": "think", "label": _status_for(name, raw_args).rstrip("…"), "detail": ""}
     else:
         step = {"kind": "tool", "label": _status_for(name, raw_args).rstrip("…"), "detail": ""}

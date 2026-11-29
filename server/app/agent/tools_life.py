@@ -57,6 +57,8 @@ TOOLS = [
             "contacted": {"type": "boolean", "description": "用户说今天和 TA 联系过、见过"},
             "contact_every_days": {"type": "integer", "minimum": 0, "maximum": 365,
                                    "description": "多久没联系就提醒用户一次；用户说「提醒我常给爸妈打电话」时设，如 7"},
+            "phone": {"type": "string", "description": "电话号码"},
+            "address": {"type": "string", "description": "住址、公司地址"},
         },
         ["name"],
     ),
@@ -163,6 +165,7 @@ async def person_save(s, user, args):
             s, user, args.get("name") or "", relation=args.get("relation"), aliases=args.get("aliases"),
             dates=args.get("dates"), add_notes=args.get("add_notes"), remove_notes=args.get("remove_notes"),
             contacted=bool(args.get("contacted")), contact_every_days=args.get("contact_every_days"),
+            phone=args.get("phone"), address=args.get("address"),
         )
     except ValueError as e:
         raise ToolError(str(e)) from None

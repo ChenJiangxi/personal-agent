@@ -26,6 +26,10 @@ def user_out(u: User, credits: int) -> dict:
         "quiet_end": u.quiet_end or "08:00",
         "briefing": bool(u.briefing_enabled),
         "briefing_time": u.briefing_time or "07:30",
+        "werun": bool(u.werun),
+        "step_goal": u.step_goal or 0,
+        "reflection": bool(u.reflection_enabled),
+        "reflection_time": u.reflection_time or "21:30",
     }
 
 

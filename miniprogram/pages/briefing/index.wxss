@@ -255,3 +255,19 @@ page { background: var(--paper); }
   .mascot-idle, .bf-in { animation: none; }
   .bf-seg-run { animation-duration: 1ms !important; }
 }
+
+/* ---------- 第十二批：封面的昨天步数、你关注的 ---------- */
+.bf-steps { margin-top: 10rpx; align-items: center; }
+.bf-steps-icon { margin-right: 8rpx; opacity: 0.7; }
+.bf-topic { padding: 24rpx 0; }
+.bf-topic-tag { margin-left: 0; }
+.bf-topic-site { margin-left: 12rpx; min-width: 0; }
+.bf-topic-title { margin-top: 12rpx; font-size: 32rpx; font-weight: 700; line-height: 1.4; }
+.bf-topic-sum {
+  margin-top: 6rpx;
+  line-height: 1.5;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+}

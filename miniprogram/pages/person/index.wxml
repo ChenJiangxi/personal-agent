@@ -40,6 +40,32 @@
       </button>
     </view>
 
+    <!-- 联系方式：电话一点就拨，地址一点就复制（第十二批） -->
+    <view class="section-label">联系方式</view>
+    <view class="card">
+      <view class="cell ps-contact" hover-class="pressed" hover-stay-time="80" bindtap="editPhone" aria-role="button" aria-label="电话：{{phoneText || '没记'}}，点了修改">
+        <view class="icon-tile ps-icon {{tone}}"><image class="icon-m" src="/assets/icons/phone.svg" mode="aspectFit" /></view>
+        <view class="grow">
+          <view class="t-micro c-3">电话</view>
+          <view class="{{phoneText ? 'figure figure-s' : 't-body c-3'}} ps-contact-v">{{phoneText || '还没记，点这里填'}}</view>
+        </view>
+        <view wx:if="{{phoneText}}" class="ps-act {{tone}}" hover-class="pressed-fade" catchtap="callPhone" aria-role="button" aria-label="拨打{{phoneText}}">
+          <image class="icon-s ps-act-icon" src="/assets/icons/phone.svg" mode="aspectFit" />
+          <text>拨打</text>
+        </view>
+      </view>
+      <view class="cell line ps-contact" hover-class="pressed" hover-stay-time="80" bindtap="editAddress" aria-role="button" aria-label="地址：{{p.address || '没记'}}，点了修改">
+        <view class="icon-tile ps-icon {{tone}}"><image class="icon-m" src="/assets/icons/home.svg" mode="aspectFit" /></view>
+        <view class="grow">
+          <view class="t-micro c-3">地址</view>
+          <view class="t-body break ps-contact-v {{p.address ? '' : 'c-3'}}">{{p.address || '还没记，点这里填'}}</view>
+        </view>
+        <view wx:if="{{p.address}}" class="ps-act {{tone}}" hover-class="pressed-fade" catchtap="copyAddress" aria-role="button" aria-label="复制地址">
+          <text>复制</text>
+        </view>
+      </view>
+    </view>
+
     <!-- 日子 -->
     <view class="section-label">日子</view>
     <view class="card rise rise-1">

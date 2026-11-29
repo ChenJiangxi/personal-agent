@@ -29,7 +29,10 @@
     "pages/insights/index",
     "pages/automations/index",
     "pages/automation/index",
-    "pages/abilities/index"
+    "pages/abilities/index",
+    "pages/journal/index",
+    "pages/topics/index",
+    "pages/account/index"
   ],
   "window": {
     "navigationBarTitleText": "小盯",

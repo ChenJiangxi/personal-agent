@@ -10,6 +10,9 @@ const { identity } = require('../../utils/avatar')
 const { todayText, offsetOf, toEpoch } = require('../../utils/time')
 const { updateBoardBadge } = require('../../utils/badge')
 const { decorateIdea, acceptIdea, dismissIdea } = require('../../utils/ideas')
+const werun = require('../../utils/werun')
+
+const STEPS_INVITE_KEY = 'werunInviteHiddenUntil'
 const { burst } = require('../../utils/confetti')
 
 const TASK_POLL_MS = 10000
@@ -197,6 +200,9 @@ Page({
     ideas: [],
     ideasBusy: false,
     wWeek: null,
+    // 第十二批：微信运动（开了显示步数块，没开显示一个邀请块）
+    wSteps: null,
+    stepsInvite: false,
     celebrate: false,
     confetti: []
   },
@@ -223,6 +229,7 @@ Page({
     this.setData(Object.assign(identity(), { sky: sky.sky, hello: sky.hello }))
     this.load()
     this.loadWidgets()
+    this.loadSteps()
   },
 
   onHide() {
@@ -237,7 +244,45 @@ Page({
   },
 
   onPullDownRefresh() {
-    Promise.all([this.load(), this.loadWidgets()]).then(() => wx.stopPullDownRefresh())
+    Promise.all([this.load(), this.loadWidgets(), this.loadSteps()]).then(() => wx.stopPullDownRefresh())
+  },
+
+  // 微信运动：先显示服务端已有的步数，再同步一次最新的（30 分钟内同步过就不再同步）
+  loadSteps() {
+    return getApp().ensureLogin().then(() => {
+      if (!werun.enabled()) {
+        const until = Number(wx.getStorageSync(STEPS_INVITE_KEY)) || 0
+        this.setData({ wSteps: null, stepsInvite: Date.now() > until })
+        return null
+      }
+      return api.get('/api/steps').catch(() => null).then((st) => {
+        const w = werun.decorateSteps(st)
+        if (w || !this.data.wSteps) this.setData({ wSteps: w, stepsInvite: false })
+        return werun.sync()
+      }).then((st) => {
+        if (st) this.setData({ wSteps: werun.decorateSteps(st) })
+      })
+    }).catch(() => {})
+  },
+
+  onEnableWerun() {
+    if (this.werunBusy) return
+    this.werunBusy = true
+    wx.showLoading({ title: '正在接上' })
+    werun.enable().then((st) => {
+      wx.hideLoading()
+      this.setData({ wSteps: werun.decorateSteps(st), stepsInvite: false })
+      wx.showToast({ title: '接上了', icon: 'success' })
+    }).catch((err) => {
+      wx.hideLoading()
+      wx.showToast({ title: (err && err.message) || '没接上，稍后再试', icon: 'none' })
+    }).then(() => { this.werunBusy = false })
+  },
+
+  // 邀请块点「先不用」：30 天内不再出现（「我的」页里随时能打开）
+  onHideStepsInvite() {
+    wx.setStorageSync(STEPS_INVITE_KEY, Date.now() + 30 * 24 * 3600 * 1000)
+    this.setData({ stepsInvite: false })
   },
 
   // 小组件：快到的日子、这个月的钱。和看板分开取，轮询后台任务时不重复取

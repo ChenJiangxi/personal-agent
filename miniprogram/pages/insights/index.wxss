@@ -302,3 +302,92 @@
 @media (prefers-reduced-motion: reduce) {
   .ins-bar, .ins-hbar-fill { animation: none; }
 }
+
+/* ======================================================================
+   第十二批：步数、心情
+   ====================================================================== */
+.ins-head .icon-tile .icon-m { width: 40rpx; height: 40rpx; }
+/* 步数的目标线：叠在柱子区上（柱子区高 240rpx，和 .ins-col-track 一样） */
+.ins-step-bars { position: relative; }
+.ins-goal-zone { position: absolute; left: 0; right: 0; top: 0; height: 240rpx; pointer-events: none; z-index: 1; }
+.ins-goal-line {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 0;
+  border-top: 2rpx dashed var(--tone-ink);
+  opacity: 0.5;
+  pointer-events: none;
+  z-index: 1;
+}
+.ins-goal-tag {
+  position: absolute;
+  right: 0;
+  top: -34rpx;
+  font-size: 20rpx;
+  color: var(--tone-ink);
+}
+
+.ins-mood-word { font-size: 56rpx; font-weight: 700; line-height: 1.2; margin-right: 8rpx; }
+.ins-mood-icon { --mood-size: 64rpx; --mood-line: 4rpx; margin-right: 18rpx; transform: none; }
+.ins-moods {
+  position: relative;
+  display: flex;
+  gap: 16rpx;
+  margin-top: 32rpx;
+}
+.ins-moods-dense { gap: 6rpx; }
+.ins-mood-guides {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  height: 200rpx;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  pointer-events: none;
+}
+.ins-mood-guide { height: 0; border-top: 1rpx dashed rgba(31, 28, 24, 0.1); }
+.ins-mood-guide:last-child { border-top-style: solid; border-top-color: rgba(31, 28, 24, 0.14); }
+.ins-mood-col { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; }
+.ins-mood-track {
+  position: relative;
+  width: 100%;
+  height: 200rpx;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+}
+.ins-mood-stem {
+  position: relative;
+  width: 6rpx;
+  border-radius: 999rpx;
+  background: var(--tone);
+  opacity: 0.9;
+  transform-origin: bottom;
+  animation: ins-grow 520ms var(--ease) both;
+}
+.ins-mood-face {
+  position: absolute;
+  left: 50%;
+  top: 0;
+  transform: translate(-50%, -50%);
+}
+.ins-mood-dot {
+  position: absolute;
+  left: 50%;
+  top: 0;
+  width: 16rpx;
+  height: 16rpx;
+  border-radius: 50%;
+  background: var(--tone);
+  transform: translate(-50%, -50%);
+}
+.ins-mtag { height: 44rpx; }
+.ins-mood-top { margin-top: 28rpx; padding-top: 24rpx; box-shadow: inset 0 1rpx 0 var(--line); }
+.ins-go { margin-top: 20rpx; }
+.ins-go .icon-s { margin-left: 4rpx; }
+@media (prefers-reduced-motion: reduce) {
+  .ins-mood-stem { animation: none; }
+}

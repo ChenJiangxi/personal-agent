@@ -69,7 +69,7 @@ async def delete_automation(aid: int, user: User = Depends(current_user), s: Asy
 
 @router.get("/capabilities")
 async def capabilities(user: User = Depends(current_user), s: AsyncSession = Depends(get_session)):
-    from ..agent import registry
+    from ..agent import llm, registry
 
     since = utcnow() - timedelta(days=7)
     rows = (await s.execute(
@@ -91,5 +91,6 @@ async def capabilities(user: User = Depends(current_user), s: AsyncSession = Dep
             "ok_rate": round(ok_total * 100 / total) if total else 100,
             "top": [{"name": name, "title": registry.title_of(name), "count": int(n), "avg_ms": int(ms or 0)}
                     for name, n, _ok, ms in top],
+            "model": llm.status(),  # 现在走主用还是备用
         },
     }

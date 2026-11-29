@@ -88,6 +88,77 @@
         </view>
       </view>
 
+      <!-- 第十二批：步数（微信运动）。柱子 + 目标虚线，达标的柱子实色 -->
+      <view wx:if="{{view.steps}}" class="card ins-card tone-sky rise rise-1">
+        <view class="ins-head">
+          <view class="icon-tile"><image class="icon-m" src="/assets/icons/health.svg" mode="aspectFit" /></view>
+          <text class="ins-title">步数</text>
+          <view class="grow"></view>
+          <view wx:if="{{view.steps.goalText}}" class="ins-delta {{view.steps.hitDays ? 'ins-delta-down' : ''}}">{{view.steps.hitDays}}/{{view.steps.dayCount}} 天达标</view>
+        </view>
+        <view class="ins-total">
+          <text class="figure figure-l">{{view.steps.avgText}}</text><text class="figure-unit">步</text>
+        </view>
+        <view class="t-caption c-2 num">日均{{view.steps.goalText ? ' · 目标 ' + view.steps.goalText : ''}}</view>
+        <view wx:if="{{view.steps.hasBars}}" class="ins-chart">
+          <view class="ins-bars ins-step-bars {{range === 'month' ? 'ins-bars-month' : ''}}">
+            <view wx:if="{{view.steps.goalLine}}" class="ins-goal-zone" aria-hidden="true">
+              <view class="ins-goal-line" style="bottom: {{view.steps.goalLine}}%"><text class="ins-goal-tag num">{{view.steps.goalText}}</text></view>
+            </view>
+            <view wx:for="{{view.steps.bars}}" wx:key="key" class="ins-col">
+              <view class="ins-col-track">
+                <view class="ins-bar {{item.hit ? 'ins-bar-max' : ''}}" style="height: {{item.h}}%">
+                  <view wx:if="{{item.isMax && range === 'week'}}" class="ins-bar-val num">{{item.valueText}}</view>
+                </view>
+              </view>
+              <text class="ins-col-label num">{{item.showLabel ? item.label : ''}}</text>
+            </view>
+          </view>
+        </view>
+      </view>
+
+      <!-- 第十二批：心情（日记）。每天一根细杆，杆头是心情脸；点开日记 -->
+      <view wx:if="{{view.moods}}" class="card ins-card {{view.moods.avgTone}} rise rise-1" bindtap="onJournal" hover-class="none" aria-role="link" aria-label="心情，平均{{view.moods.avgLabel}}，看日记">
+        <view class="ins-head">
+          <view class="mood-face mood-face-s mood-face-on {{view.moods.avgTone}} mood-{{view.moods.avgMood}} ins-mood-icon">
+            <view class="mood-eye mood-eye-l"></view><view class="mood-eye mood-eye-r"></view><view class="mood-mouth"></view>
+          </view>
+          <text class="ins-title">心情</text>
+          <view class="grow"></view>
+          <text class="t-caption c-2">记了 {{view.moods.marked}} 天</text>
+        </view>
+        <view wx:if="{{view.moods.avgText}}" class="ins-total">
+          <text class="ins-mood-word c-tone">{{view.moods.avgLabel}}</text><text class="figure-unit num">平均 {{view.moods.avgText}}</text>
+        </view>
+        <view wx:else class="t-caption c-2">这段时间还没记心情</view>
+        <view class="ins-moods {{view.moods.dense ? 'ins-moods-dense' : ''}}" aria-hidden="true">
+          <view class="ins-mood-guides">
+            <view class="ins-mood-guide"></view><view class="ins-mood-guide"></view><view class="ins-mood-guide"></view>
+          </view>
+          <view wx:for="{{view.moods.cols}}" wx:key="key" class="ins-mood-col">
+            <view class="ins-mood-track">
+              <view wx:if="{{item.mood}}" class="ins-mood-stem {{item.tone}}" style="height: {{item.h}}%">
+                <view wx:if="{{!view.moods.dense}}" class="mood-face mood-face-s mood-face-on {{item.tone}} mood-{{item.mood}} ins-mood-face">
+                  <view class="mood-eye mood-eye-l"></view><view class="mood-eye mood-eye-r"></view><view class="mood-mouth"></view>
+                </view>
+                <view wx:else class="ins-mood-dot"></view>
+              </view>
+            </view>
+            <text class="ins-col-label num">{{item.showLabel ? item.label : ''}}</text>
+          </view>
+        </view>
+        <view wx:if="{{view.moods.top.length}}" class="ins-mood-top">
+          <view class="t-micro c-2">常提到的</view>
+          <view class="ins-tags">
+            <text wx:for="{{view.moods.top}}" wx:key="*this" class="chip-tone ins-mtag">{{item}}</text>
+          </view>
+        </view>
+        <view class="row ins-go">
+          <text class="t-caption c-tone">看日记</text>
+          <image class="icon-s" src="/assets/icons/chevron.svg" mode="aspectFit" />
+        </view>
+      </view>
+
       <!-- 习惯：最近 28 天的打卡格子 -->
       <view wx:if="{{view.habits.length}}" class="card ins-card tone-sage rise rise-1">
         <view class="ins-head">

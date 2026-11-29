@@ -49,20 +49,25 @@ async def handle(
     fired = await intents.match(s, user, text)
     inbox_text = await inbox.take(s, user)
     await s.commit()
-    try:
-        # 来自图片或文件的事，改数据前必须先出确认卡片
-        result = await runner.run(
-            s, user, model_text, channel, past=past, on_delta=on_delta, on_action=on_action, on_status=on_status,
-            gate_writes=bool(attachments), fired_intents=fired, inbox_text=inbox_text,
-        )
-    except LLMError as e:
-        log.error("模型调用失败：%s", e)
-        result = runner.AgentResult(text=FAIL_TEXT)
-    except Exception:  # noqa: BLE001
-        log.exception("agent 出错")
-        await s.rollback()
-        await s.refresh(user)
-        result = runner.AgentResult(text=FAIL_TEXT)
+    from .. import tracing
+
+    async with tracing.trace("chat", user.id, (text or "（发来附件）")[:60]) as tr:
+        try:
+            # 来自图片或文件的事，改数据前必须先出确认卡片
+            result = await runner.run(
+                s, user, model_text, channel, past=past, on_delta=on_delta, on_action=on_action, on_status=on_status,
+                gate_writes=bool(attachments), fired_intents=fired, inbox_text=inbox_text,
+            )
+        except LLMError as e:
+            log.error("模型调用失败：%s", e)
+            tr.status, tr.error = "error", f"LLMError: {str(e)[:250]}"
+            result = runner.AgentResult(text=FAIL_TEXT)
+        except Exception as e:  # noqa: BLE001
+            log.exception("agent 出错")
+            tr.status, tr.error = "error", f"{e.__class__.__name__}: {str(e)[:250]}"
+            await s.rollback()
+            await s.refresh(user)
+            result = runner.AgentResult(text=FAIL_TEXT)
     reply = Message(user_id=user.id, role="assistant", text=result.text or "嗯。", channel=channel,
                     actions=result.actions or None)
     s.add(reply)

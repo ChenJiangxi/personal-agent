@@ -16,7 +16,15 @@ const LOOK = {
   dates: { tone: 'tone-coral', kicker: '快到的日子', clay: '/assets/clay/people.png' },
   money: { tone: 'tone-mint', kicker: '钱', clay: '/assets/clay/money.png' },
   goals: { tone: 'tone-sage', kicker: '今天推进一步', clay: '/assets/clay/goals.png' },
-  ideas: { tone: 'tone-amber', kicker: '它想到的', clay: '/assets/clay/spaces.png' }
+  ideas: { tone: 'tone-amber', kicker: '它想到的', clay: '/assets/clay/spaces.png' },
+  topics: { tone: 'tone-sky', kicker: '你关注的', clay: '/assets/clay/web.png' }
+}
+
+// 要读、要点的页多留一会儿
+const LONG_SLIDES = { ideas: 1, topics: 1 }
+
+function thousands(n) {
+  return String(Math.round(Number(n) || 0)).replace(/\B(?=(\d{3})+(?!\d))/g, ',')
 }
 
 const KIND_DOT = { followup: 'tone-sky', habit: 'tone-sage', agent: 'tone-lilac' }
@@ -30,6 +38,7 @@ function decorateSlide(s) {
   const base = Object.assign({}, s, { tone: look.tone, kicker: s.title || look.kicker, clay: look.clay || '' })
   if (s.type === 'cover') {
     base.weather = weatherView(s.weather)
+    base.stepsText = typeof s.steps_yesterday === 'number' ? '昨天走了 ' + thousands(s.steps_yesterday) + ' 步' : ''
   } else if (s.type === 'schedule') {
     const items = s.items || []
     base.count = items.length
@@ -61,6 +70,10 @@ function decorateSlide(s) {
     base.shown = (s.items || []).slice(0, 3)
   } else if (s.type === 'ideas') {
     base.shown = (s.items || []).slice(0, 3).map(decorateIdea)
+  } else if (s.type === 'topics') {
+    const items = s.items || []
+    base.shown = items.slice(0, 4)
+    base.topicCount = items.reduce((acc, it) => (acc.indexOf(it.topic) < 0 ? acc.concat([it.topic]) : acc), []).length
   }
   return base
 }
@@ -121,7 +134,7 @@ Page({
       this.setData({
         loading: false,
         slides,
-        durations: slides.map((s) => (s.type === 'ideas' ? IDEAS_MS : SLIDE_MS)),
+        durations: slides.map((s) => (LONG_SLIDES[s.type] ? IDEAS_MS : SLIDE_MS)),
         timeText: (b.day || '').slice(5).replace('-', '月') + '日'
       }, () => this.go(0))
       if (!b.read) api.post('/api/briefing/today/read').catch(() => {})

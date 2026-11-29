@@ -51,6 +51,9 @@
             <view class="grow">
               <view class="bf-hello bf-in">{{s.hello}}</view>
               <view class="t-body c-2 num bf-in bf-in-1">{{s.date_text}}</view>
+              <view wx:if="{{s.stepsText}}" class="row t-caption c-2 num bf-steps bf-in bf-in-1">
+                <image class="icon-s bf-steps-icon" src="/assets/icons/health.svg" mode="aspectFit" />{{s.stepsText}}
+              </view>
             </view>
             <image class="bf-mascot mascot-idle bf-in bf-in-1" src="{{avatarHappy}}" mode="aspectFit" />
           </view>
@@ -141,6 +144,25 @@
           </view>
           <view class="bf-ask t-caption c-tone bf-in bf-in-4">做完了跟我说一声，我帮你勾掉</view>
           <image class="bf-art bf-art-big" src="{{s.clay}}" mode="aspectFit" />
+        </block>
+
+        <!-- 你关注的：每个话题今早查到的一两条 -->
+        <block wx:elif="{{s.type === 'topics'}}">
+          <view class="bf-kicker c-tone bf-in">{{s.kicker}}</view>
+          <view class="bf-sub t-body c-2 num bf-in bf-in-1">今早替你查了 {{s.topicCount}} 个话题</view>
+          <view class="card bf-panel bf-in bf-in-2">
+            <view wx:for="{{s.shown}}" wx:for-item="it" wx:key="index" class="bf-topic {{index ? 'bf-row-line' : ''}}">
+              <view class="row">
+                <text class="chip-tone bf-chip-s bf-topic-tag">{{it.topic}}</text>
+                <text wx:if="{{it.site}}" class="t-micro c-3 ellipsis bf-topic-site">{{it.site}}</text>
+              </view>
+              <view class="bf-topic-title">{{it.title}}</view>
+              <view wx:if="{{it.summary}}" class="t-caption c-2 bf-topic-sum">{{it.summary}}</view>
+            </view>
+          </view>
+          <view class="bf-ask t-caption c-tone bf-in bf-in-3">想细看哪条，回聊天跟我说</view>
+          <view wx:if="{{cur === slides.length - 1}}" class="bf-end" catchtap="close" hover-class="pressed-fade" aria-role="button">回到今天 ›</view>
+          <image class="bf-art" src="{{s.clay}}" mode="aspectFit" />
         </block>
 
         <!-- 它想到的：每条一张卡，「好，帮我做」 -->

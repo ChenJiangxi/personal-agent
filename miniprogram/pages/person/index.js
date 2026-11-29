@@ -5,6 +5,14 @@ const { nameTone } = require('../../utils/tones')
 const { monthNames, dayNames, toDate } = require('../../utils/lunar')
 const navtint = require('../../utils/navtint')
 
+// 手机号按 3-4-4 分组
+function phoneText(p) {
+  const raw = String(p || '').trim()
+  const d = raw.replace(/\D/g, '')
+  if (d.length === 11 && d[0] === '1') return d.slice(0, 3) + ' ' + d.slice(3, 7) + ' ' + d.slice(7)
+  return raw
+}
+
 const EVERY = [
   { label: '不提醒', days: 0 },
   { label: '每 2 周', days: 14 },
@@ -73,6 +81,7 @@ Page({
     wx.setNavigationBarTitle({ title: p.name || '' })
     this.setData({
       p,
+      phoneText: phoneText(p.phone),
       tone: nameTone(p.name),
       loading: false,
       aliasText: (p.aliases || []).join('、'),
@@ -204,6 +213,55 @@ Page({
         const dates = plainDates(this.raw.dates).filter((_, k) => k !== i)
         this.patch({ dates })
       }
+    })
+  },
+
+  // ---------- 联系方式 ----------
+
+  editPhone() {
+    wx.showModal({
+      title: (this.data.p && this.data.p.name ? this.data.p.name + '的' : '') + '电话',
+      editable: true,
+      placeholderText: '手机号或座机',
+      content: (this.data.p && this.data.p.phone) || '',
+      success: (m) => {
+        if (!m.confirm) return
+        const phone = (m.content || '').replace(/[^\d+\-\s]/g, '').trim()
+        if (m.content && m.content.trim() && !phone) {
+          wx.showToast({ title: '只能填数字', icon: 'none' })
+          return
+        }
+        if (phone !== ((this.data.p && this.data.p.phone) || '')) this.patch({ phone: phone.slice(0, 20) }, phone ? '记下了' : '删掉了')
+      }
+    })
+  },
+
+  editAddress() {
+    wx.showModal({
+      title: (this.data.p && this.data.p.name ? this.data.p.name + '的' : '') + '地址',
+      editable: true,
+      placeholderText: '比如：上海市徐汇区…',
+      content: (this.data.p && this.data.p.address) || '',
+      success: (m) => {
+        if (!m.confirm) return
+        const address = (m.content || '').trim().slice(0, 200)
+        if (address !== ((this.data.p && this.data.p.address) || '')) this.patch({ address }, address ? '记下了' : '删掉了')
+      }
+    })
+  },
+
+  callPhone() {
+    const phone = this.data.p && this.data.p.phone
+    if (phone) wx.makePhoneCall({ phoneNumber: String(phone).replace(/\s/g, ''), fail: () => {} })
+  },
+
+  // 人的地址没有坐标，导航先复制地址，到地图 App 里粘贴
+  copyAddress() {
+    const address = this.data.p && this.data.p.address
+    if (!address) return
+    wx.setClipboardData({
+      data: address,
+      success: () => wx.showToast({ title: '地址已复制，打开地图粘贴就能导航', icon: 'none' })
     })
   },
 

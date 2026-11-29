@@ -1,0 +1,159 @@
+<view class="jn">
+  <!-- 页头：今天的日期、连续写了几天；右边今天的心情脸（没选就是小盯） -->
+  <view class="jn-hero sky-tone {{heroTone}}">
+    <view class="jn-hero-row">
+      <view class="grow">
+        <view class="t-micro c-tone num">{{todayText}}</view>
+        <view class="jn-title">日记</view>
+        <view class="t-caption c-2 jn-sub">{{streak > 1 ? '连续写了 ' + streak + ' 天' : '每天几句话，留住今天'}}</view>
+      </view>
+      <view wx:if="{{isToday && mood}}" class="mood-face mood-face-l mood-face-on {{moods[mood - 1].tone}} mood-{{mood}} jn-hero-face" aria-label="今天{{moods[mood - 1].label}}">
+        <view class="mood-eye mood-eye-l"></view><view class="mood-eye mood-eye-r"></view><view class="mood-mouth"></view>
+      </view>
+      <image wx:else class="jn-mascot" src="{{avatarHappy}}" mode="aspectFit" />
+    </view>
+  </view>
+
+  <view class="page jn-page">
+    <view wx:if="{{loading}}">
+      <view class="skeleton jn-sk"></view>
+      <view class="skeleton jn-sk jn-sk-2"></view>
+    </view>
+
+    <view wx:elif="{{error}}" class="state">
+      <view class="state-title">日记没拿到</view>
+      <view class="state-text">{{error}}</view>
+      <button class="btn btn-soft btn-small" hover-class="btn-pressed" bindtap="onRetry">重试</button>
+    </view>
+
+    <block wx:else>
+      <!-- 写：选心情（再点一下取消），写几句，离开输入框自动保存 -->
+      <view class="card jn-editor rise">
+        <view class="jn-editor-head">
+          <text class="jn-editor-title">{{isToday ? '今天怎么样' : dayText}}</text>
+          <view class="grow"></view>
+          <view wx:if="{{!isToday}}" class="jn-back" hover-class="pressed-fade" bindtap="onBackToday" aria-role="button">回到今天</view>
+          <text wx:elif="{{saveText}}" class="t-caption c-3">{{saveText}}</text>
+        </view>
+        <view class="jn-moods" aria-role="radiogroup" aria-label="心情">
+          <view
+            wx:for="{{moods}}"
+            wx:key="v"
+            class="jn-mood"
+            hover-class="pressed-fade"
+            data-v="{{item.v}}"
+            bindtap="onMood"
+            aria-role="radio"
+            aria-checked="{{mood === item.v}}"
+            aria-label="{{item.label}}"
+          >
+            <view class="mood-face {{item.tone}} mood-{{item.v}} {{mood === item.v ? 'mood-face-on' : ''}}">
+              <view class="mood-eye mood-eye-l"></view><view class="mood-eye mood-eye-r"></view><view class="mood-mouth"></view>
+            </view>
+            <text class="jn-mood-label {{mood === item.v ? 'jn-mood-label-on' : ''}}">{{item.label}}</text>
+          </view>
+        </view>
+        <textarea
+          class="jn-text"
+          value="{{text}}"
+          placeholder="写几句今天的事……晚上在聊天里跟{{agentName}}说也行"
+          placeholder-class="jn-ph"
+          auto-height
+          maxlength="2000"
+          bindinput="onInput"
+          bindblur="onBlur"
+        />
+        <view wx:if="{{!isToday && saveText}}" class="t-caption c-3 jn-save-past">{{saveText}}</view>
+        <view wx:if="{{highlights.length}}" class="jn-hl">
+          <view class="t-micro c-2">{{agentName}}记下的要点</view>
+          <view class="jn-chips">
+            <text wx:for="{{highlights}}" wx:key="*this" class="chip-tone tone-lilac jn-chip">{{item}}</text>
+          </view>
+        </view>
+      </view>
+
+      <!-- 最近五周：每天一个格子，按心情上色；写了没选心情的只描边 -->
+      <view class="section-head"><text class="section-title">最近五周</text><text class="t-caption c-2 num">写了 {{cal.count}} 天</text></view>
+      <view class="card jn-cal rise rise-1">
+        <view class="jn-cal-row">
+          <text wx:for="{{cal.heads}}" wx:key="*this" class="jn-cal-head">{{item}}</text>
+        </view>
+        <view wx:for="{{cal.weeks}}" wx:for-item="w" wx:for-index="wi" wx:key="wi" class="jn-cal-row">
+          <view
+            wx:for="{{w}}"
+            wx:for-item="c"
+            wx:key="key"
+            class="jn-cell {{c.tone}} {{c.mood ? 'jn-cell-mood' : ''}} {{c.written && !c.mood ? 'jn-cell-written' : ''}} {{c.today ? 'jn-cell-today' : ''}} {{c.future ? 'jn-cell-future' : ''}}"
+            data-day="{{c.day}}"
+            bindtap="onCalDay"
+          ><text class="jn-cell-num num">{{c.num}}</text></view>
+        </view>
+        <view class="jn-legend">
+          <view wx:for="{{moods}}" wx:key="v" class="jn-legend-item {{item.tone}}">
+            <view class="jn-legend-dot"></view><text>{{item.label}}</text>
+          </view>
+        </view>
+      </view>
+
+      <!-- 以前的：按月分组；点一下展开，过去 7 天的能改，长按删除 -->
+      <block wx:for="{{months}}" wx:for-item="g" wx:key="key">
+        <view class="section-head"><text class="section-title">{{g.label}}</text><text class="t-caption c-2 num">{{g.items.length}} 篇</text></view>
+        <view class="card">
+          <view
+            wx:for="{{g.items}}"
+            wx:key="day"
+            class="jn-entry {{index ? 'line' : ''}}"
+            hover-class="pressed"
+            hover-stay-time="80"
+            data-day="{{item.day}}"
+            bindtap="onEntry"
+            bindlongpress="onEntryLong"
+            aria-role="button"
+            aria-label="{{item.dayText}}{{item.moodLabel ? '，' + item.moodLabel : ''}}"
+          >
+            <view wx:if="{{item.mood}}" class="mood-face mood-face-s {{item.tone}} mood-{{item.mood}} jn-entry-face">
+              <view class="mood-eye mood-eye-l"></view><view class="mood-eye mood-eye-r"></view><view class="mood-mouth"></view>
+            </view>
+            <view wx:else class="jn-entry-none"></view>
+            <view class="grow jn-entry-body">
+              <view class="jn-entry-top">
+                <text class="jn-entry-day num">{{item.dayText}}</text>
+                <text wx:if="{{item.moodLabel}}" class="chip-tone {{item.tone}} jn-entry-mood">{{item.moodLabel}}</text>
+                <text wx:if="{{item.fromChat}}" class="t-micro c-3 jn-entry-src">聊天里记的</text>
+              </view>
+              <view class="jn-entry-text {{item.open ? '' : 'jn-clamp'}}">{{item.preview}}</view>
+              <view wx:if="{{item.open && item.highlights.length}}" class="jn-chips">
+                <text wx:for="{{item.highlights}}" wx:for-item="h" wx:key="*this" class="chip-tone tone-lilac jn-chip">{{h}}</text>
+              </view>
+              <view wx:if="{{item.open && item.editable}}" class="jn-edit" hover-class="pressed-fade" data-day="{{item.day}}" catchtap="onEditPast" aria-role="button">改一改</view>
+            </view>
+          </view>
+        </view>
+      </block>
+
+      <view wx:if="{{hasMore}}" class="jn-more" hover-class="pressed-fade" bindtap="onMore" aria-role="button">{{loadingMore ? '正在加载…' : '看更早的'}}</view>
+      <view wx:elif="{{!months.length}}" class="jn-empty t-caption c-2">以前的日记会出现在这里。晚上{{agentName}}会来问你一句，回一句就记下了。</view>
+
+      <!-- 晚间复盘：开关和时间 -->
+      <view class="section-label jn-set-label">晚间复盘</view>
+      <view class="card">
+        <view class="cell">
+          <view class="icon-tile tone-lilac jn-lead"><image class="icon-m" src="/assets/icons/note.svg" mode="aspectFit" /></view>
+          <view class="grow jn-set-text">
+            <view class="cell-label">每晚问我一句今天怎么样</view>
+            <view class="t-caption c-2">在服务号里问，回一句就记进日记</view>
+          </view>
+          <switch checked="{{reflection}}" color="#1F1C18" bindchange="onReflection" aria-label="晚间复盘" />
+        </view>
+        <picker wx:if="{{reflection}}" mode="time" value="{{reflectionTime}}" bindchange="onReflectionTime">
+          <view class="cell line" hover-class="pressed" hover-stay-time="80">
+            <view class="icon-tile tone-lilac jn-lead"><image class="icon-m" src="/assets/icons/bell.svg" mode="aspectFit" /></view>
+            <text class="grow cell-label">什么时候问</text>
+            <text class="t-caption c-2 num">{{reflectionTime}}</text>
+            <image class="icon-m cell-chevron" src="/assets/icons/chevron.svg" mode="aspectFit" />
+          </view>
+        </picker>
+      </view>
+    </block>
+  </view>
+</view>

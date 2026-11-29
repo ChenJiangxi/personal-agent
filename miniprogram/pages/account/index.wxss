@@ -1,0 +1,63 @@
+/* 隐私与数据（第十二批）：导出、注销。注销部分用警示色，但不吓人。 */
+.ac { padding-bottom: 48rpx; }
+.ac-card { padding: 32rpx 32rpx 28rpx; }
+.ac-head { align-items: center; }
+.ac-tile { flex: none; margin-right: 24rpx; background: var(--sunk); }
+.ac-list { margin-top: 24rpx; }
+.ac-li { align-items: flex-start; padding: 8rpx 0; }
+.ac-li .t-body { font-size: 28rpx; line-height: 1.5; }
+.ac-dot {
+  flex: none;
+  width: 10rpx;
+  height: 10rpx;
+  margin: 18rpx 18rpx 0 6rpx;
+  border-radius: 50%;
+  background: var(--ink-3);
+}
+.ac-dot-warn { background: var(--warn); }
+.ac-ready {
+  margin-top: 24rpx;
+  padding: 16rpx 20rpx;
+  border-radius: var(--radius-m);
+  background: var(--ok-soft);
+  align-items: center;
+}
+.ac-ready-text { margin-left: 12rpx; font-weight: 600; color: var(--ok); }
+button.btn.ac-btn { margin-top: 28rpx !important; }
+.ac-note { margin-top: 16rpx; text-align: center; }
+
+/* ---------- 注销 ---------- */
+.ac-danger { box-shadow: inset 0 0 0 2rpx rgba(200, 85, 61, 0.16), var(--shadow-1); }
+.ac-warn {
+  margin-top: 20rpx;
+  padding: 16rpx 20rpx;
+  border-radius: var(--radius-m);
+  background: var(--warn-soft, #FBE7E2);
+  color: var(--warn);
+  font-weight: 600;
+  line-height: 1.5;
+}
+.ac-tip { margin-top: 20rpx; padding: 12rpx 0; align-items: center; }
+.ac-tip-link { flex: none; margin-left: 16rpx; font-weight: 600; color: var(--accent-ink); }
+.ac-flabel { margin: 28rpx 0 12rpx; }
+.ac-input {
+  height: 88rpx;
+  padding: 0 24rpx;
+  border-radius: var(--radius-m);
+  background: var(--sunk);
+  font-size: 30rpx;
+  line-height: 88rpx;
+  box-sizing: border-box;
+}
+.ac-ph { color: var(--ink-3); }
+button.btn.ac-del {
+  margin-top: 24rpx !important;
+  background: var(--sunk) !important;
+  color: var(--ink-3) !important;
+}
+button.btn.ac-del.ac-del-on {
+  background: var(--warn) !important;
+  color: #FFFFFF !important;
+}
+button.btn.ac-del[disabled] { opacity: 1; }
+.ac .footer { margin-top: 40rpx; text-align: center; }

@@ -141,9 +141,16 @@ async def _merge_later_tables(s: AsyncSession, primary: User, secondary: User) -
         Bill, Budget, Document, Family, FamilyMember, Goal, GoalStep, MailAccount, Person, SavedItem, SharedList, Space,
     )
 
-    from ..models import Automation, AutomationRun, Briefing, Idea, ToolCall
+    from ..models import Automation, AutomationRun, Briefing, Idea, JournalEntry, StepDay, ToolCall, Topic, Trace
 
-    for model in (Goal, GoalStep, Document, SavedItem, Person, Space, Bill, Idea, Automation, AutomationRun, ToolCall):
+    for model in (Goal, GoalStep, Document, SavedItem, Person, Space, Bill, Idea, Automation, AutomationRun, ToolCall,
+                  Topic, Trace):
+        await s.execute(update(model).where(model.user_id == secondary.id).values(user_id=primary.id))
+    # 步数、日记每人每天一条：主账号那天已有的，丢掉次账号的
+    for model in (StepDay, JournalEntry):
+        have_days = set((await s.execute(select(model.day).where(model.user_id == primary.id))).scalars())
+        if have_days:
+            await s.execute(delete(model).where(model.user_id == secondary.id, model.day.in_(have_days)))
         await s.execute(update(model).where(model.user_id == secondary.id).values(user_id=primary.id))
     # 早报每人每天一份，次账号的直接丢掉（第二天会重新生成）
     await s.execute(delete(Briefing).where(Briefing.user_id == secondary.id))

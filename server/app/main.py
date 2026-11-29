@@ -40,6 +40,9 @@ async def lifespan(_app: FastAPI):
         await worker_task
         await jobs_task
         await locks.drain()
+        from . import tracing
+
+        await tracing.drain()
         await llm.close()
         await wechat_client.close()
         await db.dispose()

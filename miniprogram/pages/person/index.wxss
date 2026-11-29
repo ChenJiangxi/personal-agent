@@ -161,3 +161,21 @@
 .ps-sheet-btns button.btn.ps-sheet-btn + button.btn.ps-sheet-btn {
   margin-left: 16rpx !important;
 }
+
+/* ---------- 联系方式（第十二批） ---------- */
+.ps-contact { align-items: center; }
+.ps-contact-v { margin-top: 2rpx; line-height: 1.4; }
+.ps-act {
+  flex: none;
+  display: flex;
+  align-items: center;
+  height: 64rpx;
+  margin-left: 16rpx;
+  padding: 0 24rpx;
+  border-radius: 999rpx;
+  background: var(--tone-soft);
+  color: var(--tone-ink);
+  font-size: 26rpx;
+  font-weight: 600;
+}
+.ps-act-icon { width: 28rpx; height: 28rpx; margin-right: 8rpx; }

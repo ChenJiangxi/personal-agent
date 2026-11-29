@@ -115,6 +115,7 @@ def person_out(p: Person, tz: str) -> dict:
         "next_date": dates[0] if dates and dates[0]["days_left"] is not None else None, "notes": _notes(p),
         "last_contact_at": iso_local(p.last_contact_at, tz), "contact_every_days": p.contact_every_days,
         "contact_due": due, "created_at": iso_local(p.created_at, tz), "updated_at": iso_local(p.updated_at, tz),
+        "phone": p.phone or "", "address": p.address or "", "lat": p.lat, "lon": p.lon,
     }
 
 
@@ -159,7 +160,8 @@ async def mentioned(s: AsyncSession, user: User, text: str, limit: int = 3) -> l
 async def upsert(s: AsyncSession, user: User, name: str, *, relation: str | None = None,
                  aliases: list[str] | None = None, dates: list[dict] | None = None,
                  add_notes: list[str] | None = None, remove_notes: list[str] | None = None,
-                 contacted: bool = False, contact_every_days: int | None = None) -> tuple[Person, bool, list[str]]:
+                 contacted: bool = False, contact_every_days: int | None = None, phone: str | None = None,
+                 address: str | None = None) -> tuple[Person, bool, list[str]]:
     """按称呼或别名找到就更新，找不到就新建。返回 (人, 是否新建, 改了什么)。"""
     name = (name or "").strip()[:32]
     if not name:
@@ -199,9 +201,37 @@ async def upsert(s: AsyncSession, user: User, name: str, *, relation: str | None
         changes.append("今天联系过")
     if contact_every_days is not None:
         p.contact_every_days = max(0, min(365, int(contact_every_days)))
+    if phone is not None:
+        p.phone = clean_phone(phone)
+        if p.phone:
+            changes.append(f"记下电话：{p.phone}")
+    if address is not None:
+        changes += await set_address(p, address, user.city or "")
     p.updated_at = utcnow()
     await s.flush()
     return p, created, changes
+
+
+def clean_phone(v: str) -> str:
+    import re
+
+    v = re.sub(r"[\s\-()（）]", "", str(v or ""))[:32]
+    if v and not re.fullmatch(r"\+?\d{3,20}", v):
+        raise ValueError("电话号码只能有数字（可以带 +）")
+    return v
+
+
+async def set_address(p: Person, address: str, city: str = "") -> list[str]:
+    from ..agent import info
+
+    p.address = str(address or "").strip()[:200]
+    p.lat = p.lon = None
+    if not p.address:
+        return []
+    loc = await info.geocode_address(p.address, city)
+    if loc:
+        p.lat, p.lon = loc
+    return [f"记下地址：{p.address}"]
 
 
 def _occurrences(p: Person, today: date):

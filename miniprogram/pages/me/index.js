@@ -8,6 +8,9 @@ const navtint = require('../../utils/navtint')
 const STYLE_TEXT = { gentle: '温柔体贴', crisp: '干脆利落', witty: '有点损' }
 
 const INTERVALS = [5, 10, 15, 30]
+// 每天步数目标：0 = 不设，4000–20000 每档 1000
+const STEP_GOALS = [0].concat(Array.from({ length: 17 }, (_, i) => 4000 + i * 1000))
+const STEP_GOAL_LABELS = STEP_GOALS.map((n) => (n ? String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ',') + ' 步' : '不设'))
 const MAX_NAGS = [0, 1, 2, 3]
 const TIMEZONES = [
   { value: 'Asia/Shanghai', label: '北京时间' },
@@ -48,6 +51,9 @@ Page({
     skillCount: null,
     autoCount: null,
     toolCount: null,
+    topicCount: null,
+    stepGoalLabels: STEP_GOAL_LABELS,
+    stepGoalIndex: 0,
     activeCount: null,
     mailText: '连上后每天帮你挑出要处理的邮件',
     mailTone: 'c-2',
@@ -90,6 +96,9 @@ Page({
         const st = res.stats || {}
         this.setData({ toolCount: st.tools || (res.groups || []).reduce((n, g) => n + (g.tools || []).length, 0) })
       }).catch(() => {}),
+      api.get('/api/topics').then((res) => {
+        this.setData({ topicCount: (res.items || []).length })
+      }).catch(() => {}),
       api.get('/api/mail').then((res) => {
         const acc = res.account
         if (!acc) this.setData({ mailText: '连上后每天帮你挑出要处理的邮件', mailTone: 'c-2' })
@@ -117,6 +126,60 @@ Page({
 
   openIntents() {
     wx.navigateTo({ url: '/pages/intents/index' })
+  },
+
+  openJournal() {
+    wx.navigateTo({ url: '/pages/journal/index' })
+  },
+
+  openTopics() {
+    wx.navigateTo({ url: '/pages/topics/index' })
+  },
+
+  openExport() {
+    wx.navigateTo({ url: '/pages/account/index' })
+  },
+
+  openDelete() {
+    wx.navigateTo({ url: '/pages/account/index?focus=delete' })
+  },
+
+  // 微信运动：打开时先要授权、同步一次（服务端同步成功才算开了）；关掉只是不再同步，步数保留
+  onWerun(e) {
+    const on = !!e.detail.value
+    const prevUser = this.data.user
+    this.applyUser(Object.assign({}, prevUser, { werun: on }))
+    this.setData({ saving: 'werun' })
+    let werun = null
+    try { werun = require('../../utils/werun') } catch (err) { werun = null }
+    const req = werun
+      ? (on ? werun.enable() : werun.disable())
+      : api.patch('/api/me', { werun: on })
+    req.then((res) => {
+      const u = getApp().globalData.user
+      this.applyUser(Object.assign({}, this.data.user, u || {}, { werun: on }))
+      this.setData({ saving: '' })
+      const today = res && typeof res.today === 'number' ? res.today : null
+      wx.showToast({ title: on ? (today !== null ? '同步好了，今天走了 ' + today + ' 步' : '打开了') : '关掉了，记过的步数还在', icon: 'none' })
+    }).catch((err) => {
+      this.applyUser(prevUser)
+      this.setData({ saving: '' })
+      wx.showToast({ title: (err && err.message) || '没打开', icon: 'none' })
+    })
+  },
+
+  onStepGoal(e) {
+    const v = STEP_GOALS[+e.detail.value] || 0
+    if (v !== (Number(this.data.user && this.data.user.step_goal) || 0)) this.save('step_goal', v)
+  },
+
+  onReflection(e) {
+    this.save('reflection', !!e.detail.value)
+  },
+
+  onReflectionTime(e) {
+    const v = e.detail.value
+    if (v && v !== (this.data.user && this.data.user.reflection_time)) this.save('reflection_time', v)
   },
 
   openAutomations() {
@@ -196,7 +259,8 @@ Page({
 
   applyUser(user, config) {
     // 免打扰没返回时按默认 23:00–08:00 显示
-    user = Object.assign({ quiet_start: '23:00', quiet_end: '08:00', proactive: true, briefing: true, briefing_time: '07:30' }, user)
+    user = Object.assign({ quiet_start: '23:00', quiet_end: '08:00', proactive: true, briefing: true, briefing_time: '07:30',
+      werun: false, step_goal: 0, reflection: false, reflection_time: '21:30' }, user)
     const tzs = timezoneList(user.timezone)
     const i = INTERVALS.indexOf(user.nag_interval_min)
     const m = MAX_NAGS.indexOf(user.nag_max)
@@ -208,7 +272,8 @@ Page({
       tzLabels: tzs.map((z) => z.label),
       intervalIndex: i >= 0 ? i : 1,
       maxIndex: m >= 0 ? m : 2,
-      tzIndex: t >= 0 ? t : 0
+      tzIndex: t >= 0 ? t : 0,
+      stepGoalIndex: Math.max(0, STEP_GOALS.indexOf(Number(user.step_goal) || 0))
     })
   },
 

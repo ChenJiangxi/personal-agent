@@ -1,5 +1,9 @@
 """OpenAI 兼容的 /chat/completions 流式客户端（DeepSeek、通义、混元等都兼容）。
 
+可以配一家备用服务（LLM_FALLBACK_*）：主用出错（连不上、超时、限流、5xx、返回错误）且还没吐出文字时，
+同一个请求马上换备用再发一次；主用连续失败 3 次就先停用 5 分钟，期间直接走备用，之后再试主用。
+每次调用记进当前这次运行的全链路记录（tracing.py）。
+
 stream() 逐个产出：
   {"type": "delta", "text": "..."}                       回复文字片段
   {"type": "final", "content": "...", "tool_calls": [...]}  结束时一次
@@ -8,6 +12,7 @@ tool_calls 形如 [{"id", "name", "arguments"(原始 JSON 字符串)}]
 
 import json
 import logging
+import time
 from collections.abc import AsyncIterator
 
 import httpx
@@ -16,36 +21,130 @@ from ..config import get_settings
 
 log = logging.getLogger(__name__)
 
-_client: httpx.AsyncClient | None = None
+_clients: dict[str, httpx.AsyncClient] = {}
+
+# 主用服务连续失败几次就先停用它一会儿，这段时间直接走备用；过了时间再先试主用（成功就恢复）
+TRIP_AFTER = 3
+COOL_DOWN = 300
+_health: dict[str, dict] = {"primary": {"fails": 0, "open_until": 0.0}, "fallback": {"fails": 0, "open_until": 0.0}}
 
 
 class LLMError(Exception):
-    pass
+    def __init__(self, message: str, status: int | None = None):
+        super().__init__(message)
+        self.status = status
 
 
-def client() -> httpx.AsyncClient:
-    global _client
-    if _client is None:
+# 请求本身有问题（上下文太长、内容被拦、工具定义不对）：换一家多半也一样，不算服务商故障、不切换
+REQUEST_FAULTS = {400, 404, 413, 422}
+
+
+def _conf(provider: str) -> tuple[str, str]:
+    s = get_settings()
+    if provider == "fallback":
+        return s.llm_fallback_base_url, s.llm_fallback_api_key
+    return s.llm_base_url, s.llm_api_key
+
+
+def has_fallback() -> bool:
+    s = get_settings()
+    return bool(s.llm_fallback_base_url and s.llm_fallback_api_key and s.llm_fallback_model)
+
+
+def client(provider: str = "primary") -> httpx.AsyncClient:
+    c = _clients.get(provider)
+    if c is None:
         s = get_settings()
-        _client = httpx.AsyncClient(
-            base_url=s.llm_base_url.rstrip("/"),
-            headers={"Authorization": f"Bearer {s.llm_api_key}"},
+        base, key = _conf(provider)
+        c = httpx.AsyncClient(
+            base_url=base.rstrip("/"),
+            headers={"Authorization": f"Bearer {key}"},
             timeout=httpx.Timeout(s.llm_timeout, connect=10.0),
         )
-    return _client
+        _clients[provider] = c
+    return c
 
 
 async def close() -> None:
-    global _client
-    if _client is not None:
-        await _client.aclose()
-        _client = None
+    for c in list(_clients.values()):
+        await c.aclose()
+    _clients.clear()
+
+
+def _order() -> list[str]:
+    if not has_fallback():
+        return ["primary"]
+    if _health["primary"]["open_until"] > time.time():
+        return ["fallback", "primary"]
+    return ["primary", "fallback"]
+
+
+def _model_for(provider: str, model: str | None) -> str:
+    """调用方给的是主用服务的模型名；换到备用时换成备用的模型（便宜模型对应备用的便宜模型）。"""
+    s = get_settings()
+    if provider == "primary":
+        return model or s.llm_model
+    if model and model == s.review_model and s.llm_fallback_cheap_model:
+        return s.llm_fallback_cheap_model
+    return s.llm_fallback_model
+
+
+def _mark(provider: str, ok: bool) -> None:
+    h = _health[provider]
+    if ok:
+        h["fails"], h["open_until"] = 0, 0.0
+        return
+    h["fails"] += 1
+    if h["fails"] >= TRIP_AFTER and provider == "primary" and has_fallback():
+        if h["open_until"] <= time.time():
+            log.warning("主用模型服务连续失败 %s 次，%s 秒内先走备用", h["fails"], COOL_DOWN)
+        h["open_until"] = time.time() + COOL_DOWN
+
+
+def status() -> dict:
+    """给「它会做的事」页和排查用：现在走哪家。"""
+    open_ = _health["primary"]["open_until"] > time.time()
+    return {"fallback_configured": has_fallback(), "using": "fallback" if open_ else "primary",
+            "primary_fails": _health["primary"]["fails"]}
 
 
 async def stream(messages: list[dict], tools: list[dict] | None = None, model: str | None = None) -> AsyncIterator[dict]:
+    """依次试主用、备用（主用被停用时反过来）。已经吐出文字以后再出错就不换了（换了会重复说一遍），直接报错。"""
+    from .. import tracing
+
+    order = _order()
+    for i, provider in enumerate(order):
+        name = _model_for(provider, model)
+        t0 = time.monotonic()
+        started = False
+        try:
+            async for ev in _stream_one(provider, name, messages, tools):
+                if ev["type"] == "delta":
+                    started = True
+                elif ev["type"] == "final":
+                    u = ev.get("usage") or {}
+                    tracing.add_llm(name, provider, True, int((time.monotonic() - t0) * 1000),
+                                    int(u.get("prompt_tokens") or 0), int(u.get("completion_tokens") or 0))
+                    ev["provider"] = provider
+                yield ev
+            _mark(provider, True)
+            return
+        except (LLMError, httpx.HTTPError, ValueError) as e:
+            status = getattr(e, "status", None)
+            reason = f"{e.__class__.__name__}: {str(e)[:200]}"
+            tracing.add_llm(name, provider, False, int((time.monotonic() - t0) * 1000), detail=reason)
+            if status in REQUEST_FAULTS:
+                raise LLMError(reason, status) from e  # 不怪服务商：不计失败、不换
+            _mark(provider, False)  # 连不上、超时、限流（429）、5xx、余额或密钥问题（401/402/403）、流里报错
+            if started or i == len(order) - 1:
+                raise LLMError(reason, status) from e
+            log.warning("模型服务 %s 出错（%s），换 %s 再试", provider, reason[:120], order[i + 1])
+
+
+async def _stream_one(provider: str, model: str, messages: list[dict], tools: list[dict] | None) -> AsyncIterator[dict]:
     s = get_settings()
     body: dict = {
-        "model": model or s.llm_model,
+        "model": model,
         "messages": messages,
         "temperature": s.llm_temperature,
         "stream": True,
@@ -59,10 +158,10 @@ async def stream(messages: list[dict], tools: list[dict] | None = None, model: s
     content: list[str] = []
     usage: dict = {}
     calls: dict[int, dict] = {}
-    async with client().stream("POST", "/chat/completions", json=body) as resp:
+    async with client(provider).stream("POST", "/chat/completions", json=body) as resp:
         if resp.status_code != 200:
             detail = (await resp.aread()).decode("utf-8", "replace")[:500]
-            raise LLMError(f"模型接口 HTTP {resp.status_code}: {detail}")
+            raise LLMError(f"模型接口 HTTP {resp.status_code}: {detail}", resp.status_code)
         async for line in resp.aiter_lines():
             line = line.strip()
             if not line.startswith("data:"):

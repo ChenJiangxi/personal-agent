@@ -340,7 +340,7 @@
     </block>
 
     <!-- 小组件：快到的日子、这个月的钱、目标。没数据的块不出现；只剩一个半宽块时它占满一行 -->
-    <view wx:if="{{wDate || wMoney || wGoal || wWeek}}" class="bento td-widgets">
+    <view wx:if="{{wDate || wMoney || wGoal || wWeek || wSteps || stepsInvite}}" class="bento td-widgets">
       <view
         wx:if="{{wDate}}"
         class="tile tile-tint tone-coral {{halfCount === 1 ? 'span-2' : ''}}"
@@ -378,6 +378,50 @@
           <text class="figure figure-m {{wMoney.over ? 'c-warn' : ''}}">{{wMoney.figure}}</text>
           <view wx:if="{{wMoney.hasBudget}}" class="td-w-bar"><view class="td-w-bar-fill {{wMoney.over ? 'td-w-bar-over' : ''}}" style="width: {{wMoney.pct}}%"></view></view>
           <view class="tile-meta num ellipsis">{{wMoney.meta}}</view>
+        </view>
+      </view>
+      <!-- 微信运动：今天走了多少、离目标还差多少、最近 7 天。点开回顾 -->
+      <view
+        wx:if="{{wSteps}}"
+        class="tile tile-tint tone-sky span-2 td-steps"
+        hover-class="press-scale"
+        hover-stay-time="80"
+        bindtap="openInsights"
+        aria-role="link"
+        aria-label="今天走了 {{wSteps.todayText}} 步，{{wSteps.meta}}"
+      >
+        <view class="row td-steps-top">
+          <view class="grow">
+            <view class="tile-label">今天走了</view>
+            <view class="row td-w-fig"><text class="figure figure-l">{{wSteps.todayText}}</text><text class="figure-unit">步</text></view>
+            <view class="tile-meta num {{wSteps.hit ? 'c-ok' : ''}}">{{wSteps.meta}}</view>
+          </view>
+          <view wx:if="{{wSteps.goal}}" class="ring td-w-ring" style="--p: {{wSteps.pct}}; --ring-bg: var(--tone-soft)">
+            <view class="ring-center td-steps-center">
+              <text class="figure figure-s">{{wSteps.pct}}%</text>
+              <text class="t-micro c-2">{{wSteps.streak > 1 ? '连续 ' + wSteps.streak + ' 天' : '目标'}}</text>
+            </view>
+          </view>
+        </view>
+        <view class="td-steps-plot" aria-hidden="true">
+          <view wx:if="{{wSteps.goalLine}}" class="td-steps-goal" style="bottom: {{wSteps.goalLine}}%"></view>
+          <view wx:for="{{wSteps.bars}}" wx:key="key" class="td-steps-track">
+            <view class="td-steps-bar {{item.hit ? 'td-steps-hit' : ''}} {{item.last ? 'td-steps-now' : ''}}" style="height: {{item.h}}%"></view>
+          </view>
+        </view>
+        <view class="td-steps-labels" aria-hidden="true">
+          <text wx:for="{{wSteps.bars}}" wx:key="key" class="td-steps-label {{item.last ? 'td-steps-label-now' : ''}}">{{item.last ? '今天' : item.label}}</text>
+        </view>
+      </view>
+      <view wx:elif="{{stepsInvite}}" class="tile tile-tint tone-sky span-2 td-steps-invite">
+        <view class="icon-tile td-steps-icon"><image class="icon-m" src="/assets/icons/health.svg" mode="aspectFit" /></view>
+        <view class="grow td-steps-invite-text">
+          <view class="td-w-name">接上微信运动</view>
+          <view class="tile-meta">每天的步数自动进习惯和回顾</view>
+        </view>
+        <button class="btn btn-ink btn-small td-steps-btn" hover-class="btn-pressed" bindtap="onEnableWerun">接上</button>
+        <view class="td-steps-x" hover-class="pressed-fade" bindtap="onHideStepsInvite" aria-role="button" aria-label="先不用">
+          <image class="icon-s" src="/assets/icons/close.svg" mode="aspectFit" />
         </view>
       </view>
       <view

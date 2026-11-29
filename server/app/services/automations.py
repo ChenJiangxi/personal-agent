@@ -456,8 +456,8 @@ async def execute(s: AsyncSession, user: User, run: AutomationRun) -> None:
 
     from ..agent.proactive import in_quiet
 
-    if in_quiet(user) or not await delivery.send_oa(
-            s, user, delivery.fit_oa(msg, delivery.mp_link("看看", f"pages/automation/index?id={a.id}"))):
+    link = delivery.mp_link("看看", f"pages/automation/index?id={a.id}")
+    if in_quiet(user) or not await delivery.send_oa(s, user, delivery.fit_oa(msg, link) if len(msg) > delivery.OA_TEXT_LIMIT - 60 else msg + "\n" + link):
         log.info("用户 %s 免打扰或服务号窗口没开，自动化结果只记进聊天记录", user.id)
     s.add(Message(user_id=user.id, role="assistant", text=msg, channel="push",
                   actions=[{"type": "automation_ran", **out}]))

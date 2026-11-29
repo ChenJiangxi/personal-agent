@@ -121,6 +121,15 @@ def describe(action: dict) -> tuple[str, str, dict | None] | None:
         return t, f"做了一张图：{(action.get('prompt') or '')[:40]}", None
     if t == "email_sent":
         return t, f"发了邮件给 {action.get('to', '')}：{action.get('subject', '')}", None
+    if t == "journal_saved":
+        e = action.get("entry") or {}
+        return t, f"记进 {e.get('day_text', '')} 的日记：{(e.get('text') or '')[-40:]}", {
+            "entry_id": e.get("id"), "created": bool(action.get("created")), "previous": action.get("_previous")}
+    if t == "topic_followed":
+        tp = action.get("topic") or {}
+        return t, f"开始关注：{tp.get('title', '')}", {"topic_id": tp.get("id")}
+    if t == "topic_unfollowed":
+        return t, f"不再关注：{(action.get('topic') or {}).get('title', '')}", None
     if t == "automation_created":
         a = action.get("automation") or {}
         return t, f"建了自动化：{a.get('title', '')}（{a.get('trigger_text', '')}）", {"automation_id": a.get("id")}
@@ -149,7 +158,7 @@ UNDOABLE = {
     "memory_forgotten", "list_added", "list_done", "list_removed", "expense_added", "habit_created",
     "habit_checked", "invite_created", "profile_updated", "intent_created", "skill_saved", "task_started",
     "goal_created", "doc_created", "doc_updated", "item_saved", "person_created", "space_created", "bill_created",
-    "automation_created",
+    "automation_created", "journal_saved", "topic_followed",
 }
 
 
@@ -245,6 +254,23 @@ async def undo(s: AsyncSession, user: User, a: Activity) -> None:
         if r is None:
             raise ValueError("要撤销的东西已经不在了")
         r.state = "archived"
+    elif k == "journal_saved":
+        from ..models import JournalEntry
+
+        e = await own(JournalEntry, ref.get("entry_id"))
+        from datetime import timedelta
+
+        if e.updated_at and a.created_at and e.updated_at > a.created_at + timedelta(seconds=5):
+            raise ValueError("这篇日记之后又改过，撤销会把后来的也弄丢；去日记页直接改吧")
+        prev = ref.get("previous")
+        if ref.get("created") or not prev:
+            await s.delete(e)
+        else:
+            e.mood, e.text, e.highlights = prev.get("mood"), prev.get("text") or "", prev.get("highlights") or []
+    elif k == "topic_followed":
+        from ..models import Topic
+
+        await s.delete(await own(Topic, ref.get("topic_id")))
     elif k == "automation_created":
         from ..models import Automation
 

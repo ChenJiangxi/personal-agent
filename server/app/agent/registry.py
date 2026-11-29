@@ -33,13 +33,14 @@ GROUPS: list[Group] = [
     Group("core", "基础", "设提醒、记清单、改设置、确认卡片、后台任务", "core", [
         "create_reminder", "update_reminder", "cancel_reminder", "confirm_occurrence", "snooze_occurrence",
         "schedule_followup", "create_watch", "add_list_items", "check_list_items", "remove_list_items", "show_lists",
-        "update_settings", "propose_actions", "decide_proposal", "start_task",
+        "update_settings", "propose_actions", "decide_proposal", "start_task", "handoff",
     ], always=True, titles={
         "create_reminder": "设提醒", "update_reminder": "改提醒", "cancel_reminder": "取消提醒",
         "confirm_occurrence": "标记做完", "snooze_occurrence": "稍后再提醒", "schedule_followup": "约好回头问你",
         "create_watch": "帮你盯着", "add_list_items": "记到清单", "check_list_items": "勾掉清单",
         "remove_list_items": "删清单项", "show_lists": "看清单", "update_settings": "改设置",
         "propose_actions": "出确认卡片", "decide_proposal": "按你的决定办", "start_task": "放到后台办",
+        "handoff": "交给手机办（拨号、导航）",
     }),
     Group("memory", "记忆", "记住你说的、翻以前聊过的、按约定办事、学会做法", "memory", [
         "memory_add", "memory_forget", "memory_search", "conversation_search", "profile_update",
@@ -62,9 +63,16 @@ GROUPS: list[Group] = [
     ], keywords=r"花了|块钱|\d+\s*(块|元|rmb|¥)|¥|[^\d\s]\s*\d+(\.\d+)?\s*$|记账|账单|预算|开销|支出|消费|工资|房租|订阅|续费|还款|信用卡|报销|买了",
         titles={"add_expense": "记一笔", "delete_expense": "删一笔", "expense_summary": "算花销", "budget_set": "设预算",
                 "bill_save": "记固定支出", "bill_paid": "标记已付", "money_overview": "看钱的情况"}),
-    Group("habits", "习惯", "建习惯、打卡、看坚持得怎么样", "habits", ["create_habit", "checkin_habit", "habit_stats"],
-          keywords=r"习惯|打卡|坚持|每天(都)?要|连续",
-          titles={"create_habit": "建习惯", "checkin_habit": "打卡", "habit_stats": "看坚持情况"}),
+    Group("habits", "习惯和运动", "建习惯、打卡、看坚持得怎么样、微信运动步数", "habits",
+          ["create_habit", "checkin_habit", "habit_stats", "steps_stats"],
+          keywords=r"习惯|打卡|坚持|每天(都)?要|连续|步数|走了多少|运动|走路|跑步",
+          titles={"create_habit": "建习惯", "checkin_habit": "打卡", "habit_stats": "看坚持情况", "steps_stats": "看步数"}),
+    Group("journal", "日记", "把今天的事和心情记进日记、翻以前的日记", "memory", ["journal_save", "journal_read"],
+          keywords=r"日记|心情|好累|累死|开心|难过|郁闷|心累|烦死|复盘|记一下今天|今天过得|今天还(行|好)",
+          titles={"journal_save": "记日记", "journal_read": "翻日记"}),
+    Group("topics", "关注的话题", "每天早上替你搜一遍关心的事，放进早报", "web", ["topic_follow", "topic_list", "topic_unfollow"],
+          keywords=r"关注|订阅|每天(早上)?(告诉|跟)我|新闻|动态|资讯|留意",
+          titles={"topic_follow": "关注话题", "topic_list": "看关注的话题", "topic_unfollow": "取消关注"}),
     Group("goals", "目标", "把大目标拆成步骤、记进展", "goals", ["create_goal", "update_goal", "goals_overview"],
           keywords=r"目标|计划|拆(成|一下)|步骤|进度|考(过|试)|备考|减肥|学会",
           titles={"create_goal": "定目标", "update_goal": "记进展", "goals_overview": "看目标"}),
@@ -173,9 +181,9 @@ def _mcp_server(name: str) -> str:
     return mcp_tools.server_of(name)
 
 
-def pick_groups(user_id: int, text: str) -> list[str]:
-    """这一轮先带上的组：常带着的 + 话里提到的 + 6 小时内用过的。"""
-    picked = [g.id for g in GROUPS if g.always]
+def pick_groups(user_id: int, text: str, extra: list[str] | None = None) -> list[str]:
+    """这一轮先带上的组：常带着的 + 话里提到的 + 6 小时内用过的 + 调用方指定的（如今晚问过复盘就带上日记）。"""
+    picked = [g.id for g in GROUPS if g.always] + [g for g in (extra or []) if g in GROUP_BY_ID]
     for gid, rx in _KW.items():
         if gid not in picked and rx.search(text or ""):
             picked.append(gid)

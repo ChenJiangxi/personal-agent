@@ -93,8 +93,8 @@ async def _goal_steps(s: AsyncSession, user: User) -> list[dict]:
     return out
 
 
-async def build(s: AsyncSession, user: User) -> Briefing:
-    """生成（或重新生成）今天的早报。"""
+async def build(s: AsyncSession, user: User, *, refresh_topics: bool = True) -> Briefing:
+    """生成（或重新生成）今天的早报。refresh_topics=False：用户打开时当场生成，不去搜话题（要等太久），只用已有结果。"""
     from ..agent import llm
     from ..schemas import agent_name_of
     from . import ideas, money, people, usage
@@ -104,8 +104,12 @@ async def build(s: AsyncSession, user: User) -> Briefing:
     hour = local.hour
     hello = "早上好" if hour < 11 else ("中午好" if hour < 13 else ("下午好" if hour < 17 else "晚上好"))
     weather = await _weather(user)
+    from . import topics, werun
+
+    steps_y = await werun.yesterday(s, user) if user.werun else None
     slides: list[dict] = [{"type": "cover", "hello": hello,
-                           "date_text": f"{local.month}月{local.day}日 周{WEEKDAY_CN[local.weekday()]}", "weather": weather}]
+                           "date_text": f"{local.month}月{local.day}日 周{WEEKDAY_CN[local.weekday()]}", "weather": weather,
+                           "steps_yesterday": steps_y}]
     facts = []
     if weather:
         facts.append(f"天气：{weather['city']} {weather['text']}，{weather['low']}–{weather['high']}°，降雨概率 {weather['rain_chance']}%")
@@ -141,6 +145,15 @@ async def build(s: AsyncSession, user: User) -> Briefing:
     await s.commit()  # 先把点子和用量落库，SQLite 不要在下一次模型调用期间一直占着写锁
     if fresh:
         slides.append({"type": "ideas", "title": "它想到的", "items": [ideas.idea_out(i, tz) for i in fresh[:3]]})
+    # 关注的话题：今天还没查的先查一遍（最多花 40 秒），查到的放一页
+    if refresh_topics:
+        await topics.refresh_due(s, user, budget=20)  # 一般早就由 topic_refreshes 查好了，这里只补漏
+    picked = await topics.today_items(s, user)
+    if picked:
+        slides.append({"type": "topics", "title": "你关注的", "items": picked})
+        facts.append("关注的话题今天有：" + "；".join(f"{x['topic']}：{x['summary']}" for x in picked[:3]))
+    if steps_y:
+        facts.append(f"昨天走了 {steps_y} 步" + (f"（目标 {user.step_goal}）" if user.step_goal else ""))
 
     intro = ""
     if facts and not await usage.over_limit(s, user, 0.9):

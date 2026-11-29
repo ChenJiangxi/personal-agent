@@ -54,7 +54,8 @@ def next_weekday(hh, mm, weekdays):
 USER = {"id": 1, "has_oa": True, "timezone": "Asia/Shanghai", "nag_interval_min": 10, "nag_max": 2, "credits": 2,
         "city": "上海", "followups": True, "weekly_preview": False,
         "agent_name": "小盯", "agent_style": "gentle", "avatar": "persimmon", "onboarded": True,
-        "proactive": True, "quiet_start": "23:00", "quiet_end": "08:00"}
+        "proactive": True, "quiet_start": "23:00", "quiet_end": "08:00",
+        "werun": True, "step_goal": 8000, "reflection": True, "reflection_time": "21:30"}
 # PATCH /api/me 会改这些；首次设置页可以直接打开 ?page=pages/onboarding/index 看
 CONFIG = {"agent_name": "小盯", "oa_name": "小盯助理", "reminder_template_id": "tmpl_preview"}
 
@@ -1779,6 +1780,36 @@ class Handler(BaseHTTPRequestHandler):
             for a in actions:
                 send("action", a)
             reply = "都办好了：家长会和签回执都设了提醒，带回执单记进了待办。"
+        elif "打电话" in text:
+            send("status", {"text": "正在想想 TA…"})
+            time.sleep(0.5)
+            send("action", {"type": "handoff", "kind": "call", "label": "给妈妈打电话", "phone": "13800001234",
+                            "name": "妈妈", "address": "", "lat": None, "lon": None, "text": ""})
+            reply = "妈妈的手机号记着呢，点一下就拨。她这周膝盖不太舒服，可以顺便问问。"
+        elif "导航" in text:
+            send("status", {"text": "正在找地方…"})
+            time.sleep(0.5)
+            send("action", {"type": "handoff", "kind": "navigate", "label": "去宝山店看书架", "name": "木几家居 宝山店",
+                            "address": "上海市宝山区共康路 588 号 2 楼", "lat": 31.32, "lon": 121.45, "phone": "", "text": ""})
+            send("action", {"type": "handoff", "kind": "copy", "label": "门店取货码", "text": "MJ-2611-0928",
+                            "phone": "", "name": "", "address": "", "lat": None, "lon": None})
+            reply = "宝山店今天开到晚上 9 点，开车大概 25 分钟。取货码也放下面了。"
+        elif "存号码" in text or "通讯录" in text:
+            send("action", {"type": "handoff", "kind": "contact", "label": "把装修师傅存进通讯录", "name": "李师傅（木工）",
+                            "phone": "13912345678", "address": "", "lat": None, "lon": None, "text": ""})
+            reply = "李师傅的号码在下面，点一下就存进手机通讯录。"
+        elif "关注" in text:
+            send("status", {"text": "正在记下…"})
+            time.sleep(0.4)
+            send("action", {"type": "topic_followed", "topic": {"id": 9, "title": "AI 圈新闻", "query": "人工智能 大模型 最新进展",
+                                                                "enabled": True, "latest": None, "created_at": NOW.isoformat()}})
+            reply = "好，每天早上我查一次 AI 圈的新闻，挑两三条放进早报的「你关注的」。"
+        elif "日记" in text:
+            send("action", {"type": "journal_saved", "created": True, "entry": {
+                "id": 7, "day": NOW.strftime("%Y-%m-%d"), "day_text": f"{NOW.month}月{NOW.day}日", "mood": 4,
+                "text": "和妈妈视频了半小时；晚上跑了 5 公里。", "highlights": ["和妈妈视频", "跑了 5 公里"],
+                "source": "chat", "updated_at": NOW.isoformat()}})
+            reply = "记下了：今天心情不错，和妈妈视频、跑了 5 公里。早点休息。"
         elif "自动化" in text or "以后收到" in text:
             send("status", {"text": "正在设自动化…"})
             time.sleep(0.6)

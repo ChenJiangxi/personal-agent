@@ -510,7 +510,7 @@
     showActionSheet: (o) => showSheet(o.itemList || [], (i) => o.success && o.success({ tapIndex: i }),
       () => o.fail && o.fail({ errMsg: 'showActionSheet:fail cancel' })),
     getSetting: (o) => later(() => o.success && o.success({
-      authSetting: { 'scope.record': true },
+      authSetting: { 'scope.record': true, 'scope.werun': true },
       subscriptionsSetting: { mainSwitch: true, itemSettings: {} }
     })),
     requestSubscribeMessage: (o) => later(() => {
@@ -553,6 +553,8 @@
       setTimeout(() => o.success && o.success({ status: 'loaded' }), 0)
     },
     authorize: (o) => later(() => o.success && o.success({})),
+    // 第十二批：微信运动（假的加密数据，服务端示例接口不解密）
+    getWeRunData: (o) => later(() => o.success && o.success({ encryptedData: 'preview-encrypted', iv: 'preview-iv' })),
     openSetting: (o) => later(() => o.success && o.success({ authSetting: { 'scope.record': true } })),
     previewImage: (o) => toast('预览图片（' + ((o.urls || []).length) + ' 张）'),
     chooseMedia: (o) => later(() => o.success && o.success({
@@ -583,6 +585,12 @@
       if (o.success) later(() => o.success({}))
     },
     makePhoneCall: (o) => toast('拨打 ' + (o.phoneNumber || '') + '（预览）'),
+    // 第十二批：导航、存通讯录、转发文件、清缓存。预览里只提示一下
+    openLocation: (o) => { toast('打开地图导航到 ' + (o.name || o.address || '') + '（预览）'); if (o.success) later(() => o.success({})) },
+    addPhoneContact: (o) => { toast('存进通讯录：' + (o.firstName || '') + '（预览）'); if (o.success) later(() => o.success({})) },
+    shareFileMessage: (o) => { toast('发到聊天：' + (o.fileName || '') + '（预览）'); if (o.success) later(() => o.success({})) },
+    getFileSystemManager: () => ({ getFileInfo: (o) => later(() => o.success && o.success({ size: 2457600 })) }),
+    clearStorageSync: () => { Object.keys(localStorage).filter((k) => k.startsWith('wx:')).forEach((k) => localStorage.removeItem(k)) },
     openDocument: (o) => { toast('预览里打不开 Word 文件'); if (o.fail) later(() => o.fail({ errMsg: 'openDocument:fail preview' })) },
     getRecorderManager: () => recorder,
     getSystemInfoSync: () => ({ windowWidth: 375, windowHeight: frame.clientHeight, screenWidth: 375, screenHeight: 812,

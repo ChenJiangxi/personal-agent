@@ -129,8 +129,33 @@ async def build(s: AsyncSession, user: User, rng: str = "week") -> dict:
     if agent["total"]:
         bits.append(f"它替你办了 {agent['total']} 件事")
     label = f"{start.month}月{start.day}日 – {(end - timedelta(days=1)).month}月{(end - timedelta(days=1)).day}日"
+    # 步数和心情：按这段时间每天一格（还没到的日子不出）
+    from . import journal, werun
+
+    days_list = [start + timedelta(days=i) for i in range((min(end, today + timedelta(days=1)) - start).days)]
+    steps_out = moods_out = None
+    if user.werun and days_list:
+        got = await werun.days(s, user, days_list[0].isoformat(), days_list[-1].isoformat())
+        goal = user.step_goal or 0
+        cells = [{"day": d.isoformat(), "label": WEEKDAY_CN[d.weekday()] if rng == "week" else str(d.day),
+                  "steps": got.get(d.isoformat()), "hit": bool(goal and got.get(d.isoformat(), 0) >= goal)} for d in days_list]
+        known = [c["steps"] for c in cells if c["steps"] is not None]
+        if known:
+            steps_out = {"avg": round(sum(known) / len(known)), "goal": goal, "hit_days": sum(c["hit"] for c in cells),
+                         "days": cells}
+            bits.append(f"平均每天走 {steps_out['avg']} 步")
+    if days_list:
+        entries = await journal.moods(s, user, days_list[0].isoformat(), days_list[-1].isoformat())
+        if entries:
+            cells = [{"day": d.isoformat(), "label": WEEKDAY_CN[d.weekday()] if rng == "week" else str(d.day),
+                      "mood": (entries.get(d.isoformat()).mood if entries.get(d.isoformat()) else None)} for d in days_list]
+            vals = [c["mood"] for c in cells if c["mood"]]
+            tops = Counter(h for e in entries.values() for h in (e.highlights or []))
+            moods_out = {"avg": round(sum(vals) / len(vals), 1) if vals else None, "days": cells,
+                         "top": [h for h, _ in tops.most_common(3)]}
     return {
         "range": rng, "label": label, "highlight": "；".join(bits[:3]) + ("。" if bits else "这段时间还没什么记录。"),
+        "steps": steps_out, "moods": moods_out,
         "spending": spending, "habits": habits_out, "goals": goals_out, "reminders": reminders, "agent": agent,
         "saved": {"count": len(saved_rows), "top_tags": [t for t, _ in tag_count.most_common(4)]},
         "people": {"contacted": contacted, "upcoming": upcoming},

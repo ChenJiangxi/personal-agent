@@ -493,3 +493,53 @@ button.btn[disabled] { opacity: 0.4; }
   font-size: 22rpx;
   font-weight: 600;
 }
+
+
+/* ---------- 心情脸（第十二批：日记、回顾）：功能色圆脸，两只眼睛，嘴的弧度表示心情 ----------
+   <view class="mood-face tone-sage mood-4"><view class="mood-eye mood-eye-l"></view><view class="mood-eye mood-eye-r"></view><view class="mood-mouth"></view></view>
+   选中加 .mood-face-on（实色底、白五官）；.mood-face-s 小号（40rpx） */
+.mood-face {
+  --mood-size: 88rpx;
+  --mood-line: 5rpx;
+  position: relative;
+  flex: none;
+  width: var(--mood-size);
+  height: var(--mood-size);
+  border-radius: 50%;
+  background: var(--tone-soft);
+  color: var(--tone-ink);
+  transition: background-color 180ms var(--ease), color 180ms var(--ease), transform 220ms var(--ease);
+}
+.mood-face-on { background: var(--tone); color: #FFFDF9; transform: scale(1.08); }
+.mood-face-s { --mood-size: 40rpx; --mood-line: 3rpx; }
+.mood-face-l { --mood-size: 128rpx; --mood-line: 7rpx; }
+.mood-eye {
+  position: absolute;
+  top: 36%;
+  width: 12%;
+  height: 12%;
+  border-radius: 50%;
+  background: currentColor;
+}
+.mood-eye-l { left: 29%; }
+.mood-eye-r { right: 29%; }
+.mood-mouth {
+  position: absolute;
+  left: 50%;
+  top: 60%;
+  width: 38%;
+  height: 14%;
+  transform: translateX(-50%);
+  box-sizing: border-box;
+}
+/* 很好：张嘴大笑 */
+.mood-5 .mood-mouth { height: 18%; border-radius: 0 0 999rpx 999rpx; background: currentColor; }
+/* 不错：微笑 */
+.mood-4 .mood-mouth { border: var(--mood-line) solid currentColor; border-top: 0; border-radius: 0 0 999rpx 999rpx; }
+/* 一般：一字嘴 */
+.mood-3 .mood-mouth { top: 66%; width: 32%; height: 0; border-top: var(--mood-line) solid currentColor; border-radius: 999rpx; }
+/* 不太好：嘴角往下 */
+.mood-2 .mood-mouth { top: 64%; height: 11%; border: var(--mood-line) solid currentColor; border-bottom: 0; border-radius: 999rpx 999rpx 0 0; }
+/* 很差：更往下，眼睛也耷拉 */
+.mood-1 .mood-mouth { top: 64%; height: 16%; border: var(--mood-line) solid currentColor; border-bottom: 0; border-radius: 999rpx 999rpx 0 0; }
+.mood-1 .mood-eye { height: 7%; top: 39%; border-radius: 999rpx; }

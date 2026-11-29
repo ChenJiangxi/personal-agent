@@ -19,7 +19,8 @@ UA = "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.1
 
 # ---------- 搜索 ----------
 
-async def web_search(query: str, count: int = 6) -> dict:
+async def web_search(query: str, count: int = 6, recent: bool = False) -> dict:
+    """recent=True：只要最近几天的（话题订阅用）。"""
     st = get_settings()
     provider = (st.search_provider or "").lower()
     if not provider or not st.search_api_key:
@@ -29,7 +30,7 @@ async def web_search(query: str, count: int = 6) -> dict:
             if provider == "bocha":
                 resp = await c.post(
                     "https://api.bochaai.com/v1/web-search",
-                    json={"query": query, "freshness": "noLimit", "summary": True, "count": count},
+                    json={"query": query, "freshness": "oneWeek" if recent else "noLimit", "summary": True, "count": count},
                     headers={"Authorization": f"Bearer {st.search_api_key}"},
                 )
                 data = resp.json()
@@ -47,7 +48,8 @@ async def web_search(query: str, count: int = 6) -> dict:
             if provider == "tavily":
                 resp = await c.post(
                     "https://api.tavily.com/search",
-                    json={"api_key": st.search_api_key, "query": query, "max_results": count, "include_answer": True},
+                    json={"api_key": st.search_api_key, "query": query, "max_results": count, "include_answer": True,
+                          **({"topic": "news", "days": 3} if recent else {})},
                     headers={"Authorization": f"Bearer {st.search_api_key}"},
                 )
                 data = resp.json()
@@ -61,6 +63,26 @@ async def web_search(query: str, count: int = 6) -> dict:
         log.warning("搜索失败：%s", e)
         return {"ok": False, "error": "搜索服务暂时不可用"}
     return {"ok": False, "error": f"不认识的搜索服务 {provider}"}
+
+
+async def geocode_address(address: str, city: str = "") -> tuple[float, float] | None:
+    """地址 → 坐标（腾讯位置服务，要配 MAP_KEY）。没配或查不到返回 None，前端就只能复制地址。"""
+    st = get_settings()
+    address = (address or "").strip()
+    if not st.map_key or not address:
+        return None
+    full = address if not city or city in address else f"{city}{address}"
+    try:
+        async with httpx.AsyncClient(timeout=httpx.Timeout(8.0, connect=5.0)) as c:
+            resp = await c.get("https://apis.map.qq.com/ws/geocoder/v1/", params={"address": full[:120], "key": st.map_key})
+            data = resp.json()
+        if data.get("status") != 0:
+            return None
+        loc = (data.get("result") or {}).get("location") or {}
+        return float(loc["lat"]), float(loc["lng"])
+    except Exception as e:  # noqa: BLE001
+        log.warning("地址换坐标失败：%s", e.__class__.__name__)
+        return None
 
 
 # ---------- 天气（Open-Meteo，免费、无需密钥） ----------

@@ -289,10 +289,10 @@ _EXECUTORS = {
 
 
 from . import (  # noqa: E402  扩展工具，放在文件末尾避免循环导入
-    mcp_tools, tools_auto, tools_compute, tools_home, tools_life, tools_mind, tools_more, tools_work,
+    mcp_tools, tools_auto, tools_compute, tools_daily, tools_home, tools_life, tools_mind, tools_more, tools_work,
 )
 
-_MODULES = (tools_more, tools_mind, tools_work, tools_life, tools_home, tools_compute, tools_auto)
+_MODULES = (tools_more, tools_mind, tools_work, tools_life, tools_home, tools_compute, tools_auto, tools_daily)
 for _m in _MODULES:
     TOOLS += _m.TOOLS
     _EXECUTORS.update(_m.EXECUTORS)
@@ -353,13 +353,17 @@ async def execute(
     每次调用记一行 ToolCall（成没成、多久），结果太长截短。"""
     import time
 
+    from .. import tracing
+
     t0 = time.monotonic()
     result, action = await _execute(s, user, name, raw_args, confirmed=confirmed, gate_writes=gate_writes)
+    ms = int((time.monotonic() - t0) * 1000)
+    ok = bool(result.get("ok", True))
+    tracing.add_tool(name, ok, ms, "" if ok else str(result.get("error") or "")[:300])
     try:
         from ..models import ToolCall
 
-        s.add(ToolCall(user_id=user.id, name=name[:80], ok=bool(result.get("ok", True)),
-                       ms=int((time.monotonic() - t0) * 1000)))
+        s.add(ToolCall(user_id=user.id, name=name[:80], ok=ok, ms=ms))
         await s.commit()
     except Exception:  # noqa: BLE001  记录失败不影响工具本身
         log.warning("工具调用记录没写进去：%s", name)

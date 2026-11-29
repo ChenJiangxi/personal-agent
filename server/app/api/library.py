@@ -123,6 +123,16 @@ class PersonIn(BaseModel):
     notes: list[str] | None = None
     contacted: bool | None = None
     contact_every_days: int | None = Field(default=None, ge=0, le=365)
+    phone: str | None = Field(default=None, max_length=40)
+    address: str | None = Field(default=None, max_length=200)
+
+
+async def _contact(p, body: "PersonIn", user) -> None:
+    """电话和地址（地址要换坐标，是异步的，所以不放在 _apply 里）。"""
+    if body.phone is not None:
+        p.phone = people.clean_phone(body.phone)
+    if body.address is not None and body.address.strip() != (p.address or ""):
+        await people.set_address(p, body.address, user.city or "")
 
 
 async def _person(s, user, person_id):
@@ -168,6 +178,7 @@ async def create_person(body: PersonIn, user: User = Depends(current_user), s: A
     p = Person(user_id=user.id, name=body.name.strip(), aliases=[], dates=[], notes="")
     try:
         _apply(p, body)
+        await _contact(p, body, user)
     except ValueError as e:
         raise HTTPException(400, str(e)) from None
     s.add(p)
@@ -186,6 +197,7 @@ async def patch_person(person_id: int, body: PersonIn, user: User = Depends(curr
     p = await _person(s, user, person_id)
     try:
         _apply(p, body)
+        await _contact(p, body, user)
     except ValueError as e:
         raise HTTPException(400, str(e)) from None
     await s.commit()

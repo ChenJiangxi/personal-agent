@@ -1312,3 +1312,43 @@ button.btn.invite-btn {
 .autoc-chip .icon-s { margin-right: 10rpx; }
 .autoc-foot { margin-top: 10rpx; }
 .autoc-foot-text { padding-right: 16rpx; }
+
+/* ======================================================================
+   第十二批：交给手机去办（拨号、导航、复制、存通讯录）
+   ====================================================================== */
+.hoc {
+  align-self: stretch;
+  margin-top: 12rpx;
+  padding: 24rpx 28rpx 28rpx;
+}
+.hoc-title { margin-top: 14rpx; }
+.hoc-value {
+  margin-top: 8rpx;
+  font-size: 32rpx;
+  font-weight: 600;
+  line-height: 1.4;
+}
+.hoc-sub { margin-top: 4rpx; }
+.hoc-mono {
+  margin-top: 16rpx;
+  padding: 20rpx 24rpx;
+  border-radius: var(--radius-m);
+  background: var(--sunk);
+  font-family: Menlo, "SF Mono", monospace;
+  font-size: 32rpx;
+  font-weight: 600;
+  letter-spacing: 1rpx;
+  word-break: break-all;
+}
+button.btn.hoc-btn {
+  margin-top: 24rpx !important;
+  height: 92rpx !important;
+  font-size: 30rpx !important;
+}
+/* 拨号按钮写的就是号码：用圆润数字字体，号码本身就是主角 */
+button.btn.hoc-btn-call {
+  height: 104rpx !important;
+  font-family: "Figure", -apple-system, sans-serif;
+  font-size: 36rpx !important;
+  letter-spacing: 1rpx;
+}

@@ -132,6 +132,8 @@ uvicorn app.main:app --host 127.0.0.1 --port 8000 --workers 1
 
 本地默认用 SQLite，启动时自动建表（`AUTO_CREATE_TABLES=true`）。
 
+排查问题：`python -m scripts.traces` 看最近 24 小时每种运行的次数、失败、耗时和 token，`list --errors` 列出出错的，`show <编号>` 看某一次的每一步。
+
 正式部署（样例在 `deploy/`）：
 
 - `deploy/personal-agent.service`：systemd 服务。启动前自动执行 `alembic upgrade head` 升级表结构，并关掉启动建表。

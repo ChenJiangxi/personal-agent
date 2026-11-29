@@ -43,6 +43,12 @@ function lookOf(key, fallback) {
 }
 
 function withLook(card) {
+  if (card && card.kind === 'handoff') {
+    const f = feature(card.feature)
+    card.lookTone = f.tone
+    card.lookClay = f.clay
+    return card
+  }
   if (card && (card.kind === 'code' || card.kind === 'browse' || card.kind === 'auto' || card.kind === 'autorun')) {
     const f = card.kind === 'code' ? lookOf('code', 'docs')
       : card.kind === 'browse' ? lookOf('web', 'mail')
@@ -413,6 +419,56 @@ function openFile(url, name) {
   })
 }
 
+// ---------- 第十二批：日记、话题、交给手机去办 ----------
+
+const MOOD_TEXT = { 1: '很差', 2: '不太好', 3: '一般', 4: '不错', 5: '很好' }
+
+function todayStr() {
+  const d = new Date()
+  const pad = (n) => (n < 10 ? '0' : '') + n
+  return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate())
+}
+
+function journalLabel(entry) {
+  const e = entry || {}
+  const day = e.day === todayStr() ? '今天' : (e.day_text || '那天').replace(/\s*周.$/, '')
+  return '记进' + day + '的日记' + (MOOD_TEXT[e.mood] ? ' · 心情' + MOOD_TEXT[e.mood] : '')
+}
+
+// 手机号按 3-4-4 分组，读起来不费劲
+function phoneText(p) {
+  const raw = String(p || '').trim()
+  const d = raw.replace(/\D/g, '')
+  if (d.length === 11 && d[0] === '1') return d.slice(0, 3) + ' ' + d.slice(3, 7) + ' ' + d.slice(7)
+  return raw
+}
+
+function handoffCard(a) {
+  const base = { kind: 'handoff', hk: a.kind, title: a.label || '', phone: String(a.phone || ''), name: a.name || '',
+    address: a.address || '', text: a.text || '', lat: a.lat, lon: a.lon, sub: '', mono: false }
+  switch (a.kind) {
+    case 'call':
+      if (!base.phone) return null
+      return Object.assign(base, { tag: '打电话', icon: 'phone', feature: 'people', value: phoneText(base.phone),
+        btn: '拨打 ' + phoneText(base.phone) })
+    case 'contact':
+      if (!base.phone) return null
+      return Object.assign(base, { tag: '存号码', icon: 'people', feature: 'people', value: base.name || phoneText(base.phone),
+        sub: base.name ? phoneText(base.phone) : '', btn: '存到通讯录' })
+    case 'navigate': {
+      const geo = typeof a.lat === 'number' && typeof a.lon === 'number'
+      if (!base.address && !base.name) return null
+      return Object.assign(base, { tag: '去这里', icon: 'travel', feature: 'web', geo, value: base.name || base.address,
+        sub: base.name && base.address ? base.address : '', btn: geo ? '导航过去' : '复制地址' })
+    }
+    case 'copy':
+      if (!base.text) return null
+      return Object.assign(base, { tag: '要用的内容', icon: 'note', feature: 'docs', value: base.text, mono: true, btn: '复制' })
+    default:
+      return null
+  }
+}
+
 // 工具结果 → 气泡下的小条或卡片。link：board 去「今天」；goal:/doc:/person:/saved: 带 id 去详情；
 // memory/intents/skills 去各自页面；其余（lists/expenses/habits/goals/docs）是「记录」页的哪一段
 function actionChip(a) {
@@ -535,6 +591,14 @@ function buildAction(a) {
     }
     case 'list_shared':
       return chip('「' + clip(a.list, 8) + '」和家人共享了', { icon: 'family', link: 'family' })
+    case 'journal_saved':
+      return chip(journalLabel(a.entry), { icon: 'note', link: 'journal' })
+    case 'topic_followed':
+      return chip('开始关注：' + clip((a.topic || {}).title, 12) + '，每天早报里给你', { icon: 'globe', link: 'topics' })
+    case 'topic_unfollowed':
+      return chip('不再关注：' + clip((a.topic || {}).title, 14), { icon: 'globe', link: 'topics' })
+    case 'handoff':
+      return handoffCard(a)
     case 'code_ran':
       return codeCard(a)
     case 'browsed':
@@ -1029,7 +1093,9 @@ Page({
       intents: '/pages/intents/index',
       skills: '/pages/skills/index',
       money: '/pages/money/index',
-      family: '/pages/family/index'
+      family: '/pages/family/index',
+      journal: '/pages/journal/index',
+      topics: '/pages/topics/index'
     }
     if (pages[link]) {
       wx.navigateTo({ url: pages[link] })
@@ -1144,6 +1210,36 @@ Page({
   onCodeFile(e) {
     const { url, name } = e.currentTarget.dataset
     if (url) openFile(url, name)
+  },
+
+  // 交给手机去办：拨号、导航、复制、存通讯录
+  onHandoff(e) {
+    const { msg, act } = e.currentTarget.dataset
+    const m = this.data.messages[msg]
+    const a = m && (m.actions || [])[act]
+    if (!a || a.kind !== 'handoff') return
+    const copy = (data, title) => wx.setClipboardData({
+      data,
+      success: () => wx.showToast({ title, icon: 'none' })
+    })
+    if (a.hk === 'call') {
+      wx.makePhoneCall({ phoneNumber: a.phone, fail: () => {} })
+    } else if (a.hk === 'contact') {
+      wx.addPhoneContact({
+        firstName: a.name || a.phone,
+        mobilePhoneNumber: a.phone,
+        success: () => wx.showToast({ title: '存好了', icon: 'none' }),
+        fail: () => {}
+      })
+    } else if (a.hk === 'navigate') {
+      if (a.geo) {
+        wx.openLocation({ latitude: a.lat, longitude: a.lon, name: a.name || a.address, address: a.address || '', scale: 16 })
+      } else {
+        copy(a.address || a.name, '地址已复制，打开地图粘贴就能导航')
+      }
+    } else if (a.hk === 'copy') {
+      copy(a.text, '复制好了')
+    }
   },
 
   onAutoOpen(e) {

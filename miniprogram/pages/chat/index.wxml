@@ -704,6 +704,24 @@
                 </view>
               </view>
               <!-- 自动化：当……就……，点开看每次办了什么 -->
+              <!-- 交给手机去办：拨号、导航、复制、存通讯录 -->
+              <view wx:elif="{{act.kind === 'handoff'}}" class="hoc card {{act.lookTone}}">
+                <view class="row cardx-head">
+                  <view class="icon-tile cardx-tile"><image class="clay" src="{{act.lookClay}}" mode="aspectFit" /></view>
+                  <text class="t-micro c-tone cardx-label">{{act.tag}}</text>
+                </view>
+                <view class="t-title break hoc-title">{{act.title}}</view>
+                <view wx:if="{{act.hk !== 'call'}}" class="{{act.mono ? 'hoc-mono num' : 'hoc-value break'}}">{{act.value}}</view>
+                <view wx:if="{{act.sub}}" class="t-caption c-2 num break hoc-sub">{{act.sub}}</view>
+                <button
+                  class="btn btn-ink btn-block hoc-btn {{act.hk === 'call' ? 'hoc-btn-call' : ''}}"
+                  hover-class="btn-pressed"
+                  data-msg="{{index}}"
+                  data-act="{{ai}}"
+                  bindtap="onHandoff"
+                  aria-label="{{act.btn}}"
+                ><text class="num">{{act.btn}}</text></button>
+              </view>
               <view
                 wx:elif="{{act.kind === 'auto'}}"
                 class="autoc card {{act.lookTone}}"
