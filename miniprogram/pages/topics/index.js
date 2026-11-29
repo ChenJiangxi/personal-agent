@@ -130,7 +130,7 @@ Page({
     if (!t) return
     wx.showActionSheet({
       itemList: ['改一下', '不再关注'],
-      itemColor: '#1F1C18',
+      itemColor: '#1A1917',
       success: (r) => {
         if (r.tapIndex === 0) {
           this.setData({ sheet: true, form: { id: t.id, title: t.title, query: t.query || '' } })

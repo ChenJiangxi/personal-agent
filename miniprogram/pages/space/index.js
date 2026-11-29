@@ -130,7 +130,7 @@ Page({
 
   apply(sp) {
     this.raw = sp
-    wx.setNavigationBarTitle({ title: sp.title || '专属页面' })
+    navtint.title(this, sp.title || '专属页面')
     this.setData({
       loading: false,
       space: decorateSpace(sp),

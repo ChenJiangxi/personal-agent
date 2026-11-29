@@ -40,7 +40,7 @@
   margin-top: 24rpx;
   padding: 24rpx 28rpx;
   border-radius: var(--radius-l);
-  background: var(--tone-soft);
+  background: var(--sunk);
 }
 
 /* ---------- 步骤 ---------- */

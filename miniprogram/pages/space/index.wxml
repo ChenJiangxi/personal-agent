@@ -64,7 +64,7 @@
           </view>
           <view wx:if="{{b.today}}" class="sp-count-today c-accent">就是今天</view>
           <view wx:else class="row sp-count-num {{tone}}">
-            <text class="figure figure-xl {{b.num <= 7 && !b.past ? 'c-accent' : 'c-tone'}}">{{b.num}}</text>
+            <text class="figure figure-xl {{b.num <= 7 && !b.past ? 'c-accent' : ''}}">{{b.num}}</text>
             <text class="figure-unit sp-count-unit">{{b.unit}}</text>
           </view>
         </view>

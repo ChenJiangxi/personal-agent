@@ -22,7 +22,7 @@
       <view class="row">
         <view class="icon-tile icon-tile-l sk-hero-icon"><image class="clay" src="/assets/clay/lists.png" mode="aspectFit" /></view>
         <view class="grow">
-          <view class="t-heading">技能</view>
+          <view class="t-large">技能</view>
           <view class="t-caption c-2 num">会 {{learned.length + builtin.length}} 套做事的流程，做之前先照着看一遍</view>
         </view>
       </view>

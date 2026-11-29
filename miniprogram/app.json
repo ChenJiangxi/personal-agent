@@ -36,18 +36,18 @@
   ],
   "window": {
     "navigationBarTitleText": "小盯",
-    "navigationBarBackgroundColor": "#F4F1EA",
+    "navigationBarBackgroundColor": "#F5F4F1",
     "navigationBarTextStyle": "black",
-    "backgroundColor": "#F4F1EA",
+    "backgroundColor": "#F5F4F1",
     "backgroundTextStyle": "dark",
-    "backgroundColorTop": "#F4F1EA",
-    "backgroundColorBottom": "#F4F1EA"
+    "backgroundColorTop": "#F5F4F1",
+    "backgroundColorBottom": "#F5F4F1"
   },
   "tabBar": {
-    "color": "#9C958A",
-    "selectedColor": "#1F1C18",
-    "backgroundColor": "#FFFDF9",
-    "borderStyle": "white",
+    "color": "#A5A19A",
+    "selectedColor": "#1A1917",
+    "backgroundColor": "#FFFFFF",
+    "borderStyle": "black",
     "list": [
       {
         "pagePath": "pages/chat/index",
@@ -63,9 +63,9 @@
       },
       {
         "pagePath": "pages/library/index",
-        "text": "资料",
-        "iconPath": "assets/tab/library.png",
-        "selectedIconPath": "assets/tab/library-active.png"
+        "text": "功能",
+        "iconPath": "assets/tab/apps.png",
+        "selectedIconPath": "assets/tab/apps-active.png"
       },
       {
         "pagePath": "pages/me/index",

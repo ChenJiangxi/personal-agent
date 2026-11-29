@@ -2,7 +2,7 @@ const api = require('../../utils/api')
 const subscribe = require('../../utils/subscribe')
 const { updateBoardBadge } = require('../../utils/badge')
 const { identity } = require('../../utils/avatar')
-const navtint = require('../../utils/navtint')
+const largetitle = require('../../utils/largetitle')
 
 // 页头性格小标签
 const STYLE_TEXT = { gentle: '温柔体贴', crisp: '干脆利落', witty: '有点损' }
@@ -28,13 +28,18 @@ function timezoneList(current) {
   return list
 }
 
+// 「我的」（第四版）：只放它是谁、设置、连接、隐私和账号；功能入口都在「功能」页
 Page({
-  // 导航栏颜色跟着顶部色块走（utils/navtint.js）
   onPageScroll(e) {
-    navtint.scroll(this, e.scrollTop)
+    largetitle.scroll(this, e.scrollTop)
+  },
+
+  onLoad() {
+    this.setData({ lt: largetitle.metrics() })
   },
 
   data: {
+    lt: largetitle.metrics(),
     user: null,
     config: null,
     error: '',
@@ -46,17 +51,10 @@ Page({
     timezones: TIMEZONES,
     tzLabels: TIMEZONES.map((t) => t.label),
     tzIndex: 0,
-    memoryCount: null,
-    intentCount: null,
-    skillCount: null,
-    autoCount: null,
-    toolCount: null,
-    topicCount: null,
     stepGoalLabels: STEP_GOAL_LABELS,
     stepGoalIndex: 0,
-    activeCount: null,
-    mailText: '连上后每天帮你挑出要处理的邮件',
-    mailTone: 'c-2',
+    mailText: '',
+    mailWarn: false,
     invLoading: true,
     invites: [],
     agentName: '',
@@ -68,44 +66,23 @@ Page({
     this.setData(identity())
     subscribe.refresh()
     this.loadMe()
-    this.loadCounts()
-    this.loadSideCounts()
+    this.loadBadge()
+    this.loadMail()
     this.loadInvites()
   },
 
   onPullDownRefresh() {
-    Promise.all([this.loadMe(), this.loadCounts(), this.loadSideCounts(), this.loadInvites()]).then(() => wx.stopPullDownRefresh())
+    Promise.all([this.loadMe(), this.loadBadge(), this.loadMail(), this.loadInvites()]).then(() => wx.stopPullDownRefresh())
   },
 
-  // 入口行上的数字：记了几条、几个约定在生效、几个技能。失败就不显示数字
-  loadSideCounts() {
-    return Promise.all([
-      api.get('/api/memories').then((res) => {
-        this.setData({ memoryCount: (res.items || []).length })
-      }).catch(() => {}),
-      api.get('/api/intents').then((res) => {
-        this.setData({ intentCount: (res.items || []).filter((i) => i.state === 'armed').length })
-      }).catch(() => {}),
-      api.get('/api/skills').then((res) => {
-        this.setData({ skillCount: (res.items || []).length })
-      }).catch(() => {}),
-      api.get('/api/automations').then((res) => {
-        this.setData({ autoCount: (res.items || []).filter((a) => a.enabled).length })
-      }).catch(() => {}),
-      api.get('/api/capabilities').then((res) => {
-        const st = res.stats || {}
-        this.setData({ toolCount: st.tools || (res.groups || []).reduce((n, g) => n + (g.tools || []).length, 0) })
-      }).catch(() => {}),
-      api.get('/api/topics').then((res) => {
-        this.setData({ topicCount: (res.items || []).length })
-      }).catch(() => {}),
-      api.get('/api/mail').then((res) => {
-        const acc = res.account
-        if (!acc) this.setData({ mailText: '连上后每天帮你挑出要处理的邮件', mailTone: 'c-2' })
-        else if (acc.status === 'error') this.setData({ mailText: acc.address + ' · 连不上了', mailTone: 'c-warn' })
-        else this.setData({ mailText: acc.address, mailTone: 'c-2' })
-      }).catch(() => {})
-    ])
+  // 「连接」里邮箱那一行：连的哪个地址、连不上了没有
+  loadMail() {
+    return api.get('/api/mail').then((res) => {
+      const acc = res.account
+      if (!acc) this.setData({ mailText: '没连', mailWarn: false })
+      else if (acc.status === 'error') this.setData({ mailText: '连不上了', mailWarn: true })
+      else this.setData({ mailText: acc.address, mailWarn: false })
+    }).catch(() => {})
   },
 
   openMail() {
@@ -114,26 +91,6 @@ Page({
 
   openCalendar() {
     wx.navigateTo({ url: '/pages/calendar/index' })
-  },
-
-  openFamily() {
-    wx.navigateTo({ url: '/pages/family/index' })
-  },
-
-  openMemory() {
-    wx.navigateTo({ url: '/pages/memory/index' })
-  },
-
-  openIntents() {
-    wx.navigateTo({ url: '/pages/intents/index' })
-  },
-
-  openJournal() {
-    wx.navigateTo({ url: '/pages/journal/index' })
-  },
-
-  openTopics() {
-    wx.navigateTo({ url: '/pages/topics/index' })
   },
 
   openExport() {
@@ -180,18 +137,6 @@ Page({
   onReflectionTime(e) {
     const v = e.detail.value
     if (v && v !== (this.data.user && this.data.user.reflection_time)) this.save('reflection_time', v)
-  },
-
-  openAutomations() {
-    wx.navigateTo({ url: '/pages/automations/index' })
-  },
-
-  openAbilities() {
-    wx.navigateTo({ url: '/pages/abilities/index' })
-  },
-
-  openSkills() {
-    wx.navigateTo({ url: '/pages/skills/index' })
   },
 
   onProactive(e) {
@@ -282,24 +227,22 @@ Page({
       getApp().setUser(res.user, res.config)
       this.applyUser(res.user, res.config)
       this.setData(Object.assign({ error: '', styleText: STYLE_TEXT[res.user && res.user.agent_style] || '' }, identity()))
-      navtint.tint(this, 'tone-persimmon')
     }).catch((err) => {
       if (!this.data.user) this.setData({ error: err.message })
     })
   },
 
-  // 页头的「N 个提醒在跑」用看板里还在生效的提醒数
-  loadCounts() {
+  // 底栏「今天」上的数字：待确认 + 要你点头
+  loadBadge() {
     return api.get('/api/board').then((res) => {
-      this.setData({ activeCount: (res.upcoming || []).length })
       updateBoardBadge((res.pending || []).length + (res.proposals || []).length)
     }).catch(() => {})
   },
 
   onRetry() {
     this.loadMe()
-    this.loadCounts()
-    this.loadSideCounts()
+    this.loadBadge()
+    this.loadMail()
     this.loadInvites()
   },
 
@@ -335,10 +278,6 @@ Page({
 
   onEditIdentity() {
     wx.navigateTo({ url: '/pages/onboarding/index?edit=1' })
-  },
-
-  openActivity() {
-    wx.navigateTo({ url: '/pages/activity/index' })
   },
 
   onAddCredit() {

@@ -1092,7 +1092,7 @@ button.btn.invite-btn {
   right: 0;
   bottom: 0;
   height: 64rpx;
-  background: linear-gradient(rgba(236, 231, 221, 0), var(--sunk));
+  background: linear-gradient(rgba(239, 237, 232, 0), var(--sunk));
 }
 .codec-more {
   padding: 14rpx 0 2rpx;
@@ -1213,7 +1213,7 @@ button.btn.invite-btn {
   right: 0;
   bottom: 0;
   height: 96rpx;
-  background: linear-gradient(rgba(255, 253, 249, 0), var(--card));
+  background: linear-gradient(rgba(255, 255, 255, 0), var(--card));
 }
 .brc-shot-tag {
   position: absolute;
@@ -1222,7 +1222,7 @@ button.btn.invite-btn {
   padding: 4rpx 16rpx;
   border-radius: 999rpx;
   background: rgba(31, 28, 24, 0.72);
-  color: #FFFDF9;
+  color: #FFFFFF;
   font-weight: 600;
 }
 .brc-body { padding: 18rpx 28rpx 24rpx; }
@@ -1297,7 +1297,7 @@ button.btn.invite-btn {
   align-items: center;
   justify-content: center;
 }
-.autoc-k-do { background: var(--tone); color: #FFFDF9; }
+.autoc-k-do { background: var(--tone); color: #FFFFFF; }
 .autoc-k-s { width: 36rpx; height: 36rpx; margin-right: 12rpx; font-size: 20rpx; }
 .autoc-v { padding-top: 2rpx; }
 .autoc-trig { margin-top: 12rpx; align-items: flex-start; }
@@ -1352,3 +1352,98 @@ button.btn.hoc-btn-call {
   font-size: 36rpx !important;
   letter-spacing: 1rpx;
 }
+
+
+/* ======================================================================
+   第四版视觉（第十三批）：安静、克制。见 docs/DESIGN.md「第四版视觉」
+   - 它说的话直接写在纸上（不包气泡），你说的话放在暖灰气泡里
+   - 所有富卡片一个结构：一行小头（44rpx 功能图标 + 一句灰色说明 + 右边可选的小字）、标题、正文、最多一个主按钮
+   - 卡片里不再铺功能色浅底：要分区用 --sunk 或细线；颜色只留在功能图标上
+   ====================================================================== */
+
+/* 它的话：纸上的字，跟头像顶对齐 */
+.bubble-bot.card {
+  background: transparent;
+  box-shadow: none;
+  border-radius: 0;
+  overflow: visible;
+  padding: 6rpx 8rpx 0 0;
+}
+.msg-bot .bubble-text { font-size: 31rpx; line-height: 1.7; color: var(--ink); }
+.msg { margin-top: 20rpx; }
+.avatar-col { width: 52rpx; margin-right: 20rpx; }
+.avatar { width: 52rpx; height: 52rpx; }
+
+/* 你的话 */
+.bubble-user {
+  padding: 18rpx 28rpx;
+  border-radius: 36rpx 36rpx 10rpx 36rpx;
+}
+.att-file { background: var(--card); box-shadow: var(--shadow-1); }
+
+/* 富卡片：统一圆角、留白；卡片之间 16rpx */
+.bot-col > .card,
+.rcard {
+  border-radius: var(--radius-l);
+}
+.bot-col > .card { margin-top: 16rpx; }
+.cardx-head { min-height: 44rpx; }
+.icon-tile.cardx-tile {
+  width: 44rpx;
+  height: 44rpx;
+  border-radius: 10rpx;
+  background: transparent;
+}
+.cardx-tile .clay { width: 100%; height: 100%; }
+.rcard-head .cardx-tile { margin-right: 16rpx; }
+/* 小头的说明一律灰色：颜色交给图标 */
+.cardx-label,
+.cardx-head .c-tone,
+.rcard-head .c-3 {
+  margin-left: 16rpx;
+  font-size: 24rpx;
+  font-weight: 500;
+  letter-spacing: 0.02em;
+  color: var(--ink-2);
+}
+.rcard-head .c-3 { margin-left: 0; }
+/* 提醒卡片的时间：要你处理的用柿子色（这一屏唯一的强调），其余灰 */
+.rcard-head .c-accent,
+.rcard-head .c-warn { font-size: 24rpx; font-weight: 600; letter-spacing: 0.02em; }
+
+/* 工具结果小条：不铺底，一圈细线 */
+.chip {
+  background: transparent;
+  box-shadow: inset 0 0 0 1rpx var(--line);
+  padding: 10rpx 24rpx 10rpx 16rpx;
+}
+
+/* 过程（查了哪些来源）：圆点不用彩色 */
+.proc-dot-0 { background: var(--ink-2); }
+.proc-dot-1 { background: #8E8A83; }
+.proc-dot-2 { background: var(--ink-3); }
+
+/* 天气卡：白卡片，不铺天蓝渐变 */
+.wxc { background: var(--card); }
+
+/* 代码卡：出错的框、文件类型方块都用凹陷色 */
+.codec-err { background: var(--sunk); }
+.codec-ext { background: var(--sunk); color: var(--ink-2); }
+
+/* 自动化卡：开着只写绿字；「当 / 就」用中性圆点，「就」用墨色 */
+.autoc-state { background: transparent; padding: 0; }
+.autoc-on { background: transparent; }
+.autoc-step-when::after { background: var(--line); }
+.autoc-k { background: var(--sunk); color: var(--ink-2); }
+.autoc-k-do { background: var(--ink); color: #FFFFFF; }
+.autoc-chips { background: var(--sunk); }
+
+/* 交给手机办：拨号按钮写号码，用系统数字字体 */
+button.btn.hoc-btn-call { font-family: -apple-system, "SF Pro Display", sans-serif; letter-spacing: 0.02em; }
+
+/* 输入栏：一圈细线 + 很淡的投影，不再整条浮起来 */
+.composer {
+  background: var(--card);
+  box-shadow: 0 0 0 1rpx rgba(26, 25, 23, 0.08), 0 8rpx 24rpx rgba(26, 25, 23, 0.06);
+}
+.idea { box-shadow: inset 0 0 0 1rpx var(--line); }

@@ -103,6 +103,4 @@
 }
 .mem-hero-icon {
   margin-right: 24rpx;
-  background: var(--card);
-  box-shadow: var(--shadow-1);
 }

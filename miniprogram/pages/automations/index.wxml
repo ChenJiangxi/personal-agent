@@ -4,7 +4,7 @@
     <view class="row">
       <view class="grow">
         <view class="row au-hero-fig">
-          <text class="figure figure-xl c-tone">{{loading ? '–' : onCount}}</text>
+          <text class="figure figure-xl">{{loading ? '–' : onCount}}</text>
           <text class="figure-unit">条开着</text>
         </view>
         <view class="t-caption c-2 num au-hero-meta">{{items.length ? '一共替你办了 ' + runTotal + ' 次' : '说一句「以后……就……」，它在后台自己办'}}</view>
@@ -51,7 +51,7 @@
             <switch
               class="au-switch"
               checked="{{item.enabled}}"
-              color="#1F1C18"
+              color="#3F8F66"
               disabled="{{busyId === item.id}}"
               data-id="{{item.id}}"
               bindchange="onToggle"

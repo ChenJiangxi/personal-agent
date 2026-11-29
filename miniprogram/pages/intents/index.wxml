@@ -21,9 +21,9 @@
   <!-- 页头（第三版）：淡紫浅底 -->
   <view class="it-hero sky-tone tone-lilac">
     <view class="row">
-      <view class="icon-tile icon-tile-l it-hero-icon"><image class="icon-m" src="/assets/icons/note.svg" mode="aspectFit" /></view>
+      <view class="icon-tile icon-tile-l icon-solid tone-lilac it-hero-icon"><image class="icon-m" src="/assets/icons/note.svg" mode="aspectFit" /></view>
       <view class="grow">
-        <view class="t-heading">约定</view>
+        <view class="t-large">约定</view>
         <view class="t-caption c-2">你提到这些词的时候，它会顺口提醒你</view>
       </view>
     </view>

@@ -28,7 +28,7 @@
         <view class="icon-tile icon-tile-l fam-hero-icon"><image class="clay" src="/assets/clay/family.png" mode="aspectFit" /></view>
         <view class="grow">
           <view class="t-micro c-tone">家庭 · {{others.length + 1}} 个人</view>
-          <view class="t-heading break">{{family.name}}</view>
+          <view class="t-large break">{{family.name}}</view>
         </view>
       </view>
     </view>

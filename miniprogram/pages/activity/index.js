@@ -60,7 +60,7 @@ Page({
   onLoad() {
     const id = identity()
     this.setData({ agentName: id.agentName, avatarHappy: id.avatarHappy })
-    wx.setNavigationBarTitle({ title: id.agentName + '做过的事' })
+    navtint.title(this, id.agentName + '做过的事')
     this.load()
   },
 

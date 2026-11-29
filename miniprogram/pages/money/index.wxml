@@ -160,7 +160,7 @@
         <view class="t-body">自动续费 / 自动扣款</view>
         <view class="t-micro c-3">到期自动顺延，并记一笔账</view>
       </view>
-      <switch checked="{{form.auto_renew}}" color="#1F1C18" bindchange="onAuto" aria-label="自动续费" />
+      <switch checked="{{form.auto_renew}}" color="#3F8F66" bindchange="onAuto" aria-label="自动续费" />
     </view>
     <view class="row mn-sheet-btns">
       <button class="btn btn-soft mn-sheet-btn" hover-class="btn-pressed" bindtap="closeForm">取消</button>

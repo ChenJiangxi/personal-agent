@@ -17,7 +17,7 @@
       <view class="row">
         <view class="icon-tile icon-tile-l mem-hero-icon"><image class="clay" src="/assets/clay/memory.png" mode="aspectFit" /></view>
         <view class="grow">
-          <view class="t-heading">它了解的你</view>
+          <view class="t-large">它了解的你</view>
           <view class="t-caption c-2 num">记着 {{items.length}} 件事，可以看、可以改、可以删</view>
         </view>
       </view>

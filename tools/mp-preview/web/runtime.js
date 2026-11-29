@@ -399,7 +399,7 @@
     const fg = win.navigationBarTextStyle === 'white' ? '#ffffff' : '#111111'
     for (const id of ['statusbar', 'navbar']) { const n = document.getElementById(id); n.style.background = bg; n.style.color = fg }
     document.getElementById('phone').style.background = win.backgroundColor || bg
-    document.getElementById('title').textContent = page.__title || win.navigationBarTitleText || ''
+    document.getElementById('title').textContent = page.__title != null ? page.__title : (win.navigationBarTitleText || '') // 页面可以把标题设成空
     document.getElementById('back').style.display = pageStack.length > 1 ? 'flex' : 'none'
     renderTabbar(page)
   }

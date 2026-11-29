@@ -43,6 +43,4 @@ button.btn.intent-cancel {
 }
 .it-hero-icon {
   margin-right: 24rpx;
-  background: var(--card);
-  box-shadow: var(--shadow-1);
 }

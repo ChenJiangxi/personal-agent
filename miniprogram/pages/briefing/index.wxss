@@ -31,7 +31,7 @@ page { background: var(--paper); }
   height: 48rpx;
   margin-left: 4rpx;
   border-radius: 50%;
-  background: rgba(255, 253, 249, 0.7);
+  background: rgba(255, 255, 255, 0.7);
 }
 .bf-head-title {
   margin-left: 12rpx;
@@ -155,7 +155,7 @@ page { background: var(--paper); }
   margin-top: 48rpx;
   padding: 24rpx 32rpx 24rpx 16rpx;
   border-radius: var(--radius-xl);
-  background: rgba(255, 253, 249, 0.72);
+  background: rgba(255, 255, 255, 0.72);
 }
 .bf-wx-icon { flex: none; width: 144rpx; height: 144rpx; }
 .bf-wx-temp { font-size: 104rpx; margin: 0 24rpx 0 8rpx; }

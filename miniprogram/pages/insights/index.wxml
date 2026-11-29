@@ -262,7 +262,7 @@
           <text class="ins-title">它替你做的</text>
         </view>
         <view class="ins-agent-total">
-          <text class="figure figure-l c-tone">{{view.agent.total}}</text><text class="figure-unit">件事</text>
+          <text class="figure figure-l">{{view.agent.total}}</text><text class="figure-unit">件事</text>
         </view>
         <view wx:for="{{view.agent.bars}}" wx:key="key" class="ins-hbar">
           <text class="ins-hbar-label ellipsis">{{item.label}}</text>

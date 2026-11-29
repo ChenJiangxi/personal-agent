@@ -1,120 +1,52 @@
-/* ---------- 页头（第三版）：柿子色浅底铺满宽度，大号小盯 + 两个大数字 ---------- */
-.me-hero {
-  margin: -32rpx -32rpx 0;
-  padding: 40rpx 40rpx 32rpx;
-}
-.me-head {
+/* 「我的」（第四版）：只放设置和账号。大标题 + 分组卡片，规则见 docs/DESIGN.md「第四版视觉」 */
+.me { min-height: 100vh; background: var(--paper); }
+.me-page { padding-bottom: 96rpx; }
+
+/* ---------- 它是谁 ---------- */
+.me-profile {
   display: flex;
   align-items: center;
-}
-.me-mascot {
-  width: 176rpx;
-  height: 176rpx;
-  flex: none;
-  margin-right: 24rpx;
-}
-.me-style {
-  margin-top: 12rpx;
-}
-button.btn.me-edit {
-  flex: none;
-  margin-left: 16rpx !important;
-}
-.me-stats {
-  display: flex;
-  align-items: stretch;
   margin-top: 32rpx;
   padding: 28rpx 32rpx;
-  border-radius: var(--radius-l);
-  background: var(--card);
-  box-shadow: var(--shadow-1);
 }
-.me-stat {
-  flex: 1;
-  display: flex;
-  align-items: baseline;
-  gap: 12rpx;
+.me-mascot {
+  flex: none;
+  width: 112rpx;
+  height: 112rpx;
+  margin: -8rpx 24rpx -8rpx -8rpx;
 }
-.me-stat-gap {
-  width: 1rpx;
-  margin: 0 32rpx;
-  background: var(--line);
-}
-.me-activity {
-  margin-top: 32rpx;
-}
-/* 行开头的彩色图标底；分隔线从图标右边开始 */
-.me-lead {
-  margin-right: 24rpx;
-}
-.me-line::before {
-  left: 128rpx !important;
-}
+.me-name { font-size: 40rpx; font-weight: 700; line-height: 1.25; letter-spacing: -0.02em; }
+.me-style { margin-top: 4rpx; }
+button.btn.me-edit { flex: none; margin-left: 16rpx !important; }
 
 /* ---------- 行 ---------- */
-.cell-label {
-  font-size: 30rpx;
-  line-height: 1.45;
-}
-.cell-chevron {
-  margin-left: 4rpx;
-  margin-right: -12rpx;
-}
 .cell-switch {
+  flex: none;
   margin-left: 16rpx;
   transform: scale(0.85);
   transform-origin: right center;
 }
-.oa-icon {
-  margin-right: 20rpx;
-}
-/* 免打扰的两个时间：可点的小块 */
+button.btn.me-credit { flex: none; margin-right: -16rpx !important; }
+.me-value { max-width: 320rpx; }
+/* 时间：可点的小块 */
 .quiet-time {
-  min-width: 112rpx;
-  height: 64rpx;
+  min-width: 104rpx;
+  height: 60rpx;
   margin-left: 8rpx;
   padding: 0 16rpx;
   display: flex;
   align-items: center;
   justify-content: center;
-  border-radius: var(--radius-m);
+  border-radius: 16rpx;
   background: var(--sunk);
   font-size: 28rpx;
   box-sizing: border-box;
   transition: background-color 160ms var(--ease);
 }
-.quiet-dash {
-  margin-left: 8rpx;
-}
-
-.footer {
-  text-align: center;
-  margin-top: 64rpx;
-}
+.quiet-dash { margin-left: 8rpx; }
+.me-time { margin-right: 8rpx; }
 
 /* ---------- 加载骨架 ---------- */
-.sk-avatar {
-  width: 128rpx;
-  height: 128rpx;
-  border-radius: 999rpx;
-  margin-right: 24rpx;
-  flex: none;
-}
-.sk-line {
-  width: 200rpx;
-  height: 48rpx;
-  border-radius: var(--radius-m);
-}
-.sk-short {
-  width: 320rpx;
-  height: 32rpx;
-  margin-top: 16rpx;
-}
-.sk-card {
-  height: 320rpx;
-  margin-top: 48rpx;
-}
-.me-brief-time { margin-right: 16rpx; }
-
-/* 隐私与数据：不用功能色，灰底图标 */
-.me-plain { background: var(--sunk); }
+.me-sk-profile { height: 168rpx; margin-top: 32rpx; }
+.me-sk-label { width: 160rpx; height: 32rpx; margin: 48rpx 8rpx 16rpx; border-radius: 8rpx; }
+.me-sk-card { height: 420rpx; }

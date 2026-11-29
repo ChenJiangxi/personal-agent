@@ -18,7 +18,7 @@
       <view class="row">
         <view class="icon-tile icon-tile-l"><image class="clay" src="{{a.clay}}" mode="aspectFit" /></view>
         <view class="grow"></view>
-        <switch class="ad-switch" checked="{{a.enabled}}" color="#1F1C18" disabled="{{busy}}" bindchange="onToggle" aria-label="开关" />
+        <switch class="ad-switch" checked="{{a.enabled}}" color="#3F8F66" disabled="{{busy}}" bindchange="onToggle" aria-label="开关" />
       </view>
       <view class="ad-title break" hover-class="pressed-fade" hover-stay-time="80" bindtap="onRename" aria-role="button" aria-label="{{a.title}}，点了改名">{{a.title}}</view>
       <view class="row ad-meta">

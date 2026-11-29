@@ -1,300 +1,225 @@
-<view class="page">
-  <view wx:if="{{!user && error}}" class="state">
-    <view class="state-title">没加载出来</view>
-    <view class="state-text">{{error}}</view>
-    <button class="btn btn-soft btn-small" hover-class="btn-pressed" bindtap="onRetry">重试</button>
+<view class="me">
+  <!-- 滑过大标题后淡入的顶栏 -->
+  <view class="lt-bar {{lt.on ? 'lt-bar-on' : ''}}" style="height: {{lt.barHeight}}px" aria-hidden="{{!lt.on}}">
+    <view class="lt-bar-title" style="top: {{lt.titleTop}}px; height: {{lt.titleHeight}}px; line-height: {{lt.titleHeight}}px">我的</view>
   </view>
 
-  <view wx:elif="{{!user}}">
-    <view class="me-head">
-      <view class="skeleton sk-avatar"></view>
-      <view class="grow">
-        <view class="skeleton sk-line"></view>
-        <view class="skeleton sk-line sk-short"></view>
-      </view>
+  <view class="page me-page" style="padding-top: {{lt.top}}px">
+    <view class="page-head"><view class="t-large">我的</view></view>
+
+    <view wx:if="{{!user && error}}" class="state">
+      <view class="state-title">没加载出来</view>
+      <view class="state-text">{{error}}</view>
+      <button class="btn btn-soft btn-small" hover-class="btn-pressed" bindtap="onRetry">重试</button>
     </view>
-    <view class="skeleton sk-card"></view>
-  </view>
 
-  <block wx:else>
-    <!-- 页头：柿子色浅底，大号小盯、名字、性格；下面两个大数字 -->
-    <view class="me-hero sky-tone tone-persimmon">
-      <view class="me-head">
+    <view wx:elif="{{!user}}">
+      <view class="skeleton me-sk-profile"></view>
+      <view class="skeleton me-sk-label"></view>
+      <view class="skeleton me-sk-card"></view>
+    </view>
+
+    <block wx:else>
+      <!-- 它是谁：头像、名字、性格 -->
+      <view class="card me-profile">
         <image class="me-mascot" src="{{avatar}}" mode="aspectFit" />
         <view class="grow">
-          <view class="t-heading ellipsis">{{agentName}}</view>
-          <view wx:if="{{styleText}}" class="me-style"><text class="chip-tone">{{styleText}}</text></view>
+          <view class="me-name ellipsis">{{agentName}}</view>
+          <view wx:if="{{styleText}}" class="cell-sub me-style">{{styleText}}</view>
         </view>
         <button class="btn btn-soft btn-small me-edit" hover-class="btn-pressed" bindtap="onEditIdentity" aria-label="改名字、样子和性格">改样子</button>
       </view>
-      <view class="me-stats">
-        <view class="me-stat" hover-class="pressed-fade" hover-stay-time="80" bindtap="openMemory" aria-role="link" aria-label="记着你的 {{memoryCount || 0}} 件事">
-          <text class="figure figure-m">{{memoryCount === null ? '–' : memoryCount}}</text>
-          <text class="t-caption c-2">件事记着</text>
-        </view>
-        <view class="me-stat-gap"></view>
-        <view class="me-stat">
-          <text class="figure figure-m">{{activeCount === null ? '–' : activeCount}}</text>
-          <text class="t-caption c-2">个提醒在跑</text>
-        </view>
-      </view>
-    </view>
 
-    <!-- 看得见它记得什么、答应过什么、会什么、做过什么 -->
-    <view class="card me-activity rise rise-1">
-      <view class="cell" hover-class="pressed" hover-stay-time="80" bindtap="openMemory" aria-role="link" aria-label="它了解的你">
-        <view class="icon-tile tone-berry me-lead"><image class="clay" src="/assets/clay/memory.png" mode="aspectFit" /></view>
-        <text class="grow cell-label">它了解的你</text>
-        <text wx:if="{{memoryCount !== null}}" class="t-caption c-2 num">{{memoryCount}} 条</text>
-        <image class="icon-m cell-chevron" src="/assets/icons/chevron.svg" mode="aspectFit" />
-      </view>
-      <view class="cell line me-line" hover-class="pressed" hover-stay-time="80" bindtap="openIntents" aria-role="link" aria-label="约定">
-        <view class="icon-tile tone-lilac me-lead"><image class="icon-m" src="/assets/icons/note.svg" mode="aspectFit" /></view>
-        <text class="grow cell-label">约定</text>
-        <text wx:if="{{intentCount !== null}}" class="t-caption c-2 num">{{intentCount ? intentCount + ' 个在生效' : '没有'}}</text>
-        <image class="icon-m cell-chevron" src="/assets/icons/chevron.svg" mode="aspectFit" />
-      </view>
-      <view class="cell line me-line" hover-class="pressed" hover-stay-time="80" bindtap="openSkills" aria-role="link" aria-label="技能">
-        <view class="icon-tile tone-amber me-lead"><image class="clay" src="/assets/clay/lists.png" mode="aspectFit" /></view>
-        <text class="grow cell-label">技能</text>
-        <text wx:if="{{skillCount !== null}}" class="t-caption c-2 num">{{skillCount}} 个</text>
-        <image class="icon-m cell-chevron" src="/assets/icons/chevron.svg" mode="aspectFit" />
-      </view>
-      <view class="cell line me-line" hover-class="pressed" hover-stay-time="80" bindtap="openAutomations" aria-role="link" aria-label="自动化">
-        <view class="icon-tile tone-amber me-lead"><image class="clay" src="/assets/clay/auto.png" mode="aspectFit" /></view>
-        <text class="grow cell-label">自动化</text>
-        <text wx:if="{{autoCount !== null}}" class="t-caption c-2 num">{{autoCount ? autoCount + ' 条开着' : '没有'}}</text>
-        <image class="icon-m cell-chevron" src="/assets/icons/chevron.svg" mode="aspectFit" />
-      </view>
-      <view class="cell line me-line" hover-class="pressed" hover-stay-time="80" bindtap="openJournal" aria-role="link" aria-label="日记">
-        <view class="icon-tile tone-coral me-lead"><image class="icon-m" src="/assets/icons/note.svg" mode="aspectFit" /></view>
-        <text class="grow cell-label">日记</text>
-        <text class="t-caption c-2">{{user.reflection ? '每晚 ' + user.reflection_time + ' 问你' : '晚间复盘没开'}}</text>
-        <image class="icon-m cell-chevron" src="/assets/icons/chevron.svg" mode="aspectFit" />
-      </view>
-      <view class="cell line me-line" hover-class="pressed" hover-stay-time="80" bindtap="openTopics" aria-role="link" aria-label="关注的话题">
-        <view class="icon-tile tone-sky me-lead"><image class="icon-m" src="/assets/icons/globe.svg" mode="aspectFit" /></view>
-        <text class="grow cell-label">关注的话题</text>
-        <text wx:if="{{topicCount !== null}}" class="t-caption c-2 num">{{topicCount ? topicCount + ' 个，早报里给你' : '没有'}}</text>
-        <image class="icon-m cell-chevron" src="/assets/icons/chevron.svg" mode="aspectFit" />
-      </view>
-      <view class="cell line me-line" hover-class="pressed" hover-stay-time="80" bindtap="openAbilities" aria-role="link" aria-label="{{agentName}}会做的事">
-        <view class="icon-tile tone-sky me-lead"><image class="clay" src="/assets/clay/web.png" mode="aspectFit" /></view>
-        <text class="grow cell-label">{{agentName}}会做的事</text>
-        <text wx:if="{{toolCount !== null}}" class="t-caption c-2 num">{{toolCount}} 个工具</text>
-        <image class="icon-m cell-chevron" src="/assets/icons/chevron.svg" mode="aspectFit" />
-      </view>
-      <view class="cell line me-line" hover-class="pressed" hover-stay-time="80" bindtap="openActivity" aria-role="link" aria-label="{{agentName}}做过的事">
-        <view class="icon-tile tone-sage me-lead"><image class="icon-m" src="/assets/icons/check.svg" mode="aspectFit" /></view>
-        <text class="grow cell-label">{{agentName}}做过的事</text>
-        <text class="t-caption c-2">能撤销</text>
-        <image class="icon-m cell-chevron" src="/assets/icons/chevron.svg" mode="aspectFit" />
-      </view>
-    </view>
-
-    <view class="section-label">提醒方式</view>
-    <view class="card">
-      <picker range="{{intervalLabels}}" value="{{intervalIndex}}" bindchange="onIntervalChange" disabled="{{!!saving}}">
-        <view class="cell" hover-class="pressed" hover-stay-time="80">
-          <view class="icon-tile tone-persimmon me-lead"><image class="icon-m" src="/assets/icons/bell.svg" mode="aspectFit" /></view>
-          <text class="grow cell-label">没确认时隔多久追问</text>
-          <text class="t-caption c-2 num">{{intervalLabels[intervalIndex]}}</text>
-          <image class="icon-m cell-chevron" src="/assets/icons/chevron.svg" mode="aspectFit" />
-        </view>
-      </picker>
-      <picker range="{{maxLabels}}" value="{{maxIndex}}" bindchange="onMaxChange" disabled="{{!!saving}}">
-        <view class="cell line me-line" hover-class="pressed" hover-stay-time="80">
-          <view class="icon-tile tone-persimmon me-lead"><image class="icon-m" src="/assets/icons/repeat.svg" mode="aspectFit" /></view>
-          <text class="grow cell-label">最多追问</text>
-          <text class="t-caption c-2 num">{{maxLabels[maxIndex]}}</text>
-          <image class="icon-m cell-chevron" src="/assets/icons/chevron.svg" mode="aspectFit" />
-        </view>
-      </picker>
-      <picker range="{{tzLabels}}" value="{{tzIndex}}" bindchange="onTzChange" disabled="{{!!saving}}">
-        <view class="cell line me-line" hover-class="pressed" hover-stay-time="80">
-          <view class="icon-tile tone-sky me-lead"><image class="icon-m" src="/assets/icons/travel.svg" mode="aspectFit" /></view>
-          <text class="grow cell-label">时区</text>
-          <text class="t-caption c-2">{{tzLabels[tzIndex]}}</text>
-          <image class="icon-m cell-chevron" src="/assets/icons/chevron.svg" mode="aspectFit" />
-        </view>
-      </picker>
-      <view class="cell line me-line" hover-class="pressed" hover-stay-time="80" bindtap="onCity" aria-role="button" aria-label="设置所在城市">
-        <view class="icon-tile tone-amber me-lead"><image class="icon-m" src="/assets/icons/home.svg" mode="aspectFit" /></view>
-        <view class="grow">
-          <view class="cell-label">城市</view>
-          <view class="t-caption c-2">查天气用</view>
-        </view>
-        <text class="t-caption {{user.city ? 'c-2' : 'c-3'}}">{{user.city || '没设置'}}</text>
-        <image class="icon-m cell-chevron" src="/assets/icons/chevron.svg" mode="aspectFit" />
-      </view>
-      <view class="cell line me-line">
-        <view class="icon-tile tone-persimmon me-lead"><image class="icon-m" src="/assets/icons/bell-line.svg" mode="aspectFit" /></view>
-        <view class="grow">
-          <view class="cell-label">小程序通知</view>
-          <view class="t-caption c-2 num">还能发 {{user.credits || 0}} 次</view>
-        </view>
-        <button class="btn btn-text btn-small" hover-class="btn-pressed" bindtap="onAddCredit" aria-label="多存一次小程序通知">多存一次</button>
-      </view>
-    </view>
-
-    <view class="section-label">什么时候来找你</view>
-    <view class="card">
-      <view class="cell">
-        <view class="icon-tile tone-amber me-lead"><image class="clay" src="/assets/clay/wx-sun.png" mode="aspectFit" /></view>
-        <view class="grow">
-          <view class="cell-label">早报</view>
-          <view class="t-caption c-2">每天把今天的事做成一组卡片，一页页翻</view>
-        </view>
-        <picker wx:if="{{user.briefing}}" mode="time" value="{{user.briefing_time}}" disabled="{{!!saving}}" bindchange="onBriefingTime">
-          <view class="quiet-time num me-brief-time" hover-class="pressed-fade" hover-stay-time="80" aria-role="button" aria-label="早报时间 {{user.briefing_time}}">{{user.briefing_time}}</view>
-        </picker>
-        <switch class="cell-switch" checked="{{user.briefing}}" color="#1F1C18" disabled="{{saving === 'briefing'}}" bindchange="onBriefing" aria-label="早报" />
-      </view>
-      <view class="cell line me-line">
-        <view class="icon-tile tone-coral me-lead"><image class="clay" src="/assets/clay/wx-moon.png" mode="aspectFit" /></view>
-        <view class="grow">
-          <view class="cell-label">晚间复盘</view>
-          <view class="t-caption c-2">每晚问一句今天怎么样，聊完记进日记</view>
-        </view>
-        <picker wx:if="{{user.reflection}}" mode="time" value="{{user.reflection_time}}" disabled="{{!!saving}}" bindchange="onReflectionTime">
-          <view class="quiet-time num me-brief-time" hover-class="pressed-fade" hover-stay-time="80" aria-role="button" aria-label="复盘时间 {{user.reflection_time}}">{{user.reflection_time}}</view>
-        </picker>
-        <switch class="cell-switch" checked="{{user.reflection}}" color="#1F1C18" disabled="{{saving === 'reflection'}}" bindchange="onReflection" aria-label="晚间复盘" />
-      </view>
-      <view class="cell line me-line">
-        <view class="icon-tile tone-lilac me-lead"><image class="icon-m" src="/assets/icons/sparkle.svg" mode="aspectFit" /></view>
-        <view class="grow">
-          <view class="cell-label">主动找我</view>
-          <view class="t-caption c-2">有要紧的事，{{agentName}}会先来说一声</view>
-        </view>
-        <switch class="cell-switch" checked="{{user.proactive}}" color="#1F1C18" disabled="{{saving === 'proactive'}}" bindchange="onProactive" aria-label="主动找我" />
-      </view>
-      <view class="cell line me-line">
-        <view class="icon-tile tone-sky me-lead"><image class="icon-m" src="/assets/icons/bell-line.svg" mode="aspectFit" /></view>
-        <view class="grow">
-          <view class="cell-label">免打扰</view>
-          <view class="t-caption c-2">你自己设的提醒照常</view>
-        </view>
-        <picker mode="time" value="{{user.quiet_start}}" disabled="{{!!saving}}" bindchange="onQuietStart">
-          <view class="quiet-time num" hover-class="pressed-fade" hover-stay-time="80" aria-role="button" aria-label="免打扰开始时间 {{user.quiet_start}}">{{user.quiet_start}}</view>
-        </picker>
-        <text class="t-caption c-3 quiet-dash">–</text>
-        <picker mode="time" value="{{user.quiet_end}}" disabled="{{!!saving}}" bindchange="onQuietEnd">
-          <view class="quiet-time num" hover-class="pressed-fade" hover-stay-time="80" aria-role="button" aria-label="免打扰结束时间 {{user.quiet_end}}">{{user.quiet_end}}</view>
-        </picker>
-      </view>
-      <view class="cell line me-line">
-        <view class="icon-tile tone-sage me-lead"><image class="icon-m" src="/assets/icons/repeat.svg" mode="aspectFit" /></view>
-        <view class="grow">
-          <view class="cell-label">主动跟进</view>
-          <view class="t-caption c-2">面试、看病这类事过后，{{agentName}}来问结果</view>
-        </view>
-        <switch class="cell-switch" checked="{{user.followups}}" color="#1F1C18" disabled="{{saving === 'followups'}}" bindchange="onFollowups" aria-label="主动跟进" />
-      </view>
-      <view class="cell line me-line">
-        <view class="icon-tile tone-sky me-lead"><image class="icon-m" src="/assets/icons/calendar.svg" mode="aspectFit" /></view>
-        <view class="grow">
-          <view class="cell-label">每周预览</view>
-          <view class="t-caption c-2">周日晚上发下周要做的事</view>
-        </view>
-        <switch class="cell-switch" checked="{{user.weekly_preview}}" color="#1F1C18" disabled="{{saving === 'weekly_preview'}}" bindchange="onWeekly" aria-label="每周预览" />
-      </view>
-    </view>
-
-    <view class="section-label">微信运动</view>
-    <view class="card">
-      <view class="cell">
-        <view class="icon-tile tone-sage me-lead"><image class="clay" src="/assets/clay/habits.png" mode="aspectFit" /></view>
-        <view class="grow">
-          <view class="cell-label">同步微信运动</view>
-          <view class="t-caption c-2">打开小程序时读一下步数，记进习惯、早报和回顾</view>
-        </view>
-        <switch class="cell-switch" checked="{{user.werun}}" color="#1F1C18" disabled="{{saving === 'werun'}}" bindchange="onWerun" aria-label="同步微信运动" />
-      </view>
-      <picker wx:if="{{user.werun}}" range="{{stepGoalLabels}}" value="{{stepGoalIndex}}" disabled="{{!!saving}}" bindchange="onStepGoal">
-        <view class="cell line me-line" hover-class="pressed" hover-stay-time="80" aria-role="button" aria-label="每天步数目标 {{stepGoalLabels[stepGoalIndex]}}">
-          <view class="icon-tile tone-sage me-lead"><image class="icon-m" src="/assets/icons/target.svg" mode="aspectFit" /></view>
-          <text class="grow cell-label">每天步数目标</text>
-          <text class="t-caption c-2 num">{{stepGoalLabels[stepGoalIndex]}}</text>
-          <image class="icon-m cell-chevron" src="/assets/icons/chevron.svg" mode="aspectFit" />
-        </view>
-      </picker>
-    </view>
-
-    <view class="section-label">连接</view>
-    <view class="card">
-      <view class="cell" hover-class="pressed" hover-stay-time="80" bindtap="openMail" aria-role="link" aria-label="邮箱，{{mailText}}">
-        <view class="icon-tile tone-sky me-lead"><image class="clay" src="/assets/clay/mail.png" mode="aspectFit" /></view>
-        <view class="grow">
-          <view class="cell-label">邮箱</view>
-          <view class="t-caption ellipsis {{mailTone}}">{{mailText}}</view>
-        </view>
-        <image class="icon-m cell-chevron" src="/assets/icons/chevron.svg" mode="aspectFit" />
-      </view>
-      <view class="cell line me-line" hover-class="pressed" hover-stay-time="80" bindtap="openCalendar" aria-role="link" aria-label="订阅日历">
-        <view class="icon-tile tone-persimmon me-lead"><image class="clay" src="/assets/clay/calendar.png" mode="aspectFit" /></view>
-        <view class="grow">
-          <view class="cell-label">订阅日历</view>
-          <view class="t-caption c-3 ellipsis">提醒和生日同步到手机自带的日历</view>
-        </view>
-        <image class="icon-m cell-chevron" src="/assets/icons/chevron.svg" mode="aspectFit" />
-      </view>
-      <view class="cell line me-line" hover-class="pressed" hover-stay-time="80" bindtap="openFamily" aria-role="link" aria-label="家庭">
-        <view class="icon-tile tone-lilac me-lead"><image class="clay" src="/assets/clay/family.png" mode="aspectFit" /></view>
-        <view class="grow">
-          <view class="cell-label">家庭</view>
-          <view class="t-caption c-3 ellipsis">和家人共享清单</view>
-        </view>
-        <image class="icon-m cell-chevron" src="/assets/icons/chevron.svg" mode="aspectFit" />
-      </view>
-    </view>
-
-    <view class="section-label">服务号</view>
-    <view class="card">
-      <view class="cell">
-        <image wx:if="{{user.has_oa}}" class="icon-m oa-icon" src="/assets/icons/check.svg" mode="aspectFit" />
-        <view class="grow">
-          <view wx:if="{{user.has_oa}}" class="cell-label">已关注「{{config.oa_name}}」</view>
-          <view wx:else class="cell-label">关注「{{config.oa_name}}」</view>
-          <view class="t-caption c-2">{{user.has_oa ? '聊天和提醒也会发到服务号' : '在微信里搜索这个名字关注，就能在服务号里聊天'}}</view>
-        </view>
-      </view>
-    </view>
-
-    <block wx:if="{{invites.length}}">
-      <view class="section-label">帮家人设的提醒</view>
+      <view class="group-label">提醒方式</view>
       <view class="card">
-        <view wx:for="{{invites}}" wx:key="token" class="cell {{index ? 'line' : ''}}">
+        <picker range="{{intervalLabels}}" value="{{intervalIndex}}" bindchange="onIntervalChange" disabled="{{!!saving}}">
+          <view class="cell has-icon" hover-class="pressed" hover-stay-time="80">
+            <view class="icon-tile icon-solid tone-persimmon"><image class="icon-m" src="/assets/icons/bell.svg" mode="aspectFit" /></view>
+            <text class="grow cell-title">没确认时隔多久追问</text>
+            <text class="cell-value num">{{intervalLabels[intervalIndex]}}</text>
+            <image class="cell-chevron" src="/assets/icons/chevron.svg" mode="aspectFit" />
+          </view>
+        </picker>
+        <picker range="{{maxLabels}}" value="{{maxIndex}}" bindchange="onMaxChange" disabled="{{!!saving}}">
+          <view class="cell has-icon line" hover-class="pressed" hover-stay-time="80">
+            <view class="icon-tile icon-solid tone-persimmon"><image class="icon-m" src="/assets/icons/repeat.svg" mode="aspectFit" /></view>
+            <text class="grow cell-title">最多追问</text>
+            <text class="cell-value num">{{maxLabels[maxIndex]}}</text>
+            <image class="cell-chevron" src="/assets/icons/chevron.svg" mode="aspectFit" />
+          </view>
+        </picker>
+        <picker range="{{tzLabels}}" value="{{tzIndex}}" bindchange="onTzChange" disabled="{{!!saving}}">
+          <view class="cell has-icon line" hover-class="pressed" hover-stay-time="80">
+            <view class="icon-tile icon-solid tone-sky"><image class="icon-m" src="/assets/icons/travel.svg" mode="aspectFit" /></view>
+            <text class="grow cell-title">时区</text>
+            <text class="cell-value">{{tzLabels[tzIndex]}}</text>
+            <image class="cell-chevron" src="/assets/icons/chevron.svg" mode="aspectFit" />
+          </view>
+        </picker>
+        <view class="cell has-icon line" hover-class="pressed" hover-stay-time="80" bindtap="onCity" aria-role="button" aria-label="设置所在城市，查天气用">
+          <view class="icon-tile icon-solid tone-amber"><image class="icon-m" src="/assets/icons/home.svg" mode="aspectFit" /></view>
           <view class="grow">
-            <view class="cell-label ellipsis">{{item.for_label}} · {{item.title}}</view>
-            <view class="t-caption num">
-              <text class="c-2">{{item.rule_text}} · </text><text class="{{item.tone}}">{{item.statusLine}}</text>
+            <view class="cell-title">城市</view>
+            <view class="cell-sub">查天气用</view>
+          </view>
+          <text class="cell-value">{{user.city || '没设置'}}</text>
+          <image class="cell-chevron" src="/assets/icons/chevron.svg" mode="aspectFit" />
+        </view>
+        <view class="cell has-icon line">
+          <view class="icon-tile icon-solid tone-persimmon"><image class="icon-m" src="/assets/icons/bell-line.svg" mode="aspectFit" /></view>
+          <view class="grow">
+            <view class="cell-title">小程序通知</view>
+            <view class="cell-sub num">还能发 {{user.credits || 0}} 次</view>
+          </view>
+          <button class="btn btn-text btn-small me-credit" hover-class="btn-pressed" bindtap="onAddCredit" aria-label="多存一次小程序通知">多存一次</button>
+        </view>
+      </view>
+
+      <view class="group-label">什么时候来找你</view>
+      <view class="card">
+        <view class="cell has-icon">
+          <view class="icon-tile icon-solid tone-amber"><image class="icon-m" src="/assets/icons/sun.svg" mode="aspectFit" /></view>
+          <view class="grow">
+            <view class="cell-title">早报</view>
+            <view class="cell-sub">把今天的事做成几页卡片</view>
+          </view>
+          <picker wx:if="{{user.briefing}}" mode="time" value="{{user.briefing_time}}" disabled="{{!!saving}}" bindchange="onBriefingTime">
+            <view class="quiet-time num me-time" hover-class="pressed-fade" hover-stay-time="80" aria-role="button" aria-label="早报时间 {{user.briefing_time}}">{{user.briefing_time}}</view>
+          </picker>
+          <switch class="cell-switch" checked="{{user.briefing}}" color="#3F8F66" disabled="{{saving === 'briefing'}}" bindchange="onBriefing" aria-label="早报" />
+        </view>
+        <view class="cell has-icon line">
+          <view class="icon-tile icon-solid tone-lilac"><image class="icon-m" src="/assets/icons/moon.svg" mode="aspectFit" /></view>
+          <view class="grow">
+            <view class="cell-title">晚间复盘</view>
+            <view class="cell-sub">问一句今天怎么样，记进日记</view>
+          </view>
+          <picker wx:if="{{user.reflection}}" mode="time" value="{{user.reflection_time}}" disabled="{{!!saving}}" bindchange="onReflectionTime">
+            <view class="quiet-time num me-time" hover-class="pressed-fade" hover-stay-time="80" aria-role="button" aria-label="复盘时间 {{user.reflection_time}}">{{user.reflection_time}}</view>
+          </picker>
+          <switch class="cell-switch" checked="{{user.reflection}}" color="#3F8F66" disabled="{{saving === 'reflection'}}" bindchange="onReflection" aria-label="晚间复盘" />
+        </view>
+        <view class="cell has-icon line">
+          <view class="icon-tile icon-solid tone-coral"><image class="icon-m" src="/assets/icons/sparkle.svg" mode="aspectFit" /></view>
+          <view class="grow">
+            <view class="cell-title">主动找我</view>
+            <view class="cell-sub">有要紧的事，{{agentName}}先来说一声</view>
+          </view>
+          <switch class="cell-switch" checked="{{user.proactive}}" color="#3F8F66" disabled="{{saving === 'proactive'}}" bindchange="onProactive" aria-label="主动找我" />
+        </view>
+        <view class="cell has-icon line">
+          <view class="icon-tile icon-solid tone-sage"><image class="icon-m" src="/assets/icons/repeat.svg" mode="aspectFit" /></view>
+          <view class="grow">
+            <view class="cell-title">主动跟进</view>
+            <view class="cell-sub">面试、看病这类事过后来问结果</view>
+          </view>
+          <switch class="cell-switch" checked="{{user.followups}}" color="#3F8F66" disabled="{{saving === 'followups'}}" bindchange="onFollowups" aria-label="主动跟进" />
+        </view>
+        <view class="cell has-icon line">
+          <view class="icon-tile icon-solid tone-sky"><image class="icon-m" src="/assets/icons/calendar.svg" mode="aspectFit" /></view>
+          <view class="grow">
+            <view class="cell-title">每周预览</view>
+            <view class="cell-sub">周日晚上发下周要做的事</view>
+          </view>
+          <switch class="cell-switch" checked="{{user.weekly_preview}}" color="#3F8F66" disabled="{{saving === 'weekly_preview'}}" bindchange="onWeekly" aria-label="每周预览" />
+        </view>
+        <view class="cell has-icon line">
+          <view class="icon-tile icon-solid tone-lilac"><image class="icon-m" src="/assets/icons/bell-line.svg" mode="aspectFit" /></view>
+          <view class="grow">
+            <view class="cell-title">免打扰</view>
+            <view class="cell-sub">你自己设的提醒照常</view>
+          </view>
+          <picker mode="time" value="{{user.quiet_start}}" disabled="{{!!saving}}" bindchange="onQuietStart">
+            <view class="quiet-time num" hover-class="pressed-fade" hover-stay-time="80" aria-role="button" aria-label="免打扰开始时间 {{user.quiet_start}}">{{user.quiet_start}}</view>
+          </picker>
+          <text class="cell-value quiet-dash">–</text>
+          <picker mode="time" value="{{user.quiet_end}}" disabled="{{!!saving}}" bindchange="onQuietEnd">
+            <view class="quiet-time num" hover-class="pressed-fade" hover-stay-time="80" aria-role="button" aria-label="免打扰结束时间 {{user.quiet_end}}">{{user.quiet_end}}</view>
+          </picker>
+        </view>
+      </view>
+
+      <view class="group-label">微信运动</view>
+      <view class="card">
+        <view class="cell has-icon">
+          <view class="icon-tile icon-solid tone-sage"><image class="icon-m" src="/assets/icons/health.svg" mode="aspectFit" /></view>
+          <view class="grow">
+            <view class="cell-title">同步微信运动</view>
+            <view class="cell-sub">步数记进习惯、早报和回顾</view>
+          </view>
+          <switch class="cell-switch" checked="{{user.werun}}" color="#3F8F66" disabled="{{saving === 'werun'}}" bindchange="onWerun" aria-label="同步微信运动" />
+        </view>
+        <picker wx:if="{{user.werun}}" range="{{stepGoalLabels}}" value="{{stepGoalIndex}}" disabled="{{!!saving}}" bindchange="onStepGoal">
+          <view class="cell has-icon line" hover-class="pressed" hover-stay-time="80" aria-role="button" aria-label="每天步数目标 {{stepGoalLabels[stepGoalIndex]}}">
+            <view class="icon-tile icon-solid tone-sage"><image class="icon-m" src="/assets/icons/target.svg" mode="aspectFit" /></view>
+            <text class="grow cell-title">每天步数目标</text>
+            <text class="cell-value num">{{stepGoalLabels[stepGoalIndex]}}</text>
+            <image class="cell-chevron" src="/assets/icons/chevron.svg" mode="aspectFit" />
+          </view>
+        </picker>
+      </view>
+
+      <view class="group-label">连接</view>
+      <view class="card">
+        <view class="cell has-icon" hover-class="pressed" hover-stay-time="80" bindtap="openMail" aria-role="link" aria-label="邮箱，{{mailText}}">
+          <view class="icon-tile"><image class="clay" src="/assets/clay/mail.png" mode="aspectFit" /></view>
+          <text class="grow cell-title">邮箱</text>
+          <text class="cell-value ellipsis me-value {{mailWarn ? 'c-warn' : ''}}">{{mailText}}</text>
+          <image class="cell-chevron" src="/assets/icons/chevron.svg" mode="aspectFit" />
+        </view>
+        <view class="cell has-icon line" hover-class="pressed" hover-stay-time="80" bindtap="openCalendar" aria-role="link" aria-label="订阅日历">
+          <view class="icon-tile"><image class="clay" src="/assets/clay/calendar.png" mode="aspectFit" /></view>
+          <view class="grow">
+            <view class="cell-title">订阅日历</view>
+            <view class="cell-sub">提醒和生日同步到手机日历</view>
+          </view>
+          <image class="cell-chevron" src="/assets/icons/chevron.svg" mode="aspectFit" />
+        </view>
+        <view class="cell has-icon line">
+          <view class="icon-tile icon-solid tone-sage"><image class="icon-m" src="/assets/icons/{{user.has_oa ? 'check' : 'send'}}.svg" mode="aspectFit" /></view>
+          <view class="grow">
+            <view class="cell-title">{{user.has_oa ? '已关注' : '关注'}}「{{config.oa_name}}」</view>
+            <view class="cell-sub">{{user.has_oa ? '聊天和提醒也会发到服务号' : '在微信里搜这个名字，关注后能在服务号里聊天'}}</view>
+          </view>
+        </view>
+      </view>
+
+      <block wx:if="{{invites.length}}">
+        <view class="group-label">帮家人设的提醒</view>
+        <view class="card">
+          <view wx:for="{{invites}}" wx:key="token" class="cell {{index ? 'line' : ''}}">
+            <view class="grow">
+              <view class="cell-title ellipsis">{{item.for_label}} · {{item.title}}</view>
+              <view class="cell-sub num">{{item.rule_text}} · <text class="{{item.tone}}">{{item.statusLine}}</text></view>
             </view>
+          </view>
+        </view>
+      </block>
+
+      <view class="group-label">隐私与数据</view>
+      <view class="card">
+        <view class="cell has-icon" hover-class="pressed" hover-stay-time="80" bindtap="openExport" aria-role="link" aria-label="导出我的数据">
+          <view class="icon-tile icon-gray"><image class="icon-m" src="/assets/icons/export.svg" mode="aspectFit" /></view>
+          <text class="grow cell-title">导出我的数据</text>
+          <image class="cell-chevron" src="/assets/icons/chevron.svg" mode="aspectFit" />
+        </view>
+        <view class="cell has-icon line" hover-class="pressed" hover-stay-time="80" bindtap="openDelete" aria-role="link" aria-label="注销账号">
+          <view class="icon-tile icon-gray"><image class="icon-m" src="/assets/icons/close.svg" mode="aspectFit" /></view>
+          <text class="grow cell-title c-warn">注销账号</text>
+          <image class="cell-chevron" src="/assets/icons/chevron.svg" mode="aspectFit" />
+        </view>
+      </view>
+
+      <view class="group-label">关于</view>
+      <view class="card">
+        <view class="cell has-icon">
+          <view class="icon-tile icon-gray"><image class="icon-m" src="/assets/icons/sparkle.svg" mode="aspectFit" /></view>
+          <view class="grow">
+            <view class="cell-title">{{agentName}}的回复由 AI 生成</view>
+            <view class="cell-sub">仅供参考，要紧的事请自己再确认一下</view>
           </view>
         </view>
       </view>
     </block>
-
-    <view class="section-label">隐私与数据</view>
-    <view class="card">
-      <view class="cell" hover-class="pressed" hover-stay-time="80" bindtap="openExport" aria-role="link" aria-label="导出我的数据">
-        <view class="icon-tile me-lead me-plain"><image class="icon-m" src="/assets/icons/export.svg" mode="aspectFit" /></view>
-        <view class="grow">
-          <view class="cell-label">导出我的数据</view>
-          <view class="t-caption c-2">打包成一个文件，发到「文件传输助手」保存</view>
-        </view>
-        <image class="icon-m cell-chevron" src="/assets/icons/chevron.svg" mode="aspectFit" />
-      </view>
-      <view class="cell line me-line" hover-class="pressed" hover-stay-time="80" bindtap="openDelete" aria-role="link" aria-label="注销账号">
-        <view class="icon-tile me-lead me-plain"><image class="icon-m" src="/assets/icons/close.svg" mode="aspectFit" /></view>
-        <view class="grow">
-          <view class="cell-label c-warn">注销账号</view>
-          <view class="t-caption c-2">删掉这个账号和所有数据，不能恢复</view>
-        </view>
-        <image class="icon-m cell-chevron" src="/assets/icons/chevron.svg" mode="aspectFit" />
-      </view>
-    </view>
-
-    <view class="footer t-micro c-3">回复由 AI 生成，仅供参考</view>
-  </block>
+  </view>
 </view>

@@ -1,4 +1,6 @@
 {
-  "navigationBarTitleText": "资料",
-  "enablePullDownRefresh": true
+  "navigationBarTitleText": "功能",
+  "navigationStyle": "custom",
+  "enablePullDownRefresh": true,
+  "backgroundTextStyle": "dark"
 }

@@ -21,9 +21,9 @@
     <!-- 页头（第三版）：青绿浅底，说明能撤销 -->
     <view class="act-hero sky-tone tone-sage">
       <view class="row">
-        <view class="icon-tile icon-tile-l act-hero-icon"><image class="icon-m" src="/assets/icons/check.svg" mode="aspectFit" /></view>
+        <view class="icon-tile icon-tile-l icon-solid tone-sage act-hero-icon"><image class="icon-m" src="/assets/icons/check.svg" mode="aspectFit" /></view>
         <view class="grow">
-          <view class="t-heading">{{agentName}}做过的事</view>
+          <view class="t-large">{{agentName}}做过的事</view>
           <view class="t-caption c-2">每一件都记着，做错了能撤销</view>
         </view>
       </view>

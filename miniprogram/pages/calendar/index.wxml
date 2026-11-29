@@ -24,7 +24,7 @@
           <view class="t-body">订阅日历</view>
           <view class="t-micro c-3">{{enabled ? '已开启，按下面的步骤加到手机' : '开启后会生成一个只有你知道的链接'}}</view>
         </view>
-        <switch checked="{{enabled}}" disabled="{{busy}}" color="#1F1C18" bindchange="onToggle" aria-label="订阅日历" />
+        <switch checked="{{enabled}}" disabled="{{busy}}" color="#3F8F66" bindchange="onToggle" aria-label="订阅日历" />
       </view>
     </view>
 

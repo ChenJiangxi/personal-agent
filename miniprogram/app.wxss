@@ -1,37 +1,38 @@
 /* 设计变量与规则见 docs/DESIGN.md。页面只用这里的变量和公共类，不另写颜色。 */
 page {
-  --paper: #F4F1EA;
-  --card: #FFFDF9;
-  --sunk: #ECE7DD;
+  --paper: #F5F4F1;
+  --card: #FFFFFF;
+  --sunk: #EFEDE8;
   /* 用户自己的话：比 --sunk 深一档的暖灰。墨色只留给主按钮，用户气泡不该是页面上最重的颜色 */
-  --bubble: #E6DFD2;
-  --ink: #1F1C18;
+  --bubble: #EAE7E1;
+  --ink: #1A1917;
   /* 安静文字只有两级：--ink-2 说明，--ink-3 只给时间戳和分隔小字；再要更弱用字号和字重拉开 */
-  --ink-2: #6F695F;
-  --ink-3: #9C958A;
-  --line: rgba(31, 28, 24, 0.08);
+  --ink-2: #6E6A63;
+  --ink-3: #A5A19A;
+  --line: rgba(26, 25, 23, 0.07);
   --accent: #E5673A;
-  --accent-soft: #FCE9DF;
+  --accent-soft: #FBEEE7;
   --accent-ink: #B4471F;
   --ok: #3F8F66;
-  --ok-soft: #E4F1E9;
+  --ok-soft: #E9F3EC;
   --warn: #C8553D;
-  --shadow-1: 0 1rpx 2rpx rgba(31, 28, 24, 0.04), 0 12rpx 32rpx rgba(31, 28, 24, 0.05);
+  /* 第四版：卡片靠一圈极细的边浮起来，不靠大阴影 */
+  --shadow-1: 0 0 0 1rpx rgba(26, 25, 23, 0.06), 0 2rpx 8rpx rgba(26, 25, 23, 0.03);
   /* 浮起来的一级：今天页的主角卡、底部弹层 */
-  --shadow-2: 0 2rpx 4rpx rgba(31, 28, 24, 0.05), 0 24rpx 56rpx rgba(31, 28, 24, 0.09);
-  --radius-xl: 40rpx;
+  --shadow-2: 0 0 0 1rpx rgba(26, 25, 23, 0.05), 0 16rpx 44rpx rgba(26, 25, 23, 0.08);
+  --radius-xl: 36rpx;
 
   /* 功能色（第三版）：每个功能一种果色，见 docs/DESIGN.md「第三版视觉」和 utils/tones.js。
      -soft 做块的底，主色做图标和进度，-ink 做浅底上的字 */
-  --amber: #E9A23B;     --amber-soft: #FCF0D9;  --amber-ink: #95600F;
-  --coral: #E8735F;     --coral-soft: #FCE6E0;  --coral-ink: #A6412E;
-  --sky: #4F8FE8;       --sky-soft: #E3EDFC;    --sky-ink: #2A5DAB;
-  --sage: #4FA57A;      --sage-soft: #E1F1E7;   --sage-ink: #2C6F4F;
-  --mint: #2EA39A;      --mint-soft: #DCF2EF;   --mint-ink: #1B6C65;
-  --lilac: #7C83E8;     --lilac-soft: #E8E9FB;  --lilac-ink: #484FB0;
-  --berry: #C65F8C;     --berry-soft: #F8E4EC;  --berry-ink: #8E3A60;
+  --amber: #E9A23B;     --amber-soft: #FBF4E7;  --amber-ink: #95600F;
+  --coral: #E8735F;     --coral-soft: #FBEEEA;  --coral-ink: #A6412E;
+  --sky: #4F8FE8;       --sky-soft: #ECF2FD;    --sky-ink: #2A5DAB;
+  --sage: #4FA57A;      --sage-soft: #EAF4EE;   --sage-ink: #2C6F4F;
+  --mint: #2EA39A;      --mint-soft: #E6F4F2;   --mint-ink: #1B6C65;
+  --lilac: #7C83E8;     --lilac-soft: #EFF0FC;  --lilac-ink: #484FB0;
+  --berry: #C65F8C;     --berry-soft: #F9EEF3;  --berry-ink: #8E3A60;
   --tone: var(--accent); --tone-soft: var(--accent-soft); --tone-ink: var(--accent-ink);
-  --radius-l: 32rpx;
+  --radius-l: 28rpx;
   --radius-m: 20rpx;
   --ease: cubic-bezier(0.2, 0, 0, 1);
 
@@ -44,8 +45,10 @@ page {
 }
 
 /* ---------- 字号 ---------- */
-.t-display { font-size: 88rpx; font-weight: 600; line-height: 1.05; letter-spacing: -0.02em; }
-.t-heading { font-size: 44rpx; font-weight: 600; line-height: 1.2; letter-spacing: -0.01em; }
+.t-display { font-size: 80rpx; font-weight: 700; line-height: 1.05; letter-spacing: -0.03em; }
+/* 页面大标题（第四版）：每个工作页顶部一个，像系统设置的大标题 */
+.t-large { font-size: 60rpx; font-weight: 700; line-height: 1.15; letter-spacing: -0.025em; }
+.t-heading { font-size: 44rpx; font-weight: 700; line-height: 1.2; letter-spacing: -0.02em; }
 .t-title { font-size: 34rpx; font-weight: 600; line-height: 1.3; }
 .t-body { font-size: 30rpx; font-weight: 400; line-height: 1.6; }
 .t-caption { font-size: 26rpx; font-weight: 400; line-height: 1.45; }
@@ -332,17 +335,18 @@ button.btn[disabled] { opacity: 0.4; }
 .c-tone { color: var(--tone-ink); }
 .bg-tone { background: var(--tone-soft); }
 
-/* ---------- 大数字：圆润的 Nunito 数字（app.js 里 wx.loadFontFace 载入 Figure），没载上就用系统字 ---------- */
+/* ---------- 大数字（第四版）：系统字（iOS 是 SF Pro），半粗、收紧字距；不再用圆润字体 ---------- */
 .figure {
-  font-family: "Figure", -apple-system, "SF Pro Rounded", "PingFang SC", sans-serif;
-  font-weight: 800;
+  font-family: -apple-system, "SF Pro Display", "Helvetica Neue", "PingFang SC", sans-serif;
+  font-weight: 600;
   font-variant-numeric: tabular-nums;
-  letter-spacing: -0.02em;
+  letter-spacing: -0.01em;
   line-height: 1;
 }
-.figure-xl { font-size: 120rpx; }
-.figure-l { font-size: 80rpx; }
-.figure-m { font-size: 52rpx; }
+/* 字号越大字距收得越紧；小号数字不收，免得挤在一起 */
+.figure-xl { font-size: 120rpx; letter-spacing: -0.02em; }
+.figure-l { font-size: 80rpx; letter-spacing: -0.02em; }
+.figure-m { font-size: 52rpx; letter-spacing: -0.015em; }
 .figure-s { font-size: 36rpx; }
 /* 数字后面跟的单位：天、元、% */
 .figure-unit { font-size: 26rpx; font-weight: 600; margin-left: 6rpx; color: var(--ink-2); }
@@ -420,7 +424,7 @@ button.btn[disabled] { opacity: 0.4; }
   justify-content: space-between;
   margin: 56rpx 8rpx 20rpx;
 }
-.section-title { font-size: 34rpx; font-weight: 700; line-height: 1.3; letter-spacing: -0.01em; }
+.section-title { font-size: 36rpx; font-weight: 700; line-height: 1.3; letter-spacing: -0.02em; }
 .section-link { font-size: 26rpx; color: var(--ink-2); padding: 8rpx 0 8rpx 16rpx; }
 
 /* ---------- 进度环：style="--p: 42"（0-100），外面套 tone-* 换颜色 ---------- */
@@ -455,12 +459,13 @@ button.btn[disabled] { opacity: 0.4; }
 
 /* ---------- 天色：只给「今天」页顶部和专属页面头部，按早中晚换（utils/tones.js 的 skyOf） ---------- */
 .sky { border-radius: 0 0 48rpx 48rpx; }
-.sky-dawn { background: linear-gradient(180deg, #FBE3D3 0%, #F8EDE2 58%, var(--paper) 100%); }
-.sky-day { background: linear-gradient(180deg, #F7E9CF 0%, #F6EFE2 58%, var(--paper) 100%); }
-.sky-dusk { background: linear-gradient(180deg, #EBDDF1 0%, #F6E5DC 58%, var(--paper) 100%); }
-.sky-night { background: linear-gradient(180deg, #DCE1F4 0%, #ECEAF0 58%, var(--paper) 100%); }
+.sky-dawn { background: linear-gradient(180deg, #F8EDE5 0%, var(--paper) 100%); }
+.sky-day { background: linear-gradient(180deg, #F6F0E4 0%, var(--paper) 100%); }
+.sky-dusk { background: linear-gradient(180deg, #F0EBF3 0%, var(--paper) 100%); }
+.sky-night { background: linear-gradient(180deg, #E9EBF3 0%, var(--paper) 100%); }
 /* 按功能色铺的头部（专属页面、人、钱） */
-.sky-tone { background: linear-gradient(180deg, var(--tone-soft) 0%, var(--paper) 100%); }
+/* 第四版：工作页的页头不再铺功能色，回到纸色；功能色只留在图标和小标签上 */
+.sky-tone { background: transparent; }
 
 /* ---------- 入场：内容一块块浮上来。只用在首屏的块上，最多 6 级 ---------- */
 @keyframes rise-in {
@@ -510,7 +515,7 @@ button.btn[disabled] { opacity: 0.4; }
   color: var(--tone-ink);
   transition: background-color 180ms var(--ease), color 180ms var(--ease), transform 220ms var(--ease);
 }
-.mood-face-on { background: var(--tone); color: #FFFDF9; transform: scale(1.08); }
+.mood-face-on { background: var(--tone); color: #FFFFFF; transform: scale(1.08); }
 .mood-face-s { --mood-size: 40rpx; --mood-line: 3rpx; }
 .mood-face-l { --mood-size: 128rpx; --mood-line: 7rpx; }
 .mood-eye {
@@ -543,3 +548,64 @@ button.btn[disabled] { opacity: 0.4; }
 /* 很差：更往下，眼睛也耷拉 */
 .mood-1 .mood-mouth { top: 64%; height: 16%; border: var(--mood-line) solid currentColor; border-bottom: 0; border-radius: 999rpx 999rpx 0 0; }
 .mood-1 .mood-eye { height: 7%; top: 39%; border-radius: 999rpx; }
+
+
+/* ======================================================================
+   第四版视觉：安静、克制。规则见 docs/DESIGN.md「第四版视觉」。
+   - 一屏只有纸色、白卡片、墨色字；功能色只在 64rpx 的功能图标（彩色圆角方块、白色线条）和小标签上出现
+   - 卡片靠 1rpx 细边浮起来；分组用大一号的分组标题，不用彩色底块区分
+   ====================================================================== */
+
+/* 带功能色的块：改成白卡片，颜色只留给标题文字和图标 */
+.tile-tint { background: var(--card); box-shadow: var(--shadow-1); }
+/* 角落里半露的大图标：新图标是方块，半露出去不好看，不再显示 */
+.tile-art { display: none; }
+
+/* 功能图标：assets/clay/*.png 现在是彩色圆角方块 + 白色线条图标（和系统设置一个路子）。
+   放进 icon-tile 时图片铺满、圆角和图片一致，底色不再露出来 */
+.icon-tile { width: 64rpx; height: 64rpx; border-radius: 15rpx; overflow: hidden; }
+.icon-tile .clay { width: 100%; height: 100%; }
+.icon-tile-l { width: 96rpx; height: 96rpx; border-radius: 23rpx; }
+.icon-tile-l .clay { width: 100%; height: 100%; }
+.clay-s { border-radius: 11rpx; }
+.clay-m { border-radius: 17rpx; }
+.clay-l { border-radius: 24rpx; }
+.clay-xl { border-radius: 38rpx; }
+
+/* 页面大标题区：大标题 + 一行说明，左对齐，不铺底色 */
+.page-head { padding: 24rpx 8rpx 8rpx; }
+.page-head .t-large + .page-sub { margin-top: 8rpx; }
+.page-sub { font-size: 28rpx; line-height: 1.5; color: var(--ink-2); }
+
+/* 分组列表（系统设置那种）：分组标题在卡片外，卡片里一行一项，行首功能图标 */
+.group-label { margin: 48rpx 8rpx 16rpx; font-size: 26rpx; font-weight: 600; color: var(--ink-2); letter-spacing: 0.02em; }
+.cell .icon-tile { margin-right: 24rpx; }
+.cell-title { font-size: 30rpx; line-height: 1.4; }
+.cell-sub { font-size: 24rpx; line-height: 1.4; color: var(--ink-3); margin-top: 2rpx; }
+.cell-value { font-size: 26rpx; color: var(--ink-3); margin-left: 16rpx; flex: none; }
+.cell-chevron { width: 28rpx; height: 28rpx; margin-left: 8rpx; opacity: 0.35; flex: none; }
+.cell.line.has-icon::before { left: 120rpx; }
+
+
+/* ---------- 第四版：设置行的实色图标（功能色方块 + 白色线条），和 assets/clay 的功能图标一个样 ----------
+   <view class="icon-tile icon-solid tone-sky"><image class="icon-m" src="/assets/icons/bell.svg" /></view>
+   不属于哪个功能的（导出、注销）用 .icon-gray */
+.icon-tile.icon-solid { background: var(--tone); }
+.icon-tile.icon-gray { background: #8E8A83; }
+.icon-solid .icon-m, .icon-gray .icon-m { width: 38rpx; height: 38rpx; filter: brightness(0) invert(1); }
+
+/* ---------- 第四版：大标题页的顶栏（utils/largetitle.js）：滑过大标题后淡入 ---------- */
+.lt-bar {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 50;
+  background: rgba(245, 244, 241, 0.96);
+  box-shadow: 0 1rpx 0 var(--line);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 180ms var(--ease);
+}
+.lt-bar-on { opacity: 1; }
+.lt-bar-title { position: absolute; left: 0; right: 0; text-align: center; font-size: 32rpx; font-weight: 600; }

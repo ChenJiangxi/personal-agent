@@ -1,152 +1,37 @@
-/* 第三版：资料页做成拼块。公共组件见 app.wxss 末尾（bento、tile、tone-*、figure、ring、clay） */
-.lib-sk-head {
-  height: 120rpx;
-  margin: 16rpx 0 8rpx;
-}
-.lib-sk-big {
-  height: 300rpx;
-}
+/* 「功能」（第四版）：大标题 + 分组卡片，规则见 docs/DESIGN.md「第四版视觉」 */
+.hub { min-height: 100vh; background: var(--paper); }
+.hub-page { padding-bottom: 96rpx; }
 
-/* ---------- 页头 ---------- */
-.lib-hero {
-  padding: 16rpx 8rpx 0;
-}
-.lib-title {
-  font-size: 56rpx;
-  font-weight: 700;
-  line-height: 1.2;
-  letter-spacing: -0.02em;
-}
-.lib-summary {
-  margin-top: 8rpx;
-}
+/* 行右边的状态：太长就省略，不挤名字 */
+.hub-value { max-width: 300rpx; }
 
-/* ---------- 专属页面：横滑的彩色卡 ---------- */
-.lib-spaces {
-  width: auto;
-  margin: 0 -32rpx;
-  white-space: nowrap;
-}
-.lib-spaces-row {
-  display: inline-flex;
-  padding: 4rpx 32rpx 8rpx;
-}
-.lib-sp {
-  width: 288rpx;
-  min-height: 248rpx;
-  margin-right: 20rpx;
-  padding: 24rpx;
-  border-radius: var(--radius-xl);
-  box-sizing: border-box;
-  white-space: normal;
+/* ---------- 专属页面：横着滑的小白卡 ---------- */
+.hub-spaces { margin: 0 -32rpx 20rpx; width: calc(100% + 64rpx); white-space: nowrap; }
+.hub-spaces-row { display: inline-flex; padding: 4rpx 32rpx 8rpx; }
+.hub-space {
   flex: none;
-  display: flex;
-  flex-direction: column;
-}
-/* 卡片底是功能色浅底，图标放在一枚卡片色的圆里才看得清 */
-.lib-sp-icon {
-  width: 72rpx;
-  height: 72rpx;
-  border-radius: 24rpx;
+  width: 232rpx;
+  margin-right: 16rpx;
+  padding: 24rpx;
+  box-sizing: border-box;
+  border-radius: var(--radius-l);
   background: var(--card);
+  box-shadow: var(--shadow-1);
+  white-space: normal;
+}
+.hub-space-title { margin-top: 20rpx; font-size: 28rpx; font-weight: 600; line-height: 1.35; }
+.hub-space-sub { margin-top: 2rpx; font-size: 22rpx; line-height: 1.4; color: var(--ink-3); }
+.hub-space-new { background: transparent; box-shadow: inset 0 0 0 2rpx var(--line); }
+.hub-space-plus {
+  width: 64rpx;
+  height: 64rpx;
+  border-radius: 15rpx;
+  background: var(--sunk);
   display: flex;
   align-items: center;
   justify-content: center;
 }
-.lib-sp-title {
-  margin-top: auto;
-  padding-top: 20rpx;
-  font-size: 32rpx;
-  font-weight: 700;
-  line-height: 1.3;
-}
-.lib-sp-desc {
-  margin-top: 4rpx;
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-  overflow: hidden;
-}
-.lib-sp-new {
-  background: transparent;
-  box-shadow: inset 0 0 0 2rpx var(--line);
-}
-.lib-pin {
-  flex: none;
-  background: var(--card);
-}
 
-/* ---------- 拼块 ---------- */
-.lib-bento {
-  margin-top: 40rpx;
-}
-.lib-fig {
-  align-items: baseline;
-  margin-top: 4rpx;
-}
-
-/* 快到的日子：通栏大块，角落半露一个软陶图标 */
-.lib-date {
-  min-height: 320rpx;
-}
-.lib-date-fig {
-  align-items: baseline;
-  margin-top: 16rpx;
-}
-.lib-date-name {
-  margin-top: 12rpx;
-  font-size: 34rpx;
-  font-weight: 700;
-  line-height: 1.3;
-  padding-right: 140rpx;
-}
-.lib-lunar {
-  margin-left: 12rpx;
-  height: 36rpx;
-  padding: 0 12rpx;
-  background: var(--card);
-}
-.lib-date-more {
-  margin-top: 20rpx;
-  padding-top: 16rpx;
-  padding-right: 140rpx;
-  border-top: 1rpx solid var(--line);
-}
-.lib-date-row {
-  padding: 8rpx 0;
-}
-
-/* 钱：左边花费，右边预算环 */
-.lib-money {
-  flex-direction: row;
-  align-items: center;
-  min-height: 0;
-}
-.lib-money-text {
-  padding-right: 24rpx;
-}
-.lib-money-fig {
-  display: block;
-  margin-top: 16rpx;
-}
-.lib-ring-over {
-  --tone: var(--warn);
-}
-
-/* 它了解的你：通栏窄块 */
-.lib-memory {
-  flex-direction: row;
-  align-items: center;
-  min-height: 0;
-}
-.lib-memory-text {
-  padding: 0 24rpx;
-}
-
-/* ---------- 最近存的、连接 ---------- */
-.lib-lead {
-  margin-right: 24rpx;
-}
-.lib-go {
-  margin-left: 16rpx;
-}
+/* ---------- 加载 ---------- */
+.hub-sk-label { width: 120rpx; height: 32rpx; margin: 48rpx 8rpx 16rpx; border-radius: 8rpx; }
+.hub-sk-card { height: 312rpx; }

@@ -1,4 +1,5 @@
-/* 第三版：天色区 + 主角卡 + 时间轴 + 小组件。公共组件见 app.wxss 末尾 */
+/* 今天（第四版）：大问候 + 一句总结，下面按「先处理 → 今天接下来 → 它在办 → 它想到的 → 小组件」排。
+   天色只在最顶上淡淡一层；卡片都是白的，颜色只留在图标、小标题和图表上。公共组件见 app.wxss 末尾 */
 .td {
   min-height: 100vh;
   background: var(--paper);
@@ -18,36 +19,29 @@
   padding-top: 8rpx;
 }
 .td-hello {
-  font-size: 60rpx;
+  font-size: 64rpx;
   font-weight: 700;
-  line-height: 1.15;
-  letter-spacing: -0.02em;
+  line-height: 1.12;
+  letter-spacing: -0.03em;
 }
 .td-date {
-  margin-top: 8rpx;
-}
-.td-weather {
-  display: flex;
-  align-items: center;
-  margin-top: 24rpx;
-}
-.td-temp {
-  margin-right: 16rpx;
-}
-.td-weather-text {
-  min-width: 0;
+  margin-top: 12rpx;
+  font-size: 28rpx;
+  line-height: 1.5;
+  color: var(--ink-2);
 }
 .td-mascot {
   flex: none;
-  width: 216rpx;
-  height: 216rpx;
-  margin: -8rpx -8rpx 0 16rpx;
+  width: 168rpx;
+  height: 168rpx;
+  margin: 0 0 0 16rpx;
 }
 .td-summary {
-  margin-top: 24rpx;
+  margin-top: 28rpx;
   font-size: 34rpx;
   font-weight: 600;
-  line-height: 1.35;
+  line-height: 1.4;
+  letter-spacing: -0.01em;
 }
 .td-summary-sk {
   width: 360rpx;
@@ -70,13 +64,9 @@
   margin-bottom: 8rpx;
 }
 .td-hero-tile {
-  width: 56rpx;
-  height: 56rpx;
-  border-radius: 18rpx;
-}
-.td-hero-tile .clay {
-  width: 40rpx;
-  height: 40rpx;
+  width: 52rpx;
+  height: 52rpx;
+  border-radius: 12rpx;
 }
 .td-hero-label {
   margin-left: 16rpx;
@@ -123,6 +113,7 @@
   flex: none;
   padding-top: 26rpx;
   line-height: 1.2;
+  letter-spacing: -0.01em; /* 小号数字不收那么紧 */
 }
 /* 竖线贯穿整行，最后一行只画到圆点 */
 .td-tl-rail {
@@ -177,7 +168,7 @@
   height: 10rpx;
   margin-top: 20rpx;
   border-radius: 999rpx;
-  background: rgba(31, 28, 24, 0.08);
+  background: var(--sunk);
   overflow: hidden;
 }
 .td-w-bar-fill {
@@ -216,14 +207,7 @@
   padding-bottom: 20rpx;
 }
 .fold-tile {
-  width: 64rpx;
-  height: 64rpx;
-  border-radius: 20rpx;
   margin-right: 24rpx;
-}
-.fold-tile .clay {
-  width: 44rpx;
-  height: 44rpx;
 }
 
 .sk-card {
@@ -449,8 +433,8 @@ button.btn.tcard-cancel {
   align-items: center;
   margin-top: 28rpx;
   padding: 18rpx 24rpx 18rpx 18rpx;
-  border-radius: var(--radius-xl);
-  background: rgba(255, 253, 249, 0.78);
+  border-radius: var(--radius-l);
+  background: var(--card);
   box-shadow: var(--shadow-1);
 }
 .td-brief-ring {
@@ -460,16 +444,16 @@ button.btn.tcard-cancel {
   padding: 5rpx;
   box-sizing: border-box;
   border-radius: 50%;
-  background: conic-gradient(var(--accent), var(--amber), var(--coral), var(--berry), var(--accent));
+  background: var(--accent);
 }
-.td-brief-seen { background: rgba(31, 28, 24, 0.14); }
+.td-brief-seen { background: var(--sunk); }
 .td-brief-face-bg {
   width: 100%;
   height: 100%;
   border-radius: 50%;
   box-sizing: border-box;
   border: 4rpx solid var(--card);
-  background: var(--accent-soft);
+  background: var(--paper);
   overflow: hidden;
   display: flex;
   align-items: center;
@@ -477,8 +461,7 @@ button.btn.tcard-cancel {
 }
 .td-brief-face { width: 72rpx; height: 72rpx; }
 .td-brief-text { margin-left: 20rpx; }
-.td-brief-title { font-size: 30rpx; font-weight: 700; }
-.td-brief-new { height: 36rpx; padding: 0 12rpx; margin-left: 12rpx; font-size: 20rpx; }
+.td-brief-title { font-size: 30rpx; font-weight: 600; }
 .td-brief-pages { margin: 0 8rpx 0 16rpx; }
 
 /* ---------- 它想到的：横滑点子卡 ---------- */
@@ -497,7 +480,7 @@ button.btn.tcard-cancel {
 }
 .td-idea-head { margin-bottom: 12rpx; }
 .td-idea-kind { margin-left: 12rpx; text-align: right; }
-.td-idea-title { font-size: 36rpx; font-weight: 700; line-height: 1.3; }
+.td-idea-title { font-size: 34rpx; font-weight: 600; line-height: 1.35; letter-spacing: -0.01em; }
 .td-idea-why {
   margin-top: 8rpx;
   display: -webkit-box;
@@ -591,7 +574,7 @@ button.btn.tcard-cancel {
   left: 0;
   right: 0;
   height: 0;
-  border-top: 2rpx dashed rgba(31, 28, 24, 0.18);
+  border-top: 2rpx dashed rgba(26, 25, 23, 0.16);
   pointer-events: none;
 }
 .td-steps-track {
@@ -635,7 +618,7 @@ button.btn.tcard-cancel {
   align-items: center;
   padding-right: 20rpx;
 }
-.td-steps-icon { flex: none; background: var(--card); margin-right: 20rpx; }
+.td-steps-icon { flex: none; margin-right: 20rpx; }
 .td-steps-invite-text { min-width: 0; }
 .td-steps-invite .td-w-name { margin-top: 0; }
 button.btn.td-steps-btn { flex: none; margin: 0 0 0 16rpx !important; }

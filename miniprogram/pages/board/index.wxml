@@ -7,14 +7,9 @@
     <view class="td-top">
       <view class="grow td-top-text">
         <view class="td-hello rise">{{hello}}</view>
-        <view class="t-caption c-2 num td-date rise rise-1">{{todayText}}</view>
-        <view wx:if="{{weather}}" class="td-weather rise rise-2">
-          <text class="figure figure-s td-temp">{{weather.temp}}</text>
-          <view class="td-weather-text">
-            <view class="t-caption c-2 ellipsis">{{weather.text}}</view>
-            <view class="t-micro c-3 num">{{weather.range}}{{weather.rain ? ' · ' + weather.rain : ''}}</view>
-          </view>
-        </view>
+        <!-- 日期和天气并成一行，温度范围、下雨放在下面一行小字 -->
+        <view class="td-date num rise rise-1">{{todayText}}<text wx:if="{{weather}}"> · {{weather.temp}} {{weather.text}}</text></view>
+        <view wx:if="{{weather && (weather.range || weather.rain)}}" class="t-caption c-3 num rise rise-1">{{weather.range}}{{weather.rain ? ' · ' + weather.rain : ''}}</view>
       </view>
       <!-- 小盯：平时轻轻浮动；完成一件事时跳一下，旁边撒一小把彩屑 -->
       <view class="mascot-wrap rise rise-1">
@@ -27,7 +22,7 @@
     <view wx:if="{{loaded}}" class="td-summary rise rise-2">{{summary}}</view>
     <view wx:else class="skeleton td-summary-sk"></view>
 
-    <!-- 早报入口：像快拍那样一圈，没看过时是彩色的圈 -->
+    <!-- 早报入口：像快拍那样一圈，没看过时是柿子色的圈 -->
     <view
       wx:if="{{brief}}"
       class="td-brief rise rise-3"
@@ -43,7 +38,6 @@
       <view class="grow td-brief-text">
         <view class="row">
           <text class="td-brief-title">今天的早报</text>
-          <text wx:if="{{!brief.read}}" class="chip-tone tone-persimmon td-brief-new">新</text>
         </view>
         <view class="t-caption c-2 ellipsis">{{brief.intro}}</view>
       </view>
@@ -221,39 +215,35 @@
       </view>
     </block>
 
-    <!-- 它想到的：根据记着的事主动想到、可以替你办的点子，点一下它就开始做 -->
-    <block wx:if="{{ideas.length}}">
-      <view class="section-head">
-        <text class="section-title">它想到的</text>
-        <text class="section-link" hover-class="pressed-fade" bindtap="onIdeasRefresh" aria-role="button">{{ideasBusy ? '在想…' : '换一批'}}</text>
-      </view>
-      <scroll-view class="td-ideas" scroll-x enhanced show-scrollbar="{{false}}">
-        <view class="td-ideas-row">
+    <!-- 今天接下来：竖向时间轴，圆点按种类上色 -->
+    <block wx:if="{{todayRest.length}}">
+      <view class="section-head"><text class="section-title">今天接下来</text><text class="t-caption c-2 num">{{todayRest.length}} 件</text></view>
+      <view class="card td-tl">
+        <view wx:for="{{todayRest}}" wx:key="id" class="td-tl-row {{index === todayRest.length - 1 ? 'td-tl-last' : ''}}">
+          <text class="figure figure-s td-tl-time">{{item.clockText}}</text>
+          <view class="td-tl-rail {{item.dotTone}}"><view class="td-tl-dot"></view></view>
+          <view class="grow td-tl-body">
+            <view class="up-title break">{{item.title}}</view>
+            <view wx:if="{{item.metaText}}" class="up-meta row">
+              <image wx:if="{{item.metaIcon}}" class="icon-s up-meta-icon" src="/assets/icons/{{item.metaIcon}}.svg" mode="aspectFit" />
+              <text class="t-caption c-2 ellipsis">{{item.metaText}}</text>
+            </view>
+            <view wx:if="{{item.noteBelow}}" class="t-caption c-2 up-note">{{item.noteBelow}}</view>
+          </view>
           <view
-            wx:for="{{ideas}}"
-            wx:key="id"
-            class="td-idea tile-tint {{item.tone}}"
+            class="icon-btn td-tl-more"
+            hover-class="pressed"
+            hover-stay-time="80"
+            data-id="{{item.id}}"
+            data-kind="{{item.kind}}"
+            bindtap="onMore"
+            aria-role="button"
+            aria-label="更多操作：{{item.title}}"
           >
-            <view class="row td-idea-head">
-              <image class="clay clay-m" src="{{item.clay}}" mode="aspectFit" />
-              <text class="grow t-micro c-tone td-idea-kind">{{item.kind === 'task' ? '放到后台办' : '在聊天里办'}}</text>
-            </view>
-            <view class="td-idea-title">{{item.title}}</view>
-            <view class="t-caption c-2 td-idea-why">{{item.why}}</view>
-            <view class="row td-idea-actions">
-              <button
-                class="btn btn-ink btn-small"
-                hover-class="btn-pressed"
-                disabled="{{item.busy}}"
-                data-id="{{item.id}}"
-                bindtap="onIdeaAccept"
-                aria-label="好，帮我做：{{item.title}}"
-              >好，帮我做</button>
-              <text class="t-caption c-2 td-idea-no" hover-class="pressed-fade" data-id="{{item.id}}" bindtap="onIdeaDismiss" aria-role="button" aria-label="不用：{{item.title}}">不用</text>
-            </view>
+            <image class="icon-m" src="/assets/icons/more.svg" mode="aspectFit" />
           </view>
         </view>
-      </scroll-view>
+      </view>
     </block>
 
     <!-- 后台在办：查资料、比价、整理这类多步的事 -->
@@ -308,28 +298,23 @@
       </view>
     </block>
 
-    <!-- 今天接下来：竖向时间轴，圆点按种类上色 -->
-    <block wx:if="{{todayRest.length}}">
-      <view class="section-head"><text class="section-title">今天接下来</text><text class="t-caption c-2 num">{{todayRest.length}} 件</text></view>
-      <view class="card td-tl">
-        <view wx:for="{{todayRest}}" wx:key="id" class="td-tl-row {{index === todayRest.length - 1 ? 'td-tl-last' : ''}}">
-          <text class="figure figure-s td-tl-time">{{item.clockText}}</text>
-          <view class="td-tl-rail {{item.dotTone}}"><view class="td-tl-dot"></view></view>
-          <view class="grow td-tl-body">
+    <!-- 在盯着：有变化才通知 -->
+    <block wx:if="{{watches.length}}">
+      <view class="section-head"><text class="section-title">在盯着</text><text class="t-caption c-2 num">{{watches.length}} 件</text></view>
+      <view class="card">
+        <view wx:for="{{watches}}" wx:key="id" class="cell watch {{index ? 'line' : ''}}">
+          <view class="icon-tile icon-solid tone-lilac watch-tile"><image class="icon-m" src="/assets/icons/sparkle.svg" mode="aspectFit" /></view>
+          <view class="grow">
             <view class="up-title break">{{item.title}}</view>
-            <view wx:if="{{item.metaText}}" class="up-meta row">
-              <image wx:if="{{item.metaIcon}}" class="icon-s up-meta-icon" src="/assets/icons/{{item.metaIcon}}.svg" mode="aspectFit" />
-              <text class="t-caption c-2 ellipsis">{{item.metaText}}</text>
-            </view>
-            <view wx:if="{{item.noteBelow}}" class="t-caption c-2 up-note">{{item.noteBelow}}</view>
+            <view class="t-caption {{item.hasStatus ? 'c-2' : 'c-3'}} break watch-status">{{item.lastStatus}}</view>
+            <view wx:if="{{item.ruleText}}" class="t-micro c-3 num watch-rule">{{item.ruleText}}</view>
           </view>
           <view
-            class="icon-btn td-tl-more"
+            class="icon-btn"
             hover-class="pressed"
             hover-stay-time="80"
             data-id="{{item.id}}"
-            data-kind="{{item.kind}}"
-            bindtap="onMore"
+            bindtap="onWatchMore"
             aria-role="button"
             aria-label="更多操作：{{item.title}}"
           >
@@ -337,6 +322,41 @@
           </view>
         </view>
       </view>
+    </block>
+
+    <!-- 它想到的：根据记着的事主动想到、可以替你办的点子，点一下它就开始做 -->
+    <block wx:if="{{ideas.length}}">
+      <view class="section-head">
+        <text class="section-title">它想到的</text>
+        <text class="section-link" hover-class="pressed-fade" bindtap="onIdeasRefresh" aria-role="button">{{ideasBusy ? '在想…' : '换一批'}}</text>
+      </view>
+      <scroll-view class="td-ideas" scroll-x enhanced show-scrollbar="{{false}}">
+        <view class="td-ideas-row">
+          <view
+            wx:for="{{ideas}}"
+            wx:key="id"
+            class="td-idea tile-tint {{item.tone}}"
+          >
+            <view class="row td-idea-head">
+              <image class="clay clay-m" src="{{item.clay}}" mode="aspectFit" />
+              <text class="grow t-micro c-tone td-idea-kind">{{item.kind === 'task' ? '放到后台办' : '在聊天里办'}}</text>
+            </view>
+            <view class="td-idea-title">{{item.title}}</view>
+            <view class="t-caption c-2 td-idea-why">{{item.why}}</view>
+            <view class="row td-idea-actions">
+              <button
+                class="btn btn-ink btn-small"
+                hover-class="btn-pressed"
+                disabled="{{item.busy}}"
+                data-id="{{item.id}}"
+                bindtap="onIdeaAccept"
+                aria-label="好，帮我做：{{item.title}}"
+              >好，帮我做</button>
+              <text class="t-caption c-2 td-idea-no" hover-class="pressed-fade" data-id="{{item.id}}" bindtap="onIdeaDismiss" aria-role="button" aria-label="不用：{{item.title}}">不用</text>
+            </view>
+          </view>
+        </view>
+      </scroll-view>
     </block>
 
     <!-- 小组件：快到的日子、这个月的钱、目标。没数据的块不出现；只剩一个半宽块时它占满一行 -->
@@ -356,7 +376,7 @@
           <image class="clay clay-s" src="/assets/clay/people.png" mode="aspectFit" />
         </view>
         <view class="tile-body">
-          <view class="row td-w-fig"><text class="figure figure-l c-tone">{{wDate.figure}}</text><text wx:if="{{wDate.unit}}" class="figure-unit">{{wDate.unit}}</text></view>
+          <view class="row td-w-fig"><text class="figure figure-l">{{wDate.figure}}</text><text wx:if="{{wDate.unit}}" class="figure-unit">{{wDate.unit}}</text></view>
           <view class="td-w-name ellipsis">{{wDate.who}}</view>
           <view class="tile-meta num ellipsis">{{wDate.when}}</view>
         </view>
@@ -396,7 +416,7 @@
             <view class="row td-w-fig"><text class="figure figure-l">{{wSteps.todayText}}</text><text class="figure-unit">步</text></view>
             <view class="tile-meta num {{wSteps.hit ? 'c-ok' : ''}}">{{wSteps.meta}}</view>
           </view>
-          <view wx:if="{{wSteps.goal}}" class="ring td-w-ring" style="--p: {{wSteps.pct}}; --ring-bg: var(--tone-soft)">
+          <view wx:if="{{wSteps.goal}}" class="ring td-w-ring" style="--p: {{wSteps.pct}}; --ring-bg: var(--card)">
             <view class="ring-center td-steps-center">
               <text class="figure figure-s">{{wSteps.pct}}%</text>
               <text class="t-micro c-2">{{wSteps.streak > 1 ? '连续 ' + wSteps.streak + ' 天' : '目标'}}</text>
@@ -414,7 +434,7 @@
         </view>
       </view>
       <view wx:elif="{{stepsInvite}}" class="tile tile-tint tone-sky span-2 td-steps-invite">
-        <view class="icon-tile td-steps-icon"><image class="icon-m" src="/assets/icons/health.svg" mode="aspectFit" /></view>
+        <view class="icon-tile icon-solid tone-sky td-steps-icon"><image class="icon-m" src="/assets/icons/health.svg" mode="aspectFit" /></view>
         <view class="grow td-steps-invite-text">
           <view class="td-w-name">接上微信运动</view>
           <view class="tile-meta">每天的步数自动进习惯和回顾</view>
@@ -440,7 +460,7 @@
           <view wx:if="{{wGoal.nextText}}" class="tile-meta ellipsis {{wGoal.nextOverdue ? 'c-accent' : ''}}">下一步：{{wGoal.nextText}}</view>
           <view wx:if="{{wGoal.nextDue}}" class="tile-meta num {{wGoal.nextOverdue ? 'c-accent' : ''}}">{{wGoal.nextOverdue ? '已过 ' : ''}}{{wGoal.nextDue}}</view>
         </view>
-        <view class="ring td-w-ring" style="--p: {{wGoal.pct}}; --ring-bg: var(--tone-soft)">
+        <view class="ring td-w-ring" style="--p: {{wGoal.pct}}; --ring-bg: var(--card)">
           <view class="ring-center"><text class="figure figure-s">{{wGoal.progressText}}</text></view>
         </view>
       </view>
@@ -463,7 +483,7 @@
             </view>
             <view class="tile-meta">它这周替你做了 {{wWeek.agent}} 件事</view>
           </view>
-          <view wx:if="{{wWeek.rate !== null}}" class="ring td-w-ring" style="--p: {{wWeek.rate}}; --ring-bg: var(--tone-soft)">
+          <view wx:if="{{wWeek.rate !== null}}" class="ring td-w-ring" style="--p: {{wWeek.rate}}; --ring-bg: var(--card)">
             <view class="ring-center td-week-rate">
               <text class="figure figure-s">{{wWeek.rate}}%</text>
               <text class="t-micro c-2">按时完成</text>
@@ -476,32 +496,6 @@
         </view>
       </view>
     </view>
-
-    <!-- 在盯着：有变化才通知 -->
-    <block wx:if="{{watches.length}}">
-      <view class="section-head"><text class="section-title">在盯着</text><text class="t-caption c-2 num">{{watches.length}} 件</text></view>
-      <view class="card">
-        <view wx:for="{{watches}}" wx:key="id" class="cell watch {{index ? 'line' : ''}}">
-          <view class="icon-tile tone-lilac watch-tile"><image class="icon-m" src="/assets/icons/sparkle.svg" mode="aspectFit" /></view>
-          <view class="grow">
-            <view class="up-title break">{{item.title}}</view>
-            <view class="t-caption {{item.hasStatus ? 'c-2' : 'c-3'}} break watch-status">{{item.lastStatus}}</view>
-            <view wx:if="{{item.ruleText}}" class="t-micro c-3 num watch-rule">{{item.ruleText}}</view>
-          </view>
-          <view
-            class="icon-btn"
-            hover-class="pressed"
-            hover-stay-time="80"
-            data-id="{{item.id}}"
-            bindtap="onWatchMore"
-            aria-role="button"
-            aria-label="更多操作：{{item.title}}"
-          >
-            <image class="icon-m" src="/assets/icons/more.svg" mode="aspectFit" />
-          </view>
-        </view>
-      </view>
-    </block>
 
     <!-- 之后：明天及以后，默认收起，展开后按天分 -->
     <block wx:if="{{laterCount}}">

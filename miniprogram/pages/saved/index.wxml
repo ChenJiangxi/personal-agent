@@ -4,7 +4,7 @@
     <view class="row">
       <view class="icon-tile icon-tile-l sv-hero-icon"><image class="clay" src="/assets/clay/saved.png" mode="aspectFit" /></view>
       <view class="grow">
-        <view class="t-heading">收藏</view>
+        <view class="t-large">收藏</view>
         <view class="t-caption c-2">转发给它的文章、图片、文件，都能问</view>
       </view>
     </view>

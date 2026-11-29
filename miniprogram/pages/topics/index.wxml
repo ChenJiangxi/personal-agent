@@ -4,7 +4,7 @@
     <view class="row">
       <view class="grow">
         <view class="row tp-hero-fig">
-          <text class="figure figure-xl c-tone">{{loading ? '–' : items.length}}</text>
+          <text class="figure figure-xl">{{loading ? '–' : items.length}}</text>
           <text class="figure-unit">个话题</text>
         </view>
         <view class="t-caption c-2 num tp-hero-meta">{{items.length ? '每天早上替你查一次，放进早报' : '告诉它你关心什么，每天早上查好给你'}}</view>
@@ -49,7 +49,7 @@
             <switch
               class="tp-switch"
               checked="{{item.enabled}}"
-              color="#1F1C18"
+              color="#3F8F66"
               disabled="{{busyId === item.id}}"
               data-id="{{item.id}}"
               bindchange="onToggle"

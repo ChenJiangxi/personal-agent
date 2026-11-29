@@ -78,7 +78,7 @@ Page({
   apply(raw) {
     this.raw = raw
     const p = decoratePerson(raw)
-    wx.setNavigationBarTitle({ title: p.name || '' })
+    navtint.title(this, p.name || '')
     this.setData({
       p,
       phoneText: phoneText(p.phone),

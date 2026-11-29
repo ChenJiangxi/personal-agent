@@ -89,8 +89,6 @@
 }
 .sv-hero-icon {
   margin-right: 24rpx;
-  background: var(--card);
-  box-shadow: var(--shadow-1);
 }
 .sv-lead {
   align-self: flex-start;

@@ -1,228 +1,76 @@
-<view class="page lib">
-  <view wx:if="{{loading}}">
-    <view class="skeleton lib-sk-head"></view>
-    <view class="bento lib-bento">
-      <view class="skeleton tile span-2 lib-sk-big"></view>
-      <view wx:for="{{skeletons}}" wx:key="*this" class="skeleton tile"></view>
-    </view>
+<view class="hub">
+  <!-- 滑过大标题后淡入的顶栏 -->
+  <view class="lt-bar {{lt.on ? 'lt-bar-on' : ''}}" style="height: {{lt.barHeight}}px" aria-hidden="{{!lt.on}}">
+    <view class="lt-bar-title" style="top: {{lt.titleTop}}px; height: {{lt.titleHeight}}px; line-height: {{lt.titleHeight}}px">功能</view>
   </view>
 
-  <view wx:elif="{{error}}" class="state">
-    <view class="state-title">没加载出来</view>
-    <view class="state-text">{{error}}</view>
-    <button class="btn btn-soft btn-small" hover-class="btn-pressed" bindtap="load">重试</button>
-  </view>
+  <view class="page hub-page" style="padding-top: {{lt.top}}px">
+    <view class="page-head"><view class="t-large">功能</view></view>
 
-  <block wx:else>
-    <!-- 页头：它帮你记着多少东西 -->
-    <view class="lib-hero rise">
-      <view class="lib-title">它帮你记着的</view>
-      <view wx:if="{{summary}}" class="t-caption c-2 num lib-summary">{{summary}}</view>
-      <view wx:else class="t-caption c-2 lib-summary">转发给它的文章、家人的生日、写好的文档，都在这里</view>
+    <view wx:if="{{loading}}">
+      <view class="skeleton hub-sk-label"></view>
+      <view class="skeleton hub-sk-card"></view>
+      <view class="skeleton hub-sk-label"></view>
+      <view class="skeleton hub-sk-card"></view>
     </view>
 
-    <!-- 专属页面：横着滑，颜色跟着页面图标；最后一张是「让它帮你搭一个」 -->
-    <view class="section-head rise rise-1"><text class="section-title">专属页面</text><text wx:if="{{spaces.length}}" class="t-caption c-2 num">{{spaces.length}} 个</text></view>
-    <scroll-view scroll-x enhanced show-scrollbar="{{false}}" class="lib-spaces rise rise-1">
-      <view class="lib-spaces-row">
-        <view
-          wx:for="{{spaces}}"
-          wx:key="id"
-          class="lib-sp tile-tint {{item.tone}}"
-          hover-class="press-scale"
-          hover-stay-time="80"
-          data-id="{{item.id}}"
-          bindtap="openSpace"
-          aria-role="link"
-          aria-label="专属页面：{{item.title}}"
-        >
-          <view class="row">
-            <view class="lib-sp-icon"><image class="icon-m" src="/assets/icons/{{item.iconFile}}.svg" mode="aspectFit" /></view>
-            <view class="grow"></view>
-            <text wx:if="{{item.pinned}}" class="chip-tone lib-pin">钉住</text>
+    <view wx:elif="{{error}}" class="state">
+      <view class="state-title">没加载出来</view>
+      <view class="state-text">{{error}}</view>
+      <button class="btn btn-soft btn-small" hover-class="btn-pressed" bindtap="onRetry">重试</button>
+    </view>
+
+    <block wx:else>
+      <block wx:for="{{groups}}" wx:for-item="g" wx:key="key">
+        <view class="group-label">{{g.label}}</view>
+
+        <!-- 资料组上面：专属页面横着放，最后一张是「让它搭一个」 -->
+        <scroll-view wx:if="{{g.spaces}}" scroll-x enhanced show-scrollbar="{{false}}" class="hub-spaces">
+          <view class="hub-spaces-row">
+            <view
+              wx:for="{{spaces}}"
+              wx:key="id"
+              class="hub-space"
+              hover-class="press-scale"
+              hover-stay-time="80"
+              data-id="{{item.id}}"
+              bindtap="openSpace"
+              aria-role="link"
+              aria-label="专属页面：{{item.title}}"
+            >
+              <view class="icon-tile icon-solid {{item.tone}}"><image class="icon-m" src="/assets/icons/{{item.iconFile}}.svg" mode="aspectFit" /></view>
+              <view class="hub-space-title ellipsis">{{item.title}}</view>
+              <view class="hub-space-sub ellipsis">{{item.pinned ? '钉住了' : (item.countText || '专属页面')}}</view>
+            </view>
+            <view class="hub-space hub-space-new" hover-class="press-scale" hover-stay-time="80" bindtap="onNewSpace" aria-role="button" aria-label="让它帮你搭一个专属页面">
+              <view class="hub-space-plus"><image class="icon-m" src="/assets/icons/plus.svg" mode="aspectFit" /></view>
+              <view class="hub-space-title">搭一个页面</view>
+              <view class="hub-space-sub ellipsis">搬家、旅行、装修…</view>
+            </view>
           </view>
-          <view class="lib-sp-title ellipsis">{{item.title}}</view>
-          <view class="t-caption c-2 lib-sp-desc">{{item.description || item.countText}}</view>
-        </view>
-        <view class="lib-sp lib-sp-new" hover-class="press-scale" hover-stay-time="80" bindtap="onNewSpace" aria-role="button" aria-label="让它帮你搭一个专属页面">
-          <image class="clay clay-m" src="/assets/clay/spaces.png" mode="aspectFit" />
-          <view class="lib-sp-title">让它帮你搭一个</view>
-          <view class="t-caption c-2 lib-sp-desc">搬家、装修、孩子上学……</view>
-        </view>
-      </view>
-    </scroll-view>
+        </scroll-view>
 
-    <view class="bento lib-bento">
-      <!-- 快到的日子：最近的一个做成大块，其余两个写在下面 -->
-      <view
-        wx:if="{{dates.length}}"
-        class="tile tile-tint tone-coral span-2 lib-date rise rise-2"
-        hover-class="press-scale"
-        hover-stay-time="80"
-        data-id="{{dates[0].person_id}}"
-        bindtap="openPerson"
-        aria-role="link"
-        aria-label="{{dates[0].name}}{{dates[0].label}}，{{dates[0].next_text}}，{{dates[0].leftText}}"
-      >
-        <view class="tile-head"><text class="tile-label">快到的日子</text></view>
-        <view class="row lib-date-fig">
-          <text class="figure figure-xl c-tone">{{dates[0].figure}}</text>
-          <text wx:if="{{dates[0].unit}}" class="figure-unit">{{dates[0].unit}}</text>
-        </view>
-        <view class="lib-date-name">{{dates[0].name}} · {{dates[0].label}}</view>
-        <view class="tile-meta num">{{dates[0].next_text}}<text wx:if="{{dates[0].lunar}}" class="chip-tone lib-lunar">农历</text></view>
-        <view wx:if="{{dates.length > 1}}" class="lib-date-more">
-          <block wx:for="{{dates}}" wx:key="key">
+        <view class="card">
           <view
-            wx:if="{{index}}"
-            class="row lib-date-row"
-            data-id="{{item.person_id}}"
-            catchtap="openPerson"
+            wx:for="{{g.rows}}"
+            wx:for-item="row"
+            wx:key="key"
+            class="cell has-icon {{index ? 'line' : ''}}"
+            hover-class="pressed"
+            hover-stay-time="80"
+            data-url="{{row.url}}"
+            data-tab="{{row.tab}}"
+            bindtap="open"
             aria-role="link"
-            aria-label="{{item.name}}{{item.label}}，{{item.leftText}}"
+            aria-label="{{row.title}}{{row.value ? '，' + row.value : ''}}"
           >
-            <text class="grow t-caption ellipsis">{{item.name}} · {{item.label}}</text>
-            <text class="t-caption num c-tone">{{item.leftText}}</text>
+            <view class="icon-tile"><image class="clay" src="/assets/clay/{{row.icon}}.png" mode="aspectFit" /></view>
+            <text class="grow cell-title">{{row.title}}</text>
+            <text wx:if="{{row.value}}" class="cell-value num ellipsis hub-value">{{row.value}}</text>
+            <image class="cell-chevron" src="/assets/icons/chevron.svg" mode="aspectFit" />
           </view>
-          </block>
         </view>
-        <image class="tile-art" src="/assets/clay/people.png" mode="aspectFit" />
-      </view>
-
-      <!-- 收藏、人：一行两块 -->
-      <block wx:for="{{tiles}}" wx:key="key">
-      <view
-        wx:if="{{index < 2}}"
-        class="tile tile-tint {{item.tone}} rise rise-3"
-        hover-class="press-scale"
-        hover-stay-time="80"
-        data-url="{{item.url}}"
-        bindtap="openTile"
-        aria-role="link"
-        aria-label="{{item.name}}，{{item.empty ? '还没有' : item.value + ' ' + item.unit}}"
-      >
-        <image class="clay clay-m" src="{{item.clay}}" mode="aspectFit" />
-        <view class="tile-body">
-          <view class="tile-label">{{item.name}}</view>
-          <view wx:if="{{!item.empty}}" class="row lib-fig"><text class="figure figure-m">{{item.value}}</text><text class="figure-unit">{{item.unit}}</text></view>
-          <view wx:else class="tile-meta">还没有</view>
-        </view>
-      </view>
       </block>
-
-      <!-- 钱：通栏，左边本月花费，右边总预算用量 -->
-      <view
-        class="tile tile-tint tone-mint span-2 lib-money rise rise-4"
-        hover-class="press-scale"
-        hover-stay-time="80"
-        bindtap="openMoney"
-        aria-role="link"
-        aria-label="钱，本月花了 {{money.figure}}，{{money.meta}}"
-      >
-        <view class="grow lib-money-text">
-          <view class="tile-head"><text class="tile-label">这个月花了</text></view>
-          <text class="figure figure-l lib-money-fig {{money.over ? 'c-warn' : ''}}">{{money.figure}}</text>
-          <view class="tile-meta num">{{money.meta}}</view>
-        </view>
-        <view wx:if="{{money.hasBudget}}" class="ring ring-l lib-ring {{money.over ? 'lib-ring-over' : ''}}" style="--p: {{money.pct}}; --ring-bg: var(--tone-soft)">
-          <view class="ring-center"><text class="figure figure-s">{{money.pctText}}</text></view>
-        </view>
-        <image wx:else class="clay clay-l" src="/assets/clay/money.png" mode="aspectFit" />
-      </view>
-
-      <!-- 文档、目标、清单、习惯 -->
-      <block wx:for="{{tiles}}" wx:key="key">
-      <view
-        wx:if="{{index >= 2}}"
-        class="tile tile-tint {{item.tone}} rise rise-5"
-        hover-class="press-scale"
-        hover-stay-time="80"
-        data-url="{{item.url}}"
-        bindtap="openTile"
-        aria-role="link"
-        aria-label="{{item.name}}，{{item.empty ? '还没有' : item.value + ' ' + item.unit}}"
-      >
-        <image class="clay clay-m" src="{{item.clay}}" mode="aspectFit" />
-        <view class="tile-body">
-          <view class="tile-label">{{item.name}}</view>
-          <view wx:if="{{!item.empty}}" class="row lib-fig"><text class="figure figure-m">{{item.value}}</text><text class="figure-unit">{{item.unit}}</text></view>
-          <view wx:else class="tile-meta">还没有</view>
-        </view>
-      </view>
-      </block>
-
-      <!-- 它了解的你：通栏的窄块 -->
-      <view
-        class="tile tile-tint {{memoryTile.tone}} span-2 lib-memory rise rise-6"
-        hover-class="press-scale"
-        hover-stay-time="80"
-        data-url="{{memoryTile.url}}"
-        bindtap="openTile"
-        aria-role="link"
-        aria-label="它了解的你，{{memoryTile.empty ? '还没有' : memoryTile.value + ' 件事'}}"
-      >
-        <image class="clay clay-m" src="{{memoryTile.clay}}" mode="aspectFit" />
-        <view class="grow lib-memory-text">
-          <view class="tile-label">它了解的你</view>
-          <view class="tile-meta">你的喜好、习惯、说过的话，可以看也可以改</view>
-        </view>
-        <view wx:if="{{!memoryTile.empty}}" class="row lib-fig"><text class="figure figure-m">{{memoryTile.value}}</text><text class="figure-unit">件</text></view>
-      </view>
-    </view>
-
-    <!-- 最近存的 -->
-    <block wx:if="{{recent.length}}">
-      <view class="section-head"><text class="section-title">最近存的</text></view>
-      <view class="card">
-        <view
-          wx:for="{{recent}}"
-          wx:key="key"
-          class="cell {{index ? 'line' : ''}}"
-          hover-class="pressed"
-          hover-stay-time="80"
-          data-type="{{item.type}}"
-          data-id="{{item.id}}"
-          bindtap="openRecent"
-          aria-role="link"
-          aria-label="{{item.title}}"
-        >
-          <view class="icon-tile {{item.tone}} lib-lead"><image class="clay" src="{{item.clay}}" mode="aspectFit" /></view>
-          <view class="grow">
-            <view class="t-body ellipsis">{{item.title}}</view>
-            <view class="t-micro c-3 num ellipsis">{{item.subtitle}}{{item.timeText ? ' · ' + item.timeText : ''}}</view>
-          </view>
-          <image class="icon-s lib-go" src="/assets/icons/chevron.svg" mode="aspectFit" />
-        </view>
-      </view>
     </block>
-
-    <!-- 连接：家庭、邮箱、日历 -->
-    <view class="section-head"><text class="section-title">连接</text></view>
-    <view class="card">
-      <view class="cell" hover-class="pressed" hover-stay-time="80" bindtap="openFamily" aria-role="link" aria-label="家庭，{{familyText}}">
-        <view class="icon-tile tone-lilac lib-lead"><image class="clay" src="/assets/clay/family.png" mode="aspectFit" /></view>
-        <view class="grow">
-          <view class="t-body">家庭</view>
-          <view class="t-micro num ellipsis {{familyTone}}">{{familyText}}</view>
-        </view>
-        <image class="icon-s lib-go" src="/assets/icons/chevron.svg" mode="aspectFit" />
-      </view>
-      <view class="cell line" hover-class="pressed" hover-stay-time="80" bindtap="openMail" aria-role="link" aria-label="邮箱，{{mailText}}">
-        <view class="icon-tile tone-sky lib-lead"><image class="clay" src="/assets/clay/mail.png" mode="aspectFit" /></view>
-        <view class="grow">
-          <view class="t-body">邮箱</view>
-          <view class="t-micro num ellipsis {{mailTone}}">{{mailText}}</view>
-        </view>
-        <image class="icon-s lib-go" src="/assets/icons/chevron.svg" mode="aspectFit" />
-      </view>
-      <view class="cell line" hover-class="pressed" hover-stay-time="80" bindtap="openCalendar" aria-role="link" aria-label="日历，{{calendarText}}">
-        <view class="icon-tile tone-persimmon lib-lead"><image class="clay" src="/assets/clay/calendar.png" mode="aspectFit" /></view>
-        <view class="grow">
-          <view class="t-body">日历</view>
-          <view class="t-micro num ellipsis {{calendarTone}}">{{calendarText}}</view>
-        </view>
-        <image class="icon-s lib-go" src="/assets/icons/chevron.svg" mode="aspectFit" />
-      </view>
-    </view>
-  </block>
+  </view>
 </view>

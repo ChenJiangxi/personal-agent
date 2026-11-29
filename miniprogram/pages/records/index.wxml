@@ -434,7 +434,7 @@
         />
         <view class="row remind-row">
           <text class="grow">每天提醒我打卡</text>
-          <switch checked="{{form.remind}}" color="#1F1C18" bindchange="onRemindSwitch" />
+          <switch checked="{{form.remind}}" color="#3F8F66" bindchange="onRemindSwitch" />
         </view>
         <picker wx:if="{{form.remind}}" mode="time" value="{{form.time}}" bindchange="onPickTime">
           <view class="row remind-row remind-time" hover-class="pressed-fade">
