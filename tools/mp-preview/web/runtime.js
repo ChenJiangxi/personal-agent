@@ -11,6 +11,7 @@
   let appJson = null
   let appInstance = null
   let appCss = ''
+  let fontCss = '' // wx.loadFontFace 载入的字体，每次渲染页面时放在样式最前面
   let pendingPageDef = null
   const pageStack = []
   const tabPages = {}
@@ -342,7 +343,7 @@
       })
     }
     doc.getElementById('base').textContent = BASE_CSS
-    doc.getElementById('app').textContent = convertCss(appCss, page.route)
+    doc.getElementById('app').textContent = fontCss + convertCss(appCss, page.route)
     doc.getElementById('page').textContent = page.__css
     const prevScroll = Array.from(doc.querySelectorAll('wx-scroll-view')).map((el) => el.scrollTop)
     const focused = doc.activeElement && doc.activeElement.tagName === 'TEXTAREA'
@@ -501,6 +502,13 @@
     nextTick: (f) => later(f),
     hideHomeButton: () => {},
     pageScrollTo: () => {},
+    loadFontFace: (o = {}) => {
+      fontCss += '@font-face{font-family:"' + o.family + '";src:' + o.source + ';}\n'
+      const d = frame.contentDocument
+      const el = d && d.getElementById('app')
+      if (el) el.textContent = fontCss + el.textContent
+      setTimeout(() => o.success && o.success({ status: 'loaded' }), 0)
+    },
     authorize: (o) => later(() => o.success && o.success({})),
     openSetting: (o) => later(() => o.success && o.success({ authSetting: { 'scope.record': true } })),
     previewImage: (o) => toast('预览图片（' + ((o.urls || []).length) + ' 张）'),
@@ -641,6 +649,11 @@
     if (send && page.onInput && page.onSend) {
       setTimeout(() => { page.onInput({ detail: { value: send } }); setTimeout(() => page.onSend({}), 200) }, 900)
     }
+    // 页面滚动转给 onPageScroll（今天页的顶栏靠它出现）
+    frame.contentWindow.addEventListener('scroll', () => {
+      const p = currentPage()
+      if (p && p.onPageScroll) p.onPageScroll({ scrollTop: frame.contentWindow.scrollY })
+    })
     // 截图用：?scroll=600 页面往下滚 600px；?focus=1 模拟输入框获得焦点
     const scroll = Number(params.get('scroll') || 0)
     if (scroll) setTimeout(() => frame.contentWindow.scrollTo(0, scroll), 900)

@@ -137,3 +137,14 @@ button.btn.ml-go {
 .ml-send {
   margin-top: 24rpx;
 }
+
+/* ---------- 第三版：天蓝页头 ---------- */
+.ml-top {
+  margin: -32rpx -32rpx 0;
+  padding: 40rpx 40rpx 32rpx;
+}
+.ml-top-icon {
+  margin-right: 24rpx;
+  background: var(--card);
+  box-shadow: var(--shadow-1);
+}

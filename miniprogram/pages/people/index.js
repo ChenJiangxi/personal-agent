@@ -1,6 +1,7 @@
 const api = require('../../utils/api')
 const { identity } = require('../../utils/avatar')
 const { decoratePerson } = require('../../utils/format')
+const { nameTone } = require('../../utils/tones')
 const { monthNames, dayNames, toDate } = require('../../utils/lunar')
 
 const RELATIONS = ['家人', '朋友', '同事', '客户', '其他']
@@ -44,11 +45,11 @@ Page({
     if (!this.loaded) this.setData({ loading: true, error: '' })
     return api.get('/api/people').then((res) => {
       this.loaded = true
-      const people = (res.items || []).map(decoratePerson)
+      const people = (res.items || []).map(decoratePerson).map((p) => Object.assign(p, { tone: nameTone(p.name) }))
       const soon = people
         .filter((p) => p.next && p.next.days_left <= SOON_DAYS)
         .sort((a, b) => a.next.days_left - b.next.days_left)
-        .slice(0, 3)
+        .slice(0, 6)
         .map((p) => Object.assign({}, p, { key: 'soon' + p.id }))
       this.setData({ loading: false, error: '', people, soon })
     }).catch((err) => {

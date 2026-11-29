@@ -11,6 +11,18 @@ const KINDS = [
 ]
 const SEARCH_DELAY = 400
 
+// 行开头的彩色图标：按收藏的类型
+const KIND_LEADS = {
+  link: { tone: 'tone-amber', icon: '/assets/icons/link.svg' },
+  image: { tone: 'tone-sky', icon: '/assets/icons/image.svg' },
+  file: { tone: 'tone-sage', icon: '/assets/icons/file.svg' },
+  note: { tone: 'tone-berry', icon: '/assets/icons/note.svg' }
+}
+function kindLead(kind) {
+  const l = KIND_LEADS[kind] || KIND_LEADS.link
+  return { leadTone: l.tone, leadIcon: l.icon }
+}
+
 Page({
   data: {
     kinds: KINDS,
@@ -41,7 +53,7 @@ Page({
     return api.get('/api/saved', { q: this.data.q.trim(), kind: this.data.kind }).then((res) => {
       if (seq !== this.seq) return
       this.loaded = true
-      this.setData({ loading: false, error: '', items: (res.items || []).map(decorateSaved) })
+      this.setData({ loading: false, error: '', items: (res.items || []).map(decorateSaved).map((it) => Object.assign(it, kindLead(it.kind))) })
     }).catch((err) => {
       if (seq !== this.seq) return
       if (this.loaded) wx.showToast({ title: err.message, icon: 'none' })

@@ -1,18 +1,19 @@
 const api = require('../../utils/api')
 const { formatTime } = require('../../utils/time')
 const { formatMoney, daysLeftText, decorateSpace } = require('../../utils/format')
+const { feature, spaceTone } = require('../../utils/tones')
 
-// 资料页的格子：key 对应 /api/library 的 counts
+// 资料页的拼块：key 对应 /api/library 的 counts；f 是功能（决定颜色和软陶图标）。
+// 「钱」「快到的日子」单独做成通栏的大块，不在这里
 const TILES = [
-  { key: 'saved', name: '收藏', icon: 'bookmark', url: '/pages/saved/index', unit: '篇' },
-  { key: 'people', name: '人', icon: 'people', url: '/pages/people/index', unit: '位' },
-  { key: 'docs', name: '文档', icon: 'file', url: '/pages/records/index?tab=docs', unit: '份' },
-  { key: 'goals', name: '目标', icon: 'target', url: '/pages/records/index?tab=goals', unit: '个进行中' },
-  { key: 'lists', name: '清单', icon: 'list', url: '/pages/records/index?tab=lists', unit: '项没做' },
-  { key: 'expenses_month', name: '钱', icon: 'wallet', url: '/pages/money/index', money: true },
-  { key: 'habits', name: '习惯', icon: 'repeat', url: '/pages/records/index?tab=habits', unit: '个在坚持' },
-  { key: 'memories', name: '它了解的你', icon: 'heart', url: '/pages/memory/index', unit: '件事' }
+  { key: 'saved', f: 'saved', name: '收藏', url: '/pages/saved/index', unit: '篇' },
+  { key: 'people', f: 'people', name: '人', url: '/pages/people/index', unit: '位' },
+  { key: 'docs', f: 'docs', name: '文档', url: '/pages/records/index?tab=docs', unit: '份' },
+  { key: 'goals', f: 'goals', name: '目标', url: '/pages/records/index?tab=goals', unit: '个进行中' },
+  { key: 'lists', f: 'lists', name: '清单', url: '/pages/records/index?tab=lists', unit: '项没做' },
+  { key: 'habits', f: 'habits', name: '习惯', url: '/pages/records/index?tab=habits', unit: '个在坚持' }
 ]
+const MEMORY_TILE = { key: 'memories', f: 'memory', name: '它了解的你', url: '/pages/memory/index', unit: '件事' }
 
 // 页头那句话只挑三样有数的说
 const SUMMARY = [
@@ -23,17 +24,31 @@ const SUMMARY = [
   { key: 'memories', unit: '件关于你的事' }
 ]
 
-const RECENT_ICON = { saved: 'bookmark', doc: 'file', person: 'people' }
+const RECENT_FEATURE = { saved: 'saved', doc: 'docs', person: 'people' }
 const RECENT_URL = { saved: '/pages/saved/detail?id=', doc: '/pages/doc/index?id=', person: '/pages/person/index?id=' }
 
-// budget：本月总预算（没设为 0）
-function tileValue(t, counts, budget) {
-  const v = counts[t.key]
-  if (t.money) {
-    if (!v) return { valueText: budget ? '预算 ¥' + formatMoney(budget) : '本月还没记', empty: true }
-    return { valueText: '本月 ¥' + formatMoney(v) + (budget ? ' / ' + formatMoney(budget) : ''), empty: false, over: budget && v > budget }
+function tileOf(t, counts) {
+  const v = counts[t.key] || 0
+  const f = feature(t.f)
+  return Object.assign({}, t, { tone: f.tone, clay: f.clay, value: v, empty: !v })
+}
+
+// 钱的通栏块：本月花了多少、总预算用了多少（没设预算就只显示花费）
+function moneyTile(spent, budget) {
+  const pct = budget ? Math.round(spent * 100 / budget) : 0
+  return {
+    figure: '¥' + formatMoney(spent).replace(/\.00$/, ''),
+    meta: budget ? '预算 ¥' + formatMoney(budget).replace(/\.00$/, '') + ' · ' + (spent > budget ? '超了 ¥' + formatMoney(spent - budget).replace(/\.00$/, '') : '还剩 ¥' + formatMoney(budget - spent).replace(/\.00$/, '')) : (spent ? '还没设预算，跟它说一声就行' : '本月还没记账'),
+    pct: Math.min(100, pct),
+    pctText: pct + '%',
+    over: !!budget && spent > budget,
+    hasBudget: !!budget
   }
-  return v ? { valueText: v + ' ' + t.unit, empty: false } : { valueText: '还没有', empty: true }
+}
+
+function calendarState(c) {
+  if (c && c.enabled) return { calendarText: '已订阅，手机日历自动同步', calendarTone: 'c-2' }
+  return { calendarText: '提醒、生日、账单同步到手机日历', calendarTone: 'c-3' }
 }
 
 function familyState(f) {
@@ -62,7 +77,12 @@ Page({
     error: '',
     summary: '',
     dates: [],
+    bigDate: null,
     tiles: [],
+    memoryTile: null,
+    money: null,
+    calendarText: '',
+    calendarTone: 'c-3',
     recent: [],
     mailText: '',
     mailTone: 'c-3',
@@ -86,8 +106,9 @@ Page({
       api.get('/api/library'),
       api.get('/api/spaces').catch(() => ({ items: [] })),
       api.get('/api/money').catch(() => null),
-      api.get('/api/family').catch(() => null)
-    ]).then(([res, sp, money, fam]) => {
+      api.get('/api/family').catch(() => null),
+      api.get('/api/calendar').catch(() => null)
+    ]).then(([res, sp, money, fam, cal]) => {
       this.loaded = true
       const counts = res.counts || {}
       const total = money && (money.budgets || []).find((b) => b.category === '总')
@@ -100,17 +121,25 @@ Page({
         dates: (res.upcoming_dates || []).slice(0, 3).map((d, i) => Object.assign({}, d, {
           key: d.person_id + '-' + i,
           leftText: daysLeftText(d.days_left),
-          soon: d.days_left <= 7
+          soon: d.days_left <= 7,
+          figure: d.days_left === 0 ? '今天' : String(d.days_left),
+          unit: d.days_left === 0 ? '' : '天后'
         })),
-        tiles: TILES.map((t) => Object.assign({}, t, tileValue(t, counts, budget))),
-        // 钉住的在前（服务端已排好），最多放 8 个
-        spaces: ((sp && sp.items) || []).slice(0, 8).map(decorateSpace),
-        recent: (res.recent || []).slice(0, 5).map((r) => Object.assign({}, r, {
-          key: r.type + r.id,
-          icon: RECENT_ICON[r.type] || 'bookmark',
-          timeText: r.at ? formatTime(r.at) : ''
-        }))
-      }, mailState(res.mail), familyState(fam && fam.family)))
+        tiles: TILES.map((t) => tileOf(t, counts)),
+        memoryTile: tileOf(MEMORY_TILE, counts),
+        money: moneyTile(Number(money ? money.total_spent : counts.expenses_month) || 0, budget),
+        // 钉住的在前（服务端已排好），最多放 8 个；颜色跟着页面的图标走
+        spaces: ((sp && sp.items) || []).slice(0, 8).map((x) => Object.assign(decorateSpace(x), { tone: spaceTone(x.icon) })),
+        recent: (res.recent || []).slice(0, 5).map((r) => {
+          const f = feature(RECENT_FEATURE[r.type] || 'saved')
+          return Object.assign({}, r, {
+            key: r.type + r.id,
+            tone: f.tone,
+            clay: f.clay,
+            timeText: r.at ? formatTime(r.at) : ''
+          })
+        })
+      }, mailState(res.mail), familyState(fam && fam.family), calendarState(cal)))
     }).catch((err) => {
       if (this.loaded) wx.showToast({ title: err.message, icon: 'none' })
       else this.setData({ loading: false, error: err.message })
@@ -138,6 +167,14 @@ Page({
 
   openFamily() {
     wx.navigateTo({ url: '/pages/family/index' })
+  },
+
+  openCalendar() {
+    wx.navigateTo({ url: '/pages/calendar/index' })
+  },
+
+  openMoney() {
+    wx.navigateTo({ url: '/pages/money/index' })
   },
 
   openSpace(e) {

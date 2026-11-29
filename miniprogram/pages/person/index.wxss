@@ -10,22 +10,18 @@
   font-weight: 600;
 }
 
-/* ---------- 页头 ---------- */
-.ps-head {
-  padding: 16rpx 8rpx 0;
+/* ---------- 页头（第三版）：这个人的颜色铺满宽度 ---------- */
+.ps-hero {
+  margin: -32rpx -32rpx 0;
+  padding: 40rpx 40rpx 32rpx;
 }
 .ps-avatar {
-  width: 112rpx;
-  height: 112rpx;
+  width: 144rpx;
+  height: 144rpx;
   margin-right: 28rpx;
-  border-radius: 999rpx;
-  background: var(--sunk);
-  color: var(--ink-2);
-  font-size: 44rpx;
-  font-weight: 600;
-  line-height: 112rpx;
-  text-align: center;
-  flex: none;
+  font-size: 56rpx;
+  background: var(--card);
+  box-shadow: var(--shadow-1);
 }
 .ps-sub {
   margin-top: 8rpx;
@@ -36,7 +32,7 @@
 
 /* ---------- 帮忙按钮 ---------- */
 .ps-help {
-  margin-top: 40rpx;
+  margin-top: 32rpx;
 }
 .ps-help button.btn.ps-help-btn {
   flex: 1;
@@ -56,9 +52,14 @@
 .ps-icon {
   margin-right: 24rpx;
 }
+.ps-plus {
+  margin: 0 40rpx 0 16rpx;
+}
 .ps-left {
   margin-left: 24rpx;
   flex: none;
+  display: flex;
+  align-items: baseline;
 }
 .ps-note {
   align-items: flex-start;

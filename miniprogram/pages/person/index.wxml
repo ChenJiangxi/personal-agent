@@ -11,18 +11,20 @@
   </view>
 
   <block wx:elif="{{p}}">
-    <!-- 页头 -->
-    <view class="row ps-head">
-      <view class="ps-avatar">{{p.initial}}</view>
-      <view class="grow">
-        <view class="t-heading break">{{p.name}}</view>
-        <view class="row ps-sub">
-          <text wx:if="{{p.relation}}" class="tag">{{p.relation}}</text>
-          <text wx:if="{{p.aliases.length}}" class="t-caption c-3 ps-alias ellipsis">也叫 {{aliasText}}</text>
+    <!-- 页头（第三版）：这个人的颜色铺成浅底，大头像 -->
+    <view class="ps-hero sky-tone {{tone}} rise">
+      <view class="row ps-head">
+        <view class="avatar-letter ps-avatar {{tone}}">{{p.initial}}</view>
+        <view class="grow">
+          <view class="t-heading break">{{p.name}}</view>
+          <view class="row ps-sub">
+            <text wx:if="{{p.relation}}" class="chip-tone {{tone}}">{{p.relation}}</text>
+            <text wx:if="{{p.aliases.length}}" class="t-caption c-2 ps-alias ellipsis">也叫 {{aliasText}}</text>
+          </view>
         </view>
-      </view>
-      <view class="icon-btn" hover-class="pressed" hover-stay-time="80" bindtap="onMore" aria-role="button" aria-label="更多操作">
-        <image class="icon-m" src="/assets/icons/more.svg" mode="aspectFit" />
+        <view class="icon-btn" hover-class="pressed" hover-stay-time="80" bindtap="onMore" aria-role="button" aria-label="更多操作">
+          <image class="icon-m" src="/assets/icons/more.svg" mode="aspectFit" />
+        </view>
       </view>
     </view>
 
@@ -40,7 +42,7 @@
 
     <!-- 日子 -->
     <view class="section-label">日子</view>
-    <view class="card">
+    <view class="card rise rise-1">
       <view
         wx:for="{{p.dates}}"
         wx:key="key"
@@ -52,15 +54,18 @@
         aria-role="button"
         aria-label="{{item.label}}，{{item.next_text}}，{{item.leftText}}"
       >
-        <image class="icon-m ps-icon" src="/assets/icons/gift.svg" mode="aspectFit" />
+        <view class="icon-tile ps-icon {{item.soon ? 'tone-persimmon' : tone}}"><image class="icon-m" src="/assets/icons/gift.svg" mode="aspectFit" /></view>
         <view class="grow">
           <view class="t-body"><text class="ps-strong">{{item.label}}</text><text wx:if="{{item.date_text}}" class="c-2"> · {{item.date_text}}</text></view>
           <view class="t-micro c-3 num">下一次 {{item.next_text}}{{item.ageText ? ' · ' + item.ageText : ''}}</view>
         </view>
-        <text class="t-caption num ps-left {{item.soon ? 'c-accent' : 'c-2'}}">{{item.leftText}}</text>
+        <view wx:if="{{item.days_left !== null && item.days_left !== undefined}}" class="ps-left {{item.soon ? 'tone-persimmon' : tone}}">
+          <text class="figure figure-m c-tone">{{item.days_left === 0 ? '今' : item.days_left}}</text>
+          <text class="figure-unit">天</text>
+        </view>
       </view>
       <view class="cell {{p.dates.length ? 'line' : ''}}" hover-class="pressed" hover-stay-time="80" bindtap="openDate" aria-role="button">
-        <image class="icon-m ps-icon" src="/assets/icons/plus.svg" mode="aspectFit" />
+        <image class="icon-m ps-plus" src="/assets/icons/plus.svg" mode="aspectFit" />
         <text class="t-body c-2">{{p.dates.length ? '再加一个日子' : '记下生日'}}</text>
       </view>
     </view>

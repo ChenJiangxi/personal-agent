@@ -4,6 +4,13 @@ const cal = require('../../utils/calendar')
 const {
   decorateSpace, decorateGoal, decorateReminder, decorateSaved, decorateDoc, decorateBill, formatMoney, daysLeftText
 } = require('../../utils/format')
+const { spaceTone } = require('../../utils/tones')
+
+// 专属页面图标 → 页头用的软陶图标
+const SPACE_CLAY = {
+  home: 'family', travel: 'calendar', school: 'docs', heart: 'memory', money: 'money',
+  list: 'lists', star: 'spaces', work: 'docs', health: 'habits'
+}
 
 // 每种块整理成页面要的样子。live 块的数据服务端已经填好，这里只做显示用的文字
 function decorateBlock(b) {
@@ -26,6 +33,7 @@ function decorateBlock(b) {
       x.items = items
       x.doneCount = items.filter((i) => i.done).length
       x.countText = items.length ? x.doneCount + '/' + items.length : ''
+      x.donePct = items.length ? Math.round(x.doneCount / items.length * 100) : 0
       break
     }
     case 'table':
@@ -120,6 +128,8 @@ Page({
     this.setData({
       loading: false,
       space: decorateSpace(sp),
+      tone: spaceTone(sp.icon),
+      clay: '/assets/clay/' + (SPACE_CLAY[sp.icon] || 'spaces') + '.png',
       blocks: (sp.blocks || []).map(decorateBlock).filter(Boolean)
     })
   },
@@ -146,7 +156,8 @@ Page({
     this.setData({
       ['blocks[' + bi + '].items']: items,
       ['blocks[' + bi + '].doneCount']: doneCount,
-      ['blocks[' + bi + '].countText']: doneCount + '/' + items.length
+      ['blocks[' + bi + '].countText']: doneCount + '/' + items.length,
+      ['blocks[' + bi + '].donePct']: Math.round(doneCount / items.length * 100)
     })
     if (done) wx.vibrateShort({ type: 'light' })
     api.post('/api/spaces/' + this.data.id + '/check', { block_id: block, item_id: item, done })

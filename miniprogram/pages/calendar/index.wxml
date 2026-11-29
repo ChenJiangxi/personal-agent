@@ -11,12 +11,14 @@
   </view>
 
   <block wx:else>
-    <view class="cal-head">
-      <view class="t-heading">在手机日历里看到它</view>
+    <!-- 页头（第三版）：柿子色浅底铺满宽度，软陶台历 -->
+    <view class="cal-head sky-tone tone-persimmon rise">
+      <view class="icon-tile icon-tile-l cal-icon"><image class="clay" src="/assets/clay/calendar.png" mode="aspectFit" /></view>
+      <view class="t-heading cal-title">在手机日历里看到它</view>
       <view class="t-body c-2 cal-sub">订阅后，提醒、家人的生日、目标的截止日、要交的账单都会出现在你手机自带的日历里，跟着自动更新。</view>
     </view>
 
-    <view class="card cal-switch">
+    <view class="card cal-switch rise rise-1">
       <view class="cell">
         <view class="grow">
           <view class="t-body">订阅日历</view>

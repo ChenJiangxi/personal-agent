@@ -7,22 +7,18 @@
   margin-top: 32rpx;
 }
 
-/* ---------- 页头 ---------- */
+/* ---------- 页头（第三版）：功能色浅底铺满宽度 ---------- */
+.sp-hero {
+  margin: -32rpx -32rpx 0;
+  padding: 40rpx 40rpx 28rpx;
+}
 .sp-head {
-  align-items: flex-start;
-  padding: 16rpx 8rpx 8rpx;
+  align-items: center;
 }
 .sp-icon {
-  width: 88rpx;
-  height: 88rpx;
   margin-right: 24rpx;
-  border-radius: 28rpx;
   background: var(--card);
   box-shadow: var(--shadow-1);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  flex: none;
 }
 .sp-desc {
   margin-top: 4rpx;
@@ -235,4 +231,14 @@
 }
 .sp-ask-text {
   margin-left: 8rpx;
+}
+
+/* 待办块标题旁的完成环（小号、细一点） */
+.sp-ring {
+  --ring-size: 40rpx;
+  --ring-width: 7rpx;
+  margin-left: 12rpx;
+}
+.sp-count-text {
+  margin-left: 12rpx;
 }

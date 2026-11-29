@@ -48,11 +48,13 @@
   align-items: flex-start;
 }
 .goal-count {
-  margin-left: 24rpx;
-  line-height: 1.6;
+  margin-top: 4rpx;
 }
-.goal-bar {
-  margin-top: 20rpx;
+.goal-ring {
+  margin-left: 24rpx;
+}
+.goal-ring-num {
+  font-size: 22rpx;
 }
 .goal-next {
   margin-top: 16rpx;
@@ -83,6 +85,9 @@
 .doc-row {
   min-height: 136rpx;
 }
+.doc-lead {
+  margin-right: 24rpx;
+}
 .doc-title {
   margin: 4rpx 0 2rpx;
   font-size: 30rpx;
@@ -97,8 +102,20 @@
 .list-head {
   margin: 48rpx 8rpx 16rpx;
 }
+/* 清单组头（第三版）：小号软陶图标 + 粗一点的清单名 */
+.list-icon {
+  width: 56rpx;
+  height: 56rpx;
+  border-radius: 18rpx;
+  margin-right: 16rpx;
+}
+.list-icon .clay {
+  width: 40rpx;
+  height: 40rpx;
+}
 .list-name {
-  margin: 0;
+  font-size: 30rpx;
+  font-weight: 700;
 }
 .list-shared {
   margin-left: 12rpx;
@@ -229,13 +246,15 @@
   flex: none;
 }
 /* 分类的明度阶梯：都由 --ink（31,28,24）按不透明度递减得到，同一色系，不用彩虹色 */
-.seg-0 { background: rgba(31, 28, 24, 0.92); }
-.seg-1 { background: rgba(31, 28, 24, 0.72); }
-.seg-2 { background: rgba(31, 28, 24, 0.54); }
-.seg-3 { background: rgba(31, 28, 24, 0.40); }
-.seg-4 { background: rgba(31, 28, 24, 0.28); }
-.seg-5 { background: rgba(31, 28, 24, 0.19); }
-.seg-6 { background: rgba(31, 28, 24, 0.12); }
+/* 分类颜色（第三版）：每个分类按名字固定一种功能色（tone-*），条、图例、流水行一致 */
+.cat-seg,
+.cat-dot { background: var(--tone); }
+.exp-lead {
+  width: 64rpx;
+  height: 64rpx;
+  font-size: 26rpx;
+  margin-right: 20rpx;
+}
 
 .day-head {
   margin: 40rpx 8rpx 12rpx;
@@ -277,11 +296,14 @@
   white-space: nowrap;
 }
 .streak-num {
-  font-size: 64rpx;
-  font-weight: 600;
-  line-height: 1;
-  letter-spacing: -0.02em;
   margin-right: 8rpx;
+}
+.habit-ring {
+  margin-right: 24rpx;
+}
+.habit-clay {
+  width: 40rpx;
+  height: 40rpx;
 }
 .dots {
   display: flex;

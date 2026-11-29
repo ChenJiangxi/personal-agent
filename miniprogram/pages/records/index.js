@@ -3,6 +3,7 @@ const { identity } = require('../../utils/avatar')
 const subscribe = require('../../utils/subscribe')
 const { formatDayLong, formatClock, dayKey } = require('../../utils/time')
 const { formatMoney, decorateGoal, decorateDoc } = require('../../utils/format')
+const { nameTone } = require('../../utils/tones')
 
 const TABS = [
   { key: 'goals', label: '目标' },
@@ -12,7 +13,6 @@ const TABS = [
   { key: 'docs', label: '文档' }
 ]
 const CATEGORIES = ['餐饮', '交通', '购物', '日用', '娱乐', '医疗', '其他']
-const SEG_STEPS = 7 // 分类条的明度阶梯数，对应 wxss 里的 .seg-0 … .seg-6
 
 function templateId() {
   const cfg = getApp().globalData.config
@@ -60,7 +60,7 @@ function decorateExpenses(res) {
     category: c.category,
     totalText: formatMoney(c.total),
     pct: total ? Math.max(2, Math.round((c.total / total) * 1000) / 10) : 0,
-    seg: 'seg-' + Math.min(i, SEG_STEPS - 1)
+    seg: nameTone(c.category) // 第三版：每个分类一种固定颜色，条、图例、流水行一致
   }))
   const groups = []
   const index = {}
@@ -72,7 +72,10 @@ function decorateExpenses(res) {
     }
     const g = groups[index[key]]
     g.total += Number(e.amount) || 0
-    g.items.push(Object.assign({}, e, { amountText: formatMoney(e.amount), clock: formatClock(e.spent_at) }))
+    g.items.push(Object.assign({}, e, {
+      amountText: formatMoney(e.amount), clock: formatClock(e.spent_at),
+      tone: nameTone(e.category), initial: String(e.category || '其').slice(0, 1)
+    }))
   })
   groups.sort((a, b) => b.sort - a.sort)
   groups.forEach((g) => { g.totalText = formatMoney(g.total) })
@@ -82,7 +85,12 @@ function decorateExpenses(res) {
 function decorateHabit(h) {
   const last7 = (h.last7 || []).slice(-7)
   while (last7.length < 7) last7.unshift(false)
-  return Object.assign({}, h, { dots: last7.map((on, i) => ({ on, today: i === 6 })) })
+  const weekOn = last7.filter(Boolean).length
+  return Object.assign({}, h, {
+    dots: last7.map((on, i) => ({ on, today: i === 6 })),
+    weekOn,
+    weekPct: Math.round(weekOn / 7 * 100)
+  })
 }
 
 // 目标：进行中的在上面（下一步有截止日期且更早的排前面），完成和放弃的收在底部

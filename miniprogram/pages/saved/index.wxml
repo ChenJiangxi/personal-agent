@@ -1,4 +1,15 @@
 <view class="page sv">
+  <!-- 页头（第三版）：琥珀色浅底，软陶书签 -->
+  <view class="sv-hero sky-tone tone-amber rise">
+    <view class="row">
+      <view class="icon-tile icon-tile-l sv-hero-icon"><image class="clay" src="/assets/clay/saved.png" mode="aspectFit" /></view>
+      <view class="grow">
+        <view class="t-heading">收藏</view>
+        <view class="t-caption c-2">转发给它的文章、图片、文件，都能问</view>
+      </view>
+    </view>
+  </view>
+
   <!-- 搜索 -->
   <view class="card row sv-search">
     <image class="icon-m" src="/assets/icons/search.svg" mode="aspectFit" />
@@ -64,12 +75,13 @@
       aria-role="link"
       aria-label="{{item.kindText}}：{{item.title}}"
     >
+      <view class="icon-tile sv-lead {{item.leadTone}}"><image class="icon-m" src="{{item.leadIcon}}" mode="aspectFit" /></view>
       <view class="grow">
         <view class="t-micro c-3 num ellipsis">{{item.metaText}}</view>
         <view class="t-body sv-title">{{item.title}}</view>
         <view wx:if="{{item.firstPoint}}" class="t-caption c-2 ellipsis sv-point">{{item.firstPoint}}</view>
         <view wx:if="{{item.tags.length}}" class="sv-tags">
-          <text wx:for="{{item.tags}}" wx:for-item="tg" wx:key="*this" class="tag sv-tag">{{tg}}</text>
+          <text wx:for="{{item.tags}}" wx:for-item="tg" wx:key="*this" class="chip-tone tone-amber sv-tag">{{tg}}</text>
         </view>
       </view>
       <image wx:if="{{item.image_url}}" class="sv-thumb" src="{{item.image_url}}" mode="aspectFill" lazy-load />

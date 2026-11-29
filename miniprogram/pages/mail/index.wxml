@@ -12,9 +12,18 @@
 
   <!-- 已连接 -->
   <block wx:elif="{{account && !editing}}">
-    <view class="card ml-acc">
+    <view class="ml-top sky-tone tone-sky rise">
       <view class="row">
-        <image class="icon-m ml-icon" src="/assets/icons/mail.svg" mode="aspectFit" />
+        <view class="icon-tile icon-tile-l ml-top-icon"><image class="clay" src="/assets/clay/mail.png" mode="aspectFit" /></view>
+        <view class="grow">
+          <view class="t-heading">邮箱</view>
+          <view class="t-caption c-2">每天挑出要处理的邮件，发信前先问你</view>
+        </view>
+      </view>
+    </view>
+    <view class="card ml-acc rise rise-1">
+      <view class="row">
+        <view class="icon-tile tone-sky ml-icon"><image class="icon-m" src="/assets/icons/mail.svg" mode="aspectFit" /></view>
         <view class="grow">
           <view class="t-body ml-strong ellipsis">{{account.address}}</view>
           <view class="t-micro c-3">{{account.provider}}</view>
@@ -65,9 +74,14 @@
 
   <!-- 没连接：填表 -->
   <block wx:else>
-    <view class="ml-hero">
-      <view class="t-heading">连上邮箱</view>
-      <view class="t-caption c-2 ml-hero-text">它会每天挑出要处理的邮件，帮你找邮件、读邮件、起草回复。替你发信前先问你。</view>
+    <view class="ml-top sky-tone tone-sky rise">
+      <view class="row">
+        <view class="icon-tile icon-tile-l ml-top-icon"><image class="clay" src="/assets/clay/mail.png" mode="aspectFit" /></view>
+        <view class="grow">
+          <view class="t-heading">连上邮箱</view>
+          <view class="t-caption c-2 ml-hero-text">它会每天挑出要处理的邮件，帮你找邮件、读邮件、起草回复。替你发信前先问你。</view>
+        </view>
+      </view>
     </view>
 
     <view class="section-label">邮箱类型</view>

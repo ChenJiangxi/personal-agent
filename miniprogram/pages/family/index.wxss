@@ -12,18 +12,17 @@
   text-align: center;
 }
 .fam-empty-icon {
-  width: 144rpx;
-  height: 144rpx;
-  border-radius: 44rpx;
-  background: var(--card);
-  box-shadow: var(--shadow-1);
+  width: 176rpx;
+  height: 176rpx;
+  border-radius: 52rpx;
+  background: var(--tone-soft);
   display: flex;
   align-items: center;
   justify-content: center;
 }
 .fam-empty-img {
-  width: 72rpx;
-  height: 72rpx;
+  width: 128rpx;
+  height: 128rpx;
 }
 .fam-empty-title {
   margin-top: 40rpx;
@@ -39,22 +38,21 @@ button.btn.fam-empty-btn {
 }
 
 /* ---------- 有家庭 ---------- */
-.fam-head {
-  padding: 16rpx 8rpx 0;
+/* 页头（第三版）：淡紫浅底铺满宽度 */
+.fam-hero {
+  margin: -32rpx -32rpx 0;
+  padding: 40rpx 40rpx 32rpx;
+}
+.fam-hero-icon {
+  margin-right: 24rpx;
+  background: var(--card);
+  box-shadow: var(--shadow-1);
 }
 .fam-avatar {
   width: 72rpx;
   height: 72rpx;
   margin-right: 24rpx;
-  border-radius: 999rpx;
-  background: var(--sunk);
-  color: var(--ink-2);
   font-size: 30rpx;
-  font-weight: 600;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  flex: none;
 }
 .fam-avatar-me {
   background: var(--ink);

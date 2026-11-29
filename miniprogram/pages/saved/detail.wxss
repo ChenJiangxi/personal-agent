@@ -107,3 +107,18 @@
 .svd-btns button.btn.svd-btn + button.btn.svd-btn {
   margin-left: 16rpx !important;
 }
+
+/* ---------- 第三版：琥珀色页头 ---------- */
+.svd-hero {
+  margin: -32rpx -32rpx 0;
+  padding: 40rpx 40rpx 28rpx;
+}
+.svd-head {
+  padding: 0 !important;
+}
+.svd-kicker {
+  align-items: center;
+}
+.svd-clay {
+  margin-right: 12rpx;
+}

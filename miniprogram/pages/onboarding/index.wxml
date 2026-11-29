@@ -11,8 +11,8 @@
       <view class="t-heading ob-done-title">好，我是{{savedName}}。</view>
       <view class="t-body c-2">这些事可以直接交给我：</view>
       <view class="card ob-can">
-        <view wx:for="{{abilities}}" wx:key="title" class="row ob-can-row">
-          <image class="icon-m ob-can-icon" src="/assets/icons/{{item.icon}}.svg" mode="aspectFit" />
+        <view wx:for="{{abilities}}" wx:key="title" class="row ob-can-row rise rise-{{index + 1}}">
+          <view class="icon-tile ob-can-icon {{item.tone}}"><image class="clay" src="/assets/clay/{{item.clay}}.png" mode="aspectFit" /></view>
           <view class="grow">
             <view class="t-body ob-can-title">{{item.title}}</view>
             <view class="t-caption c-2">{{item.text}}</view>

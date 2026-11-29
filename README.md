@@ -107,7 +107,7 @@ python3 tools/mp-preview/serve.py
    - 服务端跑起来后，在 `server/` 下执行 `python -m scripts.create_menu` 创建底部菜单。
 3. **小程序**
    - 服务类目选「深度合成 - AI 问答」，按要求提交模型方的算法备案和合作协议。
-   - 开发管理 → 服务器域名：request 合法域名加上服务端域名（需 ICP 备案、HTTPS）。
+   - 开发管理 → 服务器域名：request 和 downloadFile 合法域名都加上服务端域名（需 ICP 备案、HTTPS；downloadFile 用于导出 Word 和大数字字体的备用地址）。
    - 订阅消息：选一个带「事项、时间、备注」的提醒类模板，把模板 ID 和字段名填进 `MP_REMINDER_TEMPLATE_ID`、`MP_REMINDER_TEMPLATE_FIELDS`。
    - 最低基础库设为 2.20.2 以上，流式聊天要用。
    - `miniprogram/config.js` 里的 `API_BASE` 改成服务端域名，`project.config.json` 的 `appid` 改成小程序的 AppID。

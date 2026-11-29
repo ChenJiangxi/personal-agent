@@ -35,24 +35,27 @@
       <button class="btn btn-soft btn-small" hover-class="btn-pressed" bindtap="onReload">重试</button>
     </view>
 
-    <view wx:elif="{{!messages.length}}" class="state welcome">
-      <image class="state-mascot" src="{{avatar}}" mode="aspectFit" />
-      <view class="t-heading">我是{{agentName}}</view>
-      <view class="state-text welcome-text">文章和截图我帮你存着、以后能问；家人的生日和喜好我记着；请假条、贺卡我来写来做；要办的、要提醒的，直接说。</view>
-      <view class="card suggest">
+    <view wx:elif="{{!messages.length}}" class="welcome">
+      <image class="welcome-mascot rise" src="{{avatar}}" mode="aspectFit" aria-label="{{agentName}}" />
+      <view class="welcome-title rise rise-1">我是{{agentName}}</view>
+      <view class="t-body c-2 welcome-text rise rise-2">存东西、记人、写东西、办事，直接跟我说。</view>
+      <view class="bento welcome-ideas">
         <view
           wx:for="{{suggestions}}"
           wx:key="text"
-          class="cell {{index ? 'line' : ''}}"
-          hover-class="pressed"
+          class="tile tile-tint {{item.tone}} welcome-idea rise rise-{{index + 3}}"
+          hover-class="press-scale"
           hover-stay-time="80"
           data-index="{{index}}"
           bindtap="onSuggest"
           aria-role="button"
           aria-label="{{item.attach ? '选文件并填入：' : '填入：'}}{{item.text}}"
         >
-          <text class="grow suggest-text">{{item.text}}</text>
-          <image class="icon-m" src="/assets/icons/{{item.attach ? 'plus' : 'chevron'}}.svg" mode="aspectFit" />
+          <image class="clay clay-m" src="{{item.clay}}" mode="aspectFit" />
+          <view class="tile-body">
+            <view class="tile-label">{{item.label}}</view>
+            <view class="t-caption welcome-idea-text">{{item.text}}</view>
+          </view>
         </view>
       </view>
     </view>
@@ -101,12 +104,9 @@
             <view class="avatar-col">
               <image wx:if="{{item.showAvatar}}" class="avatar" src="{{avatar}}" mode="aspectFit" aria-label="{{agentName}}" />
             </view>
-            <view class="rcard card">
+            <view class="rcard card tone-persimmon">
               <view class="rcard-head">
-                <image wx:if="{{item.occ.tone === 'accent'}}" class="icon-s" src="/assets/icons/bell.svg" mode="aspectFit" />
-                <image wx:elif="{{item.occ.tone === 'ok'}}" class="icon-s" src="/assets/icons/check.svg" mode="aspectFit" />
-                <image wx:elif="{{item.occ.tone === 'warn'}}" class="icon-s" src="/assets/icons/miss.svg" mode="aspectFit" />
-                <image wx:elif="{{item.occ.content}}" class="icon-s" src="/assets/icons/sparkle.svg" mode="aspectFit" />
+                <view class="icon-tile cardx-tile"><image class="clay" src="/assets/clay/calendar.png" mode="aspectFit" /></view>
                 <text wx:if="{{item.occ.status === 'pending'}}" class="t-micro c-accent num">稍后 · {{item.occ.timeText}} 再提醒</text>
                 <text wx:elif="{{item.occ.tone === 'accent'}}" class="t-micro c-accent num">提醒 · {{item.occ.timeText}}</text>
                 <text wx:elif="{{item.occ.tone === 'warn'}}" class="t-micro c-warn num">{{item.occ.statusText}} · {{item.occ.timeText}}</text>
@@ -164,8 +164,11 @@
 
               <block wx:for="{{item.actions}}" wx:for-item="act" wx:for-index="ai" wx:key="ai">
               <!-- 帮家人设提醒：带分享按钮的卡片 -->
-              <view wx:if="{{act.kind === 'invite'}}" class="invite card">
-                <view class="t-micro c-2">帮家人设提醒</view>
+              <view wx:if="{{act.kind === 'invite'}}" class="invite card {{act.lookTone}}">
+                <view class="row cardx-head">
+                  <view class="icon-tile cardx-tile"><image class="clay" src="{{act.lookClay}}" mode="aspectFit" /></view>
+                  <text class="t-micro c-tone cardx-label">帮家人设提醒</text>
+                </view>
                 <view class="t-title break invite-title">请{{agentName}}提醒{{act.forLabel}}</view>
                 <view class="t-caption c-2 num">{{act.ruleText}} · {{act.title}}</view>
                 <view wx:if="{{act.note}}" class="t-caption c-2 break">{{act.note}}</view>
@@ -185,9 +188,12 @@
               <!-- 先问再做：确认卡片 -->
               <view
                 wx:elif="{{act.kind === 'proposal' && !act.hidden}}"
-                class="prop card {{act.status === 'rejected' || act.status === 'expired' ? 'prop-closed' : ''}}"
+                class="prop card {{act.lookTone}} {{act.status === 'rejected' || act.status === 'expired' ? 'prop-closed' : ''}}"
               >
-                <view class="t-micro {{act.status === 'pending' ? 'c-accent' : (act.status === 'approved' ? 'c-ok' : 'c-3')}}">{{act.headText}}</view>
+                <view class="row cardx-head">
+                  <view class="icon-tile cardx-tile"><image class="clay" src="{{act.lookClay}}" mode="aspectFit" /></view>
+                  <text class="t-micro cardx-label {{act.status === 'pending' ? 'c-accent' : (act.status === 'approved' ? 'c-ok' : 'c-3')}}">{{act.headText}}</text>
+                </view>
                 <view class="prop-summary break">{{act.summary}}</view>
                 <view class="prop-items">
                   <view
@@ -233,8 +239,11 @@
                 </view>
               </view>
               <!-- 后台任务办完了：结果卡片 -->
-              <view wx:elif="{{act.kind === 'task'}}" class="task card">
-                <view class="t-micro {{act.failed ? 'c-warn' : 'c-ok'}}">{{act.failed ? '后台任务没办成' : '后台任务办完了'}}</view>
+              <view wx:elif="{{act.kind === 'task'}}" class="task card {{act.lookTone}}">
+                <view class="row cardx-head">
+                  <view class="icon-tile cardx-tile"><image class="clay" src="{{act.lookClay}}" mode="aspectFit" /></view>
+                  <text class="t-micro cardx-label {{act.failed ? 'c-warn' : 'c-ok'}}">{{act.failed ? '后台任务没办成' : '后台任务办完了'}}</text>
+                </view>
                 <view class="t-title break task-goal">{{act.goal}}</view>
                 <view wx:if="{{act.result}}" class="task-result {{act.long && !act.expanded ? 'task-clamp' : ''}}">
                   <text class="t-body" user-select="{{true}}" space="nbsp">{{act.result}}</text>
@@ -270,7 +279,7 @@
               <!-- 目标：标题、进度、前几步，点开目标页 -->
               <view
                 wx:elif="{{act.kind === 'goal'}}"
-                class="goalc card"
+                class="goalc card {{act.lookTone}}"
                 hover-class="pressed"
                 hover-stay-time="80"
                 data-id="{{act.id}}"
@@ -278,7 +287,10 @@
                 aria-role="link"
                 aria-label="目标：{{act.title}}，完成 {{act.done}}/{{act.total}}"
               >
-                <view class="t-micro num {{act.status === 'done' ? 'c-ok' : 'c-2'}}">{{act.head}}{{act.targetText ? ' · ' + act.targetText : ''}}</view>
+                <view class="row cardx-head">
+                  <view class="icon-tile cardx-tile"><image class="clay" src="{{act.lookClay}}" mode="aspectFit" /></view>
+                  <text class="t-micro num cardx-label ellipsis {{act.status === 'done' ? 'c-ok' : 'c-tone'}}">{{act.head}}{{act.targetText ? ' · ' + act.targetText : ''}}</text>
+                </view>
                 <view class="t-title break goalc-title">{{act.title}}</view>
                 <view class="row goalc-progress">
                   <view class="grow pbar {{act.status === 'done' ? 'pbar-done' : ''}}"><view class="pbar-fill" style="width: {{act.pct}}%"></view></view>
@@ -299,7 +311,7 @@
               <!-- 专属页面：它按你的话搭的页面 -->
               <view
                 wx:elif="{{act.kind === 'space'}}"
-                class="spc card"
+                class="spc card {{act.lookTone}}"
                 hover-class="pressed"
                 hover-stay-time="80"
                 data-id="{{act.id}}"
@@ -308,7 +320,7 @@
                 aria-label="专属页面：{{act.title}}，点开看看"
               >
                 <view class="row">
-                  <view class="spc-icon"><image class="icon-m" src="/assets/icons/{{act.iconFile}}.svg" mode="aspectFit" /></view>
+                  <view class="icon-tile icon-tile-l spc-tile"><image class="icon-m" src="/assets/icons/{{act.iconFile}}.svg" mode="aspectFit" /></view>
                   <view class="grow">
                     <view class="t-micro c-2">{{act.head}}</view>
                     <view class="t-title break spc-title">{{act.title}}</view>
@@ -320,10 +332,10 @@
                   <text class="spc-link t-caption">打开</text>
                 </view>
               </view>
-              <view wx:elif="{{act.kind === 'doc'}}" class="docc card">
-                <view class="row">
-                  <image class="icon-s" src="/assets/icons/file.svg" mode="aspectFit" />
-                  <text class="t-micro c-2 docc-kind">{{act.head}}</text>
+              <view wx:elif="{{act.kind === 'doc'}}" class="docc card {{act.lookTone}}">
+                <view class="row cardx-head">
+                  <view class="icon-tile cardx-tile"><image class="clay" src="{{act.lookClay}}" mode="aspectFit" /></view>
+                  <text class="t-micro c-tone cardx-label">{{act.head}}</text>
                 </view>
                 <view class="t-title break docc-title">{{act.title}}</view>
                 <view wx:if="{{act.preview}}" class="t-caption c-2 docc-preview">{{act.preview}}</view>
@@ -350,7 +362,7 @@
               <!-- 收藏：存好的文章、截图、文件，点开详情 -->
               <view
                 wx:elif="{{act.kind === 'saved'}}"
-                class="svc card"
+                class="svc card {{act.lookTone}}"
                 hover-class="pressed"
                 hover-stay-time="80"
                 data-id="{{act.id}}"
@@ -358,9 +370,9 @@
                 aria-role="link"
                 aria-label="收藏：{{act.title}}"
               >
-                <view class="row">
-                  <image class="icon-s" src="/assets/icons/{{act.icon}}.svg" mode="aspectFit" />
-                  <text class="t-micro c-2 svc-head ellipsis">{{act.head}}</text>
+                <view class="row cardx-head">
+                  <view class="icon-tile cardx-tile"><image class="clay" src="{{act.lookClay}}" mode="aspectFit" /></view>
+                  <text class="t-micro c-tone cardx-label ellipsis">{{act.head}}</text>
                 </view>
                 <view class="row svc-main">
                   <view class="grow">
@@ -393,10 +405,10 @@
                 <view class="t-micro c-3 imgc-cap ellipsis">点开大图，长按可以转发{{act.prompt ? ' · ' + act.prompt : ''}}</view>
               </view>
               <!-- 找到的邮件：点一封就问它 -->
-              <view wx:elif="{{act.kind === 'mail'}}" class="mlc card">
+              <view wx:elif="{{act.kind === 'mail'}}" class="mlc card {{act.lookTone}}">
                 <view class="row mlc-head">
-                  <image class="icon-s" src="/assets/icons/mail.svg" mode="aspectFit" />
-                  <text class="t-micro c-2 mlc-head-text ellipsis">{{act.head}}</text>
+                  <view class="icon-tile cardx-tile"><image class="clay" src="{{act.lookClay}}" mode="aspectFit" /></view>
+                  <text class="t-micro c-tone cardx-label ellipsis">{{act.head}}</text>
                 </view>
                 <view
                   wx:for="{{act.emails}}"
@@ -423,10 +435,10 @@
                 <view wx:if="{{act.more}}" class="t-micro c-3 mlc-more">还有 {{act.more}} 封，问我就能接着看</view>
               </view>
               <!-- 每天早上：今天邮箱里要看的 -->
-              <view wx:elif="{{act.kind === 'digest'}}" class="mlc card">
+              <view wx:elif="{{act.kind === 'digest'}}" class="mlc card {{act.lookTone}}">
                 <view class="row mlc-head">
-                  <image class="icon-s" src="/assets/icons/mail.svg" mode="aspectFit" />
-                  <text class="t-micro c-accent mlc-head-text">今天邮箱里要看的</text>
+                  <view class="icon-tile cardx-tile"><image class="clay" src="{{act.lookClay}}" mode="aspectFit" /></view>
+                  <text class="t-micro c-accent cardx-label">今天邮箱里要看的</text>
                 </view>
                 <view
                   wx:for="{{act.emails}}"
@@ -561,7 +573,7 @@
         bindtap="onSuggest"
         aria-role="button"
         aria-label="{{item.attach ? '选文件并填入：' : '填入：'}}{{item.text}}"
-      >{{item.text}}</view>
+      ><image class="clay idea-clay" src="{{item.clay}}" mode="aspectFit" /><text>{{item.text}}</text></view>
     </scroll-view>
 
     <view class="composer card">

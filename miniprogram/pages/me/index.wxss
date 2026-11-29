@@ -1,24 +1,54 @@
-/* ---------- 页头 ---------- */
+/* ---------- 页头（第三版）：柿子色浅底铺满宽度，大号小盯 + 两个大数字 ---------- */
+.me-hero {
+  margin: -32rpx -32rpx 0;
+  padding: 40rpx 40rpx 32rpx;
+}
 .me-head {
   display: flex;
   align-items: center;
-  padding: 16rpx 8rpx 8rpx;
 }
 .me-mascot {
-  width: 128rpx;
-  height: 128rpx;
+  width: 176rpx;
+  height: 176rpx;
   flex: none;
   margin-right: 24rpx;
 }
-.me-sub {
-  margin-top: 4rpx;
+.me-style {
+  margin-top: 12rpx;
 }
 button.btn.me-edit {
   flex: none;
   margin-left: 16rpx !important;
 }
+.me-stats {
+  display: flex;
+  align-items: stretch;
+  margin-top: 32rpx;
+  padding: 28rpx 32rpx;
+  border-radius: var(--radius-l);
+  background: var(--card);
+  box-shadow: var(--shadow-1);
+}
+.me-stat {
+  flex: 1;
+  display: flex;
+  align-items: baseline;
+  gap: 12rpx;
+}
+.me-stat-gap {
+  width: 1rpx;
+  margin: 0 32rpx;
+  background: var(--line);
+}
 .me-activity {
   margin-top: 32rpx;
+}
+/* 行开头的彩色图标底；分隔线从图标右边开始 */
+.me-lead {
+  margin-right: 24rpx;
+}
+.me-line::before {
+  left: 128rpx !important;
 }
 
 /* ---------- 行 ---------- */

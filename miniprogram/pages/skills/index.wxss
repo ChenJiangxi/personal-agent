@@ -31,3 +31,18 @@
   height: 360rpx;
   margin-top: 24rpx;
 }
+
+/* ---------- 第三版：琥珀页头、行首图标 ---------- */
+.sk-hero {
+  margin: -32rpx -32rpx 0;
+  padding: 40rpx 40rpx 32rpx;
+}
+.sk-hero-icon {
+  margin-right: 24rpx;
+  background: var(--card);
+  box-shadow: var(--shadow-1);
+}
+.sk-lead {
+  align-self: flex-start;
+  margin: 8rpx 24rpx 0 0;
+}

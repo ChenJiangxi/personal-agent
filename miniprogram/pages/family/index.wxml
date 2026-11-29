@@ -12,8 +12,8 @@
 
   <!-- 还没有家庭 -->
   <view wx:elif="{{!family}}" class="fam-empty">
-    <view class="fam-empty-icon">
-      <image class="fam-empty-img" src="/assets/icons/family.svg" mode="aspectFit" />
+    <view class="fam-empty-icon tone-lilac">
+      <image class="fam-empty-img" src="/assets/clay/family.png" mode="aspectFit" />
     </view>
     <view class="t-heading fam-empty-title">和家人共享清单</view>
     <view class="t-body c-2 fam-empty-text">建一个家庭，把「家庭购物」这样的清单共享出去。谁在聊天里说「家里没牛奶了」，大家的清单里都会有。</view>
@@ -22,9 +22,15 @@
   </view>
 
   <block wx:else>
-    <view class="fam-head">
-      <view class="t-micro c-2">家庭</view>
-      <view class="t-heading break">{{family.name}}</view>
+    <!-- 页头（第三版）：淡紫浅底铺满宽度，软陶小房子 -->
+    <view class="fam-hero sky-tone tone-lilac rise">
+      <view class="row">
+        <view class="icon-tile icon-tile-l fam-hero-icon"><image class="clay" src="/assets/clay/family.png" mode="aspectFit" /></view>
+        <view class="grow">
+          <view class="t-micro c-tone">家庭 · {{others.length + 1}} 个人</view>
+          <view class="t-heading break">{{family.name}}</view>
+        </view>
+      </view>
     </view>
 
     <!-- 成员 -->
@@ -38,18 +44,18 @@
         aria-role="button"
         aria-label="我，家人叫我{{me.label}}，点一下修改"
       >
-        <view class="fam-avatar fam-avatar-me">我</view>
+        <view class="avatar-letter fam-avatar fam-avatar-me">我</view>
         <view class="grow">
           <view class="t-body">我</view>
           <view class="t-micro c-3">家人这样叫你：{{me.label && me.label !== '我' ? me.label : '还没设'}}</view>
         </view>
-        <text wx:if="{{isOwner}}" class="tag fam-tag">建家庭的人</text>
+        <text wx:if="{{isOwner}}" class="chip-tone tone-lilac fam-tag">建家庭的人</text>
         <image class="icon-s fam-go" src="/assets/icons/chevron.svg" mode="aspectFit" />
       </view>
       <view wx:for="{{others}}" wx:key="user_id" class="cell line" aria-label="{{item.label}}">
-        <view class="fam-avatar">{{item.initial}}</view>
+        <view class="avatar-letter fam-avatar {{item.tone}}">{{item.initial}}</view>
         <text class="grow t-body">{{item.label}}</text>
-        <text wx:if="{{item.role === 'owner'}}" class="tag fam-tag">建家庭的人</text>
+        <text wx:if="{{item.role === 'owner'}}" class="chip-tone tone-lilac fam-tag">建家庭的人</text>
       </view>
       <button
         wx:if="{{isOwner}}"
@@ -78,7 +84,7 @@
         aria-role="button"
         aria-label="共享清单：{{item}}"
       >
-        <image class="icon-m fam-lead" src="/assets/icons/list.svg" mode="aspectFit" />
+        <view class="icon-tile tone-lilac fam-lead"><image class="clay" src="/assets/clay/lists.png" mode="aspectFit" /></view>
         <text class="grow t-body">{{item}}</text>
         <text class="tag tag-ok fam-tag">共享</text>
       </view>

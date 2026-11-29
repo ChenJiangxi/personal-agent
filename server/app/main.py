@@ -2,7 +2,10 @@ import asyncio
 import logging
 from contextlib import asynccontextmanager
 
+from pathlib import Path
+
 from fastapi import FastAPI
+from fastapi.staticfiles import StaticFiles
 
 from . import db, jobs, locks
 from .agent import llm, mcp_tools
@@ -46,6 +49,8 @@ app = FastAPI(title="personal-agent", lifespan=lifespan, docs_url=None, redoc_ur
 app.include_router(oa_router)
 app.include_router(api_router)
 app.include_router(calendar_router)
+# 小程序大数字用的字体（wx.loadFontFace 的备用地址），见 docs/licenses/Nunito-OFL.txt
+app.mount("/static", StaticFiles(directory=Path(__file__).with_name("static")), name="static")
 
 
 @app.get("/healthz")

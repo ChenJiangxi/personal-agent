@@ -38,7 +38,7 @@
       <view
         wx:for="{{goals}}"
         wx:key="id"
-        class="card goal"
+        class="card goal tone-sage"
         hover-class="pressed"
         hover-stay-time="80"
         data-id="{{item.id}}"
@@ -47,10 +47,14 @@
         aria-label="目标：{{item.title}}，完成 {{item.progressText}}"
       >
         <view class="row goal-top">
-          <text class="grow t-title break">{{item.title}}</text>
-          <text class="t-caption c-2 num goal-count">{{item.progressText}}</text>
+          <view class="grow">
+            <text class="t-title break">{{item.title}}</text>
+            <view class="t-caption c-tone num goal-count">完成 {{item.progressText}} 步</view>
+          </view>
+          <view class="ring ring-s goal-ring" style="--p: {{item.pct}}">
+            <view class="ring-center"><text class="figure goal-ring-num">{{item.pct}}</text></view>
+          </view>
         </view>
-        <view class="pbar goal-bar"><view class="pbar-fill" style="width: {{item.pct}}%"></view></view>
         <!-- 下一步单独一行，日期放到下面一行，免得步骤名被挤得只剩几个字 -->
         <view wx:if="{{item.nextText}}" class="goal-next t-caption ellipsis {{item.nextOverdue ? 'c-accent' : 'c-2'}}">下一步：{{item.nextText}}</view>
         <view wx:elif="{{item.total}}" class="goal-next t-caption c-ok">步骤都做完了</view>
@@ -113,8 +117,11 @@
     <block wx:else>
       <block wx:for="{{lists}}" wx:for-item="list" wx:for-index="li" wx:key="name">
         <view class="list-head row">
-          <text class="section-label list-name">{{list.name}}</text>
-          <text wx:if="{{list.shared}}" class="tag tag-ok list-shared">共享</text>
+          <view class="icon-tile list-icon {{list.shared ? 'tone-lilac' : 'tone-berry'}}">
+            <image class="clay" src="{{list.shared ? '/assets/clay/family.png' : '/assets/clay/lists.png'}}" mode="aspectFit" />
+          </view>
+          <text class="list-name">{{list.name}}</text>
+          <text wx:if="{{list.shared}}" class="chip-tone tone-lilac list-shared">共享</text>
           <view class="grow"></view>
           <text wx:if="{{list.open.length}}" class="t-micro c-3 num">{{list.open.length}} 项</text>
           <view class="icon-btn list-more" hover-class="pressed" hover-stay-time="80" data-name="{{list.name}}" bindtap="onListMore" aria-role="button" aria-label="清单「{{list.name}}」更多操作">
@@ -255,6 +262,7 @@
         </view>
         <view class="card">
           <view wx:for="{{g.items}}" wx:key="id" class="cell exp-row {{index ? 'line' : ''}}" bindlongpress="onExpenseMore" data-id="{{item.id}}">
+            <view class="avatar-letter exp-lead {{item.tone}}">{{item.initial}}</view>
             <view class="grow">
               <view class="exp-cat">{{item.category}}</view>
               <view wx:if="{{item.note || item.clock}}" class="t-caption c-2 ellipsis num">{{item.clock}}{{item.note && item.clock ? ' · ' : ''}}{{item.note}}</view>
@@ -300,6 +308,7 @@
         aria-role="link"
         aria-label="{{item.kindText}}：{{item.title}}"
       >
+        <view class="icon-tile tone-sky doc-lead"><image class="clay" src="/assets/clay/docs.png" mode="aspectFit" /></view>
         <view class="grow">
           <view class="t-micro c-2 num">{{item.kindText}} · {{item.timeText}}</view>
           <view class="doc-title ellipsis">{{item.title}}</view>
@@ -331,8 +340,11 @@
     </view>
 
     <block wx:else>
-      <view wx:for="{{habits}}" wx:key="id" class="card habit" bindlongpress="onHabitMore" data-id="{{item.id}}">
+      <view wx:for="{{habits}}" wx:key="id" class="card habit tone-sage" bindlongpress="onHabitMore" data-id="{{item.id}}">
         <view class="row habit-top">
+          <view class="ring ring-s habit-ring" style="--p: {{item.weekPct}}" aria-label="这周打卡 {{item.weekOn}} 天">
+            <view class="ring-center"><image class="clay habit-clay" src="/assets/clay/habits.png" mode="aspectFit" /></view>
+          </view>
           <view class="grow">
             <view class="t-title break">{{item.name}}</view>
             <view class="t-caption c-2 num">{{item.remind_time ? '每天 ' + item.remind_time + ' 提醒' : '不提醒'}} · 累计 {{item.total || 0}} 天</view>
@@ -343,7 +355,7 @@
         </view>
         <view class="row habit-bottom">
           <view class="streak">
-            <text class="streak-num num">{{item.streak || 0}}</text>
+            <text class="figure figure-l streak-num">{{item.streak || 0}}</text>
             <text class="t-caption c-2">天连续</text>
           </view>
           <view class="grow dots" aria-label="最近 7 天">

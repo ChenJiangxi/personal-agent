@@ -1,6 +1,7 @@
 const api = require('../../utils/api')
 const cal = require('../../utils/calendar')
 const { decoratePerson } = require('../../utils/format')
+const { nameTone } = require('../../utils/tones')
 const { monthNames, dayNames, toDate } = require('../../utils/lunar')
 
 const EVERY = [
@@ -66,6 +67,7 @@ Page({
     wx.setNavigationBarTitle({ title: p.name || '' })
     this.setData({
       p,
+      tone: nameTone(p.name),
       loading: false,
       aliasText: (p.aliases || []).join('、'),
       everyIndex: everyIndex(p.contact_every_days || 0)

@@ -383,6 +383,7 @@ Reminder 的 repeat 多一种 `{"freq": "yearly", "time": "09:00", "month": 3, "
 
 - `GET /api/board` → `{ "proposals": [Proposal], "pending": [Occurrence], "tasks": [Task], "watches": [Reminder], "upcoming": [Reminder], "recent": [Occurrence], "goals": [Goal], "usage": { "calls": 37, "limit": 400 } }`
   - `goals`：进行中的目标（不带 steps，带 next_step），下一步有截止日期且最近的排前面，最多 5 个
+  - `weather`：`{ "city": "上海", "temp": 14.2, "text": "多云", "high": 16, "low": 9, "rain_chance": 20 } | null`（设了城市才有；第三版视觉放在顶部问候旁边）
   - `proposals`：还在等你点头的确认卡片（status=pending），可在看板上直接「好，办吧 / 不用」
   - `tasks`：排队中、进行中，以及 24 小时内办完或失败的后台任务
   - `usage`：今天已经用了多少次模型调用、每天上限多少（超了会提示明天再来）

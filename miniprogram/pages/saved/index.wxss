@@ -81,3 +81,18 @@
   background: var(--sunk);
   flex: none;
 }
+
+/* ---------- 第三版：琥珀色页头、行首彩色图标 ---------- */
+.sv-hero {
+  margin: -32rpx -32rpx 24rpx;
+  padding: 40rpx 40rpx 32rpx;
+}
+.sv-hero-icon {
+  margin-right: 24rpx;
+  background: var(--card);
+  box-shadow: var(--shadow-1);
+}
+.sv-lead {
+  align-self: flex-start;
+  margin: 8rpx 24rpx 0 0;
+}

@@ -23,6 +23,10 @@
   border-radius: 999rpx;
   background: var(--ink-3);
 }
+/* 第三版：按事情的类型上色（.act 上带 tone-*） */
+.act-dot-tone {
+  background: var(--tone);
+}
 .act-line {
   position: absolute;
   top: 56rpx;
@@ -62,4 +66,15 @@ button.btn.act-undo {
 }
 .sk-short {
   height: 200rpx;
+}
+
+/* ---------- 第三版：青绿页头 ---------- */
+.act-hero {
+  margin: -32rpx -32rpx 0;
+  padding: 40rpx 40rpx 32rpx;
+}
+.act-hero-icon {
+  margin-right: 24rpx;
+  background: var(--card);
+  box-shadow: var(--shadow-1);
 }

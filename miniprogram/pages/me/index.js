@@ -3,6 +3,9 @@ const subscribe = require('../../utils/subscribe')
 const { updateBoardBadge } = require('../../utils/badge')
 const { identity } = require('../../utils/avatar')
 
+// 页头性格小标签
+const STYLE_TEXT = { gentle: '温柔体贴', crisp: '干脆利落', witty: '有点损' }
+
 const INTERVALS = [5, 10, 15, 30]
 const MAX_NAGS = [0, 1, 2, 3]
 const TIMEZONES = [
@@ -181,7 +184,7 @@ Page({
     return api.get('/api/me').then((res) => {
       getApp().setUser(res.user, res.config)
       this.applyUser(res.user, res.config)
-      this.setData(Object.assign({ error: '' }, identity()))
+      this.setData(Object.assign({ error: '', styleText: STYLE_TEXT[res.user && res.user.agent_style] || '' }, identity()))
     }).catch((err) => {
       if (!this.data.user) this.setData({ error: err.message })
     })

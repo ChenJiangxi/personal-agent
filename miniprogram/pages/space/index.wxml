@@ -13,17 +13,17 @@
     </view>
 
     <block wx:elif="{{space}}">
-      <!-- 页头：图标、标题、说明 -->
-      <view class="row sp-head">
-        <view class="sp-icon">
-          <image class="icon-m" src="/assets/icons/{{space.iconFile}}.svg" mode="aspectFit" />
-        </view>
-        <view class="grow">
-          <view class="t-heading break">{{space.title}}</view>
-          <view wx:if="{{space.description}}" class="t-caption c-2 break sp-desc">{{space.description}}</view>
-        </view>
-        <view class="icon-btn sp-more" hover-class="pressed" hover-stay-time="80" bindtap="onMore" aria-role="button" aria-label="更多操作">
-          <image class="icon-m" src="/assets/icons/more.svg" mode="aspectFit" />
+      <!-- 页头（第三版）：按页面主题的功能色铺满宽度，软陶图标 -->
+      <view class="sp-hero sky-tone {{tone}} rise">
+        <view class="row sp-head">
+          <view class="icon-tile icon-tile-l sp-icon"><image class="clay" src="{{clay}}" mode="aspectFit" /></view>
+          <view class="grow">
+            <view class="t-heading break">{{space.title}}</view>
+            <view wx:if="{{space.description}}" class="t-caption c-2 break sp-desc">{{space.description}}</view>
+          </view>
+          <view class="icon-btn sp-more" hover-class="pressed" hover-stay-time="80" bindtap="onMore" aria-role="button" aria-label="更多操作">
+            <image class="icon-m" src="/assets/icons/more.svg" mode="aspectFit" />
+          </view>
         </view>
       </view>
 
@@ -63,9 +63,9 @@
             <view class="t-caption c-2 num">{{b.date_text}}</view>
           </view>
           <view wx:if="{{b.today}}" class="sp-count-today c-accent">就是今天</view>
-          <view wx:else class="row sp-count-num">
-            <text class="t-display num {{b.num <= 7 && !b.past ? 'c-accent' : ''}}">{{b.num}}</text>
-            <text class="t-caption c-2 sp-count-unit">{{b.unit}}</text>
+          <view wx:else class="row sp-count-num {{tone}}">
+            <text class="figure figure-xl {{b.num <= 7 && !b.past ? 'c-accent' : 'c-tone'}}">{{b.num}}</text>
+            <text class="figure-unit sp-count-unit">{{b.unit}}</text>
           </view>
         </view>
 
@@ -73,7 +73,8 @@
         <view wx:elif="{{b.type === 'checklist'}}" class="card sp-block">
           <view class="row sp-block-head">
             <text class="grow t-body sp-strong ellipsis">{{b.title || '待办'}}</text>
-            <text wx:if="{{b.countText}}" class="t-caption c-2 num">{{b.countText}}</text>
+            <text wx:if="{{b.countText}}" class="t-caption c-2 num sp-count-text">{{b.countText}}</text>
+            <view wx:if="{{b.countText}}" class="ring ring-s sp-ring {{tone}}" style="--p: {{b.donePct}}" aria-label="完成 {{b.countText}}"></view>
           </view>
           <view
             wx:for="{{b.items}}"

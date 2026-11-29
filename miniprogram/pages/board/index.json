@@ -1,4 +1,6 @@
 {
   "navigationBarTitleText": "今天",
-  "enablePullDownRefresh": true
+  "enablePullDownRefresh": true,
+  "navigationStyle": "custom",
+  "backgroundTextStyle": "dark"
 }

@@ -2,8 +2,10 @@ const api = require('../../utils/api')
 const cal = require('../../utils/calendar')
 const subscribe = require('../../utils/subscribe')
 const {
-  decorateOccurrence, decorateReminder, decorateWatch, decorateTask, decorateProposal, decorateGoal, groupByDay
+  decorateOccurrence, decorateReminder, decorateWatch, decorateTask, decorateProposal, decorateGoal, groupByDay,
+  formatMoney, daysLeftText
 } = require('../../utils/format')
+const { skyOf } = require('../../utils/tones')
 const { identity } = require('../../utils/avatar')
 const { todayText, offsetOf, toEpoch } = require('../../utils/time')
 const { updateBoardBadge } = require('../../utils/badge')
@@ -45,6 +47,75 @@ function summarize(proposals, pending, tasks) {
   return '今天都安排好了'
 }
 
+// 自定义导航：天色从状态栏下面就开始，内容从右上角胶囊按钮下面开始
+function menuRect() {
+  let menu = null
+  try { menu = wx.getMenuButtonBoundingClientRect ? wx.getMenuButtonBoundingClientRect() : null } catch (e) { /* 用默认值 */ }
+  return menu && menu.bottom ? menu : { top: 48, bottom: 80, height: 32 }
+}
+
+function navTop() {
+  return menuRect().bottom + 12
+}
+
+// 天气一行：14° · 上海 多云 · 9°/16°
+function decorateWeather(w) {
+  if (!w || w.temp === null || w.temp === undefined) return null
+  const r = (n) => Math.round(Number(n))
+  const range = w.low !== null && w.low !== undefined && w.high !== null && w.high !== undefined ? r(w.low) + '°/' + r(w.high) + '°' : ''
+  return {
+    temp: r(w.temp) + '°',
+    text: [w.city, w.text].filter(Boolean).join(' '),
+    range,
+    rain: w.rain_chance >= 50 ? '可能下雨' : ''
+  }
+}
+
+// 距离现在多久：还有 35 分钟 / 还有 2 小时 10 分
+function untilText(ms) {
+  if (ms <= 60000) return '马上就到'
+  const m = Math.round(ms / 60000)
+  if (m < 60) return '还有 ' + m + ' 分钟'
+  const h = Math.floor(m / 60)
+  const mm = m % 60
+  return '还有 ' + h + ' 小时' + (mm ? ' ' + mm + ' 分' : '')
+}
+
+// 「下一件事」主角卡：先是最早的待确认，没有就是今天下一个提醒；被它占了的那一条不在下面重复
+function heroOf(pending, todayItems) {
+  const p = pending[0]
+  if (p) {
+    return {
+      kind: 'pending',
+      id: p.id,
+      label: p.status === 'pending' ? '稍后再提醒' : '等你确认',
+      clock: p.clockText,
+      sub: p.status === 'pending' ? '到点再叫你' : (p.nagText || '到点了'),
+      title: p.title,
+      note: p.note || '',
+      canSnooze: p.status === 'sent'
+    }
+  }
+  const r = todayItems[0]
+  if (r) {
+    return {
+      kind: 'next',
+      id: r.id,
+      reminderKind: r.kind,
+      label: '下一件事',
+      clock: r.clockText,
+      sub: untilText(toEpoch(r.next_fire_at || r.at) - Date.now()),
+      title: r.title,
+      note: r.metaText || '',
+      canSnooze: false
+    }
+  }
+  return null
+}
+
+// 时间轴上的圆点：跟进用天蓝，习惯用青绿，其余提醒用柿子橙
+const DOT_TONE = { followup: 'tone-sky', habit: 'tone-sage', watch: 'tone-lilac' }
+
 function usageLine(usage) {
   if (!usage || !usage.limit) return { usageText: '', usageHot: false }
   const calls = usage.calls || 0
@@ -75,7 +146,35 @@ Page({
     usageText: '',
     usageHot: false,
     avatar: '/assets/avatars/persimmon.png',
-    avatarHappy: '/assets/avatars/persimmon-happy.png'
+    avatarHappy: '/assets/avatars/persimmon-happy.png',
+    // 第三版：天色、问候、天气、主角卡、小组件
+    navTop: 88,
+    barOn: false,
+    barHeight: 88,
+    barTitleTop: 48,
+    barTitleHeight: 32,
+    sky: 'sky-day',
+    hello: '你好',
+    weather: null,
+    hero: null,
+    pendingRest: [],
+    todayRest: [],
+    wDate: null,
+    wMoney: null,
+    wGoal: null,
+    halfCount: 0
+  },
+
+  onLoad() {
+    const m = menuRect()
+    // 滚动后出现的顶栏：高度到胶囊按钮下沿，标题和胶囊垂直对齐
+    this.setData({ navTop: navTop(), barHeight: m.bottom + 8, barTitleTop: m.top, barTitleHeight: m.height })
+  },
+
+  // 内容滚到天色区下面后，顶上铺一条纸色顶栏，免得和状态栏的时间、电量叠在一起
+  onPageScroll(e) {
+    const on = e.scrollTop > 72
+    if (on !== this.data.barOn) this.setData({ barOn: on })
   },
 
   onShow() {
@@ -84,8 +183,10 @@ Page({
     this.visible = true
     // 这次打开页面期间点过的确认卡片留着看结果，下次进来再收掉
     this.decided = {}
-    this.setData(identity())
+    const sky = skyOf(new Date())
+    this.setData(Object.assign(identity(), { sky: sky.sky, hello: sky.hello }))
     this.load()
+    this.loadWidgets()
   },
 
   onHide() {
@@ -99,7 +200,39 @@ Page({
   },
 
   onPullDownRefresh() {
-    this.load().then(() => wx.stopPullDownRefresh())
+    Promise.all([this.load(), this.loadWidgets()]).then(() => wx.stopPullDownRefresh())
+  },
+
+  // 小组件：快到的日子、这个月的钱。和看板分开取，轮询后台任务时不重复取
+  loadWidgets() {
+    return Promise.all([
+      api.get('/api/library').catch(() => null),
+      api.get('/api/money').catch(() => null)
+    ]).then(([lib, money]) => {
+      const d = lib && (lib.upcoming_dates || [])[0]
+      const wDate = d ? {
+        personId: d.person_id,
+        figure: d.days_left === 0 ? '今天' : String(d.days_left),
+        unit: d.days_left === 0 ? '' : '天',
+        who: d.name + ' · ' + d.label,
+        when: (d.next_text || '') + (d.lunar ? ' · 农历' : ''),
+        leftText: daysLeftText(d.days_left)
+      } : null
+      const total = money && (money.budgets || []).find((b) => b.category === '总')
+      const spent = money ? Number(money.total_spent) || 0 : Number(lib && lib.counts && lib.counts.expenses_month) || 0
+      let wMoney = null
+      if (spent || total) {
+        const pct = total && total.amount ? Math.round(spent * 100 / total.amount) : 0
+        wMoney = {
+          figure: '¥' + formatMoney(Math.round(spent)).replace(/\.00$/, ''),
+          meta: total ? '预算 ¥' + formatMoney(total.amount).replace(/\.00$/, '') + ' · 用了 ' + pct + '%' : '还没设预算',
+          pct: Math.min(100, pct),
+          over: !!total && spent > total.amount,
+          hasBudget: !!total
+        }
+      }
+      this.setData({ wDate, wMoney, halfCount: (wDate ? 1 : 0) + (wMoney ? 1 : 0) })
+    })
   },
 
   // 第一次显示整页加载；之后静默刷新，不清空已有内容
@@ -124,9 +257,12 @@ Page({
         recent: (res.recent || []).map(decorateOccurrence),
         tasks: visibleTasks(res.tasks, this.data.tasks)
       })
+      const goals = (res.goals || []).slice(0, GOALS_SHOWN).map(decorateGoal)
       this.setData(Object.assign({
         watches: (res.watches || []).map(decorateWatch),
-        goals: (res.goals || []).slice(0, GOALS_SHOWN).map(decorateGoal),
+        goals,
+        wGoal: goals[0] || null,
+        weather: decorateWeather(res.weather),
         loading: false,
         loaded: true,
         error: '',
@@ -155,8 +291,13 @@ Page({
     }, patch)
     const later = next.upcoming.filter((r) => !r.today)
     const asks = openProposals(next.proposals).length
+    const todayItems = next.upcoming.filter((r) => r.today).map((r) => Object.assign({}, r, { dotTone: DOT_TONE[r.kind] || 'tone-persimmon' }))
+    const hero = heroOf(next.pending, todayItems)
     this.setData(Object.assign(next, {
-      todayItems: next.upcoming.filter((r) => r.today),
+      todayItems,
+      hero,
+      pendingRest: hero && hero.kind === 'pending' ? next.pending.slice(1) : next.pending,
+      todayRest: hero && hero.kind === 'next' ? todayItems.slice(1) : todayItems,
       laterGroups: groupByDay(later),
       laterCount: later.length,
       summary: summarize(next.proposals, next.pending, next.tasks),
@@ -294,6 +435,21 @@ Page({
     if (id) wx.navigateTo({ url: '/pages/goal/index?id=' + id })
   },
 
+  // 主角卡：待确认的点开详情；今天下一个提醒没有详情页，点了不跳
+  onHeroTap() {
+    const hero = this.data.hero
+    if (hero && hero.kind === 'pending') wx.navigateTo({ url: '/pages/occurrence/index?id=' + hero.id })
+  },
+
+  openPerson(e) {
+    const id = e.currentTarget.dataset.id
+    if (id) wx.navigateTo({ url: '/pages/person/index?id=' + id })
+  },
+
+  openMoney() {
+    wx.navigateTo({ url: '/pages/money/index' })
+  },
+
   onConfirm(e) {
     const id = e.currentTarget.dataset.id
     subscribe.askBank(templateId()) // 必须在点击处理的第一步同步调用
@@ -319,10 +475,8 @@ Page({
     this.setData({ busyId: id })
     api.post('/api/occurrences/' + id + '/snooze', { minutes: 10 }).then((occ) => {
       const fresh = decorateOccurrence(occ)
-      this.setData({
-        busyId: null,
-        pending: this.data.pending.map((p) => (p.id === id ? fresh : p))
-      })
+      this.setData({ busyId: null })
+      this.applyLists({ pending: this.data.pending.map((p) => (p.id === id ? fresh : p)) }) // 主角卡跟着变
       wx.showToast({ title: '10 分钟后再提醒你', icon: 'none' })
     }).catch((err) => {
       this.setData({ busyId: null })

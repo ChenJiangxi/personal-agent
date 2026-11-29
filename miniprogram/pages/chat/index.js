@@ -15,12 +15,37 @@ const FLUSH_MS = 60
 const SEPARATOR_GAP = 15 * 60 * 1000 // 隔 15 分钟以上显示一行时间
 
 // 四类各一句，故意不只是日程：存东西、记住身边的人、替你写和做、看邮箱。attach 的点了先填字，再打开「＋」选文件
+const { feature, spaceTone } = require('../../utils/tones')
+
+// 示例：f 决定拼块和小图标的颜色、软陶图标（utils/tones.js）
 const SUGGESTIONS = [
-  { text: '这张截图帮我存下来，以后问你', attach: true },
-  { text: '妈妈生日是农历十月初八，她膝盖不好，记一下' },
-  { text: '帮我做张生日贺卡，下周发给妈妈' },
-  { text: '查一下邮箱里有没有这个月的账单' }
-]
+  { text: '这张截图帮我存下来，以后问你', attach: true, f: 'saved', label: '存一下' },
+  { text: '妈妈生日是农历十月初八，她膝盖不好，记一下', f: 'people', label: '记住家人' },
+  { text: '帮我做张生日贺卡，下周发给妈妈', f: 'memory', label: '写点、做点什么' },
+  { text: '查一下邮箱里有没有这个月的账单', f: 'mail', label: '看看邮箱' }
+].map((x) => {
+  const f = feature(x.f)
+  return Object.assign(x, { tone: f.tone, clay: f.clay })
+})
+
+// 聊天里的卡片：头部的图标底和软陶图标按卡片种类来（专属页面按它自己的图标），一眼分得出是哪类东西
+const CARD_FEATURE = {
+  proposal: 'remind', task: 'docs', goal: 'goals', doc: 'docs', saved: 'saved',
+  mail: 'mail', digest: 'mail', invite: 'family', space: 'spaces'
+}
+const CARD_CLAY = { proposal: '/assets/clay/lists.png' }
+const SPACE_FILE_ICON = { wallet: 'money', layout: 'star' }
+
+function withLook(card) {
+  if (!card || !CARD_FEATURE[card.kind]) {
+    if (card && card.goalSync) withLook(card.goalSync)
+    return card
+  }
+  const f = feature(CARD_FEATURE[card.kind])
+  card.lookTone = card.kind === 'space' ? spaceTone(SPACE_FILE_ICON[card.iconFile] || card.iconFile) : f.tone
+  card.lookClay = CARD_CLAY[card.kind] || f.clay
+  return card
+}
 const CHIPS_HIDE_DELAY = 300 // 输入框失焦后晚一点收起示例，点示例时先失焦也能点上
 const MAX_ATTACHMENTS = 4
 const MAX_UPLOAD_BYTES = 20 * 1024 * 1024
@@ -194,6 +219,10 @@ function moneyShort(n) {
 // 工具结果 → 气泡下的小条或卡片。link：board 去「今天」；goal:/doc:/person:/saved: 带 id 去详情；
 // memory/intents/skills 去各自页面；其余（lists/expenses/habits/goals/docs）是「记录」页的哪一段
 function actionChip(a) {
+  return withLook(buildAction(a))
+}
+
+function buildAction(a) {
   if (!a || !a.type) return null
   const r = a.reminder
   const o = a.occurrence
@@ -740,6 +769,7 @@ Page({
 
   // 同一个目标在这段聊天里的所有卡片换成最新状态
   syncGoalCards(card) {
+    withLook(card)
     const update = {}
     this.data.messages.forEach((m, mi) => {
       (m.actions || []).forEach((a, ai) => {
@@ -1078,7 +1108,7 @@ Page({
   },
 
   updateProposal(msg, act, proposal) {
-    const next = decorateProposal(proposal, this.proposalAt(msg, act))
+    const next = withLook(decorateProposal(proposal, this.proposalAt(msg, act)))
     if (next) this.setData({ ['messages[' + msg + '].actions[' + act + ']']: next })
   },
 

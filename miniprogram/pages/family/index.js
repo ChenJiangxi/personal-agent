@@ -1,3 +1,4 @@
+const { nameTone } = require('../../utils/tones')
 const api = require('../../utils/api')
 const { currentAgentName } = require('../../utils/avatar')
 
@@ -47,7 +48,7 @@ Page({
       family: f,
       isOwner: !!(me && me.role === 'owner'),
       me,
-      others: members.filter((m) => !m.is_me).map((m) => Object.assign({}, m, { initial: (m.label || '?').slice(0, 1) })),
+      others: members.filter((m) => !m.is_me).map((m) => Object.assign({}, m, { initial: (m.label || '?').slice(0, 1), tone: nameTone(m.label) })),
       sharable: (this.listNames || []).filter((n) => shared.indexOf(n) < 0)
     })
   },

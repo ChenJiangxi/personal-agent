@@ -5,8 +5,21 @@ const { identity } = require('../../utils/avatar')
 
 const PAGE_SIZE = 30
 
+// 时间线圆点按做的是哪类事上色（第三版功能色）
+const KIND_TONES = [
+  [/^(reminder|followup|watch|occurrence|space)/, 'tone-persimmon'], [/^(goal|habit)/, 'tone-sage'],
+  [/^doc/, 'tone-sky'], [/^item_saved/, 'tone-amber'], [/^person/, 'tone-coral'],
+  [/^(bill|budget|expense)/, 'tone-mint'], [/^(list|memory|profile|intent|skill)/, 'tone-berry'],
+  [/^(invite|list_shared)/, 'tone-lilac'], [/^(email|mcp)/, 'tone-sky']
+]
+function kindTone(kind) {
+  const hit = KIND_TONES.find(([re]) => re.test(kind || ''))
+  return hit ? hit[1] : ''
+}
+
 function decorate(a) {
   return Object.assign({}, a, {
+    tone: kindTone(a.kind),
     clockText: formatClock(a.created_at),
     day: dayKey(a.created_at),
     dayLabel: formatDayLong(a.created_at),

@@ -11,23 +11,35 @@
   </view>
 
   <block wx:elif="{{goal}}">
-    <view class="gp-head">
-      <view class="t-micro num {{goal.status === 'done' ? 'c-ok' : 'c-2'}}">{{goal.statusText}}{{goal.targetText ? ' · ' + goal.targetText : ''}}</view>
-      <view class="t-heading break gp-title">{{goal.title}}</view>
-      <view wx:if="{{goal.why}}" class="t-body c-2 break gp-why">{{goal.why}}</view>
-      <view class="row gp-progress">
-        <view class="grow pbar {{goal.status === 'done' ? 'pbar-done' : ''}}"><view class="pbar-fill" style="width: {{goal.pct}}%"></view></view>
-        <text class="t-caption c-2 num gp-count">{{goal.progressText}}</text>
+    <!-- 页头（第三版）：青绿浅底铺满宽度，左边标题，右边进度环 -->
+    <view class="gp-hero sky-tone tone-sage rise">
+      <view class="row gp-hero-row">
+        <view class="grow">
+          <view class="row gp-kicker">
+            <image class="clay clay-s gp-clay" src="/assets/clay/goals.png" mode="aspectFit" />
+            <text class="t-micro num {{goal.status === 'done' ? 'c-ok' : 'c-tone'}}">{{goal.statusText}}{{goal.targetText ? ' · ' + goal.targetText : ''}}</text>
+          </view>
+          <view class="t-heading break gp-title">{{goal.title}}</view>
+        </view>
+        <view class="ring ring-l gp-ring" style="--p: {{goal.pct}}" aria-label="完成 {{goal.progressText}} 步">
+          <view class="ring-center">
+            <view class="gp-ring-text">
+              <text class="figure figure-m">{{goal.pct}}</text><text class="figure-unit">%</text>
+              <view class="t-micro c-2 num">{{goal.progressText}} 步</view>
+            </view>
+          </view>
+        </view>
       </view>
+      <view wx:if="{{goal.why}}" class="t-body c-2 break gp-why">{{goal.why}}</view>
     </view>
 
-    <view wx:if="{{goal.note}}" class="gp-note">
-      <view class="t-micro c-2">最近进展</view>
+    <view wx:if="{{goal.note}}" class="gp-note tone-sage rise rise-1">
+      <view class="t-micro c-tone">最近进展</view>
       <text class="t-body break" user-select="{{true}}">{{goal.note}}</text>
     </view>
 
     <view class="section-label">步骤</view>
-    <view class="card">
+    <view class="card rise rise-2">
       <view
         wx:for="{{goal.steps}}"
         wx:key="id"

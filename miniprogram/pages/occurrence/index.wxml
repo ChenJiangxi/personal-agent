@@ -13,7 +13,8 @@
   </view>
 
   <block wx:elif="{{occ}}">
-    <view class="occ-main">
+    <!-- 第三版：待处理用柿子色浅底，完成了换青绿 -->
+    <view class="occ-main sky-tone {{occ.status === 'confirmed' ? 'tone-sage' : 'tone-persimmon'}}">
       <image
         class="occ-mascot"
         src="{{occ.status === 'confirmed' ? avatarHappy : avatar}}"
@@ -21,7 +22,7 @@
         aria-label="{{agentName}}"
       />
       <view wx:if="{{occ.status !== 'confirmed'}}" class="tag {{occ.tone === 'accent' ? 'tag-accent' : occ.tone === 'ok' ? 'tag-ok' : occ.tone === 'warn' ? 'tag-warn' : ''}}">{{occ.statusText}}{{occ.nagText && occ.status === 'sent' ? ' · ' + occ.nagText : ''}}</view>
-      <view class="t-display num occ-time">{{occ.clockText}}</view>
+      <view class="figure figure-xl occ-time">{{occ.clockText}}</view>
       <view class="t-caption c-2">{{occ.dayText}}</view>
       <view class="t-heading break occ-title">{{occ.title}}</view>
       <view wx:if="{{occ.note}}" class="occ-note t-body c-2 break">{{occ.note}}</view>

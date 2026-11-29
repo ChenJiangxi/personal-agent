@@ -1044,6 +1044,7 @@ class Handler(BaseHTTPRequestHandler):
                 "tasks": sorted(TASKS, key=lambda t: t["created_at"], reverse=True),
                 "watches": [w for w in WATCHES if w["status"] == "active"],
                 "upcoming": upcoming, "recent": recent, "usage": USAGE,
+                "weather": {"city": "上海", "temp": 14, "text": "多云", "high": 16, "low": 9, "rain_chance": 20},
                 "goals": sorted((goal_out(g, False) for g in GOALS if g["status"] == "active"),
                                 key=lambda g: (g["next_step"] or {}).get("due") or "9999")[:5]})
         if path == "/api/activities":

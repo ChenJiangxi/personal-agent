@@ -95,3 +95,14 @@
   height: 360rpx;
   margin-top: 48rpx;
 }
+
+/* ---------- 第三版：莓红页头 ---------- */
+.mem-hero {
+  margin: -32rpx -32rpx 24rpx;
+  padding: 40rpx 40rpx 32rpx;
+}
+.mem-hero-icon {
+  margin-right: 24rpx;
+  background: var(--card);
+  box-shadow: var(--shadow-1);
+}

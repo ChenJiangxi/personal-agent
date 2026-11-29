@@ -72,7 +72,37 @@ async def board(user: User = Depends(current_user), s: AsyncSession = Depends(ge
         "recent": [occurrence_out(o, r, tz) for o, r in recent],
         "goals": await goals_svc.board(s, user),
         "usage": await usage.today(s, user),
+        "weather": await _weather(user),
     }
+
+
+_WEATHER_CACHE: dict[tuple, tuple[float, dict]] = {}
+
+
+async def _weather(user: User) -> dict | None:
+    """「今天」页顶部的天气：有城市坐标才查；同一地点 30 分钟内用缓存；查不到就不显示，不拖慢页面。"""
+    import asyncio
+    import time
+
+    from ..agent import info
+
+    if user.lat is None or user.lon is None:
+        return None
+    key = (round(user.lat, 2), round(user.lon, 2))
+    hit = _WEATHER_CACHE.get(key)
+    if hit and time.monotonic() - hit[0] < 1800:
+        return hit[1]
+    try:
+        w = await asyncio.wait_for(info.weather(user.lat, user.lon, days=1), 3)
+    except Exception:  # noqa: BLE001
+        return hit[1] if hit else None
+    today = (w.get("days") or [{}])[0]
+    out = {"city": user.city or "", "temp": w["now"].get("temp"), "text": w["now"].get("weather") or "",
+           "high": today.get("high"), "low": today.get("low"), "rain_chance": today.get("rain_chance")}
+    if len(_WEATHER_CACHE) > 2000:
+        _WEATHER_CACHE.clear()
+    _WEATHER_CACHE[key] = (time.monotonic(), out)
+    return out
 
 
 async def _occ(s: AsyncSession, user: User, occ_id: int) -> tuple[Occurrence, Reminder]:

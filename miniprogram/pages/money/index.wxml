@@ -12,29 +12,46 @@
     </view>
 
     <block wx:else>
-      <!-- 本月花了多少 + 总预算 -->
-      <view class="mn-hero">
-        <view class="t-micro c-2">{{monthText}}花了</view>
-        <view class="row mn-total">
-          <text class="t-title c-2 mn-yen">¥</text>
-          <text class="t-display num">{{totalText}}</text>
-        </view>
-        <view wx:if="{{total}}" class="mn-total-budget" hover-class="pressed-fade" bindtap="onTotalBudget" aria-role="button" aria-label="总预算 {{total.amountText}} 元，点一下修改">
-          <view class="pbar mn-bar {{total.over ? 'mn-bar-over' : (total.near ? 'mn-bar-near' : '')}}"><view class="pbar-fill" style="width: {{total.barPct}}%"></view></view>
-          <view class="row mn-total-meta">
-            <text class="grow t-caption num {{total.over ? 'c-accent' : 'c-2'}}">{{total.leftText}}</text>
-            <text class="t-caption c-2 num">预算 ¥{{total.amountText}} · {{total.pct}}%</text>
+      <!-- 本月花了多少 + 总预算：薄荷色浅底铺满宽度，左边大数字，右边预算环 -->
+      <view class="mn-hero sky-tone tone-mint rise">
+        <view class="row mn-hero-row">
+          <view class="grow">
+            <view class="tile-label">{{monthText}}花了</view>
+            <view class="row mn-total">
+              <text class="figure figure-s c-tone mn-yen">¥</text>
+              <text class="figure figure-xl">{{totalText}}</text>
+            </view>
+          </view>
+          <view
+            wx:if="{{total}}"
+            class="ring ring-l mn-ring {{total.over || total.near ? 'tone-persimmon' : ''}}"
+            style="--p: {{total.barPct}}"
+            hover-class="pressed-fade"
+            bindtap="onTotalBudget"
+            aria-role="button"
+            aria-label="总预算用了 {{total.pct}}%，点一下修改"
+          >
+            <view class="ring-center">
+              <view class="mn-ring-text">
+                <text class="figure figure-m">{{total.pct}}</text><text class="figure-unit">%</text>
+                <view class="t-micro c-2">预算</view>
+              </view>
+            </view>
           </view>
         </view>
+        <view wx:if="{{total}}" class="row mn-total-meta" hover-class="pressed-fade" bindtap="onTotalBudget" aria-role="button" aria-label="总预算 {{total.amountText}} 元，点一下修改">
+          <text class="grow t-caption num {{total.over ? 'c-accent' : 'c-tone'}}">{{total.leftText}}</text>
+          <text class="t-caption c-2 num">每月预算 ¥{{total.amountText}}</text>
+        </view>
         <view wx:else class="row mn-set-total">
-          <button class="btn btn-soft btn-small" hover-class="btn-pressed" bindtap="onTotalBudget">设一个每月总预算</button>
-          <text class="t-caption c-3 mn-set-hint">花到八成和超了的时候，它会提一句</text>
+          <button class="btn btn-ink btn-small" hover-class="btn-pressed" bindtap="onTotalBudget">设一个每月总预算</button>
+          <text class="t-caption c-2 mn-set-hint">花到八成和超了的时候，它会提一句</text>
         </view>
       </view>
 
       <!-- 分类预算 -->
       <view class="section-label">分类预算</view>
-      <view class="card">
+      <view class="card rise rise-1">
         <view
           wx:for="{{budgets}}"
           wx:key="category"
@@ -46,13 +63,14 @@
           aria-role="button"
           aria-label="{{item.category}}，花了 {{item.spentText}}，预算 {{item.amountText}}"
         >
-          <view class="grow">
-            <view class="row">
-              <text class="grow t-body">{{item.category}}</text>
-              <text class="t-caption num {{item.over ? 'c-accent' : 'c-2'}}">¥{{item.spentText}} / ¥{{item.amountText}}</text>
-            </view>
-            <view class="pbar mn-bar-s {{item.over ? 'mn-bar-over' : (item.near ? 'mn-bar-near' : '')}}"><view class="pbar-fill" style="width: {{item.barPct}}%"></view></view>
+          <view class="ring ring-s mn-lead {{item.over || item.near ? 'tone-persimmon' : 'tone-mint'}}" style="--p: {{item.barPct}}">
+            <view class="ring-center"><text class="figure mn-ring-s-text">{{item.pct}}</text></view>
           </view>
+          <view class="grow">
+            <view class="t-body">{{item.category}}</view>
+            <view class="t-caption num {{item.over ? 'c-accent' : 'c-2'}}">¥{{item.spentText}} / ¥{{item.amountText}}</view>
+          </view>
+          <text class="t-caption num {{item.over ? 'c-accent' : 'c-3'}}">{{item.over ? '超了' : item.leftText}}</text>
         </view>
         <view class="cell {{budgets.length ? 'line' : ''}}" hover-class="pressed" hover-stay-time="80" bindtap="onAddBudget" aria-role="button">
           <image class="icon-m mn-lead" src="/assets/icons/plus.svg" mode="aspectFit" />
@@ -65,7 +83,7 @@
         <text class="grow section-label mn-label">固定支出</text>
         <text wx:if="{{bills.length}}" class="t-micro c-2 num mn-sum">每月合计 ¥{{billsTotalText}}</text>
       </view>
-      <view class="card">
+      <view class="card rise rise-2">
         <view
           wx:for="{{bills}}"
           wx:key="id"
@@ -77,16 +95,17 @@
           aria-role="button"
           aria-label="{{item.name}}，{{item.cycleText}} {{item.amountText}} 元，下次 {{item.next_due_text}}"
         >
+          <view class="icon-tile mn-lead {{item.leadTone}}"><image class="icon-m" src="{{item.leadIcon}}" mode="aspectFit" /></view>
           <view class="grow">
             <view class="row">
               <text class="t-body ellipsis mn-bill-name">{{item.name}}</text>
-              <text wx:if="{{item.auto_renew}}" class="tag mn-tag">自动续费</text>
+              <text wx:if="{{item.auto_renew}}" class="chip-tone tone-mint mn-tag">自动续费</text>
             </view>
             <view class="t-micro c-3 num ellipsis">{{item.cycleText}} · 下次 {{item.next_due_text}}{{item.monthlyText ? ' · ' + item.monthlyText : ''}}</view>
           </view>
           <view class="mn-bill-right">
-            <view class="t-body num">¥{{item.amountText}}</view>
-            <view class="t-micro num {{item.soon ? 'c-accent' : 'c-3'}}">{{item.leftText}}</view>
+            <view class="figure figure-s">¥{{item.amountText}}</view>
+            <view class="t-micro num mn-left {{item.soon ? 'c-accent' : 'c-3'}}">{{item.leftText}}</view>
           </view>
         </view>
         <view class="cell {{bills.length ? 'line' : ''}}" hover-class="pressed" hover-stay-time="80" bindtap="onAddBill" aria-role="button">

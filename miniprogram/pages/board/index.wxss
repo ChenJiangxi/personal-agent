@@ -1,23 +1,229 @@
-/* ---------- 页头 ---------- */
-.hero {
+/* 第三版：天色区 + 主角卡 + 时间轴 + 小组件。公共组件见 app.wxss 末尾 */
+.td {
+  min-height: 100vh;
+  background: var(--paper);
+}
+
+/* ---------- 天色区（自定义导航，从状态栏下就开始） ---------- */
+.td-sky {
+  padding-left: 40rpx;
+  padding-right: 32rpx;
+  padding-bottom: 56rpx;
+}
+.td-top {
+  display: flex;
+  align-items: flex-start;
+}
+.td-top-text {
+  padding-top: 8rpx;
+}
+.td-hello {
+  font-size: 60rpx;
+  font-weight: 700;
+  line-height: 1.15;
+  letter-spacing: -0.02em;
+}
+.td-date {
+  margin-top: 8rpx;
+}
+.td-weather {
   display: flex;
   align-items: center;
-  padding: 16rpx 8rpx 8rpx;
+  margin-top: 24rpx;
 }
-.hero-title {
-  margin-top: 8rpx;
+.td-temp {
+  margin-right: 16rpx;
 }
-.hero-sk {
+.td-weather-text {
+  min-width: 0;
+}
+.td-mascot {
+  flex: none;
+  width: 216rpx;
+  height: 216rpx;
+  margin: -8rpx -8rpx 0 16rpx;
+}
+.td-summary {
+  margin-top: 24rpx;
+  font-size: 34rpx;
+  font-weight: 600;
+  line-height: 1.35;
+}
+.td-summary-sk {
   width: 360rpx;
-  height: 56rpx;
-  margin-top: 8rpx;
+  height: 48rpx;
+  margin-top: 24rpx;
   border-radius: var(--radius-m);
 }
-.hero-mascot {
+.td-body {
+  padding: 0 32rpx 64rpx;
+  margin-top: -24rpx;
+}
+
+/* ---------- 主角卡 ---------- */
+.td-hero {
+  padding: 28rpx 32rpx 32rpx;
+  border-radius: var(--radius-xl);
+  box-shadow: var(--shadow-2);
+}
+.td-hero-head {
+  margin-bottom: 8rpx;
+}
+.td-hero-tile {
+  width: 56rpx;
+  height: 56rpx;
+  border-radius: 18rpx;
+}
+.td-hero-tile .clay {
+  width: 40rpx;
+  height: 40rpx;
+}
+.td-hero-label {
+  margin-left: 16rpx;
+  font-weight: 600;
+}
+.td-hero-head .icon-btn {
+  margin: -16rpx -16rpx -16rpx 0;
+}
+.td-hero-time {
+  align-items: baseline;
+  margin-top: 12rpx;
+}
+.td-hero-sub {
+  margin-left: 20rpx;
+  font-weight: 600;
+}
+.td-hero-title {
+  margin-top: 16rpx;
+}
+.td-hero-note {
+  margin-top: 4rpx;
+}
+.td-hero-actions {
+  display: flex;
+  margin-top: 28rpx;
+}
+.td-hero-actions button.btn {
+  flex: 1;
+}
+.td-hero-actions button.btn + button.btn {
+  margin-left: 16rpx !important;
+}
+
+/* ---------- 今天接下来：时间轴 ---------- */
+.td-tl {
+  padding: 12rpx 8rpx 12rpx 32rpx;
+}
+.td-tl-row {
+  display: flex;
+  align-items: flex-start;
+}
+.td-tl-time {
   width: 112rpx;
-  height: 112rpx;
   flex: none;
-  margin-left: 24rpx;
+  padding-top: 26rpx;
+  line-height: 1.2;
+}
+/* 竖线贯穿整行，最后一行只画到圆点 */
+.td-tl-rail {
+  position: relative;
+  flex: none;
+  width: 40rpx;
+  align-self: stretch;
+}
+.td-tl-rail::before {
+  content: "";
+  position: absolute;
+  left: 19rpx;
+  top: 0;
+  bottom: 0;
+  width: 2rpx;
+  background: var(--line);
+}
+.td-tl-row:first-child .td-tl-rail::before { top: 36rpx; }
+.td-tl-last .td-tl-rail::before { bottom: auto; height: 36rpx; }
+.td-tl-row:first-child.td-tl-last .td-tl-rail::before { display: none; }
+.td-tl-dot {
+  position: absolute;
+  left: 10rpx;
+  top: 28rpx;
+  width: 20rpx;
+  height: 20rpx;
+  border-radius: 50%;
+  background: var(--tone);
+  box-shadow: 0 0 0 6rpx var(--tone-soft);
+}
+.td-tl-body {
+  padding: 20rpx 0 24rpx 12rpx;
+}
+.td-tl-more {
+  margin-top: 4rpx;
+}
+
+/* ---------- 小组件 ---------- */
+.td-widgets {
+  margin-top: 56rpx;
+}
+.td-w-fig {
+  align-items: baseline;
+}
+.td-w-name {
+  margin-top: 12rpx;
+  font-size: 30rpx;
+  font-weight: 600;
+  line-height: 1.35;
+}
+.td-w-bar {
+  height: 10rpx;
+  margin-top: 20rpx;
+  border-radius: 999rpx;
+  background: rgba(31, 28, 24, 0.08);
+  overflow: hidden;
+}
+.td-w-bar-fill {
+  height: 100%;
+  border-radius: 999rpx;
+  background: var(--tone);
+}
+.td-w-bar-over {
+  background: var(--warn);
+}
+.td-w-goal {
+  flex-direction: row;
+  align-items: center;
+  min-height: 0;
+}
+.td-w-goal-text {
+  padding-right: 24rpx;
+}
+.td-w-goal-title {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+}
+.td-w-ring {
+  --ring-size: 152rpx;
+  --ring-width: 16rpx;
+}
+
+/* ---------- 在盯着、收起的块 ---------- */
+.watch-tile {
+  margin-right: 24rpx;
+}
+.fold-cell {
+  padding-top: 20rpx;
+  padding-bottom: 20rpx;
+}
+.fold-tile {
+  width: 64rpx;
+  height: 64rpx;
+  border-radius: 20rpx;
+  margin-right: 24rpx;
+}
+.fold-tile .clay {
+  width: 44rpx;
+  height: 44rpx;
 }
 
 .sk-card {
@@ -95,7 +301,7 @@
 
 /* ---------- 收起的卡片：之后、最近 7 天 ---------- */
 .fold {
-  margin-top: 48rpx;
+  margin-top: 56rpx;
 }
 .fold + .fold {
   margin-top: 24rpx;
@@ -210,28 +416,25 @@ button.btn.tcard-cancel {
   .live-dot { animation: none; }
 }
 
-/* ---------- 目标 ---------- */
-.goal-row {
-  padding-top: 28rpx;
-  padding-bottom: 28rpx;
+/* 滚动后出现的顶栏：盖住状态栏和胶囊这一条，内容不再和时间、电量叠在一起 */
+.td-bar {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 50;
+  background: var(--paper);
+  box-shadow: 0 1rpx 0 var(--line);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 180ms var(--ease);
 }
-.goal-title {
-  font-size: 30rpx;
-  font-weight: 500;
-  line-height: 1.45;
-}
-.goal-count {
-  margin-left: 16rpx;
-}
-.goal-bar {
-  margin-top: 16rpx;
-}
-.goal-next {
-  margin-top: 12rpx;
-}
-.goal-due {
-  margin-top: 4rpx;
-}
-.goal-go {
-  margin-left: 16rpx;
+.td-bar-on { opacity: 1; }
+.td-bar-title {
+  position: absolute;
+  left: 0;
+  right: 0;
+  text-align: center;
+  font-size: 32rpx;
+  font-weight: 600;
 }

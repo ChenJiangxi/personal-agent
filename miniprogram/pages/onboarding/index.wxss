@@ -78,14 +78,14 @@
   text-align: left;
 }
 .ob-can-row {
-  align-items: flex-start;
+  align-items: center;
   padding: 24rpx 0;
 }
 .ob-can-row + .ob-can-row {
   border-top: 1rpx solid var(--line);
 }
 .ob-can-icon {
-  margin: 4rpx 24rpx 0 0;
+  margin-right: 24rpx;
 }
 .ob-can-title {
   font-weight: 600;

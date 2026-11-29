@@ -7,35 +7,33 @@
   margin-top: 40rpx;
 }
 
-/* ---------- 本月 ---------- */
+/* ---------- 本月（第三版）：薄荷色浅底铺满宽度，大数字 + 预算环 ---------- */
 .mn-hero {
-  padding: 16rpx 8rpx 0;
+  margin: -32rpx -32rpx 0;
+  padding: 40rpx 40rpx 36rpx;
+}
+.mn-hero-row {
+  align-items: center;
 }
 .mn-total {
   align-items: baseline;
-  margin-top: 8rpx;
+  margin-top: 16rpx;
 }
 .mn-yen {
-  margin-right: 8rpx;
+  margin-right: 6rpx;
 }
-.mn-total-budget {
-  margin-top: 24rpx;
+.mn-ring {
+  margin-left: 24rpx;
 }
-.mn-bar {
-  height: 14rpx;
+.mn-ring-text {
+  text-align: center;
+  line-height: 1;
 }
-.mn-bar-s {
-  margin-top: 14rpx;
-}
-.mn-bar-near .pbar-fill {
-  background: var(--accent);
-  opacity: 0.6;
-}
-.mn-bar-over .pbar-fill {
-  background: var(--accent);
+.mn-ring-s-text {
+  font-size: 22rpx;
 }
 .mn-total-meta {
-  margin-top: 12rpx;
+  margin-top: 24rpx;
 }
 .mn-set-total {
   margin-top: 24rpx;
@@ -72,6 +70,9 @@
   margin-left: 24rpx;
   text-align: right;
   flex: none;
+}
+.mn-left {
+  margin-top: 8rpx;
 }
 .mn-detail {
   justify-content: center;

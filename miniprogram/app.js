@@ -3,6 +3,20 @@ const subscribe = require('./utils/subscribe')
 
 const TOKEN_KEY = 'pa_token'
 
+// 大数字的字体（.figure）：先用内置的 data URL，不支持时退回服务端的同一个文件；都失败就用系统字，不影响使用
+function loadFigureFont() {
+  if (!wx.loadFontFace) return
+  const fallback = () => wx.loadFontFace({
+    global: true, family: 'Figure', source: 'url("' + config.API_BASE + '/static/figure.woff")', fail() {}
+  })
+  wx.loadFontFace({
+    global: true,
+    family: 'Figure',
+    source: 'url("' + require('./utils/figurefont.js') + '")',
+    fail: fallback
+  })
+}
+
 App({
   globalData: {
     token: '',
@@ -13,6 +27,7 @@ App({
   },
 
   onLaunch() {
+    loadFigureFont()
     this.globalData.token = wx.getStorageSync(TOKEN_KEY) || ''
     // 每次启动都重新登录一次，拿到最新的用户信息和配置。失败时页面自己重试。
     this.ready = this.login().catch(() => null)

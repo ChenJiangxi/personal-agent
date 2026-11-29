@@ -35,3 +35,14 @@ button.btn.intent-cancel {
   height: 200rpx;
   margin-bottom: 24rpx;
 }
+
+/* ---------- 第三版：淡紫页头 ---------- */
+.it-hero {
+  margin: -32rpx -32rpx 24rpx;
+  padding: 40rpx 40rpx 32rpx;
+}
+.it-hero-icon {
+  margin-right: 24rpx;
+  background: var(--card);
+  box-shadow: var(--shadow-1);
+}

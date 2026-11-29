@@ -27,10 +27,10 @@ Page({
     step: 0,
     // 设置完成那屏：它能做什么。故意把日程放最后，它不只是提醒工具
     abilities: [
-      { icon: 'bookmark', title: '帮你存东西', text: '转发给我的文章、截图、文件，以后问我就能找到' },
-      { icon: 'people', title: '记住身边的人', text: '家人朋友的生日（农历也行）、喜好，到日子前提醒你' },
-      { icon: 'file', title: '替你写、替你做', text: '请假条、邮件、纪要、生日贺卡，写好做好给你' },
-      { icon: 'bell-line', title: '盯着要办的事', text: '提醒、追问、记账、查资料，没办完我会再问' }
+      { clay: 'saved', tone: 'tone-amber', title: '帮你存东西', text: '转发给我的文章、截图、文件，以后问我就能找到' },
+      { clay: 'people', tone: 'tone-coral', title: '记住身边的人', text: '家人朋友的生日（农历也行）、喜好，到日子前提醒你' },
+      { clay: 'docs', tone: 'tone-sky', title: '替你写、替你做', text: '请假条、邮件、纪要、生日贺卡，写好做好给你' },
+      { clay: 'calendar', tone: 'tone-persimmon', title: '盯着要办的事', text: '提醒、追问、记账、查资料，没办完我会再问' }
     ],
     stepTitle: STEP_TITLES[0],
     nextText: '下一步',

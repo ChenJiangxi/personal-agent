@@ -2,8 +2,17 @@
   height: 200rpx;
   margin-top: 32rpx;
 }
+/* 页头（第三版）：柿子色浅底铺满宽度 */
 .cal-head {
-  padding: 16rpx 8rpx 0;
+  margin: -32rpx -32rpx 0;
+  padding: 40rpx 40rpx 32rpx;
+}
+.cal-icon {
+  background: var(--card);
+  box-shadow: var(--shadow-1);
+}
+.cal-title {
+  margin-top: 24rpx;
 }
 .cal-sub {
   margin-top: 12rpx;

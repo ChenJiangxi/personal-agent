@@ -6,6 +6,18 @@ const CATEGORIES = ['餐饮', '交通', '购物', '日用', '住房', '娱乐', 
 const CYCLES = [{ key: 'monthly', label: '每月' }, { key: 'yearly', label: '每年' }, { key: 'weekly', label: '每周' }]
 const REMIND = [{ days: 0, label: '当天' }, { days: 1, label: '提前 1 天' }, { days: 3, label: '提前 3 天' }, { days: 7, label: '提前 7 天' }]
 
+// 固定支出行开头的彩色图标：按记账分类
+const BILL_LEADS = {
+  住房: { tone: 'tone-amber', icon: 'home' }, 娱乐: { tone: 'tone-berry', icon: 'star' },
+  医疗: { tone: 'tone-coral', icon: 'health' }, 教育: { tone: 'tone-lilac', icon: 'school' },
+  学习: { tone: 'tone-lilac', icon: 'school' }, 交通: { tone: 'tone-sky', icon: 'travel' },
+  餐饮: { tone: 'tone-coral', icon: 'heart' }
+}
+function billLead(category) {
+  const l = BILL_LEADS[category] || { tone: 'tone-mint', icon: 'wallet' }
+  return { leadTone: l.tone, leadIcon: '/assets/icons/' + l.icon + '.svg' }
+}
+
 function pad(n) {
   return n < 10 ? '0' + n : '' + n
 }
@@ -76,7 +88,7 @@ Page({
       totalText: formatMoney(res.total_spent || 0),
       total,
       budgets: budgets.filter((b) => b.category !== '总'),
-      bills: (res.bills || []).map(decorateBill),
+      bills: (res.bills || []).map(decorateBill).map((b) => Object.assign(b, billLead(b.category))),
       billsTotalText: formatMoney(res.bills_monthly_total || 0)
     })
   },

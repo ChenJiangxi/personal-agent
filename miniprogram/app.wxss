@@ -17,6 +17,20 @@ page {
   --ok-soft: #E4F1E9;
   --warn: #C8553D;
   --shadow-1: 0 1rpx 2rpx rgba(31, 28, 24, 0.04), 0 12rpx 32rpx rgba(31, 28, 24, 0.05);
+  /* 浮起来的一级：今天页的主角卡、底部弹层 */
+  --shadow-2: 0 2rpx 4rpx rgba(31, 28, 24, 0.05), 0 24rpx 56rpx rgba(31, 28, 24, 0.09);
+  --radius-xl: 40rpx;
+
+  /* 功能色（第三版）：每个功能一种果色，见 docs/DESIGN.md「第三版视觉」和 utils/tones.js。
+     -soft 做块的底，主色做图标和进度，-ink 做浅底上的字 */
+  --amber: #E9A23B;     --amber-soft: #FCF0D9;  --amber-ink: #95600F;
+  --coral: #E8735F;     --coral-soft: #FCE6E0;  --coral-ink: #A6412E;
+  --sky: #4F8FE8;       --sky-soft: #E3EDFC;    --sky-ink: #2A5DAB;
+  --sage: #4FA57A;      --sage-soft: #E1F1E7;   --sage-ink: #2C6F4F;
+  --mint: #2EA39A;      --mint-soft: #DCF2EF;   --mint-ink: #1B6C65;
+  --lilac: #7C83E8;     --lilac-soft: #E8E9FB;  --lilac-ink: #484FB0;
+  --berry: #C65F8C;     --berry-soft: #F8E4EC;  --berry-ink: #8E3A60;
+  --tone: var(--accent); --tone-soft: var(--accent-soft); --tone-ink: var(--accent-ink);
   --radius-l: 32rpx;
   --radius-m: 20rpx;
   --ease: cubic-bezier(0.2, 0, 0, 1);
@@ -299,4 +313,183 @@ button.btn[disabled] { opacity: 0.4; }
 }
 .pbar-done .pbar-fill {
   background: var(--ok);
+}
+
+/* ======================================================================
+   第三版视觉：功能色、软陶图标、大数字、拼块、进度环、天色、入场动效
+   规则见 docs/DESIGN.md「第三版视觉」。页面只组合这些类，不自己调颜色。
+   ====================================================================== */
+
+/* ---------- 功能色：加在容器上，里面的 tile / icon-tile / ring / tone-* 跟着变 ---------- */
+.tone-amber { --tone: var(--amber); --tone-soft: var(--amber-soft); --tone-ink: var(--amber-ink); }
+.tone-coral { --tone: var(--coral); --tone-soft: var(--coral-soft); --tone-ink: var(--coral-ink); }
+.tone-sky { --tone: var(--sky); --tone-soft: var(--sky-soft); --tone-ink: var(--sky-ink); }
+.tone-sage { --tone: var(--sage); --tone-soft: var(--sage-soft); --tone-ink: var(--sage-ink); }
+.tone-mint { --tone: var(--mint); --tone-soft: var(--mint-soft); --tone-ink: var(--mint-ink); }
+.tone-lilac { --tone: var(--lilac); --tone-soft: var(--lilac-soft); --tone-ink: var(--lilac-ink); }
+.tone-berry { --tone: var(--berry); --tone-soft: var(--berry-soft); --tone-ink: var(--berry-ink); }
+.tone-persimmon { --tone: var(--accent); --tone-soft: var(--accent-soft); --tone-ink: var(--accent-ink); }
+.c-tone { color: var(--tone-ink); }
+.bg-tone { background: var(--tone-soft); }
+
+/* ---------- 大数字：圆润的 Nunito 数字（app.js 里 wx.loadFontFace 载入 Figure），没载上就用系统字 ---------- */
+.figure {
+  font-family: "Figure", -apple-system, "SF Pro Rounded", "PingFang SC", sans-serif;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.02em;
+  line-height: 1;
+}
+.figure-xl { font-size: 120rpx; }
+.figure-l { font-size: 80rpx; }
+.figure-m { font-size: 52rpx; }
+.figure-s { font-size: 36rpx; }
+/* 数字后面跟的单位：天、元、% */
+.figure-unit { font-size: 26rpx; font-weight: 600; margin-left: 6rpx; color: var(--ink-2); }
+
+/* ---------- 软陶图标（assets/clay/*.png，透明底） ---------- */
+.clay { flex: none; display: block; }
+.clay-s { width: 48rpx; height: 48rpx; }
+.clay-m { width: 72rpx; height: 72rpx; }
+.clay-l { width: 104rpx; height: 104rpx; }
+.clay-xl { width: 160rpx; height: 160rpx; }
+
+/* 列表行开头的图标底：圆角方块 + 功能色浅底，里面放软陶图标或线条图标 */
+.icon-tile {
+  flex: none;
+  width: 72rpx;
+  height: 72rpx;
+  border-radius: 22rpx;
+  background: var(--tone-soft);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.icon-tile .clay { width: 52rpx; height: 52rpx; }
+.icon-tile .icon-m { width: 36rpx; height: 36rpx; }
+.icon-tile-l { width: 96rpx; height: 96rpx; border-radius: 28rpx; }
+.icon-tile-l .clay { width: 72rpx; height: 72rpx; }
+
+/* 首字头像：人、家庭成员。颜色用 tone-* 按名字散开 */
+.avatar-letter {
+  flex: none;
+  width: 80rpx;
+  height: 80rpx;
+  border-radius: 50%;
+  background: var(--tone-soft);
+  color: var(--tone-ink);
+  font-size: 32rpx;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* ---------- 拼块：像手机桌面小组件。两列，大块跨两列 ---------- */
+.bento {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 20rpx;
+}
+.span-2 { grid-column: span 2; }
+.tile {
+  position: relative;
+  overflow: hidden;
+  min-height: 232rpx;
+  padding: 28rpx;
+  border-radius: var(--radius-xl);
+  background: var(--card);
+  box-shadow: var(--shadow-1);
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+}
+/* 带功能色的块：浅色底，不要阴影，靠颜色浮起来 */
+.tile-tint { background: var(--tone-soft); box-shadow: none; }
+.tile-head { display: flex; align-items: center; justify-content: space-between; }
+.tile-label { font-size: 26rpx; font-weight: 600; line-height: 1.3; color: var(--tone-ink); }
+.tile-body { margin-top: auto; padding-top: 20rpx; }
+.tile-meta { font-size: 24rpx; line-height: 1.4; color: var(--ink-2); margin-top: 8rpx; }
+/* 角落里的大图标：半露在块外，给块一点体积感 */
+.tile-art { position: absolute; right: -12rpx; bottom: -12rpx; width: 148rpx; height: 148rpx; opacity: 0.95; }
+
+/* ---------- 分组标题（第三版）：比 section-label 更有分量，右边可放「全部」 ---------- */
+.section-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  margin: 56rpx 8rpx 20rpx;
+}
+.section-title { font-size: 34rpx; font-weight: 700; line-height: 1.3; letter-spacing: -0.01em; }
+.section-link { font-size: 26rpx; color: var(--ink-2); padding: 8rpx 0 8rpx 16rpx; }
+
+/* ---------- 进度环：style="--p: 42"（0-100），外面套 tone-* 换颜色 ---------- */
+.ring {
+  --p: 0;
+  --ring-size: 112rpx;
+  --ring-width: 14rpx;
+  position: relative;
+  flex: none;
+  width: var(--ring-size);
+  height: var(--ring-size);
+  border-radius: 50%;
+  background: conic-gradient(var(--tone) calc(var(--p) * 1%), rgba(31, 28, 24, 0.08) 0);
+}
+.ring::after {
+  content: "";
+  position: absolute;
+  inset: var(--ring-width);
+  border-radius: 50%;
+  background: var(--ring-bg, var(--card));
+}
+.ring-center {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.ring-s { --ring-size: 72rpx; --ring-width: 10rpx; }
+.ring-l { --ring-size: 176rpx; --ring-width: 20rpx; }
+
+/* ---------- 天色：只给「今天」页顶部和专属页面头部，按早中晚换（utils/tones.js 的 skyOf） ---------- */
+.sky { border-radius: 0 0 48rpx 48rpx; }
+.sky-dawn { background: linear-gradient(180deg, #FBE3D3 0%, #F8EDE2 58%, var(--paper) 100%); }
+.sky-day { background: linear-gradient(180deg, #F7E9CF 0%, #F6EFE2 58%, var(--paper) 100%); }
+.sky-dusk { background: linear-gradient(180deg, #EBDDF1 0%, #F6E5DC 58%, var(--paper) 100%); }
+.sky-night { background: linear-gradient(180deg, #DCE1F4 0%, #ECEAF0 58%, var(--paper) 100%); }
+/* 按功能色铺的头部（专属页面、人、钱） */
+.sky-tone { background: linear-gradient(180deg, var(--tone-soft) 0%, var(--paper) 100%); }
+
+/* ---------- 入场：内容一块块浮上来。只用在首屏的块上，最多 6 级 ---------- */
+@keyframes rise-in {
+  from { opacity: 0; transform: translateY(24rpx); }
+  to { opacity: 1; transform: none; }
+}
+.rise { animation: rise-in 420ms var(--ease) both; }
+.rise-1 { animation-delay: 40ms; }
+.rise-2 { animation-delay: 80ms; }
+.rise-3 { animation-delay: 120ms; }
+.rise-4 { animation-delay: 160ms; }
+.rise-5 { animation-delay: 200ms; }
+.rise-6 { animation-delay: 240ms; }
+@media (prefers-reduced-motion: reduce) {
+  .rise { animation: none; }
+}
+
+/* 按下：块整体轻轻缩一下 */
+.press-scale { transform: scale(0.98); transition: transform 120ms var(--ease); }
+
+/* ---------- 功能色小标签 ---------- */
+.chip-tone {
+  display: inline-flex;
+  align-items: center;
+  height: 44rpx;
+  padding: 0 18rpx;
+  border-radius: 999rpx;
+  background: var(--tone-soft);
+  color: var(--tone-ink);
+  font-size: 22rpx;
+  font-weight: 600;
 }

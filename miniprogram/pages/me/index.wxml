@@ -17,33 +17,51 @@
   </view>
 
   <block wx:else>
-    <view class="me-head">
-      <image class="me-mascot" src="{{avatar}}" mode="aspectFit" />
-      <view class="grow">
-        <view class="t-heading ellipsis">{{agentName}}</view>
-        <view class="t-caption c-2 num me-sub"><block wx:if="{{memoryCount !== null}}">记着你的 {{memoryCount}} 件事</block><block wx:if="{{memoryCount !== null && activeCount !== null}}"> · </block><block wx:if="{{activeCount !== null}}">{{activeCount}} 个提醒在跑</block></view>
+    <!-- 页头：柿子色浅底，大号小盯、名字、性格；下面两个大数字 -->
+    <view class="me-hero sky-tone tone-persimmon rise">
+      <view class="me-head">
+        <image class="me-mascot" src="{{avatar}}" mode="aspectFit" />
+        <view class="grow">
+          <view class="t-heading ellipsis">{{agentName}}</view>
+          <view wx:if="{{styleText}}" class="me-style"><text class="chip-tone">{{styleText}}</text></view>
+        </view>
+        <button class="btn btn-soft btn-small me-edit" hover-class="btn-pressed" bindtap="onEditIdentity" aria-label="改名字、样子和性格">改样子</button>
       </view>
-      <button class="btn btn-text btn-small me-edit" hover-class="btn-pressed" bindtap="onEditIdentity" aria-label="改名字、样子和性格">改</button>
+      <view class="me-stats">
+        <view class="me-stat" hover-class="pressed-fade" hover-stay-time="80" bindtap="openMemory" aria-role="link" aria-label="记着你的 {{memoryCount || 0}} 件事">
+          <text class="figure figure-m">{{memoryCount === null ? '–' : memoryCount}}</text>
+          <text class="t-caption c-2">件事记着</text>
+        </view>
+        <view class="me-stat-gap"></view>
+        <view class="me-stat">
+          <text class="figure figure-m">{{activeCount === null ? '–' : activeCount}}</text>
+          <text class="t-caption c-2">个提醒在跑</text>
+        </view>
+      </view>
     </view>
 
     <!-- 看得见它记得什么、答应过什么、会什么、做过什么 -->
-    <view class="card me-activity">
+    <view class="card me-activity rise rise-1">
       <view class="cell" hover-class="pressed" hover-stay-time="80" bindtap="openMemory" aria-role="link" aria-label="它了解的你">
+        <view class="icon-tile tone-berry me-lead"><image class="clay" src="/assets/clay/memory.png" mode="aspectFit" /></view>
         <text class="grow cell-label">它了解的你</text>
         <text wx:if="{{memoryCount !== null}}" class="t-caption c-2 num">{{memoryCount}} 条</text>
         <image class="icon-m cell-chevron" src="/assets/icons/chevron.svg" mode="aspectFit" />
       </view>
-      <view class="cell line" hover-class="pressed" hover-stay-time="80" bindtap="openIntents" aria-role="link" aria-label="约定">
+      <view class="cell line me-line" hover-class="pressed" hover-stay-time="80" bindtap="openIntents" aria-role="link" aria-label="约定">
+        <view class="icon-tile tone-lilac me-lead"><image class="icon-m" src="/assets/icons/note.svg" mode="aspectFit" /></view>
         <text class="grow cell-label">约定</text>
         <text wx:if="{{intentCount !== null}}" class="t-caption c-2 num">{{intentCount ? intentCount + ' 个在生效' : '没有'}}</text>
         <image class="icon-m cell-chevron" src="/assets/icons/chevron.svg" mode="aspectFit" />
       </view>
-      <view class="cell line" hover-class="pressed" hover-stay-time="80" bindtap="openSkills" aria-role="link" aria-label="技能">
+      <view class="cell line me-line" hover-class="pressed" hover-stay-time="80" bindtap="openSkills" aria-role="link" aria-label="技能">
+        <view class="icon-tile tone-amber me-lead"><image class="clay" src="/assets/clay/lists.png" mode="aspectFit" /></view>
         <text class="grow cell-label">技能</text>
         <text wx:if="{{skillCount !== null}}" class="t-caption c-2 num">{{skillCount}} 个</text>
         <image class="icon-m cell-chevron" src="/assets/icons/chevron.svg" mode="aspectFit" />
       </view>
-      <view class="cell line" hover-class="pressed" hover-stay-time="80" bindtap="openActivity" aria-role="link" aria-label="{{agentName}}做过的事">
+      <view class="cell line me-line" hover-class="pressed" hover-stay-time="80" bindtap="openActivity" aria-role="link" aria-label="{{agentName}}做过的事">
+        <view class="icon-tile tone-sage me-lead"><image class="icon-m" src="/assets/icons/check.svg" mode="aspectFit" /></view>
         <text class="grow cell-label">{{agentName}}做过的事</text>
         <text class="t-caption c-2">能撤销</text>
         <image class="icon-m cell-chevron" src="/assets/icons/chevron.svg" mode="aspectFit" />
@@ -54,26 +72,30 @@
     <view class="card">
       <picker range="{{intervalLabels}}" value="{{intervalIndex}}" bindchange="onIntervalChange" disabled="{{!!saving}}">
         <view class="cell" hover-class="pressed" hover-stay-time="80">
+          <view class="icon-tile tone-persimmon me-lead"><image class="icon-m" src="/assets/icons/bell.svg" mode="aspectFit" /></view>
           <text class="grow cell-label">没确认时隔多久追问</text>
           <text class="t-caption c-2 num">{{intervalLabels[intervalIndex]}}</text>
           <image class="icon-m cell-chevron" src="/assets/icons/chevron.svg" mode="aspectFit" />
         </view>
       </picker>
       <picker range="{{maxLabels}}" value="{{maxIndex}}" bindchange="onMaxChange" disabled="{{!!saving}}">
-        <view class="cell line" hover-class="pressed" hover-stay-time="80">
+        <view class="cell line me-line" hover-class="pressed" hover-stay-time="80">
+          <view class="icon-tile tone-persimmon me-lead"><image class="icon-m" src="/assets/icons/repeat.svg" mode="aspectFit" /></view>
           <text class="grow cell-label">最多追问</text>
           <text class="t-caption c-2 num">{{maxLabels[maxIndex]}}</text>
           <image class="icon-m cell-chevron" src="/assets/icons/chevron.svg" mode="aspectFit" />
         </view>
       </picker>
       <picker range="{{tzLabels}}" value="{{tzIndex}}" bindchange="onTzChange" disabled="{{!!saving}}">
-        <view class="cell line" hover-class="pressed" hover-stay-time="80">
+        <view class="cell line me-line" hover-class="pressed" hover-stay-time="80">
+          <view class="icon-tile tone-sky me-lead"><image class="icon-m" src="/assets/icons/travel.svg" mode="aspectFit" /></view>
           <text class="grow cell-label">时区</text>
           <text class="t-caption c-2">{{tzLabels[tzIndex]}}</text>
           <image class="icon-m cell-chevron" src="/assets/icons/chevron.svg" mode="aspectFit" />
         </view>
       </picker>
-      <view class="cell line" hover-class="pressed" hover-stay-time="80" bindtap="onCity" aria-role="button" aria-label="设置所在城市">
+      <view class="cell line me-line" hover-class="pressed" hover-stay-time="80" bindtap="onCity" aria-role="button" aria-label="设置所在城市">
+        <view class="icon-tile tone-amber me-lead"><image class="icon-m" src="/assets/icons/home.svg" mode="aspectFit" /></view>
         <view class="grow">
           <view class="cell-label">城市</view>
           <view class="t-caption c-2">查天气用</view>
@@ -81,7 +103,8 @@
         <text class="t-caption {{user.city ? 'c-2' : 'c-3'}}">{{user.city || '没设置'}}</text>
         <image class="icon-m cell-chevron" src="/assets/icons/chevron.svg" mode="aspectFit" />
       </view>
-      <view class="cell line">
+      <view class="cell line me-line">
+        <view class="icon-tile tone-persimmon me-lead"><image class="icon-m" src="/assets/icons/bell-line.svg" mode="aspectFit" /></view>
         <view class="grow">
           <view class="cell-label">小程序通知</view>
           <view class="t-caption c-2 num">还能发 {{user.credits || 0}} 次</view>
@@ -93,13 +116,15 @@
     <view class="section-label">什么时候来找你</view>
     <view class="card">
       <view class="cell">
+        <view class="icon-tile tone-lilac me-lead"><image class="icon-m" src="/assets/icons/sparkle.svg" mode="aspectFit" /></view>
         <view class="grow">
           <view class="cell-label">主动找我</view>
           <view class="t-caption c-2">有要紧的事，{{agentName}}会先来说一声</view>
         </view>
         <switch class="cell-switch" checked="{{user.proactive}}" color="#1F1C18" disabled="{{saving === 'proactive'}}" bindchange="onProactive" aria-label="主动找我" />
       </view>
-      <view class="cell line">
+      <view class="cell line me-line">
+        <view class="icon-tile tone-sky me-lead"><image class="icon-m" src="/assets/icons/bell-line.svg" mode="aspectFit" /></view>
         <view class="grow">
           <view class="cell-label">免打扰</view>
           <view class="t-caption c-2">你自己设的提醒照常</view>
@@ -112,14 +137,16 @@
           <view class="quiet-time num" hover-class="pressed-fade" hover-stay-time="80" aria-role="button" aria-label="免打扰结束时间 {{user.quiet_end}}">{{user.quiet_end}}</view>
         </picker>
       </view>
-      <view class="cell line">
+      <view class="cell line me-line">
+        <view class="icon-tile tone-sage me-lead"><image class="icon-m" src="/assets/icons/repeat.svg" mode="aspectFit" /></view>
         <view class="grow">
           <view class="cell-label">主动跟进</view>
           <view class="t-caption c-2">面试、看病这类事过后，{{agentName}}来问结果</view>
         </view>
         <switch class="cell-switch" checked="{{user.followups}}" color="#1F1C18" disabled="{{saving === 'followups'}}" bindchange="onFollowups" aria-label="主动跟进" />
       </view>
-      <view class="cell line">
+      <view class="cell line me-line">
+        <view class="icon-tile tone-sky me-lead"><image class="icon-m" src="/assets/icons/calendar.svg" mode="aspectFit" /></view>
         <view class="grow">
           <view class="cell-label">每周预览</view>
           <view class="t-caption c-2">周日晚上发下周要做的事</view>
@@ -131,23 +158,23 @@
     <view class="section-label">连接</view>
     <view class="card">
       <view class="cell" hover-class="pressed" hover-stay-time="80" bindtap="openMail" aria-role="link" aria-label="邮箱，{{mailText}}">
-        <image class="icon-m oa-icon" src="/assets/icons/mail.svg" mode="aspectFit" />
+        <view class="icon-tile tone-sky me-lead"><image class="clay" src="/assets/clay/mail.png" mode="aspectFit" /></view>
         <view class="grow">
           <view class="cell-label">邮箱</view>
           <view class="t-caption ellipsis {{mailTone}}">{{mailText}}</view>
         </view>
         <image class="icon-m cell-chevron" src="/assets/icons/chevron.svg" mode="aspectFit" />
       </view>
-      <view class="cell line" hover-class="pressed" hover-stay-time="80" bindtap="openCalendar" aria-role="link" aria-label="订阅日历">
-        <image class="icon-m oa-icon" src="/assets/icons/calendar.svg" mode="aspectFit" />
+      <view class="cell line me-line" hover-class="pressed" hover-stay-time="80" bindtap="openCalendar" aria-role="link" aria-label="订阅日历">
+        <view class="icon-tile tone-persimmon me-lead"><image class="clay" src="/assets/clay/calendar.png" mode="aspectFit" /></view>
         <view class="grow">
           <view class="cell-label">订阅日历</view>
           <view class="t-caption c-3 ellipsis">提醒和生日同步到手机自带的日历</view>
         </view>
         <image class="icon-m cell-chevron" src="/assets/icons/chevron.svg" mode="aspectFit" />
       </view>
-      <view class="cell line" hover-class="pressed" hover-stay-time="80" bindtap="openFamily" aria-role="link" aria-label="家庭">
-        <image class="icon-m oa-icon" src="/assets/icons/family.svg" mode="aspectFit" />
+      <view class="cell line me-line" hover-class="pressed" hover-stay-time="80" bindtap="openFamily" aria-role="link" aria-label="家庭">
+        <view class="icon-tile tone-lilac me-lead"><image class="clay" src="/assets/clay/family.png" mode="aspectFit" /></view>
         <view class="grow">
           <view class="cell-label">家庭</view>
           <view class="t-caption c-3 ellipsis">和家人共享清单</view>

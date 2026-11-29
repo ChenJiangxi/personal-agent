@@ -7,29 +7,40 @@
   margin-top: 48rpx;
 }
 
-/* ---------- 页头 ---------- */
-.gp-head {
-  padding: 16rpx 8rpx 0;
+/* ---------- 页头（第三版）：青绿浅底 + 进度环 ---------- */
+.gp-hero {
+  margin: -32rpx -32rpx 0;
+  padding: 40rpx 40rpx 32rpx;
+}
+.gp-hero-row {
+  align-items: center;
+}
+.gp-kicker {
+  align-items: center;
+}
+.gp-clay {
+  margin-right: 12rpx;
 }
 .gp-title {
-  margin-top: 8rpx;
+  margin-top: 12rpx;
 }
-.gp-why {
-  margin-top: 16rpx;
-}
-.gp-progress {
-  margin-top: 32rpx;
-}
-.gp-count {
+.gp-ring {
   margin-left: 24rpx;
 }
+.gp-ring-text {
+  text-align: center;
+  line-height: 1;
+}
+.gp-why {
+  margin-top: 20rpx;
+}
 
-/* 最近进展：纸上一块下沉的底 */
+/* 最近进展：功能色浅底的一块 */
 .gp-note {
-  margin-top: 32rpx;
+  margin-top: 24rpx;
   padding: 24rpx 28rpx;
-  border-radius: var(--radius-m);
-  background: var(--sunk);
+  border-radius: var(--radius-l);
+  background: var(--tone-soft);
 }
 
 /* ---------- 步骤 ---------- */

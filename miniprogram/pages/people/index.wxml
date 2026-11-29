@@ -21,36 +21,46 @@
   </view>
 
   <block wx:else>
-    <!-- 30 天内的日子 -->
+    <!-- 30 天内的日子：横着滑的小块，大数字是还有几天 -->
     <block wx:if="{{soon.length}}">
-      <view class="section-label pp-first">快到的日子</view>
-      <view class="card">
-        <view
-          wx:for="{{soon}}"
-          wx:key="key"
-          class="cell pp-soon {{index ? 'line' : ''}}"
-          hover-class="pressed"
-          hover-stay-time="80"
-          data-id="{{item.id}}"
-          bindtap="openPerson"
-          aria-role="link"
-          aria-label="{{item.name}}{{item.next.label}}，{{item.next.next_text}}，{{item.next.leftText}}"
-        >
-          <view class="pp-days {{item.next.soon ? 'pp-days-soon' : ''}}">
-            <text class="pp-days-num num">{{item.next.days_left === 0 ? '今' : item.next.days_left}}</text>
-            <text class="t-micro">{{item.next.days_left === 0 ? '天' : '天后'}}</text>
-          </view>
-          <view class="grow">
-            <view class="t-body pp-strong ellipsis">{{item.name}} · {{item.next.label}}</view>
-            <view class="t-micro c-3 num ellipsis">{{item.next.next_text}}{{item.next.lunar ? ' · ' + item.next.date_text : ''}}{{item.next.ageText ? ' · ' + item.next.ageText : ''}}</view>
-          </view>
-          <image class="icon-s pp-go" src="/assets/icons/chevron.svg" mode="aspectFit" />
-        </view>
+      <view class="section-head pp-first">
+        <text class="section-title">快到的日子</text>
       </view>
+      <scroll-view class="pp-strip" scroll-x enhanced show-scrollbar="{{false}}">
+        <view class="pp-strip-inner">
+          <view
+            wx:for="{{soon}}"
+            wx:key="key"
+            class="tile tile-tint pp-day {{item.next.soon ? 'tone-persimmon' : item.tone}} rise rise-{{index + 1 > 6 ? 6 : index + 1}}"
+            hover-class="press-scale"
+            hover-stay-time="80"
+            data-id="{{item.id}}"
+            bindtap="openPerson"
+            aria-role="link"
+            aria-label="{{item.name}}{{item.next.label}}，{{item.next.next_text}}，{{item.next.leftText}}"
+          >
+            <view class="tile-head">
+              <view class="avatar-letter pp-day-avatar {{item.tone}}">{{item.initial}}</view>
+              <image class="clay clay-s" src="/assets/clay/people.png" mode="aspectFit" />
+            </view>
+            <view class="tile-body">
+              <view class="row pp-day-num">
+                <text class="figure figure-l">{{item.next.days_left === 0 ? '今' : item.next.days_left}}</text>
+                <text class="figure-unit">{{item.next.days_left === 0 ? '天' : '天后'}}</text>
+              </view>
+              <view class="t-body pp-strong ellipsis">{{item.name}} · {{item.next.label}}</view>
+              <view class="tile-meta num ellipsis">{{item.next.next_text}}{{item.next.lunar ? ' · 农历' : ''}}{{item.next.ageText ? ' · ' + item.next.ageText : ''}}</view>
+            </view>
+          </view>
+        </view>
+      </scroll-view>
     </block>
 
-    <view class="section-label {{soon.length ? '' : 'pp-first'}}">所有人</view>
-    <view class="card">
+    <view class="section-head {{soon.length ? '' : 'pp-first'}}">
+      <text class="section-title">所有人</text>
+      <text class="t-caption c-3 num">{{people.length}} 位</text>
+    </view>
+    <view class="card rise rise-2">
       <view
         wx:for="{{people}}"
         wx:key="id"
@@ -62,11 +72,11 @@
         aria-role="link"
         aria-label="{{item.name}}"
       >
-        <view class="pp-avatar">{{item.initial}}</view>
+        <view class="avatar-letter pp-avatar {{item.tone}}">{{item.initial}}</view>
         <view class="grow">
           <view class="row">
             <text class="t-body pp-strong ellipsis">{{item.name}}</text>
-            <text wx:if="{{item.relation}}" class="tag pp-rel">{{item.relation}}</text>
+            <text wx:if="{{item.relation}}" class="chip-tone pp-rel {{item.tone}}">{{item.relation}}</text>
           </view>
           <view wx:if="{{item.contact_due}}" class="t-caption c-accent ellipsis">{{item.contactText}}，该联系了</view>
           <view wx:elif="{{item.nextText}}" class="t-caption c-2 num ellipsis">{{item.nextText}}</view>

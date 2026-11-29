@@ -18,31 +18,31 @@
   margin-left: 16rpx !important;
 }
 
-/* ---------- 快到的日子：左边一块大数字 ---------- */
-.pp-soon {
-  min-height: 128rpx;
+/* ---------- 快到的日子（第三版）：横滑的功能色小块 ---------- */
+.pp-strip {
+  margin: 0 -32rpx;
+  white-space: nowrap;
 }
-.pp-days {
-  width: 96rpx;
-  height: 96rpx;
-  margin-right: 24rpx;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  border-radius: var(--radius-m);
-  background: var(--sunk);
-  color: var(--ink-2);
+.pp-strip-inner {
+  display: inline-flex;
+  padding: 0 32rpx 8rpx;
+}
+.pp-day {
+  width: 300rpx;
+  min-height: 300rpx;
+  margin-right: 20rpx;
+  white-space: normal;
   flex: none;
 }
-.pp-days-soon {
-  background: var(--accent-soft);
-  color: var(--accent-ink);
+.pp-day-avatar {
+  width: 64rpx;
+  height: 64rpx;
+  font-size: 28rpx;
+  background: var(--card);
 }
-.pp-days-num {
-  font-size: 40rpx;
-  font-weight: 600;
-  line-height: 1.1;
+.pp-day-num {
+  align-items: baseline;
+  margin-bottom: 12rpx;
 }
 
 /* ---------- 所有人 ---------- */
@@ -50,17 +50,7 @@
   min-height: 120rpx;
 }
 .pp-avatar {
-  width: 72rpx;
-  height: 72rpx;
   margin-right: 24rpx;
-  border-radius: 999rpx;
-  background: var(--sunk);
-  color: var(--ink-2);
-  font-size: 30rpx;
-  font-weight: 600;
-  line-height: 72rpx;
-  text-align: center;
-  flex: none;
 }
 .pp-rel {
   margin-left: 12rpx;

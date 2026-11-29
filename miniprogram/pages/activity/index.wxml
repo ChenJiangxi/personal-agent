@@ -18,12 +18,22 @@
   </view>
 
   <block wx:else>
+    <!-- 页头（第三版）：青绿浅底，说明能撤销 -->
+    <view class="act-hero sky-tone tone-sage rise">
+      <view class="row">
+        <view class="icon-tile icon-tile-l act-hero-icon"><image class="icon-m" src="/assets/icons/check.svg" mode="aspectFit" /></view>
+        <view class="grow">
+          <view class="t-heading">{{agentName}}做过的事</view>
+          <view class="t-caption c-2">每一件都记着，做错了能撤销</view>
+        </view>
+      </view>
+    </view>
     <block wx:for="{{groups}}" wx:for-item="g" wx:key="key">
       <view class="section-label">{{g.label}}</view>
       <view class="card timeline">
-        <view wx:for="{{g.items}}" wx:key="id" class="act {{item.undone ? 'act-undone' : ''}}">
+        <view wx:for="{{g.items}}" wx:key="id" class="act {{item.tone}} {{item.undone ? 'act-undone' : ''}}">
           <view class="act-rail">
-            <view class="act-dot"></view>
+            <view class="act-dot {{item.tone ? 'act-dot-tone' : ''}}"></view>
             <view wx:if="{{!item.isLast}}" class="act-line"></view>
           </view>
           <view class="grow act-body">

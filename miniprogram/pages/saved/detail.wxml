@@ -12,13 +12,19 @@
     </view>
 
     <block wx:elif="{{item}}">
-      <view class="row svd-head">
-        <view class="grow">
-          <view class="t-micro c-2 num">{{item.metaText}}</view>
-          <view class="t-heading break svd-title">{{item.title}}</view>
-        </view>
-        <view class="icon-btn svd-more" hover-class="pressed" hover-stay-time="80" bindtap="onMore" aria-role="button" aria-label="更多操作">
-          <image class="icon-m" src="/assets/icons/more.svg" mode="aspectFit" />
+      <!-- 页头（第三版）：琥珀色浅底铺满宽度 -->
+      <view class="svd-hero sky-tone tone-amber rise">
+        <view class="row svd-head">
+          <view class="grow">
+            <view class="row svd-kicker">
+              <image class="clay clay-s svd-clay" src="/assets/clay/saved.png" mode="aspectFit" />
+              <text class="t-micro c-tone num">{{item.metaText}}</text>
+            </view>
+            <view class="t-heading break svd-title">{{item.title}}</view>
+          </view>
+          <view class="icon-btn svd-more" hover-class="pressed" hover-stay-time="80" bindtap="onMore" aria-role="button" aria-label="更多操作">
+            <image class="icon-m" src="/assets/icons/more.svg" mode="aspectFit" />
+          </view>
         </view>
       </view>
 
@@ -44,7 +50,7 @@
       </block>
 
       <view wx:if="{{item.tags.length}}" class="svd-tags">
-        <text wx:for="{{item.tags}}" wx:for-item="tg" wx:key="*this" class="tag svd-tag">{{tg}}</text>
+        <text wx:for="{{item.tags}}" wx:for-item="tg" wx:key="*this" class="chip-tone tone-amber svd-tag">{{tg}}</text>
       </view>
 
       <view wx:if="{{item.note}}" class="svd-note t-caption c-2 break">你的备注：{{item.note}}</view>
