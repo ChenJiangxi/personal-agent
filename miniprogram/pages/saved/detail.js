@@ -1,9 +1,15 @@
 const api = require('../../utils/api')
 const { decorateSaved } = require('../../utils/format')
+const navtint = require('../../utils/navtint')
 
 const LONG_CHARS = 280 // 全文超过这么多字才出「展开全文」
 
 Page({
+  // 导航栏颜色跟着顶部色块走（utils/navtint.js）
+  onPageScroll(e) {
+    navtint.scroll(this, e.scrollTop)
+  },
+
   data: {
     id: null,
     loading: true,
@@ -28,6 +34,7 @@ Page({
     return api.get('/api/saved/' + this.data.id).then((it) => {
       const item = decorateSaved(it)
       this.setData({ item, loading: false, long: (it.content || '').length > LONG_CHARS })
+      navtint.tint(this, 'tone-amber')
     }).catch((err) => {
       if (this.data.item) wx.showToast({ title: err.message, icon: 'none' })
       else this.setData({ loading: false, error: err.message })

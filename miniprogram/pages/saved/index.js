@@ -1,6 +1,7 @@
 const api = require('../../utils/api')
 const { identity } = require('../../utils/avatar')
 const { decorateSaved } = require('../../utils/format')
+const navtint = require('../../utils/navtint')
 
 const KINDS = [
   { key: '', label: '全部' },
@@ -24,6 +25,11 @@ function kindLead(kind) {
 }
 
 Page({
+  // 导航栏颜色跟着顶部色块走（utils/navtint.js）
+  onPageScroll(e) {
+    navtint.scroll(this, e.scrollTop)
+  },
+
   data: {
     kinds: KINDS,
     kind: '',
@@ -54,6 +60,7 @@ Page({
       if (seq !== this.seq) return
       this.loaded = true
       this.setData({ loading: false, error: '', items: (res.items || []).map(decorateSaved).map((it) => Object.assign(it, kindLead(it.kind))) })
+      navtint.tint(this, 'tone-amber')
     }).catch((err) => {
       if (seq !== this.seq) return
       if (this.loaded) wx.showToast({ title: err.message, icon: 'none' })

@@ -1,5 +1,6 @@
 const api = require('../../utils/api')
 const { formatTime } = require('../../utils/time')
+const navtint = require('../../utils/navtint')
 
 // 接口没返回 providers 时用这份；「其他」要自己填服务器
 const FALLBACK_PROVIDERS = [
@@ -16,6 +17,11 @@ function emptyForm() {
 }
 
 Page({
+  // 导航栏颜色跟着顶部色块走（utils/navtint.js）
+  onPageScroll(e) {
+    navtint.scroll(this, e.scrollTop)
+  },
+
   data: {
     loading: true,
     error: '',
@@ -43,6 +49,7 @@ Page({
       this.loaded = true
       const providers = ((res.providers && res.providers.length) ? res.providers : FALLBACK_PROVIDERS).concat([OTHER])
       this.setData({ providers, loading: false })
+      navtint.tint(this, 'tone-sky')
       this.applyAccount(res.account)
       this.pickProvider(this.data.provider)
     }).catch((err) => {

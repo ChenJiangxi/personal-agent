@@ -23,7 +23,7 @@
 
   <block wx:else>
     <!-- 页头（第三版）：淡紫浅底铺满宽度，软陶小房子 -->
-    <view class="fam-hero sky-tone tone-lilac rise">
+    <view class="fam-hero sky-tone tone-lilac">
       <view class="row">
         <view class="icon-tile icon-tile-l fam-hero-icon"><image class="clay" src="/assets/clay/family.png" mode="aspectFit" /></view>
         <view class="grow">

@@ -12,7 +12,7 @@
 
   <block wx:elif="{{goal}}">
     <!-- 页头（第三版）：青绿浅底铺满宽度，左边标题，右边进度环 -->
-    <view class="gp-hero sky-tone tone-sage rise">
+    <view class="gp-hero sky-tone tone-sage">
       <view class="row gp-hero-row">
         <view class="grow">
           <view class="row gp-kicker">

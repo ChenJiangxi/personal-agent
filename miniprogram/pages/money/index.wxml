@@ -13,7 +13,7 @@
 
     <block wx:else>
       <!-- 本月花了多少 + 总预算：薄荷色浅底铺满宽度，左边大数字，右边预算环 -->
-      <view class="mn-hero sky-tone tone-mint rise">
+      <view class="mn-hero sky-tone tone-mint">
         <view class="row mn-hero-row">
           <view class="grow">
             <view class="tile-label">{{monthText}}花了</view>

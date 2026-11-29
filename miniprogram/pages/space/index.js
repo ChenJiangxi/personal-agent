@@ -5,6 +5,7 @@ const {
   decorateSpace, decorateGoal, decorateReminder, decorateSaved, decorateDoc, decorateBill, formatMoney, daysLeftText
 } = require('../../utils/format')
 const { spaceTone } = require('../../utils/tones')
+const navtint = require('../../utils/navtint')
 
 // 专属页面图标 → 页头用的软陶图标
 const SPACE_CLAY = {
@@ -86,6 +87,11 @@ function decorateBlock(b) {
 }
 
 Page({
+  // 导航栏颜色跟着顶部色块走（utils/navtint.js）
+  onPageScroll(e) {
+    navtint.scroll(this, e.scrollTop)
+  },
+
   data: {
     id: null,
     loading: true,
@@ -132,6 +138,7 @@ Page({
       clay: '/assets/clay/' + (SPACE_CLAY[sp.icon] || 'spaces') + '.png',
       blocks: (sp.blocks || []).map(decorateBlock).filter(Boolean)
     })
+    navtint.tint(this, this.data.tone)
   },
 
   onRetry() {

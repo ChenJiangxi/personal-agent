@@ -2,6 +2,7 @@ const api = require('../../utils/api')
 const subscribe = require('../../utils/subscribe')
 const { updateBoardBadge } = require('../../utils/badge')
 const { identity } = require('../../utils/avatar')
+const navtint = require('../../utils/navtint')
 
 // 页头性格小标签
 const STYLE_TEXT = { gentle: '温柔体贴', crisp: '干脆利落', witty: '有点损' }
@@ -25,6 +26,11 @@ function timezoneList(current) {
 }
 
 Page({
+  // 导航栏颜色跟着顶部色块走（utils/navtint.js）
+  onPageScroll(e) {
+    navtint.scroll(this, e.scrollTop)
+  },
+
   data: {
     user: null,
     config: null,
@@ -211,6 +217,7 @@ Page({
       getApp().setUser(res.user, res.config)
       this.applyUser(res.user, res.config)
       this.setData(Object.assign({ error: '', styleText: STYLE_TEXT[res.user && res.user.agent_style] || '' }, identity()))
+      navtint.tint(this, 'tone-persimmon')
     }).catch((err) => {
       if (!this.data.user) this.setData({ error: err.message })
     })

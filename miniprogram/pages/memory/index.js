@@ -2,6 +2,7 @@
 const api = require('../../utils/api')
 const { formatDay } = require('../../utils/time')
 const { identity } = require('../../utils/avatar')
+const navtint = require('../../utils/navtint')
 
 const SECTIONS = {
   directives: { title: '你希望它怎么做事', limit: 1500, placeholder: '比如：提醒要说具体时间；晚上 11 点后别打扰；回复简短' },
@@ -42,6 +43,11 @@ function profileOut(p) {
 }
 
 Page({
+  // 导航栏颜色跟着顶部色块走（utils/navtint.js）
+  onPageScroll(e) {
+    navtint.scroll(this, e.scrollTop)
+  },
+
   data: {
     loading: true,
     error: '',
@@ -82,6 +88,7 @@ Page({
         items,
         groups: group(items)
       })
+      navtint.tint(this, 'tone-berry')
     }).catch((err) => {
       if (this.loaded) {
         this.setData({ loading: false })

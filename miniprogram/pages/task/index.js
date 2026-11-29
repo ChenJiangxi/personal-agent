@@ -6,6 +6,7 @@ const { openDocx } = require('../../utils/docfile')
 const { identity } = require('../../utils/avatar')
 const { toEpoch, formatClock } = require('../../utils/time')
 const { nameTone } = require('../../utils/tones')
+const navtint = require('../../utils/navtint')
 
 const POLL_MS = 3000
 
@@ -131,6 +132,11 @@ function decorate(t, now, filter) {
 }
 
 Page({
+  // 导航栏颜色跟着顶部色块走（utils/navtint.js）
+  onPageScroll(e) {
+    navtint.scroll(this, e.scrollTop)
+  },
+
   data: {
     loading: true,
     error: '',
@@ -175,6 +181,7 @@ Page({
       this.raw = t
       const task = decorate(t, Date.now(), this.data.filter)
       this.setData({ task, loading: false, error: '' })
+      navtint.tint(this, task.statusTone)
       if (task.live) {
         this.schedule()
       } else {

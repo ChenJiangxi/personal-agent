@@ -12,7 +12,7 @@
 
   <block wx:elif="{{p}}">
     <!-- 页头（第三版）：这个人的颜色铺成浅底，大头像 -->
-    <view class="ps-hero sky-tone {{tone}} rise">
+    <view class="ps-hero sky-tone {{tone}}">
       <view class="row ps-head">
         <view class="avatar-letter ps-avatar {{tone}}">{{p.initial}}</view>
         <view class="grow">

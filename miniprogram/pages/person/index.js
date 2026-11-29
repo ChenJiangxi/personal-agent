@@ -3,6 +3,7 @@ const cal = require('../../utils/calendar')
 const { decoratePerson } = require('../../utils/format')
 const { nameTone } = require('../../utils/tones')
 const { monthNames, dayNames, toDate } = require('../../utils/lunar')
+const navtint = require('../../utils/navtint')
 
 const EVERY = [
   { label: '不提醒', days: 0 },
@@ -26,6 +27,11 @@ function plainDates(dates) {
 }
 
 Page({
+  // 导航栏颜色跟着顶部色块走（utils/navtint.js）
+  onPageScroll(e) {
+    navtint.scroll(this, e.scrollTop)
+  },
+
   data: {
     id: null,
     loading: true,
@@ -72,6 +78,7 @@ Page({
       aliasText: (p.aliases || []).join('、'),
       everyIndex: everyIndex(p.contact_every_days || 0)
     })
+    navtint.tint(this, this.data.tone)
   },
 
   patch(body, okText) {

@@ -2,6 +2,7 @@ const api = require('../../utils/api')
 const cal = require('../../utils/calendar')
 const { decorateGoal } = require('../../utils/format')
 const { identity } = require('../../utils/avatar')
+const navtint = require('../../utils/navtint')
 
 // 勾选后本地先算好进度和下一步，服务器返回后再以服务器为准
 function withToggled(raw, stepId) {
@@ -16,6 +17,11 @@ function withToggled(raw, stepId) {
 }
 
 Page({
+  // 导航栏颜色跟着顶部色块走（utils/navtint.js）
+  onPageScroll(e) {
+    navtint.scroll(this, e.scrollTop)
+  },
+
   data: {
     id: null,
     loading: true,
@@ -62,6 +68,7 @@ Page({
     if (!g) return
     this.raw = g
     this.setData({ goal: decorateGoal(g), loading: false, error: '' })
+    navtint.tint(this, 'tone-sage')
   },
 
   // ---------- 步骤 ----------

@@ -1,8 +1,14 @@
 // 一条自动化（第十一批）：规则（当 → 就 → 它能改什么）、开关、每次被触发后办了什么，可以改名、删掉。
 const api = require('../../utils/api')
 const { decorate, decorateRun } = require('../../utils/automation')
+const navtint = require('../../utils/navtint')
 
 Page({
+  // 导航栏颜色跟着顶部色块走（utils/navtint.js）
+  onPageScroll(e) {
+    navtint.scroll(this, e.scrollTop)
+  },
+
   data: {
     loading: true,
     error: '',
@@ -33,6 +39,7 @@ Page({
         a: decorate(res.automation || {}),
         runs: (res.runs || []).map(decorateRun)
       })
+      navtint.tint(this, this.data.a && this.data.a.tone)
     }).catch((err) => {
       if (this.data.a) return
       this.setData({ loading: false, error: (err && err.message) || '网络不太好，请稍后再试' })

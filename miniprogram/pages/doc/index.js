@@ -2,8 +2,14 @@ const api = require('../../utils/api')
 const { decorateDoc } = require('../../utils/format')
 const { parse, toPlain } = require('../../utils/markdown')
 const { openDocx } = require('../../utils/docfile')
+const navtint = require('../../utils/navtint')
 
 Page({
+  // 导航栏颜色跟着顶部色块走（utils/navtint.js）
+  onPageScroll(e) {
+    navtint.scroll(this, e.scrollTop)
+  },
+
   data: {
     id: null,
     loading: true,
@@ -28,6 +34,7 @@ Page({
     return api.get('/api/docs/' + this.data.id).then((d) => {
       this.raw = d
       this.setData({ doc: decorateDoc(d), blocks: parse(d.content), loading: false })
+      navtint.tint(this, 'tone-sky')
     }).catch((err) => {
       this.setData({ loading: false, error: this.raw ? '' : err.message })
       if (this.raw) wx.showToast({ title: err.message, icon: 'none' })

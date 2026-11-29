@@ -18,7 +18,7 @@
 
   <block wx:else>
     <!-- 页头：柿子色浅底，大号小盯、名字、性格；下面两个大数字 -->
-    <view class="me-hero sky-tone tone-persimmon rise">
+    <view class="me-hero sky-tone tone-persimmon">
       <view class="me-head">
         <image class="me-mascot" src="{{avatar}}" mode="aspectFit" />
         <view class="grow">

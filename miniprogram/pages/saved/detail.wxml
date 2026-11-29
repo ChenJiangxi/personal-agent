@@ -13,7 +13,7 @@
 
     <block wx:elif="{{item}}">
       <!-- 页头（第三版）：琥珀色浅底铺满宽度 -->
-      <view class="svd-hero sky-tone tone-amber rise">
+      <view class="svd-hero sky-tone tone-amber">
         <view class="row svd-head">
           <view class="grow">
             <view class="row svd-kicker">

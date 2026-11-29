@@ -13,7 +13,7 @@
 
   <block wx:else>
     <!-- 页头（第三版）：莓红浅底铺满宽度，软陶心形本子 -->
-    <view class="mem-hero sky-tone tone-berry rise">
+    <view class="mem-hero sky-tone tone-berry">
       <view class="row">
         <view class="icon-tile icon-tile-l mem-hero-icon"><image class="clay" src="/assets/clay/memory.png" mode="aspectFit" /></view>
         <view class="grow">

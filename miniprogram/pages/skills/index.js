@@ -2,6 +2,7 @@
 const api = require('../../utils/api')
 const { formatDay } = require('../../utils/time')
 const { identity } = require('../../utils/avatar')
+const navtint = require('../../utils/navtint')
 
 function decorate(s) {
   const meta = []
@@ -11,6 +12,11 @@ function decorate(s) {
 }
 
 Page({
+  // 导航栏颜色跟着顶部色块走（utils/navtint.js）
+  onPageScroll(e) {
+    navtint.scroll(this, e.scrollTop)
+  },
+
   data: {
     loading: true,
     error: '',
@@ -41,6 +47,7 @@ Page({
         learned: items.filter((s) => !s.builtin),
         builtin: items.filter((s) => s.builtin)
       })
+      navtint.tint(this, 'tone-amber')
     }).catch((err) => {
       if (this.loaded) {
         this.setData({ loading: false })

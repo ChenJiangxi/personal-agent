@@ -2,6 +2,7 @@
 // 图表全部是 CSS：柱子、环（conic-gradient）、打卡格子、横条。
 const api = require('../../utils/api')
 const { identity } = require('../../utils/avatar')
+const navtint = require('../../utils/navtint')
 
 // 分类环的配色顺序（app.wxss 的功能色）
 const PALETTE = ['mint', 'amber', 'coral', 'sky', 'lilac', 'sage', 'berry']
@@ -132,6 +133,11 @@ function decorate(d, range) {
 }
 
 Page({
+  // 导航栏颜色跟着顶部色块走（utils/navtint.js）
+  onPageScroll(e) {
+    navtint.scroll(this, e.scrollTop)
+  },
+
   data: {
     range: 'week',
     ranges: [{ key: 'week', label: '本周' }, { key: 'month', label: '本月' }],
@@ -158,6 +164,7 @@ Page({
     return api.get('/api/insights', { range }).then((d) => {
       if (seq !== this.seq) return // 切换得快时，只认最后一次
       this.setData({ view: decorate(d, range), loading: false, error: '' })
+      navtint.tint(this, 'tone-lilac')
     }).catch((err) => {
       if (seq !== this.seq) return
       this.setData({ loading: false, error: (err && err.message) || '网络不太好，请稍后再试' })

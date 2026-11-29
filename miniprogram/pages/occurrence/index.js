@@ -3,6 +3,7 @@ const subscribe = require('../../utils/subscribe')
 const { decorateOccurrence } = require('../../utils/format')
 const { identity } = require('../../utils/avatar')
 const cal = require('../../utils/calendar')
+const navtint = require('../../utils/navtint')
 
 const SNOOZES = [
   { minutes: 10, label: '10 分钟后' },
@@ -16,6 +17,11 @@ function templateId() {
 }
 
 Page({
+  // 导航栏颜色跟着顶部色块走（utils/navtint.js）
+  onPageScroll(e) {
+    navtint.scroll(this, e.scrollTop)
+  },
+
   data: {
     id: null,
     loading: true,
@@ -48,6 +54,7 @@ Page({
     this.setData({ loading: true, error: '' })
     api.get('/api/occurrences/' + this.data.id).then((occ) => {
       this.setData({ occ: decorateOccurrence(occ), loading: false })
+      navtint.tint(this, this.data.occ && this.data.occ.status === 'confirmed' ? 'tone-sage' : 'tone-persimmon')
     }).catch((err) => {
       this.setData({ loading: false, error: err.message })
     })
@@ -67,6 +74,7 @@ Page({
     this.setData({ busy: 'confirm' })
     api.post('/api/occurrences/' + this.data.id + '/confirm').then((occ) => {
       this.setData({ occ: decorateOccurrence(occ), busy: '' })
+      navtint.tint(this, this.data.occ && this.data.occ.status === 'confirmed' ? 'tone-sage' : 'tone-persimmon')
     }).catch((err) => {
       this.setData({ busy: '' })
       wx.showToast({ title: err.message, icon: 'none' })
@@ -81,6 +89,7 @@ Page({
     this.setData({ busy: 'snooze-' + minutes })
     api.post('/api/occurrences/' + this.data.id + '/snooze', { minutes }).then((occ) => {
       this.setData({ occ: decorateOccurrence(occ), busy: '' })
+      navtint.tint(this, this.data.occ && this.data.occ.status === 'confirmed' ? 'tone-sage' : 'tone-persimmon')
       wx.showToast({ title: label + '再提醒你', icon: 'none' })
     }).catch((err) => {
       this.setData({ busy: '' })

@@ -18,7 +18,7 @@
 
   <block wx:else>
     <!-- 页头（第三版）：琥珀浅底 -->
-    <view class="sk-hero sky-tone tone-amber rise">
+    <view class="sk-hero sky-tone tone-amber">
       <view class="row">
         <view class="icon-tile icon-tile-l sk-hero-icon"><image class="clay" src="/assets/clay/lists.png" mode="aspectFit" /></view>
         <view class="grow">

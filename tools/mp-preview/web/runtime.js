@@ -301,6 +301,28 @@
     cur[keys[keys.length - 1]] = value
   }
 
+  // 只实现 select(...).boundingClientRect(cb).exec()，够量页面上某块的位置和大小
+  function selectorQuery() {
+    const jobs = []
+    const q = {
+      in: () => q,
+      select: (sel) => ({
+        boundingClientRect: (cb) => {
+          jobs.push(() => {
+            const el = frame.contentDocument && frame.contentDocument.querySelector(sel)
+            const r = el ? el.getBoundingClientRect() : null
+            const out = r ? { top: r.top, bottom: r.bottom, left: r.left, right: r.right, width: r.width, height: r.height } : null
+            if (cb) cb(out)
+            return out
+          })
+          return q
+        }
+      }),
+      exec: (cb) => { setTimeout(() => { const res = jobs.map((f) => f()); if (cb) cb(res) }, 0); return q }
+    }
+    return q
+  }
+
   async function loadPage(route, query) {
     const [wxml, wxss, jsonText] = await Promise.all([fetchText(route + '.wxml'), fetchText(route + '.wxss'), fetchText(route + '.json')])
     pendingPageDef = null
@@ -318,6 +340,7 @@
     page.__tpl = parseWxml(wxml)
     page.__css = convertCss(wxss, route)
     page.__json = jsonText ? JSON.parse(jsonText) : {}
+    page.createSelectorQuery = () => selectorQuery()
     page.setData = function (obj, cb) {
       Object.keys(obj || {}).forEach((k) => setPath(page.data, k, clone(obj[k])))
       if (cb) page.__callbacks.push(cb)
@@ -372,7 +395,7 @@
   function paintChrome(page) {
     const win = Object.assign({}, appJson.window || {}, page.__json || {})
     document.getElementById('phone').classList.toggle('custom-nav', win.navigationStyle === 'custom')
-    const bg = win.navigationBarBackgroundColor || '#ffffff'
+    const bg = page.__navBg || win.navigationBarBackgroundColor || '#ffffff'
     const fg = win.navigationBarTextStyle === 'white' ? '#ffffff' : '#111111'
     for (const id of ['statusbar', 'navbar']) { const n = document.getElementById(id); n.style.background = bg; n.style.color = fg }
     document.getElementById('phone').style.background = win.backgroundColor || bg
@@ -513,6 +536,13 @@
       if (p.onShow) p.onShow()
     },
     nextTick: (f) => later(f),
+    setNavigationBarColor: (o) => {
+      const p = currentPage()
+      if (p) p.__navBg = o.backgroundColor
+      for (const id of ['statusbar', 'navbar']) { const n = document.getElementById(id); if (n) n.style.background = o.backgroundColor }
+    },
+    setBackgroundColor: () => {},
+    createSelectorQuery: () => selectorQuery(),
     hideHomeButton: () => {},
     pageScrollTo: () => {},
     loadFontFace: (o = {}) => {

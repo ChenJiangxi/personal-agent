@@ -2,6 +2,7 @@
 const api = require('../../utils/api')
 const { formatDay } = require('../../utils/time')
 const { identity } = require('../../utils/avatar')
+const navtint = require('../../utils/navtint')
 
 const STATE = {
   armed: { text: '生效中', tone: 'c-ok' },
@@ -25,6 +26,11 @@ function decorate(it) {
 }
 
 Page({
+  // 导航栏颜色跟着顶部色块走（utils/navtint.js）
+  onPageScroll(e) {
+    navtint.scroll(this, e.scrollTop)
+  },
+
   data: {
     loading: true,
     error: '',
@@ -49,6 +55,7 @@ Page({
       const items = (res.items || []).map(decorate)
       items.sort((a, b) => (b.armed ? 1 : 0) - (a.armed ? 1 : 0))
       this.setData({ loading: false, error: '', items })
+      navtint.tint(this, 'tone-lilac')
     }).catch((err) => {
       if (this.loaded) {
         this.setData({ loading: false })

@@ -2,6 +2,7 @@
 const api = require('../../utils/api')
 const { formatClock, formatDayLong, dayKey } = require('../../utils/time')
 const { identity } = require('../../utils/avatar')
+const navtint = require('../../utils/navtint')
 
 const PAGE_SIZE = 30
 
@@ -40,6 +41,11 @@ function group(items) {
 }
 
 Page({
+  // 导航栏颜色跟着顶部色块走（utils/navtint.js）
+  onPageScroll(e) {
+    navtint.scroll(this, e.scrollTop)
+  },
+
   data: {
     agentName: '',
     avatarHappy: '',
@@ -75,6 +81,7 @@ Page({
     return api.get('/api/activities', { limit: PAGE_SIZE }).then((res) => {
       this.apply((res.items || []).map(decorate), !!res.has_more)
       this.setData({ loading: false, error: '' })
+      navtint.tint(this, 'tone-sage')
     }).catch((err) => {
       if (this.data.items.length) wx.showToast({ title: err.message, icon: 'none' })
       this.setData({ loading: false, error: this.data.items.length ? '' : err.message })

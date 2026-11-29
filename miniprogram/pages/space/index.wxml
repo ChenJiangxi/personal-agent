@@ -14,7 +14,7 @@
 
     <block wx:elif="{{space}}">
       <!-- 页头（第三版）：按页面主题的功能色铺满宽度，软陶图标 -->
-      <view class="sp-hero sky-tone {{tone}} rise">
+      <view class="sp-hero sky-tone {{tone}}">
         <view class="row sp-head">
           <view class="icon-tile icon-tile-l sp-icon"><image class="clay" src="{{clay}}" mode="aspectFit" /></view>
           <view class="grow">

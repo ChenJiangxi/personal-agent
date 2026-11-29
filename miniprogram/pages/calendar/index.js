@@ -1,4 +1,5 @@
 const api = require('../../utils/api')
+const navtint = require('../../utils/navtint')
 
 // 各家日历的添加步骤
 const GUIDES = [
@@ -9,6 +10,11 @@ const GUIDES = [
 ]
 
 Page({
+  // 导航栏颜色跟着顶部色块走（utils/navtint.js）
+  onPageScroll(e) {
+    navtint.scroll(this, e.scrollTop)
+  },
+
   data: {
     loading: true,
     error: '',
@@ -42,6 +48,7 @@ Page({
       url: (res && res.url) || '',
       webcal: (res && res.webcal) || ''
     })
+    navtint.tint(this, 'tone-persimmon')
   },
 
   onToggle(e) {

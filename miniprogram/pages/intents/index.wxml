@@ -19,7 +19,7 @@
 
   <block wx:else>
   <!-- 页头（第三版）：淡紫浅底 -->
-  <view class="it-hero sky-tone tone-lilac rise">
+  <view class="it-hero sky-tone tone-lilac">
     <view class="row">
       <view class="icon-tile icon-tile-l it-hero-icon"><image class="icon-m" src="/assets/icons/note.svg" mode="aspectFit" /></view>
       <view class="grow">

@@ -13,7 +13,7 @@
 
     <block wx:elif="{{doc}}">
       <!-- 页头（第三版）：天蓝浅底铺满宽度，软陶纸笔 -->
-      <view class="dp-hero sky-tone tone-sky rise">
+      <view class="dp-hero sky-tone tone-sky">
         <view class="dp-head row">
           <view class="icon-tile icon-tile-l dp-icon"><image class="clay" src="/assets/clay/docs.png" mode="aspectFit" /></view>
           <view class="grow">

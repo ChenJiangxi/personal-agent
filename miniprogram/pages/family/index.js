@@ -1,8 +1,14 @@
 const { nameTone } = require('../../utils/tones')
 const api = require('../../utils/api')
 const { currentAgentName } = require('../../utils/avatar')
+const navtint = require('../../utils/navtint')
 
 Page({
+  // 导航栏颜色跟着顶部色块走（utils/navtint.js）
+  onPageScroll(e) {
+    navtint.scroll(this, e.scrollTop)
+  },
+
   data: {
     loading: true,
     error: '',
@@ -37,6 +43,7 @@ Page({
     this.family = f || null
     if (!f) {
       this.setData({ loading: false, error: '', family: null })
+      navtint.tint(this, null) // 还没有家庭：没有色块，导航栏用纸色
       return
     }
     const members = f.members || []
@@ -51,6 +58,7 @@ Page({
       others: members.filter((m) => !m.is_me).map((m) => Object.assign({}, m, { initial: (m.label || '?').slice(0, 1), tone: nameTone(m.label) })),
       sharable: (this.listNames || []).filter((n) => shared.indexOf(n) < 0)
     })
+    navtint.tint(this, 'tone-lilac')
   },
 
   // ---------- 还没有家庭 ----------

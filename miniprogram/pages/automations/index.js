@@ -3,8 +3,14 @@
 const api = require('../../utils/api')
 const { identity } = require('../../utils/avatar')
 const { decorate, decorateExample } = require('../../utils/automation')
+const navtint = require('../../utils/navtint')
 
 Page({
+  // 导航栏颜色跟着顶部色块走（utils/navtint.js）
+  onPageScroll(e) {
+    navtint.scroll(this, e.scrollTop)
+  },
+
   data: {
     loading: true,
     error: '',
@@ -39,6 +45,7 @@ Page({
         onCount: items.filter((a) => a.enabled).length,
         runTotal: items.reduce((n, a) => n + a.runs, 0)
       })
+      navtint.tint(this, 'tone-amber')
     }).catch((err) => {
       if (this.data.items.length) return // 刷新失败不打断已有内容
       this.setData({ loading: false, error: (err && err.message) || '网络不太好，请稍后再试' })

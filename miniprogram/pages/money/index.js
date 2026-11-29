@@ -1,6 +1,7 @@
 const api = require('../../utils/api')
 const cal = require('../../utils/calendar')
 const { decorateBudget, decorateBill, formatMoney } = require('../../utils/format')
+const navtint = require('../../utils/navtint')
 
 const CATEGORIES = ['餐饮', '交通', '购物', '日用', '住房', '娱乐', '医疗', '教育', '其他']
 const CYCLES = [{ key: 'monthly', label: '每月' }, { key: 'yearly', label: '每年' }, { key: 'weekly', label: '每周' }]
@@ -44,6 +45,11 @@ function cleanAmount(v) {
 }
 
 Page({
+  // 导航栏颜色跟着顶部色块走（utils/navtint.js）
+  onPageScroll(e) {
+    navtint.scroll(this, e.scrollTop)
+  },
+
   data: {
     loading: true,
     error: '',
@@ -91,6 +97,7 @@ Page({
       bills: (res.bills || []).map(decorateBill).map((b) => Object.assign(b, billLead(b.category))),
       billsTotalText: formatMoney(res.bills_monthly_total || 0)
     })
+    navtint.tint(this, 'tone-mint')
   },
 
   // ---------- 预算 ----------
