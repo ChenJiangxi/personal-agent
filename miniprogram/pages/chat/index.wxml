@@ -997,6 +997,7 @@
         class="composer-input"
         value="{{input}}"
         placeholder="{{pending.length ? '说点什么，或直接发送' : '跟' + agentName + '说…'}}"
+        aria-label="发给{{agentName}}的消息"
         placeholder-class="composer-ph"
         auto-height
         maxlength="1000"

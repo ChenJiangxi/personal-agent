@@ -10,16 +10,16 @@
   font-weight: 600;
 }
 
-/* ---------- 页头（第三版）：这个人的颜色铺满宽度 ---------- */
+/* ---------- 页头：与全局 page-head 对齐 ---------- */
 .ps-hero {
-  margin: -32rpx -32rpx 0;
-  padding: 40rpx 40rpx 32rpx;
+  margin: 0;
+  padding-bottom: 32rpx;
 }
 .ps-avatar {
-  width: 144rpx;
-  height: 144rpx;
-  margin-right: 28rpx;
-  font-size: 56rpx;
+  width: 112rpx;
+  height: 112rpx;
+  margin-right: 24rpx;
+  font-size: 44rpx;
   background: var(--card);
   box-shadow: var(--shadow-1);
 }

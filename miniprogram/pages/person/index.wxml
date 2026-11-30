@@ -11,8 +11,8 @@
   </view>
 
   <block wx:elif="{{p}}">
-    <!-- 页头（第三版）：这个人的颜色铺成浅底，大头像 -->
-    <view class="ps-hero sky-tone {{tone}}">
+    <!-- 页头：头像、名字和关系 -->
+    <view class="page-head ps-hero {{tone}}">
       <view class="row ps-head">
         <view class="avatar-letter ps-avatar {{tone}}">{{p.initial}}</view>
         <view class="grow">

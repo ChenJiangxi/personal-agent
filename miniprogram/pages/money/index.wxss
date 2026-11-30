@@ -7,11 +7,12 @@
   margin-top: 40rpx;
 }
 
-/* ---------- 本月（第三版）：薄荷色浅底铺满宽度，大数字 + 预算环 ---------- */
+/* ---------- 本月：与全局 page-head 对齐 ---------- */
 .mn-hero {
-  margin: -32rpx -32rpx 0;
-  padding: 40rpx 40rpx 36rpx;
+  margin: 0;
+  padding-bottom: 32rpx;
 }
+.mn-hero .figure-xl { font-size: 96rpx; }
 .mn-hero-row {
   align-items: center;
 }

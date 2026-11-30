@@ -286,39 +286,42 @@ button.btn.invite-btn {
   font-weight: 500;
 }
 
-/* ---------- 空状态（第三版）：大号小盯 + 一句话 + 2×2 建议拼块 ---------- */
+/* ---------- 空状态：先说明能做什么，建议保持轻量 ---------- */
 .welcome {
-  padding: 72rpx 32rpx 32rpx;
+  padding: 40rpx 32rpx 32rpx;
   display: flex;
   flex-direction: column;
   align-items: center;
   text-align: center;
 }
 .welcome-mascot {
-  width: 256rpx;
-  height: 256rpx;
+  width: 176rpx;
+  height: 176rpx;
 }
 .welcome-title {
   margin-top: 16rpx;
-  font-size: 52rpx;
-  font-weight: 700;
-  line-height: 1.2;
-  letter-spacing: -0.02em;
+  font-size: 44rpx;
+  font-weight: 600;
+  line-height: 1.3;
+  letter-spacing: 0;
 }
 .welcome-text {
-  margin-top: 12rpx;
+  margin-top: 8rpx;
 }
 .welcome-ideas {
   width: 100%;
-  margin-top: 56rpx;
+  margin-top: 40rpx;
   text-align: left;
+  gap: 16rpx;
 }
 .welcome-idea {
-  min-height: 272rpx;
+  min-height: 200rpx;
+  padding: 24rpx;
 }
+.welcome-idea .clay-m { width: 56rpx; height: 56rpx; }
 .welcome-idea-text {
-  margin-top: 6rpx;
-  color: var(--ink);
+  margin-top: 8rpx;
+  color: var(--ink-2);
   display: -webkit-box;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 3;
@@ -391,8 +394,8 @@ button.btn.invite-btn {
   box-shadow: var(--shadow-2); /* 第三版：输入栏浮起来 */
 }
 .plus {
-  width: 72rpx;
-  height: 72rpx;
+  width: 88rpx;
+  height: 88rpx;
   flex: none;
   display: flex;
   align-items: center;
@@ -410,12 +413,12 @@ button.btn.invite-btn {
 }
 .composer-input {
   flex: 1;
-  min-height: 72rpx;
+  min-height: 88rpx;
   max-height: 240rpx;
-  padding: 16rpx 0;
-  margin-right: 16rpx;
+  padding: 22rpx 0;
+  margin-right: 12rpx;
   font-size: 32rpx;
-  line-height: 40rpx;
+  line-height: 44rpx;
   color: var(--ink);
   box-sizing: border-box;
 }
@@ -423,8 +426,8 @@ button.btn.invite-btn {
   color: var(--ink-3);
 }
 .send {
-  width: 72rpx;
-  height: 72rpx;
+  width: 88rpx;
+  height: 88rpx;
   flex: none;
   display: flex;
   align-items: center;
@@ -538,20 +541,23 @@ button.btn.invite-btn {
 }
 .pend-close {
   position: absolute;
-  top: 4rpx;
-  right: 4rpx;
-  width: 36rpx;
-  height: 36rpx;
+  top: -8rpx;
+  right: -8rpx;
+  width: 72rpx;
+  height: 72rpx;
   display: flex;
   align-items: center;
   justify-content: center;
   border-radius: 999rpx;
-  background: var(--card);
-  box-shadow: var(--shadow-1);
+  background: transparent;
 }
 .pend-close-icon {
   width: 24rpx;
   height: 24rpx;
+  padding: 12rpx;
+  border-radius: 999rpx;
+  background: var(--card);
+  box-shadow: var(--shadow-1);
 }
 
 /* ---------- 录音浮卡 ---------- */
@@ -1028,17 +1034,16 @@ button.btn.invite-btn {
 .linkc-foot .icon-s { margin-right: 8rpx; }
 
 /* ---------- 空状态：它想到的前两条 ---------- */
-.welcome-thought { align-self: stretch; margin: 40rpx 0 8rpx; }
+.welcome-thought { align-self: stretch; margin: 32rpx 0 8rpx; }
 .welcome-thought-head { margin: 0 8rpx 12rpx; }
 .welcome-thought-card {
   display: flex;
   align-items: center;
   margin-bottom: 16rpx;
-  padding: 20rpx 20rpx 20rpx 20rpx;
+  padding: 20rpx;
   border-radius: var(--radius-l);
   background: var(--card);
   box-shadow: var(--shadow-1);
-  border-left: 8rpx solid var(--tone);
 }
 .welcome-thought-text { margin: 0 16rpx; min-width: 0; }
 .welcome-thought-title { font-weight: 600; }
@@ -1369,15 +1374,15 @@ button.btn.hoc-btn-call {
   overflow: visible;
   padding: 6rpx 8rpx 0 0;
 }
-.msg-bot .bubble-text { font-size: 31rpx; line-height: 1.7; color: var(--ink); }
-.msg { margin-top: 20rpx; }
+.msg-bot .bubble-text { font-size: 30rpx; line-height: 1.65; color: var(--ink); }
+.msg { margin-top: 24rpx; }
 .avatar-col { width: 52rpx; margin-right: 20rpx; }
 .avatar { width: 52rpx; height: 52rpx; }
 
 /* 你的话 */
 .bubble-user {
   padding: 18rpx 28rpx;
-  border-radius: 36rpx 36rpx 10rpx 36rpx;
+  border-radius: 28rpx 28rpx 10rpx 28rpx;
 }
 .att-file { background: var(--card); box-shadow: var(--shadow-1); }
 
@@ -1403,7 +1408,7 @@ button.btn.hoc-btn-call {
   margin-left: 16rpx;
   font-size: 24rpx;
   font-weight: 500;
-  letter-spacing: 0.02em;
+  letter-spacing: 0;
   color: var(--ink-2);
 }
 .rcard-head .c-3 { margin-left: 0; }
@@ -1420,7 +1425,7 @@ button.btn.hoc-btn-call {
 
 /* 过程（查了哪些来源）：圆点不用彩色 */
 .proc-dot-0 { background: var(--ink-2); }
-.proc-dot-1 { background: #8E8A83; }
+.proc-dot-1 { background: #7B8490; }
 .proc-dot-2 { background: var(--ink-3); }
 
 /* 天气卡：白卡片，不铺天蓝渐变 */
@@ -1441,10 +1446,10 @@ button.btn.hoc-btn-call {
 /* 交给手机办：拨号按钮写号码，用系统数字字体 */
 button.btn.hoc-btn-call { font-family: -apple-system, "SF Pro Display", sans-serif; letter-spacing: 0.02em; }
 
-/* 输入栏：一圈细线 + 很淡的投影，不再整条浮起来 */
+/* 输入栏：清晰的边界和轻微浮起，发送与附件按钮保留足够点击区。 */
 .composer {
   background: var(--card);
-  box-shadow: 0 0 0 1rpx rgba(26, 25, 23, 0.08), 0 8rpx 24rpx rgba(26, 25, 23, 0.06);
+  box-shadow: var(--shadow-2);
 }
 .idea { box-shadow: inset 0 0 0 1rpx var(--line); }
 

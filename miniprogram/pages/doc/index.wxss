@@ -10,11 +10,10 @@
   margin-top: 32rpx;
 }
 
-/* ---------- 页头 ---------- */
-/* 页头（第三版）：天蓝浅底铺满宽度 */
+/* ---------- 页头：与全局 page-head 对齐 ---------- */
 .dp-hero {
-  margin: -32rpx -32rpx 0;
-  padding: 40rpx 40rpx 28rpx;
+  margin: 0;
+  padding-bottom: 32rpx;
 }
 .dp-head {
   align-items: flex-start;

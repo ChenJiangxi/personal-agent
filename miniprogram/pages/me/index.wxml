@@ -86,7 +86,7 @@
           <picker wx:if="{{user.briefing}}" mode="time" value="{{user.briefing_time}}" disabled="{{!!saving}}" bindchange="onBriefingTime">
             <view class="quiet-time num me-time" hover-class="pressed-fade" hover-stay-time="80" aria-role="button" aria-label="早报时间 {{user.briefing_time}}">{{user.briefing_time}}</view>
           </picker>
-          <switch class="cell-switch" checked="{{user.briefing}}" color="#3F8F66" disabled="{{saving === 'briefing'}}" bindchange="onBriefing" aria-label="早报" />
+          <switch class="cell-switch" checked="{{user.briefing}}" color="#34765A" disabled="{{saving === 'briefing'}}" bindchange="onBriefing" aria-label="早报" />
         </view>
         <view class="cell has-icon line">
           <view class="icon-tile icon-solid tone-lilac"><image class="icon-m" src="/assets/icons/moon.svg" mode="aspectFit" /></view>
@@ -97,7 +97,7 @@
           <picker wx:if="{{user.reflection}}" mode="time" value="{{user.reflection_time}}" disabled="{{!!saving}}" bindchange="onReflectionTime">
             <view class="quiet-time num me-time" hover-class="pressed-fade" hover-stay-time="80" aria-role="button" aria-label="复盘时间 {{user.reflection_time}}">{{user.reflection_time}}</view>
           </picker>
-          <switch class="cell-switch" checked="{{user.reflection}}" color="#3F8F66" disabled="{{saving === 'reflection'}}" bindchange="onReflection" aria-label="晚间复盘" />
+          <switch class="cell-switch" checked="{{user.reflection}}" color="#34765A" disabled="{{saving === 'reflection'}}" bindchange="onReflection" aria-label="晚间复盘" />
         </view>
         <view class="cell has-icon line">
           <view class="icon-tile icon-solid tone-coral"><image class="icon-m" src="/assets/icons/sparkle.svg" mode="aspectFit" /></view>
@@ -105,7 +105,7 @@
             <view class="cell-title">主动找我</view>
             <view class="cell-sub">有要紧的事，{{agentName}}先来说一声</view>
           </view>
-          <switch class="cell-switch" checked="{{user.proactive}}" color="#3F8F66" disabled="{{saving === 'proactive'}}" bindchange="onProactive" aria-label="主动找我" />
+          <switch class="cell-switch" checked="{{user.proactive}}" color="#34765A" disabled="{{saving === 'proactive'}}" bindchange="onProactive" aria-label="主动找我" />
         </view>
         <view class="cell has-icon line">
           <view class="icon-tile icon-solid tone-sage"><image class="icon-m" src="/assets/icons/repeat.svg" mode="aspectFit" /></view>
@@ -113,7 +113,7 @@
             <view class="cell-title">主动跟进</view>
             <view class="cell-sub">面试、看病这类事过后来问结果</view>
           </view>
-          <switch class="cell-switch" checked="{{user.followups}}" color="#3F8F66" disabled="{{saving === 'followups'}}" bindchange="onFollowups" aria-label="主动跟进" />
+          <switch class="cell-switch" checked="{{user.followups}}" color="#34765A" disabled="{{saving === 'followups'}}" bindchange="onFollowups" aria-label="主动跟进" />
         </view>
         <view class="cell has-icon line">
           <view class="icon-tile icon-solid tone-sky"><image class="icon-m" src="/assets/icons/calendar.svg" mode="aspectFit" /></view>
@@ -121,7 +121,7 @@
             <view class="cell-title">每周预览</view>
             <view class="cell-sub">周日晚上发下周要做的事</view>
           </view>
-          <switch class="cell-switch" checked="{{user.weekly_preview}}" color="#3F8F66" disabled="{{saving === 'weekly_preview'}}" bindchange="onWeekly" aria-label="每周预览" />
+          <switch class="cell-switch" checked="{{user.weekly_preview}}" color="#34765A" disabled="{{saving === 'weekly_preview'}}" bindchange="onWeekly" aria-label="每周预览" />
         </view>
         <view class="cell has-icon line">
           <view class="icon-tile icon-solid tone-lilac"><image class="icon-m" src="/assets/icons/bell-line.svg" mode="aspectFit" /></view>
@@ -147,7 +147,7 @@
             <view class="cell-title">同步微信运动</view>
             <view class="cell-sub">步数记进习惯、早报和回顾</view>
           </view>
-          <switch class="cell-switch" checked="{{user.werun}}" color="#3F8F66" disabled="{{saving === 'werun'}}" bindchange="onWerun" aria-label="同步微信运动" />
+          <switch class="cell-switch" checked="{{user.werun}}" color="#34765A" disabled="{{saving === 'werun'}}" bindchange="onWerun" aria-label="同步微信运动" />
         </view>
         <picker wx:if="{{user.werun}}" range="{{stepGoalLabels}}" value="{{stepGoalIndex}}" disabled="{{!!saving}}" bindchange="onStepGoal">
           <view class="cell has-icon line" hover-class="pressed" hover-stay-time="80" aria-role="button" aria-label="每天步数目标 {{stepGoalLabels[stepGoalIndex]}}">

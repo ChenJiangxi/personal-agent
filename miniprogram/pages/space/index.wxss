@@ -7,10 +7,10 @@
   margin-top: 32rpx;
 }
 
-/* ---------- 页头（第三版）：功能色浅底铺满宽度 ---------- */
+/* ---------- 页头：与全局 page-head 对齐 ---------- */
 .sp-hero {
-  margin: -32rpx -32rpx 0;
-  padding: 40rpx 40rpx 28rpx;
+  margin: 0;
+  padding-bottom: 32rpx;
 }
 .sp-head {
   align-items: center;

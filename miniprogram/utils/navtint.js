@@ -10,7 +10,7 @@
 // 用法：色块显示出来以后调 tint(this, 'tone-mint')（色调会变的页面，变了再调一次）；
 // onPageScroll(e) 里调 scroll(this, e.scrollTop)。色块不在了（如重新加载）调 tint(this, null)。
 
-const PAPER = '#F5F4F1'
+const PAPER = '#F2F4F6'
 // 和 app.wxss 里各功能色的 --xxx-soft 保持一致
 const SOFT = {}
 // 大标题页：页头的大标题就是导航栏标题时，停在顶上导航栏不写字（同一个词不出现两遍），滑过页头再写上（系统设置的做法）。

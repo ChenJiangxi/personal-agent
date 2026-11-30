@@ -20,7 +20,7 @@
   white-space: normal;
 }
 .hub-space-title { margin-top: 20rpx; font-size: 28rpx; font-weight: 600; line-height: 1.35; }
-.hub-space-sub { margin-top: 2rpx; font-size: 22rpx; line-height: 1.4; color: var(--ink-3); }
+.hub-space-sub { margin-top: 4rpx; font-size: 24rpx; line-height: 1.45; color: var(--ink-2); }
 .hub-space-new { background: transparent; box-shadow: inset 0 0 0 2rpx var(--line); }
 .hub-space-plus {
   width: 64rpx;

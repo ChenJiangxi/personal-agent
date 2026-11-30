@@ -6,16 +6,16 @@
 .me-profile {
   display: flex;
   align-items: center;
-  margin-top: 32rpx;
-  padding: 28rpx 32rpx;
+  margin-top: 24rpx;
+  padding: 24rpx 28rpx;
 }
 .me-mascot {
   flex: none;
-  width: 112rpx;
-  height: 112rpx;
+  width: 96rpx;
+  height: 96rpx;
   margin: -8rpx 24rpx -8rpx -8rpx;
 }
-.me-name { font-size: 40rpx; font-weight: 700; line-height: 1.25; letter-spacing: -0.02em; }
+.me-name { font-size: 36rpx; font-weight: 600; line-height: 1.3; letter-spacing: 0; }
 .me-style { margin-top: 4rpx; }
 button.btn.me-edit { flex: none; margin-left: 16rpx !important; }
 
@@ -31,13 +31,13 @@ button.btn.me-credit { flex: none; margin-right: -16rpx !important; }
 /* 时间：可点的小块 */
 .quiet-time {
   min-width: 104rpx;
-  height: 60rpx;
+  height: 80rpx;
   margin-left: 8rpx;
   padding: 0 16rpx;
   display: flex;
   align-items: center;
   justify-content: center;
-  border-radius: 16rpx;
+  border-radius: var(--radius-m);
   background: var(--sunk);
   font-size: 28rpx;
   box-sizing: border-box;

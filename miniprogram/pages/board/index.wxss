@@ -1,15 +1,14 @@
-/* 今天（第四版）：大问候 + 一句总结，下面按「先处理 → 今天接下来 → 它在办 → 它想到的 → 小组件」排。
-   天色只在最顶上淡淡一层；卡片都是白的，颜色只留在图标、小标题和图表上。公共组件见 app.wxss 末尾 */
+/* 今天：先看清日期和最紧要的一件事，再浏览其他信息。 */
 .td {
   min-height: 100vh;
   background: var(--paper);
 }
 
-/* ---------- 天色区（自定义导航，从状态栏下就开始） ---------- */
+/* ---------- 页头：与正文共用画布，不用渐变和重叠卡片制造层次 ---------- */
 .td-sky {
-  padding-left: 40rpx;
+  padding-left: 32rpx;
   padding-right: 32rpx;
-  padding-bottom: 56rpx;
+  padding-bottom: 32rpx;
 }
 .td-top {
   display: flex;
@@ -19,29 +18,29 @@
   padding-top: 8rpx;
 }
 .td-hello {
-  font-size: 64rpx;
-  font-weight: 700;
-  line-height: 1.12;
-  letter-spacing: -0.03em;
+  font-size: 56rpx;
+  font-weight: 600;
+  line-height: 1.25;
+  letter-spacing: 0;
 }
 .td-date {
-  margin-top: 12rpx;
-  font-size: 28rpx;
+  margin-top: 8rpx;
+  font-size: 26rpx;
   line-height: 1.5;
   color: var(--ink-2);
 }
 .td-mascot {
   flex: none;
-  width: 168rpx;
-  height: 168rpx;
+  width: 144rpx;
+  height: 144rpx;
   margin: 0 0 0 16rpx;
 }
 .td-summary {
-  margin-top: 28rpx;
-  font-size: 34rpx;
-  font-weight: 600;
-  line-height: 1.4;
-  letter-spacing: -0.01em;
+  margin-top: 24rpx;
+  font-size: 30rpx;
+  font-weight: 500;
+  line-height: 1.5;
+  letter-spacing: 0;
 }
 .td-summary-sk {
   width: 360rpx;
@@ -51,7 +50,7 @@
 }
 .td-body {
   padding: 0 32rpx 64rpx;
-  margin-top: -24rpx;
+  margin-top: 0;
 }
 
 /* ---------- 主角卡 ---------- */
@@ -79,9 +78,10 @@
   align-items: baseline;
   margin-top: 12rpx;
 }
+.td-hero .figure-xl { font-size: 96rpx; }
 .td-hero-sub {
   margin-left: 20rpx;
-  font-weight: 600;
+  font-weight: 500;
 }
 .td-hero-title {
   margin-top: 16rpx;
@@ -151,10 +151,17 @@
   margin-top: 4rpx;
 }
 
-/* ---------- 小组件 ---------- */
+/* ---------- 小组件：信息扫描件，不与最紧要的一件事争夺注意力 ---------- */
 .td-widgets {
-  margin-top: 56rpx;
+  margin-top: 48rpx;
 }
+.td-widgets .tile {
+  min-height: 200rpx;
+  padding: 24rpx;
+}
+.td-widgets .tile-label { color: var(--ink-2); font-weight: 500; }
+.td-widgets .figure-l { font-size: 56rpx; }
+.td-widgets .figure-m { font-size: 44rpx; }
 .td-w-fig {
   align-items: baseline;
 }
@@ -194,8 +201,8 @@
   overflow: hidden;
 }
 .td-w-ring {
-  --ring-size: 152rpx;
-  --ring-width: 16rpx;
+  --ring-size: 120rpx;
+  --ring-width: 12rpx;
 }
 
 /* ---------- 在盯着、收起的块 ---------- */
@@ -427,24 +434,24 @@ button.btn.tcard-cancel {
    第十批：早报入口、它想到的、本周回顾、小盯动起来
    ====================================================================== */
 
-/* ---------- 早报入口：快拍那样的一圈 ---------- */
+/* ---------- 早报入口：普通次级入口，不做彩色圆环 ---------- */
 .td-brief {
   display: flex;
   align-items: center;
-  margin-top: 28rpx;
-  padding: 18rpx 24rpx 18rpx 18rpx;
+  margin-top: 24rpx;
+  padding: 16rpx 20rpx;
   border-radius: var(--radius-l);
   background: var(--card);
   box-shadow: var(--shadow-1);
 }
 .td-brief-ring {
   flex: none;
-  width: 96rpx;
-  height: 96rpx;
-  padding: 5rpx;
+  width: 72rpx;
+  height: 72rpx;
+  padding: 0;
   box-sizing: border-box;
   border-radius: 50%;
-  background: var(--accent);
+  background: var(--sunk);
 }
 .td-brief-seen { background: var(--sunk); }
 .td-brief-face-bg {
@@ -452,16 +459,15 @@ button.btn.tcard-cancel {
   height: 100%;
   border-radius: 50%;
   box-sizing: border-box;
-  border: 4rpx solid var(--card);
-  background: var(--paper);
+  background: var(--sunk);
   overflow: hidden;
   display: flex;
   align-items: center;
   justify-content: center;
 }
-.td-brief-face { width: 72rpx; height: 72rpx; }
-.td-brief-text { margin-left: 20rpx; }
-.td-brief-title { font-size: 30rpx; font-weight: 600; }
+.td-brief-face { width: 56rpx; height: 56rpx; }
+.td-brief-text { margin-left: 16rpx; }
+.td-brief-title { font-size: 28rpx; font-weight: 500; }
 .td-brief-pages { margin: 0 8rpx 0 16rpx; }
 
 /* ---------- 它想到的：横滑点子卡 ---------- */
@@ -480,7 +486,7 @@ button.btn.tcard-cancel {
 }
 .td-idea-head { margin-bottom: 12rpx; }
 .td-idea-kind { margin-left: 12rpx; text-align: right; }
-.td-idea-title { font-size: 34rpx; font-weight: 600; line-height: 1.35; letter-spacing: -0.01em; }
+.td-idea-title { font-size: 32rpx; font-weight: 600; line-height: 1.4; letter-spacing: 0; }
 .td-idea-why {
   margin-top: 8rpx;
   display: -webkit-box;
@@ -496,7 +502,7 @@ button.btn.tcard-cancel {
 .td-week-fig { align-items: baseline; margin-top: 12rpx; }
 .td-week-delta { margin-left: 16rpx; font-weight: 600; }
 .td-week-rate { flex-direction: column; }
-.td-week-rate .t-micro { margin-top: 4rpx; font-size: 18rpx; letter-spacing: 0; }
+.td-week-rate .t-micro { margin-top: 4rpx; font-size: 22rpx; letter-spacing: 0; }
 .td-week-go { margin-top: 16rpx; padding-top: 16rpx; box-shadow: inset 0 1rpx 0 var(--line); }
 .td-week-go .icon-s { margin-left: 4rpx; }
 
@@ -559,7 +565,7 @@ button.btn.tcard-cancel {
 .td-steps { min-height: 0; }
 .td-steps-top { align-items: center; }
 .td-steps-center { flex-direction: column; }
-.td-steps-center .t-micro { margin-top: 4rpx; font-size: 18rpx; letter-spacing: 0; }
+.td-steps-center .t-micro { margin-top: 4rpx; font-size: 22rpx; letter-spacing: 0; }
 /* 最近 7 天：细柱子 + 一条虚线目标线，今天那根用实色 */
 .td-steps-plot {
   position: relative;
@@ -574,7 +580,7 @@ button.btn.tcard-cancel {
   left: 0;
   right: 0;
   height: 0;
-  border-top: 2rpx dashed rgba(26, 25, 23, 0.16);
+  border-top: 2rpx dashed rgba(32, 36, 43, 0.16);
   pointer-events: none;
 }
 .td-steps-track {
@@ -607,8 +613,8 @@ button.btn.tcard-cancel {
 .td-steps-label {
   flex: 1;
   text-align: center;
-  font-size: 20rpx;
-  color: var(--ink-3);
+  font-size: 22rpx;
+  color: var(--ink-2);
 }
 .td-steps-label-now { color: var(--tone-ink); font-weight: 600; }
 

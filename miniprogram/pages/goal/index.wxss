@@ -7,10 +7,10 @@
   margin-top: 48rpx;
 }
 
-/* ---------- 页头（第三版）：青绿浅底 + 进度环 ---------- */
+/* ---------- 页头：与全局 page-head 对齐，只保留底部间距 ---------- */
 .gp-hero {
-  margin: -32rpx -32rpx 0;
-  padding: 40rpx 40rpx 32rpx;
+  margin: 0;
+  padding-bottom: 32rpx;
 }
 .gp-hero-row {
   align-items: center;

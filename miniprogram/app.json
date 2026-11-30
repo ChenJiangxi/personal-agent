@@ -40,16 +40,16 @@
   ],
   "window": {
     "navigationBarTitleText": "小盯",
-    "navigationBarBackgroundColor": "#F5F4F1",
+    "navigationBarBackgroundColor": "#F2F4F6",
     "navigationBarTextStyle": "black",
-    "backgroundColor": "#F5F4F1",
+    "backgroundColor": "#F2F4F6",
     "backgroundTextStyle": "dark",
-    "backgroundColorTop": "#F5F4F1",
-    "backgroundColorBottom": "#F5F4F1"
+    "backgroundColorTop": "#F2F4F6",
+    "backgroundColorBottom": "#F2F4F6"
   },
   "tabBar": {
-    "color": "#A5A19A",
-    "selectedColor": "#1A1917",
+    "color": "#929AA4",
+    "selectedColor": "#20242B",
     "backgroundColor": "#FFFFFF",
     "borderStyle": "black",
     "list": [

@@ -2,7 +2,7 @@
   <view class="td-bar {{barOn ? 'td-bar-on' : ''}}" style="height: {{barHeight}}px" aria-hidden="{{!barOn}}">
     <view class="td-bar-title" style="top: {{barTitleTop}}px; height: {{barTitleHeight}}px; line-height: {{barTitleHeight}}px">今天</view>
   </view>
-  <!-- 天色区：按早中晚换底色；问候、日期、天气，右边小盯 -->
+  <!-- 页头：问候、日期、天气，右边小盯 -->
   <view class="sky {{sky}} td-sky" style="padding-top: {{navTop}}px">
     <view class="td-top">
       <view class="grow td-top-text">
