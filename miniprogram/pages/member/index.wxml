@@ -1,0 +1,90 @@
+<view class="page mb">
+  <view class="page-head"><view class="t-large">会员</view></view>
+
+  <view wx:if="{{loading}}">
+    <view class="skeleton mb-sk-status"></view>
+    <view class="skeleton mb-sk-label"></view>
+    <view class="skeleton mb-sk-card"></view>
+  </view>
+
+  <view wx:elif="{{error}}" class="state">
+    <view class="state-title">没加载出来</view>
+    <view class="state-text">{{error}}</view>
+    <button class="btn btn-soft btn-small" hover-class="btn-pressed" bindtap="onRetry">重试</button>
+  </view>
+
+  <block wx:else>
+    <!-- 现在是什么、今天用了几条 -->
+    <view class="card mb-status rise">
+      <view class="mb-plan num">{{m.plan}}</view>
+      <view wx:if="{{m.planSub}}" class="t-caption c-2 num mb-plan-sub">{{m.planSub}}</view>
+      <view class="row mb-use">
+        <text class="grow t-caption c-2">今天已用</text>
+        <text class="num mb-use-n">{{m.used}} / {{m.limit}} 条</text>
+      </view>
+      <view class="pbar mb-bar" aria-hidden="true"><view class="pbar-fill" style="width: {{m.usePct}}%"></view></view>
+      <view wx:if="{{waiting}}" class="t-caption c-accent mb-wait" aria-live="polite">付款还在确认，到账后这里会更新</view>
+    </view>
+
+    <block wx:if="{{m.on}}">
+      <view class="group-label">免费和会员</view>
+      <view class="card rise rise-1">
+        <view class="cell mb-cmp-head">
+          <view class="grow"></view>
+          <text class="mb-col t-caption c-2">免费</text>
+          <text class="mb-col t-caption c-2">会员</text>
+        </view>
+        <view class="cell line">
+          <text class="grow mb-feat">每天发消息</text>
+          <text class="mb-col num">{{m.freeN}} 条</text>
+          <text class="mb-col num">{{m.memberN}} 条</text>
+        </view>
+        <view wx:if="{{m.featuresText}}" class="cell line">
+          <text class="grow mb-feat">{{m.featuresText}}</text>
+          <text class="mb-col c-3" aria-label="免费不能用">—</text>
+          <view class="mb-col" aria-label="会员能用"><image class="icon-s" src="/assets/icons/check.svg" mode="aspectFit" /></view>
+        </view>
+      </view>
+
+      <view class="group-label">{{m.isMember ? '续费' : '开通会员'}}</view>
+      <view wx:if="{{m.products.length}}" class="mb-products {{m.canBuy ? '' : 'mb-off'}}" aria-role="radiogroup">
+        <view
+          wx:for="{{m.products}}"
+          wx:key="id"
+          class="card mb-prod {{m.canBuy && pick === index ? 'mb-prod-on' : ''}}"
+          hover-class="{{m.canBuy ? 'pressed' : 'none'}}"
+          hover-stay-time="80"
+          data-i="{{index}}"
+          bindtap="onPick"
+          aria-role="radio"
+          aria-checked="{{pick === index}}"
+          aria-disabled="{{!m.canBuy}}"
+          aria-label="{{item.name}}，{{item.price}} 元，{{item.length}}"
+        >
+          <view class="mb-prod-name">{{item.name}}</view>
+          <view class="row mb-prod-price">
+            <text class="mb-yuan">¥</text>
+            <text class="figure figure-m">{{item.price}}</text>
+          </view>
+          <view class="t-caption c-2 num mb-prod-len">{{item.length}}</view>
+        </view>
+      </view>
+
+      <block wx:if="{{m.canBuy}}">
+        <button
+          class="btn btn-ink btn-large btn-block mb-buy"
+          hover-class="btn-pressed"
+          disabled="{{!!phase}}"
+          bindtap="onBuy"
+        >
+          <text wx:if="{{phase === 'order'}}">请稍候…</text>
+          <text wx:elif="{{phase === 'pay'}}">正在付款…</text>
+          <text wx:elif="{{phase === 'check'}}">正在确认…</text>
+          <text wx:else class="num">{{m.isMember ? '续费' : '开通'}} · ¥{{m.products[pick].price}}</text>
+        </button>
+        <view class="t-micro c-3 mb-note">{{m.isMember ? '从到期日往后加，不自动扣款' : '一次性购买，到期不自动续费'}}</view>
+      </block>
+      <view wx:else class="t-caption c-2 mb-closed">购买还没开放</view>
+    </block>
+  </block>
+</view>

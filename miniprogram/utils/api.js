@@ -45,7 +45,9 @@ function request(method, path, data, retried) {
       return app.relogin().then(() => request(method, path, data, true))
     }
     if (res.statusCode >= 200 && res.statusCode < 300) return res.data
-    throw new Error(readableError(res))
+    const err = new Error(readableError(res))
+    err.statusCode = res.statusCode // 要按状态区分的页面用（如录音纪要的 403 = 会员功能）
+    throw err
   })
 }
 

@@ -10,6 +10,7 @@ const { formatMoney, weatherView } = require('../../utils/format')
 const { decorateIdea, acceptIdea, dismissIdea } = require('../../utils/ideas')
 const { identity, currentAgentName } = require('../../utils/avatar')
 const recorderUtil = require('../../utils/recorder')
+const member = require('../../utils/member')
 
 const PAGE_SIZE = 30
 const LOW_CREDITS = 3 // 额度少于这个数时，在新设的提醒下面露出「到点通知我」
@@ -663,6 +664,14 @@ function buildAction(a) {
       return autoCard(a.automation, a.type === 'automation_updated')
     case 'automation_ran':
       return autoRanCard(a)
+    case 'member_limit': {
+      // 今天的免费条数用完了：一张「开通会员」卡片。重新加载时已经是会员（或会员制关了）就不再显示
+      const app = getApp()
+      const u = app && app.globalData && app.globalData.user
+      if (u && u.is_member) return null
+      const n = a.messages_limit || a.free_daily_messages
+      return { kind: 'member', text: '今天的' + (n ? ' ' + n + ' 条' : '') + '免费消息用完了' }
+    }
     case 'invite_created': {
       const inv = a.invite || {}
       return {
@@ -1075,6 +1084,8 @@ Page({
         return
       }
     }
+    // 刚收到「今天用完了」：带着最新的会员状态，先写回全局用户，卡片才不会被旧的 is_member 挡掉
+    if (a && a.type === 'member_limit') member.syncUser(a)
     const chip = actionChip(a)
     if (!chip) return
     if (chip.goalSync) this.syncGoalCards(chip.goalSync)
@@ -1343,6 +1354,10 @@ Page({
 
   onHealthOpen() {
     wx.navigateTo({ url: '/pages/health/index' })
+  },
+
+  onMemberOpen() {
+    member.open()
   },
 
   onAutoOpen(e) {

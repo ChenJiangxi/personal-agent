@@ -167,21 +167,32 @@ async def _first(s, user: User, r: Reminder, occ: Occurrence, now) -> None:
         if in_quiet(user):
             occ.scheduled_at = quiet_end_utc(user)  # 免打扰时段顺延到早上
             return
-        try:
-            occ.content = await runner.generate_push(
-                s, user,
-                f"到了约好跟进的时间。要跟进的事：{r.title}。背景和想问的：{r.prompt or '无'}。"
-                "像朋友一样自然地问一句，不重复原话，不超过 60 字。",
-            )
-        except Exception:  # noqa: BLE001
-            log.exception("生成跟进问题失败 reminder=%s", r.id)
-            occ.content = f"上次说的「{r.title}」，怎么样了？"
+        from ..services import membership
+
+        if not membership.is_member(user):
+            occ.content = f"上次说的「{r.title}」，怎么样了？"  # 免费用户不花模型，用固定的一句
+        else:
+            try:
+                occ.content = await runner.generate_push(
+                    s, user,
+                    f"到了约好跟进的时间。要跟进的事：{r.title}。背景和想问的：{r.prompt or '无'}。"
+                    "像朋友一样自然地问一句，不重复原话，不超过 60 字。",
+                )
+            except Exception:  # noqa: BLE001
+                log.exception("生成跟进问题失败 reminder=%s", r.id)
+                occ.content = f"上次说的「{r.title}」，怎么样了？"
     if r.kind == "agent" and not occ.content:
-        try:
-            occ.content = await runner.generate_push(s, user, r.prompt or r.title)
-        except Exception:  # noqa: BLE001
-            log.exception("生成定时内容失败 reminder=%s", r.id)
-            occ.content = f"{r.title}（这次内容没生成出来）"
+        from ..services import membership
+
+        if not membership.is_member(user):
+            # 会员到期后留下的定时内容提醒：不再生成内容，只按标题提醒
+            occ.content = f"{r.title}（到点替你查好内容是会员功能，续费后恢复）"
+        else:
+            try:
+                occ.content = await runner.generate_push(s, user, r.prompt or r.title)
+            except Exception:  # noqa: BLE001
+                log.exception("生成定时内容失败 reminder=%s", r.id)
+                occ.content = f"{r.title}（这次内容没生成出来）"
     channel = await delivery.deliver(s, user, r, occ, nag=False)
     if channel is None:
         occ.status = "undelivered"
@@ -225,6 +236,11 @@ async def _watch(s, user: User, r: Reminder, occ: Occurrence, now) -> None:
         return
     if in_quiet(user):
         occ.status = "done"  # 免打扰时段不查，省一次模型调用；早上的那次会接着查
+        return
+    from ..services import membership
+
+    if not membership.is_member(user):
+        occ.status = "done"  # 盯着只给会员；到期后不查，续费后接着查
         return
     try:
         notify, text = await runner.check_watch(s, user, r.title, r.prompt, r.watch_state)

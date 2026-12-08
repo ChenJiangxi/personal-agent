@@ -29,6 +29,7 @@ from .config import get_settings
 from .locks import spawn, user_lock
 from .models import Message, Person, Task, User
 from .reminders import delivery
+from .services import membership
 from .services.tasks import task_out
 from .timeutil import to_local, utcnow
 
@@ -55,7 +56,7 @@ async def run(stop: asyncio.Event) -> None:
     while not stop.is_set():
         for step in (reviews, consolidations, tasks, automation_jobs, web_checks, recording_jobs, proactive_checks,
                      topic_refreshes, briefings, reflections, mail_digests, bill_checks, mcp_tools.refresh,
-                     holiday_refresh, prune):
+                     holiday_refresh, pay_checks, prune):
             try:
                 await step()
             except Exception:  # noqa: BLE001
@@ -106,7 +107,7 @@ async def _poll_mail(user_id: int) -> None:
     try:
         async with db.session() as s:
             user = await s.get(User, user_id)
-            if user is not None:
+            if user is not None and membership.is_member(user):  # 自动化只给会员
                 n = await auto.poll_email(s, user)
                 if n:
                     log.info("用户 %s 新邮件触发了 %s 次自动化", user_id, n)
@@ -149,6 +150,16 @@ async def _run_automations(user_id: int) -> None:
                         await s.commit()
     finally:
         _running_auto.discard(user_id)
+
+
+async def pay_checks() -> None:
+    """会员订单：发货通知可能丢，没到账的单定时去微信查一次。"""
+    if not membership.pay_ready():
+        return
+    async with db.session() as s:
+        n = await membership.reconcile(s)
+    if n:
+        log.info("查了 %s 笔没到账的会员订单", n)
 
 
 async def prune() -> None:
@@ -199,7 +210,7 @@ async def web_checks() -> None:
             try:
                 async with db.session() as s:
                     a2, user = await s.get(Automation, aid), await s.get(User, uid)
-                    if a2 is not None and user is not None and a2.enabled:
+                    if a2 is not None and user is not None and a2.enabled and membership.is_member(user):
                         async with tracing.trace("webcheck", uid, (a2.trigger or {}).get("watch", "")[:60]):
                             fired = await auto.check_web(s, user, a2)
                         if fired:
@@ -261,7 +272,7 @@ async def topic_refreshes() -> None:
         uids = set((await s.execute(select(Topic.user_id).where(Topic.enabled.is_(True)).distinct())).scalars().all())
         users = (await s.execute(select(User).where(User.id.in_(uids)))).scalars().all() if uids else []
     for u in users:
-        if u.id in _topic_running or len(_topic_running) >= 3:
+        if u.id in _topic_running or len(_topic_running) >= 3 or not membership.is_member(u):
             continue
         local = now_local(u.timezone)
         hh, mm = (int(x) for x in ((u.briefing_time if u.briefing_enabled else "07:30") or "07:30").split(":"))
@@ -296,7 +307,8 @@ async def reflections() -> None:
         active = set((await s.execute(select(Message.user_id).where(
             Message.role == "user", Message.created_at >= now - timedelta(days=14)).distinct())).scalars().all())
         users = (await s.execute(select(User).where(User.id.in_(active), User.reflection_enabled.is_(True)))).scalars().all()
-    due = [u.id for u in users if journal.due(u) and not proactive.in_quiet(u)]
+    # 晚间主动来问是会员功能；日记页自己写不受影响
+    due = [u.id for u in users if membership.is_member(u) and journal.due(u) and not proactive.in_quiet(u)]
 
     async def go(s, user):
         if journal.due(user):  # 拿到锁以后再看一次，免得重复问
@@ -320,6 +332,8 @@ async def mail_digests() -> None:
         ).all()
     due = []
     for acc, u in rows:
+        if not membership.is_member(u):
+            continue
         local = to_local(utcnow(), u.timezone)
         if local.strftime("%H:%M") >= (acc.digest_time or "08:30") and acc.last_digest_on != local.strftime("%Y-%m-%d"):
             due.append(u.id)
@@ -348,7 +362,9 @@ async def briefings() -> None:
     for u in users:
         if (u.id, briefing.today_str(u)) in pushed:
             continue
-        if not u.briefing_enabled or not briefing.in_push_window(u) or proactive.in_quiet(u):
+        if not u.briefing_enabled or not membership.is_member(u):
+            continue
+        if not briefing.in_push_window(u) or proactive.in_quiet(u):
             continue
         due.append(u.id)
 
@@ -549,7 +565,8 @@ async def proactive_checks() -> None:
 
         if await usage.over_limit(s, user, 0.8):
             return  # 用量快到上限，主动检查让位给用户自己的对话
-        only_people = user.id not in active
+        # 免费用户只提生日纪念日这类日子，完整的主动检查给会员
+        only_people = user.id not in active or not membership.is_member(user)
         if only_people and not await people.signals(s, user):
             user.last_proactive_at = utcnow()  # 3 天没说话、也没有要提的日子：不打扰，3 小时后再看
             await s.commit()

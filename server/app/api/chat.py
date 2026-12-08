@@ -127,6 +127,10 @@ async def post_chat(body: ChatIn, user: User = Depends(current_user)):
                         ).scalars().all()
                         if len(rows) != len(att_ids):
                             raise ValueError("有附件不存在或不属于这个账号")
+                        from ..services import membership
+
+                        if await membership.quota_used_up(s, u):
+                            rows = []  # 今天的条数已用完：不再花钱识图、读文件，chat.handle 会直接回上限提示
                         atts = sorted(rows, key=lambda a: att_ids.index(a.id))
                         for a in atts:
                             if not a.text:

@@ -315,6 +315,10 @@ async def emit(s: AsyncSession, user: User, kind: str, payload: dict, text: str,
     held：传进来时，匹配上但因为今天次数满了没排的自动化编号记在这里（邮件据此不推进读取位置）。"""
     if in_run.get():
         return 0
+    from . import membership
+
+    if not membership.is_member(user):
+        return 0  # 自动化只给会员；会员到期后建好的规则保留，续费后接着用
     rows = (await s.execute(select(Automation).where(Automation.user_id == user.id, Automation.enabled.is_(True))))
     n = 0
     for a in rows.scalars().all():
@@ -356,6 +360,10 @@ async def enqueue_schedules(s: AsyncSession) -> int:
         a.next_at = next_fire(rep, u.timezone, now) if rep else None
         if now - due > timedelta(hours=6):
             continue  # 服务停了很久错过的，不补办
+        from . import membership
+
+        if not membership.is_member(u):
+            continue
         if await _room(s, u.id, a.id):
             s.add(AutomationRun(automation_id=a.id, user_id=u.id,
                                 trigger_text=f"到点了：{to_local(now, u.timezone):%m月%d日 %H:%M}", payload={},

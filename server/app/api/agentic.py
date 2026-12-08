@@ -13,6 +13,10 @@ router = APIRouter()
 
 @router.get("/briefing/today")
 async def get_briefing(user: User = Depends(current_user), s: AsyncSession = Depends(get_session)):
+    from ..services import membership
+
+    if not membership.is_member(user):
+        return {"briefing": None, "member_only": True}  # 早报只给会员；打开首页也不当场生成
     b = await briefing.today(s, user)
     if b is None and briefing.due_now(user):
         # 到了时间还没生成（后台还没轮到）：当场生成，不推送。加锁，免得同时打开两次各生成一份
@@ -76,7 +80,11 @@ async def accept_idea(idea_id: int, user: User = Depends(current_user), s: Async
         await s.rollback()
         raise HTTPException(400, "这个点子已经处理过了")
     if i.kind == "task":
-        from ..services import activities
+        from ..services import activities, membership
+
+        if not membership.is_member(user):
+            await s.rollback()
+            raise HTTPException(403, "放到后台办是会员功能，开通会员后就能用")
 
         try:
             t = await tasks.create(s, user, i.prompt)

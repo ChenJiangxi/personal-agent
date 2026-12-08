@@ -6,6 +6,7 @@ const { upload } = require('../../utils/upload')
 const { formatDay } = require('../../utils/time')
 const recorderUtil = require('../../utils/recorder')
 const navtint = require('../../utils/navtint')
+const member = require('../../utils/member')
 
 const SEGMENT_MS = 600000
 const POLL_MS = 5000
@@ -181,6 +182,12 @@ Page({
 
   onStart() {
     if (this.data.phase !== 'idle') return
+    // 已知是免费用户：先说明是会员功能，不先弹麦克风授权（服务端仍会再拦一次）
+    const u = getApp().globalData.user
+    if (member.enabled() && u && u.is_member === false) {
+      this.askMember()
+      return
+    }
     this.setData({ phase: 'starting' })
     this.ensurePermission().then((ok) => {
       if (!ok) {
@@ -201,7 +208,26 @@ Page({
       })
     }).catch((err) => {
       this.setData({ phase: 'idle' })
+      if (err && err.statusCode === 403) {
+        this.askMember()
+        return
+      }
       wx.showToast({ title: (err && err.message) || '没开始成，再试一次', icon: 'none' })
+    })
+  },
+
+  // 免费用户点开始：服务端回 403。开了会员制时给一个去开通的按钮
+  askMember() {
+    const can = member.enabled()
+    wx.showModal({
+      title: '录音纪要是会员功能',
+      content: can ? '开通会员后就能录，录完自动整理成要点和待办。' : '现在用不了录音纪要。',
+      showCancel: can,
+      cancelText: '先不用',
+      confirmText: can ? '开通会员' : '知道了',
+      success: (r) => {
+        if (can && r.confirm) member.open()
+      }
     })
   },
 

@@ -30,6 +30,15 @@
         <button class="btn btn-soft btn-small me-edit" hover-class="btn-pressed" bindtap="onEditIdentity" aria-label="改名字、样子和性格">改样子</button>
       </view>
 
+      <!-- 会员：会员到哪天，或免费版今天还剩几条 -->
+      <view wx:if="{{showMember}}" class="card me-member">
+        <view class="cell has-icon" hover-class="pressed" hover-stay-time="80" bindtap="openMember" aria-role="link" aria-label="会员，{{memberLine}}">
+          <view class="icon-tile icon-solid tone-amber"><image class="icon-m" src="/assets/icons/star.svg" mode="aspectFit" /></view>
+          <text class="grow cell-title num ellipsis">{{memberLine}}</text>
+          <image class="cell-chevron" src="/assets/icons/chevron.svg" mode="aspectFit" />
+        </view>
+      </view>
+
       <view class="group-label">提醒方式</view>
       <view class="card">
         <picker range="{{intervalLabels}}" value="{{intervalIndex}}" bindchange="onIntervalChange" disabled="{{!!saving}}">

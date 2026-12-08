@@ -159,6 +159,10 @@ async def create_reminder(s, user, args):
 
     if kind == "agent" and in_run.get():
         raise ToolError("自动化里只能设普通提醒（到点提醒一句），不能设到点由你生成内容的提醒")
+    from ..services import membership
+
+    if kind == "agent" and not membership.is_member(user):
+        raise ToolError("到点替用户查好内容再发（kind=agent）是会员功能；可以改设普通提醒，并告诉用户开通会员后能用")
     r = Reminder(
         user_id=user.id,
         title=(args.get("title") or "提醒").strip()[:100],
@@ -382,6 +386,11 @@ async def _execute(s: AsyncSession, user: User, name: str, raw_args: str, *, con
     fn = _EXECUTORS.get(name)
     if fn is None:
         return {"ok": False, "error": f"没有 {name} 这个工具"}, None
+    from ..services import membership
+
+    blocked = membership.tool_blocked(user, name)
+    if blocked:
+        return {"ok": False, "error": blocked, "member_only": True}, None
     if not confirmed and (name in GATED or (gate_writes and name not in _FREE)):
         return {"ok": False, "error": "这件事要先用 propose_actions 列出来，等用户点头再办"}, None
     try:

@@ -37,7 +37,7 @@ async def handle(
     if attachments:
         model_text = (text + "\n\n" if text else "") + media.describe_for_model(attachments)
     # 不花模型的两件事：事件约定关键词匹配、取出「你不在时」没发出去的消息
-    from . import inbox, intents, usage
+    from . import inbox, intents, membership, usage
 
     if await usage.over_limit(s, user):
         reply = Message(user_id=user.id, role="assistant", channel=channel,
@@ -45,6 +45,18 @@ async def handle(
         s.add(reply)
         await s.commit()
         return runner.AgentResult(text=reply.text), asked, reply
+
+    if not await membership.take_message(s, user):
+        # 今天的条数用完了：不调模型。小程序里带一张「开通会员」卡片（会员只是到了上限，不带）
+        act = None if membership.is_member(user) else {"type": "member_limit", **(await membership.status_out(s, user))}
+        reply = Message(user_id=user.id, role="assistant", channel=channel, text=membership.limit_text(user),
+                        actions=[act] if act else None)
+        s.add(reply)
+        await s.commit()
+        if act and on_action:
+            await on_action(act)
+        return runner.AgentResult(text=reply.text, actions=[act] if act else []), asked, reply
+    await s.commit()
 
     fired = await intents.match(s, user, text)
     inbox_text = await inbox.take(s, user)
@@ -77,12 +89,23 @@ async def _run_turn(s, user, text, channel, model_text, past, asked, attachments
             log.error("模型调用失败：%s", e)
             tr.status, tr.error = "error", f"LLMError: {str(e)[:250]}"
             result = runner.AgentResult(text=FAIL_TEXT)
+            failed = True
         except Exception as e:  # noqa: BLE001
             log.exception("agent 出错")
             tr.status, tr.error = "error", f"{e.__class__.__name__}: {str(e)[:250]}"
             await s.rollback()
             await s.refresh(user)
             result = runner.AgentResult(text=FAIL_TEXT)
+            failed = True
+        else:
+            failed = False
+    if failed:  # 没回成的这条不算进今天的条数
+        from . import membership
+
+        try:
+            await membership.give_back_message(s, user)
+        except Exception:  # noqa: BLE001
+            log.warning("退回条数失败 user=%s", user.id)
     reply = Message(user_id=user.id, role="assistant", text=result.text or "嗯。", channel=channel,
                     actions=result.actions or None)
     s.add(reply)

@@ -55,9 +55,19 @@ USER = {"id": 1, "has_oa": True, "timezone": "Asia/Shanghai", "nag_interval_min"
         "city": "上海", "followups": True, "weekly_preview": False,
         "agent_name": "小盯", "agent_style": "gentle", "avatar": "persimmon", "onboarded": True,
         "proactive": True, "quiet_start": "23:00", "quiet_end": "08:00",
-        "werun": True, "step_goal": 8000, "reflection": True, "reflection_time": "21:30"}
+        "werun": True, "step_goal": 8000, "reflection": True, "reflection_time": "21:30",
+        "is_member": False, "member_until": None}
 # PATCH /api/me 会改这些；首次设置页可以直接打开 ?page=pages/onboarding/index 看
-CONFIG = {"agent_name": "小盯", "oa_name": "小盯助理", "reminder_template_id": "tmpl_preview"}
+CONFIG = {"agent_name": "小盯", "oa_name": "小盯助理", "reminder_template_id": "tmpl_preview", "membership": True}
+
+# 会员（GET /api/member）：免费用户，今天用了 3/5 条，月卡、年卡能买。会员页 ?page=pages/member/index
+MEMBER = {"enabled": True, "is_member": False, "member_until": None,
+          "messages_today": 3, "messages_limit": 5, "messages_left": 2,
+          "free_daily_messages": 5, "member_daily_messages": 200,
+          "member_features": ["早报", "自动化", "后台任务", "帮你盯着", "邮箱", "做图", "录音纪要", "关注的话题", "主动提醒你"],
+          "products": [{"id": "vip_month", "name": "月卡", "days": 31, "price": 1500},
+                       {"id": "vip_year", "name": "年卡", "days": 365, "price": 12800}],
+          "can_buy": True}
 
 OCCURRENCES = {
     88: {"id": 88, "reminder_id": 13, "title": "交房租", "note": "转给房东 3200", "content": "",
@@ -1236,6 +1246,8 @@ class Handler(BaseHTTPRequestHandler):
             return self._json({"detail": "not found"}, 404)
         if path == "/api/me":
             return self._json({"user": USER, "config": CONFIG})
+        if path == "/api/member":
+            return self._json(MEMBER)
         if path == "/api/messages":
             if "before_id" in query:
                 return self._json({"items": [], "has_more": False})

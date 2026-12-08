@@ -122,6 +122,15 @@ async def merge(s: AsyncSession, primary: User, secondary: User) -> User:
         row.credits += c.credits
     await s.execute(delete(SubscriptionCredit).where(SubscriptionCredit.user_id == secondary.id))
     await _merge_later_tables(s, primary, secondary)
+    # 会员：订单跟着走；两边剩下的会员时间加在一起（买卡只会发生在小程序那一边）
+    from ..models import PayOrder
+
+    await s.execute(update(PayOrder).where(PayOrder.user_id == secondary.id).values(user_id=primary.id))
+    now = utcnow()
+    extra = secondary.member_until - now if secondary.member_until and secondary.member_until > now else None
+    if extra:
+        base = primary.member_until if primary.member_until and primary.member_until > now else now
+        primary.member_until = base + extra
 
     fields = {
         "unionid": secondary.unionid,

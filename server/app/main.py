@@ -15,6 +15,7 @@ from .models import ChatRequest
 from .reminders import holidays, worker
 from .wechat import client as wechat_client
 from .wechat.callback import router as oa_router
+from .wechat.mp_push import router as mp_push_router
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
 
@@ -56,6 +57,7 @@ async def lifespan(_app: FastAPI):
 
 app = FastAPI(title="personal-agent", lifespan=lifespan, docs_url=None, redoc_url=None)
 app.include_router(oa_router)
+app.include_router(mp_push_router)
 app.include_router(api_router)
 app.include_router(calendar_router)
 

@@ -3,6 +3,7 @@ const subscribe = require('../../utils/subscribe')
 const { updateBoardBadge } = require('../../utils/badge')
 const { identity } = require('../../utils/avatar')
 const largetitle = require('../../utils/largetitle')
+const member = require('../../utils/member')
 
 // 页头性格小标签
 const STYLE_TEXT = { gentle: '温柔体贴', crisp: '干脆利落', witty: '有点损' }
@@ -55,6 +56,9 @@ Page({
     stepGoalIndex: 0,
     mailText: '',
     mailWarn: false,
+    // 会员那一行：只在开了会员制时显示
+    showMember: false,
+    memberLine: '',
     invLoading: true,
     invites: [],
     agentName: '',
@@ -66,13 +70,35 @@ Page({
     this.setData(identity())
     subscribe.refresh()
     this.loadMe()
+    this.loadMember()
     this.loadBadge()
     this.loadMail()
     this.loadInvites()
   },
 
   onPullDownRefresh() {
-    Promise.all([this.loadMe(), this.loadBadge(), this.loadMail(), this.loadInvites()]).then(() => wx.stopPullDownRefresh())
+    Promise.all([this.loadMe(), this.loadMember(), this.loadBadge(), this.loadMail(), this.loadInvites()]).then(() => wx.stopPullDownRefresh())
+  },
+
+  // 会员那一行：会员到哪天，或免费版今天还剩几条（条数要另取 /api/member）
+  loadMember() {
+    return getApp().ensureLogin().then((g) => {
+      if (!(g.config && g.config.membership)) {
+        this.setData({ showMember: false })
+        return null
+      }
+      // 条数回来之前先按用户信息显示（会员到哪天 / 免费版）
+      const line = member.statusLine(g.user)
+      if (line && !this.data.memberLine) this.setData({ showMember: true, memberLine: line })
+      return api.get('/api/member').then((st) => {
+        member.syncUser(st)
+        this.setData({ showMember: !!st.enabled, memberLine: member.statusLine(st) })
+      })
+    }).catch(() => {})
+  },
+
+  openMember() {
+    member.open()
   },
 
   // 「连接」里邮箱那一行：连的哪个地址、连不上了没有
@@ -241,6 +267,7 @@ Page({
 
   onRetry() {
     this.loadMe()
+    this.loadMember()
     this.loadBadge()
     this.loadMail()
     this.loadInvites()

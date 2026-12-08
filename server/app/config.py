@@ -108,6 +108,21 @@ class Settings(BaseSettings):
     mini_programs: str = ""
     trace_retention_days: int = 14  # 全链路记录保留几天
 
+    # 会员（小程序虚拟支付，见 docs/MEMBERSHIP.md）。MEMBERSHIP_ENABLED=false 时人人按会员算，不限条数、不收费
+    membership_enabled: bool = False
+    free_daily_messages: int = 5  # 免费用户每天能发几条消息（按用户发的消息算，不按模型调用算）
+    member_daily_messages: int = 200
+    # 卖的会员卡，JSON 数组：[{"id": "vip_month", "name": "月卡", "days": 31, "price": 1500}]
+    # id 是虚拟支付后台「道具管理」里的道具 ID；price 单位分，必须和后台道具价格一致
+    member_products: str = ""
+    xpay_offer_id: str = ""  # 虚拟支付后台的 OfferID
+    xpay_app_key: str = ""  # 现网 AppKey
+    xpay_sandbox_app_key: str = ""  # 沙箱 AppKey
+    xpay_env: int = 0  # 0 现网，1 沙箱（苹果支付没有沙箱）
+    # 小程序「消息推送」（发货、退款通知从这里来）：后台选 JSON + 安全模式，填同样的 Token 和 EncodingAESKey
+    mp_push_token: str = ""
+    mp_push_aes_key: str = ""
+
     history_limit: int = 20
     worker_interval_sec: int = 15
     fallback_url: str = "https://mp.weixin.qq.com"

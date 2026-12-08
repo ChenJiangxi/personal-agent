@@ -868,6 +868,11 @@
                   <text class="spc-link t-caption">查看</text>
                 </view>
               </view>
+              <!-- 今天的免费条数用完了：开通会员 -->
+              <view wx:elif="{{act.kind === 'member'}}" class="mbc card">
+                <text class="grow t-caption mbc-text num">{{act.text}}</text>
+                <button class="btn btn-ink btn-small mbc-btn" hover-class="btn-pressed" bindtap="onMemberOpen">开通会员</button>
+              </view>
               <view
                 wx:elif="{{act.kind === 'chip'}}"
                 class="chip {{act.link ? 'chip-link' : ''}}"

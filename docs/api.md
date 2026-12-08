@@ -931,3 +931,30 @@ Reminder 的 repeat 多一种 `{"freq": "yearly", "time": "09:00", "month": 3, "
 - `POST /api/skill/list` `{ "list"?: "待办", "items": ["…"] }` → `{ "text", "page" }`
 - `POST /api/skill/expense` `{ "amount", "category"?, "note"? }` → `{ "text", "page" }`
 - `POST /api/skill/ask` `{ "text" }` → `{ "text", "actions": ["reminder_created", …], "page" }`（交给小盯的 agent，记进聊天记录）
+
+## 会员（小程序虚拟支付）
+
+规则见 [MEMBERSHIP.md](MEMBERSHIP.md)。`MEMBERSHIP_ENABLED=false` 时人人按会员算，`enabled: false`，不显示购买入口。
+
+- `User` 多两个字段：`is_member: bool`、`member_until: ISO | null`；`config.membership: bool`（是否开了会员制）。
+- `GET /api/member` → `MemberStatus`：
+  ```
+  { "enabled": bool, "is_member": bool, "member_until": ISO | null,
+    "messages_today": 3, "messages_limit": 5, "messages_left": 2,
+    "free_daily_messages": 5, "member_daily_messages": 200,
+    "member_features": ["早报", "自动化", …],
+    "products": [{ "id": "vip_month", "name": "月卡", "days": 31, "price": 1500 }],   // price 单位分
+    "can_buy": bool }   // 虚拟支付配好了才为 true
+  ```
+- `POST /api/member/orders` `{ "product_id", "code" }` → `{ "out_trade_no", "mode", "sign_data", "pay_sig", "signature" }`
+  - `code`：点购买时现调的 `wx.login` 的 code（服务端换 session_key 签名）。
+  - 小程序拿到后原样调用：`wx.requestVirtualPayment({ mode, signData: sign_data, paySig: pay_sig, signature })`。`sign_data` 是字符串，**不要再 JSON.stringify 或改动**。
+  - 错误码：`-2` 用户取消（不提示），`-1` 支付失败，其他按失败处理。
+- `POST /api/member/orders/{out_trade_no}/check` → `MemberStatus` + `"order_status": "created" | "paid" | "refunded" | "closed"`
+  - 付款成功回调后调一次；还是 `created` 就隔 2 秒再调，最多再调 5 次。之后后台会继续查，到账以后 `is_member` 变 true。
+  - 微信支付失败回调里用 `errCode` 判断，`-2` 是用户取消。
+- `GET /api/briefing/today` 免费用户返回 `{ "briefing": null, "member_only": true }`；`POST /api/topics`、`/api/topics/{id}/refresh`、接受「放到后台办」的点子，免费用户 403。
+- 聊天里今天的条数用完时，回复带一个动作（流式 `action` 事件，也存在消息的 `actions` 里）：
+  `{ "type": "member_limit", …MemberStatus }`（只给免费用户；会员到上限只回一句话）。小程序显示成「开通会员」卡片。
+- 工具结果里 `member_only: true` 表示这是会员功能，模型会自己说明。
+- `POST /api/recordings` 免费用户返回 403「录音纪要是会员功能」。

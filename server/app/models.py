@@ -33,6 +33,7 @@ class User(Base):
     onboarded: Mapped[bool] = mapped_column(Boolean, default=False)
     privacy_version: Mapped[str | None] = mapped_column(String(32))
     privacy_accepted_at: Mapped[datetime | None] = mapped_column(DateTime)
+    member_until: Mapped[datetime | None] = mapped_column(DateTime)  # 会员到期时间（UTC）；None 或已过期是免费用户
     calendar_token: Mapped[str | None] = mapped_column(String(40), unique=True)  # 订阅日历链接里的密钥；None 表示没开
     briefing_enabled: Mapped[bool] = mapped_column(Boolean, default=True)  # 每天早上做早报
     briefing_time: Mapped[str] = mapped_column(String(5), default="07:30")
@@ -423,6 +424,27 @@ class UsageDaily(Base):
     calls: Mapped[int] = mapped_column(Integer, default=0)
     prompt_tokens: Mapped[int] = mapped_column(Integer, default=0)
     completion_tokens: Mapped[int] = mapped_column(Integer, default=0)
+    messages: Mapped[int] = mapped_column(Integer, default=0)  # 用户当天发了几条消息（免费和会员的条数上限按这个算）
+
+
+class PayOrder(Base):
+    """买会员卡的一笔订单（小程序虚拟支付）。到账靠发货通知，通知丢了靠定时查单补上；同一笔只加一次天数。"""
+
+    __tablename__ = "pay_orders"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    out_trade_no: Mapped[str] = mapped_column(String(32), unique=True)
+    product_id: Mapped[str] = mapped_column(String(64))
+    days: Mapped[int] = mapped_column(Integer)
+    price: Mapped[int] = mapped_column(Integer)  # 分
+    env: Mapped[int] = mapped_column(Integer, default=0)
+    status: Mapped[str] = mapped_column(String(16), default="created", index=True)  # created | paid | refunded | closed
+    wx_order_id: Mapped[str] = mapped_column(String(64), default="")
+    paid_at: Mapped[datetime | None] = mapped_column(DateTime)
+    refunded_at: Mapped[datetime | None] = mapped_column(DateTime)
+    checked_at: Mapped[datetime | None] = mapped_column(DateTime)  # 上次主动查单
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
 
 
 class Goal(Base):

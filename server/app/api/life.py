@@ -182,6 +182,10 @@ async def _rec(s, user, rid):
 @router.post("/recordings")
 async def create_recording(body: RecIn, user: User = Depends(current_user), s: AsyncSession = Depends(get_session)):
     from ..models import Recording
+    from ..services import membership
+
+    if not membership.is_member(user):
+        raise HTTPException(403, "录音纪要是会员功能，开通会员后就能用")
 
     busy = (await s.execute(select(Recording).where(Recording.user_id == user.id, Recording.status == "recording"))).scalars().all()
     for r in busy:  # 上次中途离开：不完整录音标成失败，绝不能自动整理成完整纪要

@@ -36,7 +36,8 @@
     "pages/health/index",
     "pages/health/report",
     "pages/billimport/index",
-    "pages/recorder/index"
+    "pages/recorder/index",
+    "pages/member/index"
   ],
   "window": {
     "navigationBarTitleText": "小盯",

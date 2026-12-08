@@ -31,6 +31,7 @@
 - `docs/api.md`：小程序和服务端之间的接口约定。
 - `docs/DESIGN.md`：小程序的视觉约定。
 - `docs/PRIVACY.md`：首次使用说明、权限边界与隐私规则。
+- `docs/MEMBERSHIP.md`：免费和会员的区别、会员怎么收钱（小程序虚拟支付）、上线前要办的事。
 - `docs/WECHAT_ACCEPTANCE.md`：真实微信环境的逐项验收记录；未打勾的项目不能当作已验证。
 - `tools/mp-preview/`：不装微信开发者工具也能在浏览器里看小程序界面（示例数据）。
 

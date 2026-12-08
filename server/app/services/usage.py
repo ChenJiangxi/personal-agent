@@ -12,8 +12,12 @@ from ..models import UsageDaily, User
 from ..timeutil import now_local
 
 
-def _today(user: User) -> str:
+def day_of(user: User) -> str:
+    """用户时区的今天（条数和调用次数都按这个日期算）。"""
     return now_local(user.timezone).strftime("%Y-%m-%d")
+
+
+_today = day_of
 
 
 def _insert(s: AsyncSession):
@@ -24,14 +28,19 @@ def _insert(s: AsyncSession):
     return insert
 
 
-async def add(s: AsyncSession, user: User, calls: int = 1, usage: dict | None = None) -> None:
-    day = _today(user)
+async def ensure_row(s: AsyncSession, user: User, day: str) -> None:
+    """当天第一条记录：冲突就跳过，两边同时插入也不会报错。"""
     insert = _insert(s)
     await s.execute(
         insert(UsageDaily)
-        .values(user_id=user.id, day=day, calls=0, prompt_tokens=0, completion_tokens=0)
+        .values(user_id=user.id, day=day, calls=0, prompt_tokens=0, completion_tokens=0, messages=0)
         .on_conflict_do_nothing(index_elements=["user_id", "day"])
     )
+
+
+async def add(s: AsyncSession, user: User, calls: int = 1, usage: dict | None = None) -> None:
+    day = _today(user)
+    await ensure_row(s, user, day)
     usage = usage or {}
     await s.execute(
         update(UsageDaily)

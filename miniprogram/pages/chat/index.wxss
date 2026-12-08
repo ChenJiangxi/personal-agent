@@ -1484,3 +1484,8 @@ button.btn.hoc-btn-call { font-family: -apple-system, "SF Pro Display", sans-ser
   overflow: hidden;
 }
 .repc-foot { margin-top: 8rpx; }
+
+/* 今天的免费条数用完了：一行说明 + 「开通会员」 */
+.mbc { align-self: stretch; display: flex; align-items: center; padding: 16rpx 16rpx 16rpx 28rpx; }
+.mbc-text { line-height: 1.45; }
+button.btn.mbc-btn { flex: none; margin-left: 16rpx !important; }

@@ -1,0 +1,49 @@
+/* 会员：状态、今天的条数、免费和会员、买卡。规则见 docs/DESIGN.md「2026-11-30 视觉返工」、docs/MEMBERSHIP.md */
+.mb { padding-bottom: 96rpx; }
+
+/* ---------- 现在是什么、今天用了几条 ---------- */
+.mb-status { margin-top: 24rpx; padding: 32rpx; }
+.mb-plan { font-size: 40rpx; font-weight: 600; line-height: 1.3; }
+.mb-plan-sub { margin-top: 4rpx; }
+.mb-use { margin-top: 32rpx; align-items: baseline; }
+.mb-use-n { flex: none; font-size: 28rpx; font-weight: 600; }
+.mb-bar { margin-top: 12rpx; }
+.mb-wait { margin-top: 20rpx; }
+
+/* ---------- 免费和会员：右边两列固定宽，左边写是什么 ---------- */
+.cell.mb-cmp-head { min-height: 0; padding-top: 20rpx; padding-bottom: 4rpx; }
+.mb-feat { font-size: 28rpx; line-height: 1.55; }
+.mb-col {
+  flex: none;
+  width: 136rpx;
+  display: flex;
+  justify-content: center;
+  font-size: 28rpx;
+  text-align: center;
+}
+
+/* ---------- 卡：并排，选中的一圈墨色 ---------- */
+.mb-products { display: flex; }
+.mb-prod {
+  flex: 1;
+  min-width: 0;
+  padding: 28rpx;
+  transition: box-shadow 160ms var(--ease), background-color 160ms var(--ease);
+}
+.mb-prod + .mb-prod { margin-left: 20rpx; }
+.mb-prod-on { box-shadow: 0 0 0 3rpx var(--ink); }
+.mb-prod-name { font-size: 30rpx; font-weight: 600; line-height: 1.4; }
+.mb-prod-price { margin-top: 16rpx; align-items: baseline; }
+.mb-yuan { font-size: 28rpx; font-weight: 600; margin-right: 4rpx; }
+.mb-prod-len { margin-top: 8rpx; }
+/* 还不能买：卡片变淡，不能选 */
+.mb-off .mb-prod { opacity: 0.45; }
+.mb-closed { margin: 20rpx 8rpx 0; }
+
+button.btn.mb-buy { margin-top: 32rpx !important; }
+.mb-note { margin-top: 16rpx; text-align: center; }
+
+/* ---------- 加载骨架 ---------- */
+.mb-sk-status { height: 232rpx; margin-top: 24rpx; }
+.mb-sk-label { width: 160rpx; height: 32rpx; margin: 48rpx 8rpx 16rpx; border-radius: 8rpx; }
+.mb-sk-card { height: 280rpx; }

@@ -105,6 +105,10 @@ async def _topic(s, user, tid):
 
 @router.post("/topics")
 async def create_topic(body: TopicIn, user: User = Depends(current_user), s: AsyncSession = Depends(get_session)):
+    from ..services import membership
+
+    if not membership.is_member(user):
+        raise HTTPException(403, "关注的话题是会员功能，开通会员后每天早上替你查一遍")
     try:
         t = await topics.create(s, user, body.title, body.query or "")
     except ValueError as e:
@@ -136,6 +140,10 @@ async def delete_topic(tid: int, user: User = Depends(current_user), s: AsyncSes
 
 @router.post("/topics/{tid}/refresh")
 async def refresh_topic(tid: int, user: User = Depends(current_user), s: AsyncSession = Depends(get_session)):
+    from ..services import membership
+
+    if not membership.is_member(user):
+        raise HTTPException(403, "关注的话题是会员功能，开通会员后每天早上替你查一遍")
     from .. import tracing
 
     t = await _topic(s, user, tid)
