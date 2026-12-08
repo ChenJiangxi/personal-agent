@@ -185,44 +185,70 @@ def weather_icon(code, night: bool = False) -> str:
 # ---------- 读网页 ----------
 
 def _public_host(host: str) -> bool:
-    """只允许访问公网地址，防止借读网页去探测服务器所在内网。"""
+    """预检查只允许公网地址；实际连接的固定 IP 还会由安全代理再次独立校验。"""
     try:
-        infos = socket.getaddrinfo(host, None)
+        ip = ipaddress.ip_address(host.strip("[]"))
+        return ip.is_global
+    except ValueError:
+        pass
+    try:
+        infos = socket.getaddrinfo(host, None, 0, socket.SOCK_STREAM)
     except socket.gaierror:
         return False
-    for info in infos:
-        ip = ipaddress.ip_address(info[4][0])
-        if ip.is_private or ip.is_loopback or ip.is_link_local or ip.is_reserved or ip.is_multicast:
-            return False
-    return True
+    try:
+        ips = [ipaddress.ip_address(info[4][0]) for info in infos]
+    except ValueError:
+        return False
+    return bool(ips) and all(ip.is_global for ip in ips)
 
 
 async def read_webpage(url: str, limit: int = 6000) -> dict:
     current = url.strip()
+    # 本地代理把「DNS 校验」和「实际连接」绑在一起：HTTPS 仍按原域名验证 SNI/证书，
+    # 但 socket 只连刚刚校验过的 IP；代理之外的系统代理和 DNS 不再参与。
+    from .browser import PROXY_PORTS, _proxy_conn
+
+    proxy = await asyncio.start_server(_proxy_conn, "127.0.0.1", 0)
+    port = proxy.sockets[0].getsockname()[1]
     try:
-        async with httpx.AsyncClient(timeout=httpx.Timeout(15.0, connect=6.0), headers={"User-Agent": UA}) as c:
+        async with httpx.AsyncClient(
+            timeout=httpx.Timeout(15.0, connect=6.0),
+            headers={"User-Agent": UA},
+            proxy=f"http://127.0.0.1:{port}",
+            trust_env=False,
+        ) as c:
             for _ in range(4):
                 u = urlparse(current)
-                if u.scheme not in ("http", "https") or not u.hostname:
+                if u.scheme not in ("http", "https") or not u.hostname or u.username or u.password:
                     return {"ok": False, "error": "只能读 http/https 网页"}
+                if (u.port or (443 if u.scheme == "https" else 80)) not in PROXY_PORTS:
+                    return {"ok": False, "error": "这个端口不能访问"}
                 if not await asyncio.to_thread(_public_host, u.hostname):
                     return {"ok": False, "error": "这个地址不能访问"}
-                resp = await c.get(current, follow_redirects=False)
-                if resp.status_code in (301, 302, 303, 307, 308) and resp.headers.get("location"):
-                    current = urljoin(current, resp.headers["location"])
-                    continue
-                break
+                async with c.stream("GET", current, follow_redirects=False) as resp:
+                    if resp.status_code in (301, 302, 303, 307, 308) and resp.headers.get("location"):
+                        current = urljoin(current, resp.headers["location"])
+                        continue
+                    if resp.status_code != 200:
+                        return {"ok": False, "error": f"网页返回 {resp.status_code}"}
+                    ctype = resp.headers.get("content-type", "")
+                    if "html" not in ctype and "text" not in ctype:
+                        return {"ok": False, "error": "不是网页"}
+                    content = bytearray()
+                    async for chunk in resp.aiter_bytes(65536):
+                        content.extend(chunk)
+                        if len(content) >= 2_000_000:
+                            break
+                    raw = bytes(content[:2_000_000]).decode(resp.encoding or "utf-8", "replace")
+                    break
             else:
                 return {"ok": False, "error": "跳转太多次"}
-        if resp.status_code != 200:
-            return {"ok": False, "error": f"网页返回 {resp.status_code}"}
-        ctype = resp.headers.get("content-type", "")
-        if "html" not in ctype and "text" not in ctype:
-            return {"ok": False, "error": "不是网页"}
-        raw = resp.text[:2_000_000]
     except Exception as e:  # noqa: BLE001
         log.warning("读网页失败 %s：%s", url, e)
         return {"ok": False, "error": "打不开这个网页"}
+    finally:
+        proxy.close()
+        await proxy.wait_closed()
     title, text = _html_to_text(raw)
     if len(text) > limit:
         text = text[:limit] + "……"

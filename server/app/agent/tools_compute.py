@@ -1,11 +1,15 @@
 """算一算（run_python）和用浏览器看（browse）。两个都只看不改用户的数据，所以后台任务里也能用。"""
 
+import logging
+
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ..models import Attachment, User
 from ..schemas import attachment_out
 from . import browser, sandbox
 from .tools import ToolError, _fn
+
+log = logging.getLogger(__name__)
 
 TOOLS = [
     _fn(
@@ -75,13 +79,19 @@ async def run_python(s: AsyncSession, user: User, args: dict):
             raise ToolError(f"附件「{att.name}」的原文件已经过了保留期")
         inputs.append((att.name, data))
     res = await sandbox.run(code, inputs)
-    images, files = [], []
+    images, files, held = [], [], []
     for name, data, mime in res["outputs"]:
-        att = await media.save(s, user.id, name, data, mime, kind="image" if mime.startswith("image/") else "file")
+        try:
+            att = await media.save(s, user.id, name, data, mime, kind="image" if mime.startswith("image/") else "file")
+        except media.MediaSafetyError as e:  # 一张图没过检查，不连累其他输出和运行结果
+            held.append(f"{name}：{e}")
+            continue
         att.text = f"（代码生成：{title}）"
         (images if att.kind == "image" else files).append(att)
     await s.flush()
     out = {"ok": res["ok"], "stdout": res["stdout"][:4000], "ms": res["ms"]}
+    if held:
+        out["not_sent"] = held
     if res["error"]:
         out["error"] = res["error"]
     if images or files:
@@ -108,9 +118,13 @@ async def browse(s: AsyncSession, user: User, args: dict):
         raise ToolError(str(e)) from None
     shot = None
     if r["screenshot"]:
-        shot = await media.save(s, user.id, f"网页-{r['site'][:40]}.jpg", r["screenshot"], "image/jpeg", kind="image")
-        shot.text = f"（网页截图）{r['title']} {r['url']}"[:500]
-        await s.flush()
+        try:
+            shot = await media.save(s, user.id, f"网页-{r['site'][:40]}.jpg", r["screenshot"], "image/jpeg", kind="image")
+        except media.MediaSafetyError as e:  # 截图没过检查只是不发图，网页文字照样用
+            log.info("网页截图没发：%s", e)
+        if shot is not None:
+            shot.text = f"（网页截图）{r['title']} {r['url']}"[:500]
+            await s.flush()
     return (
         {"ok": True, "url": r["url"], "title": r["title"], "text": r["text"], "links": r["links"], "steps": r["steps"],
          "hint": "截图已经发给用户了" if shot else ""},

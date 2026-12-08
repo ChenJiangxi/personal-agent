@@ -7,6 +7,8 @@
   flex-direction: column;
   align-items: center;
 }
+.rec-save-error { margin-top: 24rpx; padding: 24rpx 28rpx; }
+.rec-save-error .btn { margin-top: 16rpx; }
 .rec-clock {
   font-size: 96rpx;
   letter-spacing: -0.02em;

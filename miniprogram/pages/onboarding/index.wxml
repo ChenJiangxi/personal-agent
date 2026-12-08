@@ -1,214 +1,176 @@
 <view class="ob">
-  <view wx:if="{{!ready}}" class="ob-main">
-    <view class="skeleton sk-avatar"></view>
-    <view class="skeleton sk-line"></view>
+  <!-- 登录或保存同意记录失败：明确报错，不带着默认身份继续 -->
+  <view wx:if="{{loginError}}" class="ob-state">
+    <view class="state-title">还没连上</view>
+    <view class="state-text">{{loginError}}</view>
+    <button class="btn btn-ink" hover-class="btn-pressed" bindtap="onRetryLogin">重试</button>
+    <view wx:if="{{needsConsent}}" class="t-caption c-2 ob-state-note">重试前不会创建新账号或读取你的记录。</view>
   </view>
 
-  <!-- 设置完成 -->
-  <block wx:elif="{{done}}">
-    <view class="ob-main ob-center">
-      <image class="ob-hero ob-hero-done" src="{{avatarHappy}}" mode="aspectFit" aria-label="{{savedName}}" />
-      <view class="t-heading ob-done-title">好，我是{{savedName}}。</view>
-      <view class="t-body c-2">这些事可以直接交给我：</view>
-      <view class="card ob-can">
-        <view wx:for="{{abilities}}" wx:key="title" class="row ob-can-row rise rise-{{index + 1}}">
-          <view class="icon-tile ob-can-icon {{item.tone}}"><image class="clay" src="/assets/clay/{{item.clay}}.png" mode="aspectFit" /></view>
-          <view class="grow">
-            <view class="t-body ob-can-title">{{item.title}}</view>
-            <view class="t-caption c-2">{{item.text}}</view>
-          </view>
-        </view>
-      </view>
-    </view>
-    <view class="ob-foot">
-      <button class="btn btn-ink btn-large btn-block" hover-class="btn-pressed" bindtap="onStart">开始</button>
-    </view>
-  </block>
+  <view wx:elif="{{loginPending}}" class="ob-state">
+    <view class="state-title">正在连接微信</view>
+    <view class="state-text">登录并保存你的选择，请稍等。</view>
+    <view class="skeleton ob-loading"></view>
+  </view>
 
-  <!-- 从「我的」进来修改：三项放在一页 -->
+  <!-- 从「我的」进来修改身份 -->
   <block wx:elif="{{edit}}">
     <scroll-view class="ob-scroll" scroll-y>
       <view class="page">
+        <view class="page-head"><view class="t-large">小盯的样子</view><view class="page-sub">名字、头像和说话风格随时都能改。</view></view>
         <view class="section-label">样子</view>
         <view class="avs avs-edit">
-          <view
-            wx:for="{{avatars}}"
-            wx:key="key"
-            class="av-cell"
-            hover-class="pressed-fade"
-            hover-stay-time="80"
-            data-key="{{item.key}}"
-            bindtap="onPickAvatar"
-            aria-role="radio"
-            aria-checked="{{item.on}}"
-            aria-label="{{item.label}}"
-          >
-            <view class="av-ring {{item.on ? 'av-ring-on' : ''}}">
-              <image class="av-img-edit" src="{{item.src}}" mode="aspectFit" />
-            </view>
+          <view wx:for="{{avatars}}" wx:key="key" class="av-cell" hover-class="pressed-fade" data-key="{{item.key}}" bindtap="onPickAvatar" aria-role="radio" aria-checked="{{item.on}}" aria-label="{{item.label}}">
+            <view class="av-ring {{item.on ? 'av-ring-on' : ''}}"><image class="av-img-edit" src="{{item.src}}" mode="aspectFit" /></view>
             <view class="t-micro {{item.on ? '' : 'c-3'}} av-label">{{item.label}}</view>
           </view>
         </view>
-
         <view class="section-label">名字</view>
         <view class="card name-card">
-          <input
-            class="name-input name-input-edit"
-            value="{{name}}"
-            maxlength="12"
-            placeholder="比如：小盯"
-            placeholder-class="name-ph"
-            confirm-type="done"
-            bindinput="onName"
-            aria-label="名字"
-          />
+          <input class="name-input name-input-edit" value="{{name}}" maxlength="12" placeholder="比如：小盯" placeholder-class="name-ph" confirm-type="done" bindinput="onName" aria-label="助手名字" />
         </view>
         <view class="ideas">
-          <view
-            wx:for="{{ideas}}"
-            wx:key="*this"
-            class="tag idea {{name === item ? 'idea-on' : ''}}"
-            hover-class="pressed-fade"
-            hover-stay-time="80"
-            data-name="{{item}}"
-            bindtap="onIdea"
-            aria-role="button"
-            aria-label="用这个名字：{{item}}"
-          >{{item}}</view>
+          <view wx:for="{{ideas}}" wx:key="*this" class="tag idea {{name === item ? 'idea-on' : ''}}" hover-class="pressed-fade" data-name="{{item}}" bindtap="onIdea" aria-role="button" aria-label="用这个名字：{{item}}">{{item}}</view>
         </view>
-
         <view class="section-label">性格</view>
-        <view
-          wx:for="{{styles}}"
-          wx:key="key"
-          class="card style-card {{style === item.key ? 'style-on' : ''}}"
-          hover-class="pressed"
-          hover-stay-time="80"
-          data-key="{{item.key}}"
-          bindtap="onPickStyle"
-          aria-role="radio"
-          aria-checked="{{style === item.key}}"
-          aria-label="{{item.label}}"
-        >
-          <view class="grow">
-            <view class="t-title">{{item.label}}</view>
-            <view class="t-caption c-2 style-sample">「{{item.sample}}」</view>
-          </view>
+        <view wx:for="{{styles}}" wx:key="key" class="card style-card {{style === item.key ? 'style-on' : ''}}" hover-class="pressed" data-key="{{item.key}}" bindtap="onPickStyle" aria-role="radio" aria-checked="{{style === item.key}}" aria-label="{{item.label}}">
+          <view class="grow"><view class="t-title">{{item.label}}</view><view class="t-caption c-2 style-sample">「{{item.sample}}」</view></view>
           <view class="style-check {{style === item.key ? 'check-on' : ''}}"><view class="check-ring"></view></view>
         </view>
       </view>
     </scroll-view>
-    <view class="ob-foot">
-      <button class="btn btn-ink btn-large btn-block" hover-class="btn-pressed" disabled="{{saving}}" bindtap="save">{{saving ? '保存中…' : '保存'}}</button>
-    </view>
+    <view class="ob-foot"><button class="btn btn-ink btn-large btn-block" hover-class="btn-pressed" disabled="{{saving}}" bindtap="save">{{saving ? '保存中…' : '保存'}}</button></view>
   </block>
 
-  <!-- 首次设置：一屏一步 -->
   <block wx:else>
-    <view class="ob-top">
-      <view
-        class="ob-back {{step > 0 ? '' : 'ob-back-off'}}"
-        hover-class="{{step > 0 ? 'pressed-fade' : 'none'}}"
-        bindtap="onBack"
-        aria-role="button"
-        aria-label="上一步"
-        aria-hidden="{{step === 0}}"
-      >上一步</view>
-      <view class="steps" aria-label="第 {{step + 1}} 步，共 3 步">
-        <view class="step-bar {{step >= 0 ? 'step-on' : ''}}"></view>
-        <view class="step-bar {{step >= 1 ? 'step-on' : ''}}"></view>
-        <view class="step-bar {{step >= 2 ? 'step-on' : ''}}"></view>
+    <!-- 四段进度只计算同意之后的步骤 -->
+    <view wx:if="{{step > 0}}" class="ob-top">
+      <view class="ob-back {{step > 1 && step < 4 ? '' : 'ob-back-off'}}" hover-class="{{step > 1 && step < 4 ? 'pressed-fade' : 'none'}}" bindtap="onBack" aria-role="button" aria-label="上一步" aria-hidden="{{step <= 1 || step === 4}}">上一步</view>
+      <view class="steps" aria-label="第 {{step}} 步，共 4 步">
+        <view wx:for="{{progress}}" wx:key="key" class="step-bar {{item.on ? 'step-on' : ''}}"></view>
       </view>
       <view class="ob-back ob-back-off" aria-hidden="true">上一步</view>
     </view>
 
-    <view class="ob-main">
-      <view class="t-heading ob-title">{{stepTitle}}</view>
+    <scroll-view class="ob-scroll" scroll-y>
+      <!-- 0. 隐私说明先于首次登录 -->
+      <view wx:if="{{step === 0}}" class="ob-page ob-consent">
+        <view class="t-heading">先了解，再开始</view>
+        <view class="t-body c-2 ob-lead">小盯可以查天气、设提醒、整理图片和记账。AI 可能出错，重要的事会等你确认。</view>
+        <view class="card ob-policy">
+          <view class="ob-policy-row"><text class="ob-policy-k">你主动提供</text><text class="grow">聊天、图片、文件、录音，以及你保存的提醒、日记和账单。</text></view>
+          <view class="ob-policy-row"><text class="ob-policy-k">用于提供服务</text><text class="grow">模型服务商会处理当前任务需要的内容；搜索和天气服务会收到对应查询。</text></view>
+          <view class="ob-policy-row"><text class="ob-policy-k">由你控制</text><text class="grow">可以忘掉记忆、断开连接、导出数据或注销账号。</text></view>
+          <view class="ob-policy-row"><text class="ob-policy-k">权限可跳过</text><text class="grow">通知、服务号、录音、微信运动和邮箱都可以以后再开。</text></view>
+        </view>
+        <view wx:if="{{policyExpanded}}" class="ob-policy-more t-caption c-2">
+          <view>上传原文件按服务器配置的期限清理，提取出的文字和主动保存的记录在删除前保留。不会出售你的数据，也不会因为拒绝可选权限而阻止基本聊天。</view>
+          <view>订阅消息通常一次同意只对应一次发送；服务号也受客服窗口限制。没有可用通道时会显示未送达，不会假装已经提醒。</view>
+          <view>运营主体、联系方式和实际服务商以小程序备案与公示信息为准。</view>
+        </view>
+        <button class="btn btn-text ob-policy-toggle" hover-class="btn-pressed" bindtap="onTogglePolicy">{{policyExpanded ? '收起完整说明' : '查看完整使用与隐私说明'}}</button>
+        <view class="ob-agree" hover-class="pressed" bindtap="onToggleAgreement" aria-role="checkbox" aria-checked="{{agreed}}" aria-label="同意使用与隐私说明">
+          <view class="check {{agreed ? 'check-on' : ''}}"><view class="check-ring"></view></view>
+          <text class="grow t-caption">我已阅读并同意以上说明。未同意前不会创建账号。</text>
+        </view>
+      </view>
 
-      <!-- 1. 选样子 -->
-      <block wx:if="{{step === 0}}">
-        <view class="t-body c-2 ob-sub">以后它就住在你的微信里</view>
-        <!-- 选中的角色放大展示，下面四个都完整可见，选中的加描边 -->
-        <image class="av-hero" src="{{avatarSrc}}" mode="aspectFit" aria-label="{{avatarLabel}}" />
-        <view class="t-title av-name">{{avatarLabel}}</view>
-        <view class="t-caption c-2 av-desc">{{avatarDesc}}</view>
-        <view class="avs avs-pick">
-          <view
-            wx:for="{{avatars}}"
-            wx:key="key"
-            class="av-cell"
-            hover-class="pressed-fade"
-            hover-stay-time="80"
-            data-key="{{item.key}}"
-            bindtap="onPickAvatar"
-            aria-role="radio"
-            aria-checked="{{item.on}}"
-            aria-label="{{item.label}}"
-          >
-            <view class="av-ring {{item.on ? 'av-ring-on' : ''}}">
-              <image class="av-img-edit" src="{{item.src}}" mode="aspectFit" />
-            </view>
+      <!-- 1. 助手身份集中在一页，减少不必要的来回 -->
+      <view wx:elif="{{step === 1}}" class="ob-page">
+        <view class="t-heading">认识一下</view>
+        <view class="t-body c-2 ob-lead">选个喜欢的样子。名字和性格以后都能改。</view>
+        <view class="avs avs-edit ob-avatars">
+          <view wx:for="{{avatars}}" wx:key="key" class="av-cell" hover-class="pressed-fade" data-key="{{item.key}}" bindtap="onPickAvatar" aria-role="radio" aria-checked="{{item.on}}" aria-label="{{item.label}}">
+            <view class="av-ring {{item.on ? 'av-ring-on' : ''}}"><image class="av-img-edit" src="{{item.src}}" mode="aspectFit" /></view>
+            <view class="t-micro {{item.on ? '' : 'c-3'}} av-label">{{item.label}}</view>
           </view>
         </view>
-      </block>
-
-      <!-- 2. 起名字 -->
-      <block wx:elif="{{step === 1}}">
-        <image class="ob-small" src="{{avatarSrc}}" mode="aspectFit" />
-        <input
-          class="name-input"
-          value="{{name}}"
-          maxlength="12"
-          placeholder="比如：小盯"
-          placeholder-class="name-ph"
-          confirm-type="next"
-          bindinput="onName"
-          bindconfirm="onNext"
-          aria-label="名字"
-        />
-        <view class="ideas ideas-center">
-          <view
-            wx:for="{{ideas}}"
-            wx:key="*this"
-            class="tag idea {{name === item ? 'idea-on' : ''}}"
-            hover-class="pressed-fade"
-            hover-stay-time="80"
-            data-name="{{item}}"
-            bindtap="onIdea"
-            aria-role="button"
-            aria-label="用这个名字：{{item}}"
-          >{{item}}</view>
+        <view class="card name-card ob-field">
+          <input class="name-input name-input-edit" value="{{name}}" maxlength="12" placeholder="给它起个名字，比如小盯" placeholder-class="name-ph" bindinput="onName" aria-label="助手名字" />
         </view>
-      </block>
+        <view class="ideas ob-name-ideas">
+          <view wx:for="{{ideas}}" wx:key="*this" class="tag idea {{name === item ? 'idea-on' : ''}}" hover-class="pressed-fade" data-name="{{item}}" bindtap="onIdea">{{item}}</view>
+        </view>
+        <view wx:for="{{styles}}" wx:key="key" class="card style-card style-compact {{style === item.key ? 'style-on' : ''}}" hover-class="pressed" data-key="{{item.key}}" bindtap="onPickStyle" aria-role="radio" aria-checked="{{style === item.key}}">
+          <view class="grow"><view class="t-title">{{item.label}}</view><view class="t-caption c-2 style-sample">「{{item.sample}}」</view></view>
+          <view class="style-check {{style === item.key ? 'check-on' : ''}}"><view class="check-ring"></view></view>
+        </view>
+      </view>
 
-      <!-- 3. 选性格 -->
-      <block wx:else>
-        <image class="ob-small" src="{{avatarSrc}}" mode="aspectFit" />
-        <view class="styles">
-          <view
-            wx:for="{{styles}}"
-            wx:key="key"
-            class="card style-card {{style === item.key ? 'style-on' : ''}}"
-            hover-class="pressed"
-            hover-stay-time="80"
-            data-key="{{item.key}}"
-            bindtap="onPickStyle"
-            aria-role="radio"
-            aria-checked="{{style === item.key}}"
-            aria-label="{{item.label}}"
-          >
-            <view class="grow">
-              <view class="t-title">{{item.label}}</view>
-              <view class="t-caption c-2 style-sample">「{{item.sample}}」</view>
-            </view>
-            <view class="style-check {{style === item.key ? 'check-on' : ''}}"><view class="check-ring"></view></view>
+      <!-- 2. 手动城市，不索取持续定位 -->
+      <view wx:elif="{{step === 2}}" class="ob-page">
+        <view class="t-heading">默认城市和早报</view>
+        <view class="t-body c-2 ob-lead">手动填写城市即可，不需要开启定位。城市也可以先跳过。</view>
+        <view class="group-label">城市</view>
+        <view class="card name-card"><input class="name-input name-input-edit ob-city-input" value="{{city}}" maxlength="32" placeholder="比如：深圳" placeholder-class="name-ph" bindinput="onCity" aria-label="默认天气城市" /></view>
+        <view class="t-caption c-2 ob-hint">问「今天天气如何」时优先使用这个城市。</view>
+        <view class="group-label">每天一页早报</view>
+        <view class="card ob-setting">
+          <view class="cell">
+            <view class="grow"><view class="cell-title">生成早报</view><view class="cell-sub">天气、安排和值得知道的事</view></view>
+            <switch checked="{{briefing}}" color="#34765A" bindchange="onBriefing" aria-label="生成早报" />
+          </view>
+          <view wx:if="{{briefing}}" class="cell line">
+            <text class="grow cell-title">早报时间</text>
+            <picker mode="time" value="{{briefingTime}}" bindchange="onBriefingTime"><view class="ob-time num">{{briefingTime}}</view></picker>
           </view>
         </view>
-      </block>
-    </view>
+        <view class="t-caption c-2 ob-hint">这是生成时间，不代表微信一定能送达；下一步会说明通知限制。</view>
+      </view>
 
-    <view class="ob-foot">
-      <button class="btn btn-ink btn-large btn-block" hover-class="btn-pressed" disabled="{{saving}}" bindtap="onNext">{{saving ? '保存中…' : nextText}}</button>
+      <!-- 3. 通知与服务号均可跳过，状态如实呈现 -->
+      <view wx:elif="{{step === 3}}" class="ob-page">
+        <view class="t-heading">提醒怎么找到你</view>
+        <view class="t-body c-2 ob-lead">微信的通知有限制，不是打开一个开关就永远能收到。</view>
+        <view class="group-label">小程序通知</view>
+        <view class="card ob-choice">
+          <view class="t-title">一次同意，对应一次发送</view>
+          <view class="t-caption c-2 ob-copy">没有可用通知通道时会显示「未送达」，你仍能在今天页看到。重要提醒之后可以添加到手机日历。</view>
+          <button class="btn btn-soft" hover-class="btn-pressed" disabled="{{noticePending}}" bindtap="onAskNotice">{{noticePending ? '等待选择…' : '存一次通知额度'}}</button>
+          <view class="t-caption c-2 ob-status" aria-live="polite">{{noticeText}}</view>
+        </view>
+        <view class="group-label">服务号（可选）</view>
+        <view class="card ob-choice">
+          <view class="t-title">{{hasOa ? '已经连接' : '在微信里搜「' + oaName + '」'}}</view>
+          <view class="t-caption c-2 ob-copy">关注同一主体的服务号后会自动关联，不需要再输密码。服务号也受客服回复时限限制。</view>
+          <view wx:if="{{!hasOa}}" class="row ob-oa-actions">
+            <button class="btn btn-soft btn-small" hover-class="btn-pressed" bindtap="onCopyOa">复制名字</button>
+            <button class="btn btn-text btn-small" hover-class="btn-pressed" disabled="{{oaChecking}}" bindtap="onRefreshOa">{{oaChecking ? '刷新中…' : '我已关注，刷新'}}</button>
+          </view>
+          <view class="t-caption c-2 ob-status" aria-live="polite">{{oaText}}</view>
+        </view>
+        <view wx:if="{{saveError}}" class="ob-error" aria-live="assertive">{{saveError}}。已填内容仍在，请直接重试。</view>
+      </view>
+
+      <!-- 4. 完成设置后，由用户选择并发送第一句话 -->
+      <view wx:elif="{{step === 4}}" class="ob-page ob-done">
+        <image class="ob-done-avatar" src="{{avatarHappy}}" mode="aspectFit" aria-label="{{savedName}}" />
+        <view class="t-heading">好，我是{{savedName}}。</view>
+        <view class="t-body c-2 ob-lead">选一句话带到聊天里。你看过并点发送后，我才会开始办。</view>
+        <view class="ob-samples">
+          <view wx:for="{{samples}}" wx:key="*this" class="card ob-sample" hover-class="pressed" data-text="{{item}}" bindtap="onSample" aria-role="button" aria-label="填入聊天：{{item}}">
+            <text class="grow">{{item}}</text><image class="icon-s" src="/assets/icons/chevron.svg" mode="aspectFit" />
+          </view>
+        </view>
+        <view class="card ob-can">
+          <view wx:for="{{abilities}}" wx:key="title" class="row ob-can-row">
+            <view class="icon-tile ob-can-icon {{item.tone}}"><image class="clay" src="/assets/clay/{{item.clay}}.png" mode="aspectFit" /></view>
+            <view class="grow"><view class="t-body ob-can-title">{{item.title}}</view><view class="t-caption c-2">{{item.text}}</view></view>
+          </view>
+        </view>
+        <button class="btn btn-text" hover-class="btn-pressed" bindtap="onStart">不用示例，我自己说一句</button>
+      </view>
+    </scroll-view>
+
+    <view wx:if="{{step <= 3}}" class="ob-foot">
+      <button wx:if="{{step === 0}}" class="btn btn-ink btn-large btn-block" hover-class="btn-pressed" disabled="{{!agreed}}" bindtap="onAccept">同意并继续</button>
+      <button wx:else class="btn btn-ink btn-large btn-block" hover-class="btn-pressed" disabled="{{saving}}" bindtap="onNext">{{saving ? '保存中…' : nextText}}</button>
+      <view class="ob-foot-links">
+        <button wx:if="{{step === 0}}" class="btn btn-text" hover-class="btn-pressed" bindtap="onDecline">不同意，退出</button>
+        <button wx:elif="{{step === 2}}" class="btn btn-text" hover-class="btn-pressed" bindtap="onSkipCity">先跳过城市</button>
+        <button wx:elif="{{step === 3}}" class="btn btn-text" hover-class="btn-pressed" disabled="{{saving}}" bindtap="onSkipNotice">暂不设置通知，直接完成</button>
+        <button wx:if="{{step > 0 && step < 3}}" class="btn btn-text" hover-class="btn-pressed" bindtap="onSkipSetup">先用默认设置</button>
+      </view>
     </view>
   </block>
 </view>

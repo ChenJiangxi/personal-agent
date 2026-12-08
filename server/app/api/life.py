@@ -163,6 +163,15 @@ class RecIn(BaseModel):
     title: str = Field(default="", max_length=60)
 
 
+class FinishRecIn(BaseModel):
+    expected_parts: int = Field(ge=1, le=24)
+
+
+class RetryRecIn(BaseModel):
+    # 没完整提交过的录音（中途离开、旧版本录的）：用户确认后只用已经传上来的段整理
+    accept_partial: bool = False
+
+
 async def _rec(s, user, rid):
     try:
         return await recordings.get_own(s, user, rid)
@@ -175,9 +184,10 @@ async def create_recording(body: RecIn, user: User = Depends(current_user), s: A
     from ..models import Recording
 
     busy = (await s.execute(select(Recording).where(Recording.user_id == user.id, Recording.status == "recording"))).scalars().all()
-    for r in busy:  # 上次没点「录完了」就走了：有内容的转去整理，空的删掉
+    for r in busy:  # 上次中途离开：不完整录音标成失败，绝不能自动整理成完整纪要
         if r.segments:
-            r.status = "processing"
+            r.status = "failed"
+            r.error = "上次录音没有完整提交，未生成纪要"
         else:
             await s.delete(r)
     r = Recording(user_id=user.id, title=body.title.strip()[:60], segments=[])
@@ -188,33 +198,49 @@ async def create_recording(body: RecIn, user: User = Depends(current_user), s: A
 
 @router.post("/recordings/{rid}/segments")
 async def add_segment(rid: int, file: UploadFile = File(...), seconds: int = Form(default=0),
+                      ordinal: int = Form(default=0), client_segment_id: str = Form(default=""),
                       user: User = Depends(current_user), s: AsyncSession = Depends(get_session)):
     r = await _rec(s, user, rid)
     data = await _read_upload(file, min(30, get_settings().upload_max_mb + 10))
     try:
-        await recordings.add_segment(s, user, r, data, seconds)
+        await recordings.add_segment(s, user, r, data, seconds, ordinal, client_segment_id.strip())
     except ValueError as e:
-        raise HTTPException(400, str(e)) from None
+        raise HTTPException(409, str(e)) from None
     await s.commit()
-    return {"segments": len(r.segments or []), "seconds": r.seconds}
+    return {"segments": len(r.segments or []), "seconds": r.seconds, "ordinal": ordinal}
 
 
 @router.post("/recordings/{rid}/finish")
-async def finish_recording(rid: int, user: User = Depends(current_user), s: AsyncSession = Depends(get_session)):
+async def finish_recording(rid: int, body: FinishRecIn, user: User = Depends(current_user), s: AsyncSession = Depends(get_session)):
     r = await _rec(s, user, rid)
     if r.status == "recording":
-        if not r.segments:
-            raise HTTPException(400, "还没录到内容")
+        r.expected_parts = body.expected_parts
+        try:
+            await recordings.validate_complete(s, user, r)
+        except ValueError as e:
+            raise HTTPException(409, str(e)) from None
         r.status = "processing"
         await s.commit()
     return recordings.recording_out(r, user.timezone)
 
 
 @router.post("/recordings/{rid}/retry")
-async def retry_recording(rid: int, user: User = Depends(current_user), s: AsyncSession = Depends(get_session)):
+async def retry_recording(rid: int, body: RetryRecIn | None = None, user: User = Depends(current_user),
+                          s: AsyncSession = Depends(get_session)):
     r = await _rec(s, user, rid)
     if r.status != "failed":
         raise HTTPException(400, "只有没整理成的才能重试")
+    if (r.expected_parts or 0) < 1:
+        n = len(r.segments or [])
+        if not n:
+            raise HTTPException(409, "这段录音没有传上来的内容，删掉重录吧")
+        if not (body and body.accept_partial):
+            raise HTTPException(409, f"这次录音没有完整提交，只传上来 {n} 段，确认后才能用这些段整理")
+        r.expected_parts = n
+    try:
+        await recordings.validate_complete(s, user, r)
+    except ValueError as e:
+        raise HTTPException(409, str(e)) from None
     r.status, r.error = "processing", ""
     await s.commit()
     return recordings.recording_out(r, user.timezone)

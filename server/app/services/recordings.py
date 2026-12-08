@@ -5,6 +5,7 @@
 
 import json
 import logging
+from pathlib import Path
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -31,7 +32,8 @@ def recording_out(r: Recording, tz: str, *, full: bool = False) -> dict:
     secs = r.seconds or 0
     out = {"id": r.id, "title": r.title or "录音", "status": r.status, "seconds": secs,
            "duration_text": f"{secs // 60} 分 {secs % 60} 秒" if secs >= 60 else f"{secs} 秒",
-           "segments": len(r.segments or []), "created_at": iso_local(r.created_at, tz), "summary": r.summary,
+           "segments": len(r.segments or []), "expected_parts": r.expected_parts or 0,
+           "created_at": iso_local(r.created_at, tz), "summary": r.summary,
            "doc_id": r.doc_id, "error": r.error or ""}
     if full:
         out["transcript"] = r.transcript or ""
@@ -48,21 +50,48 @@ async def get_own(s: AsyncSession, user: User, rid) -> Recording:
     return r
 
 
-async def add_segment(s: AsyncSession, user: User, r: Recording, data: bytes, seconds: int) -> Recording:
+async def add_segment(s: AsyncSession, user: User, r: Recording, data: bytes, seconds: int,
+                      ordinal: int, client_segment_id: str) -> Recording:
     from .. import media
 
     if r.status != "recording":
         raise ValueError("这段录音已经录完了")
-    if len(r.segments or []) >= MAX_SEGMENTS:
+    if ordinal < 1 or ordinal > MAX_SEGMENTS or not client_segment_id:
+        raise ValueError("分段编号不完整，请重新上传这一段")
+    parts = list(r.segments or [])
+    existing = next((x for x in parts if x.get("client_segment_id") == client_segment_id), None)
+    if existing is not None:
+        if existing.get("ordinal") != ordinal:
+            raise ValueError("同一个分段编号对应了不同顺序，请刷新后重试")
+        return r  # 网络重试：已经收到的分段不再保存一份
+    if ordinal != len(parts) + 1 or any(x.get("ordinal") == ordinal for x in parts):
+        raise ValueError("分段顺序不连续，请先补传前一段")
+    if len(parts) >= MAX_SEGMENTS:
         raise ValueError("录音太长了（最长 4 小时）")
     if not data:
         raise ValueError("这一段是空的")
     seconds = max(1, min(MAX_SECONDS_PER_SEGMENT, int(seconds or 0)))
-    att = await media.save(s, user.id, f"录音-{r.id}-{len(r.segments or []) + 1}.mp3", data, "audio/mpeg", kind="file")
-    r.segments = [*(r.segments or []), {"attachment_id": att.id, "seconds": seconds}]
+    att = await media.save(s, user.id, f"录音-{r.id}-{ordinal}.mp3", data, "audio/mpeg", kind="file")
+    r.segments = [*parts, {"attachment_id": att.id, "seconds": seconds,
+                           "ordinal": ordinal, "client_segment_id": client_segment_id[:80]}]
     r.seconds = (r.seconds or 0) + seconds
     await s.flush()
     return r
+
+
+async def validate_complete(s: AsyncSession, user: User, r: Recording) -> None:
+    """开始整理前的硬门槛：总数、顺序、归属和原文件都必须完整。"""
+    expected = r.expected_parts or 0
+    parts = list(r.segments or [])
+    if expected < 1 or expected > MAX_SEGMENTS or len(parts) != expected:
+        raise ValueError("还有录音分段没有传完整，不能生成不完整纪要")
+    ordinals = [x.get("ordinal") for x in parts]
+    if ordinals != list(range(1, expected + 1)):
+        raise ValueError("录音分段不连续，请先补传缺段")
+    for seg in parts:
+        att = await s.get(Attachment, seg.get("attachment_id"))
+        if att is None or att.user_id != user.id or not att.path or not Path(att.path).is_file():
+            raise ValueError("有录音文件不可读，请重新上传缺段后再整理")
 
 
 async def process(s: AsyncSession, user: User, r: Recording) -> None:
@@ -72,13 +101,13 @@ async def process(s: AsyncSession, user: User, r: Recording) -> None:
     from ..reminders import delivery
     from . import docs, usage
 
+    await validate_complete(s, user, r)
     parts = []
     for i, seg in enumerate(r.segments or []):
         att = await s.get(Attachment, seg.get("attachment_id"))
         data = media.read_bytes(att) if att else None
         if not data:
-            parts.append(f"（第 {i + 1} 段的录音找不到了）")
-            continue
+            raise ValueError(f"第 {i + 1} 段的录音不可读，请先补传")
         text = await voice.transcribe(data, "mp3", timeout=300)
         parts.append(text)
     transcript = "\n".join(p for p in parts if p).strip()

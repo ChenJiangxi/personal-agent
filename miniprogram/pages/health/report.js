@@ -109,6 +109,7 @@ Page({
         if (!res.confirm) return
         this.setData({ deleting: true })
         api.del('/api/health/reports/' + this.id).then(() => {
+          getApp().globalData.healthDirty = true // 回到健康页时重新拉列表，不留已删的报告
           wx.showToast({ title: '删了', icon: 'success' })
           setTimeout(() => wx.navigateBack(), 500)
         }).catch((err) => {

@@ -66,6 +66,11 @@
     </view>
   </view>
 
+  <view wx:if="{{saveError}}" class="card rec-save-error" aria-live="assertive">
+    <view class="t-caption c-warn">{{saveError}}</view>
+    <button class="btn btn-soft btn-small" hover-class="btn-pressed" bindtap="onRetrySave">补传或重试</button>
+  </view>
+
   <!-- 之前的录音 -->
   <view wx:if="{{items.length}}" class="row group-label">
     <text class="grow">之前的录音</text>

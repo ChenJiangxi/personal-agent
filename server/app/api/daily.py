@@ -43,9 +43,11 @@ async def list_journal(before: str | None = None, limit: int = 30, user: User = 
                        s: AsyncSession = Depends(get_session)):
     limit = max(1, min(60, limit))
     rows, more = await journal.list_entries(s, user, before, limit)
-    today = await journal.get_day(s, user, journal.today_str(user))
+    today_day = journal.today_str(user)
+    today = await journal.get_day(s, user, today_day)
     return {"items": [journal.entry_out(e, user.timezone) for e in rows], "has_more": more,
-            "today": journal.entry_out(today, user.timezone) if today else None}
+            "today": journal.entry_out(today, user.timezone) if today else None,
+            "today_day": today_day}
 
 
 class JournalIn(BaseModel):

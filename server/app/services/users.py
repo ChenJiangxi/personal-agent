@@ -11,6 +11,7 @@ from sqlalchemy import delete, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ..config import get_settings
+from ..timeutil import utcnow
 from ..models import (
     Activity, Attachment, ConversationSummary, Expense, Habit, HabitCheckin, InboxItem, Invite, ListItem, Memory,
     Message, Occurrence, ProfileVersion, Proposal, Reminder, StandingIntent, SubscriptionCredit, Task, User,
@@ -33,7 +34,7 @@ def _new_user(**kw) -> User:
     return User(timezone=st.default_timezone, **kw)
 
 
-async def get_or_create_mp(s: AsyncSession, openid: str, unionid: str | None) -> User:
+async def get_or_create_mp(s: AsyncSession, openid: str, unionid: str | None, privacy_version: str | None = None) -> User:
     user = await _by(s, mp_openid=openid)
     if user:
         if unionid and user.unionid != unionid:
@@ -45,7 +46,14 @@ async def get_or_create_mp(s: AsyncSession, openid: str, unionid: str | None) ->
             other.mp_openid = openid
             await s.flush()
             return other
-    user = _new_user(mp_openid=openid, unionid=unionid)
+    if not privacy_version:
+        raise PermissionError('请先阅读并同意使用与隐私说明')
+    user = _new_user(
+        mp_openid=openid,
+        unionid=unionid,
+        privacy_version=privacy_version,
+        privacy_accepted_at=utcnow(),
+    )
     s.add(user)
     await s.flush()
     return user
@@ -142,13 +150,20 @@ async def _merge_later_tables(s: AsyncSession, primary: User, secondary: User) -
     )
 
     from ..models import (
-        Automation, AutomationRun, Briefing, HealthMetric, Idea, JournalEntry, LabReport, Meal, Medication, Recording,
+        Automation, AutomationRun, Briefing, ChatRequest, HealthMetric, Idea, JournalEntry, LabReport, Meal, Medication, Recording,
         StepDay, ToolCall, Topic, Trace,
     )
 
     for model in (Goal, GoalStep, Document, SavedItem, Person, Space, Bill, Idea, Automation, AutomationRun, ToolCall,
                   Topic, Trace, HealthMetric, LabReport, Meal, Medication, Recording):
         await s.execute(update(model).where(model.user_id == secondary.id).values(user_id=primary.id))
+    # 聊天去重编号也随账号走；两边碰巧同号时保留主账号记录，避免重试再次执行。
+    request_ids = set((await s.execute(select(ChatRequest.client_request_id).where(
+        ChatRequest.user_id == primary.id))).scalars())
+    if request_ids:
+        await s.execute(delete(ChatRequest).where(
+            ChatRequest.user_id == secondary.id, ChatRequest.client_request_id.in_(request_ids)))
+    await s.execute(update(ChatRequest).where(ChatRequest.user_id == secondary.id).values(user_id=primary.id))
     # 步数、日记每人每天一条：主账号那天已有的，丢掉次账号的
     for model in (StepDay, JournalEntry):
         have_days = set((await s.execute(select(model.day).where(model.user_id == primary.id))).scalars())

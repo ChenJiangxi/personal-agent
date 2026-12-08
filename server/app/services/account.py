@@ -11,11 +11,11 @@ import zipfile
 from datetime import date, datetime
 from pathlib import Path
 
-from sqlalchemy import delete, select, update
+from sqlalchemy import delete, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ..db import Base
-from ..models import Attachment, Document, Family, FamilyMember, User
+from ..models import Attachment, Document, Family, FamilyMember, Invite, User
 from ..timeutil import now_local
 
 log = logging.getLogger(__name__)
@@ -23,7 +23,7 @@ log = logging.getLogger(__name__)
 FILES_BUDGET = 100 * 1024 * 1024
 # 不导出的列：密钥、加密的授权码、向量、服务器上的路径、订阅日历的密钥
 SKIP_COLUMNS = {"secret_enc", "embedding", "path", "calendar_token", "token", "headers"}
-SKIP_TABLES = {"traces", "trace_spans", "tool_calls", "usage_daily", "subscription_credits"}
+SKIP_TABLES = {"traces", "trace_spans", "tool_calls", "usage_daily", "subscription_credits", "chat_requests"}
 USER_FIELDS = ("timezone", "city", "agent_name", "agent_style", "avatar", "nag_interval_min", "nag_max",
                "followups_enabled", "proactive_enabled", "quiet_start", "quiet_end", "briefing_enabled", "briefing_time",
                "werun", "step_goal", "reflection_enabled", "reflection_time", "created_at")
@@ -68,6 +68,17 @@ async def export_zip(s: AsyncSession, user: User) -> str:
         rows = (await s.execute(select(*cols).where(table.c.user_id == user.id))).all()
         if rows:
             data[table.name] = [{c.name: _val(v) for c, v in zip(cols, r)} for r in rows]
+    # Invite 没有 user_id：同时导出自己发出和自己接受的邀请，并去掉 bearer token。
+    invite_cols = [c for c in Invite.__table__.c if c.name not in SKIP_COLUMNS]
+    invite_rows = (await s.execute(select(*invite_cols).where(
+        or_(Invite.from_user_id == user.id, Invite.accepted_user_id == user.id)
+    ))).all()
+    if invite_rows:
+        data["invites"] = []
+        for row in invite_rows:
+            item = {c.name: _val(v) for c, v in zip(invite_cols, row)}
+            item["direction"] = "sent" if item.get("from_user_id") == user.id else "received"
+            data["invites"].append(item)
     docs = [(d.id, d.title, d.content) for d in (await s.execute(select(Document).where(Document.user_id == user.id))).scalars()]
     atts = [(a.name, a.path) for a in (await s.execute(
         select(Attachment).where(Attachment.user_id == user.id).order_by(Attachment.id.desc()))).scalars() if a.path]

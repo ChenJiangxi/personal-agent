@@ -68,6 +68,33 @@ def _rows_from_xlsx(data: bytes) -> list[list[str]]:
     return out
 
 
+def _rows_from_xls(data: bytes) -> list[list[str]]:
+    """旧版 OLE .xls：按真实二进制格式解析，不能当 CSV 解码。"""
+    import xlrd
+
+    try:
+        wb = xlrd.open_workbook(file_contents=data)
+        ws = wb.sheet_by_index(0)
+    except (xlrd.XLRDError, IndexError) as e:
+        raise BillImportError(f"这个 .xls 文件读不了：{e}") from None
+    out = []
+    for r in range(ws.nrows):
+        vals = []
+        for c in range(ws.ncols):
+            cell = ws.cell(r, c)
+            value = cell.value
+            if cell.ctype == xlrd.XL_CELL_DATE:
+                try:
+                    value = xlrd.xldate.xldate_as_datetime(value, wb.datemode).strftime("%Y-%m-%d %H:%M:%S")
+                except (ValueError, OverflowError):
+                    value = str(value)
+            vals.append("" if value is None else str(value).strip())
+        out.append(vals)
+        if len(out) > MAX_ROWS:
+            raise BillImportError("账单行数太多了（超过 10 万行），导出时选短一点的时间段")
+    return out
+
+
 def _unzip(data: bytes, password: str) -> tuple[str, bytes]:
     import pyzipper
 
@@ -75,9 +102,9 @@ def _unzip(data: bytes, password: str) -> tuple[str, bytes]:
         z = pyzipper.AESZipFile(io.BytesIO(data))
     except zipfile.BadZipFile:
         raise BillImportError("压缩包坏了，重新下载一次") from None
-    names = [n for n in z.namelist() if n.lower().endswith((".csv", ".xlsx")) and not n.startswith("__MACOSX")]
+    names = [n for n in z.namelist() if n.lower().endswith((".csv", ".xlsx", ".xls")) and not n.startswith("__MACOSX")]
     if not names:
-        raise BillImportError("压缩包里没有账单文件（csv 或 xlsx）")
+        raise BillImportError("压缩包里没有账单文件（csv、xlsx 或 xls）")
     if z.getinfo(names[0]).file_size > MAX_INNER:
         raise BillImportError("压缩包里的账单太大了")
     if password:
@@ -101,6 +128,9 @@ def _rows(name: str, data: bytes, password: str) -> list[list[str]]:
         low = low if low.endswith(".xlsx") else low + ".xlsx"
     if low.endswith(".xlsx"):
         return _rows_from_xlsx(data)
+    # OLE 复合文档是真正的旧版 .xls；扩展名叫 .xls 的纯文本仍可按 CSV 读取。
+    if data[:8] == b"\xD0\xCF\x11\xE0\xA1\xB1\x1A\xE1":
+        return _rows_from_xls(data)
     return _rows_from_csv(data)
 
 

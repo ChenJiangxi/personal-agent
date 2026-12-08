@@ -67,8 +67,7 @@ def _ip_public(ip: str) -> bool:
         return False
     if a.version == 6 and a.ipv4_mapped:
         a = a.ipv4_mapped
-    return not (a.is_private or a.is_loopback or a.is_link_local or a.is_reserved or a.is_multicast
-                or a.is_unspecified)
+    return a.is_global
 
 
 async def _resolve_public(host: str) -> str | None:

@@ -107,6 +107,10 @@ function localKey(prefix) {
   return prefix + Date.now().toString(36) + seq
 }
 
+function requestKey() {
+  return 'cr-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 12) + '-' + (++seq)
+}
+
 function decorateAttachment(a) {
   return {
     id: a.id,
@@ -948,13 +952,14 @@ Page({
     this.chipsTimer = setTimeout(() => this.setData({ inputFocused: false }), CHIPS_HIDE_DELAY)
   },
 
-  // 输入栏右侧按钮：没字没附件时是麦克风，否则是发送；附件没传完不能发
+  // 输入栏右侧按钮：没字没附件时是麦克风，否则是发送；上传中或失败的附件都不能被静默略过
   syncComposer() {
     const pending = this.data.pending
     const uploading = pending.some((p) => p.status === 'uploading')
+    const failed = pending.some((p) => p.status === 'error')
     const ready = pending.some((p) => p.status === 'done')
     this.setData({
-      canSend: !this.data.streaming && !uploading && (this.data.hasInput || ready),
+      canSend: !this.data.streaming && !uploading && !failed && (this.data.hasInput || ready),
       showMic: !this.data.hasInput && !pending.length
     })
   },
@@ -966,6 +971,10 @@ Page({
     if (this.data.streaming || (!text && !ready.length)) return
     if (this.data.pending.some((p) => p.status === 'uploading')) {
       wx.showToast({ title: '附件还在上传', icon: 'none' })
+      return
+    }
+    if (this.data.pending.some((p) => p.status === 'error')) {
+      wx.showToast({ title: '请先重试或移除失败附件', icon: 'none' })
       return
     }
     const atts = ready.map((p) => ({
@@ -989,14 +998,17 @@ Page({
     if (!failed || !prev || prev.role !== 'user') return
     const text = prev.text
     const atts = prev.attachments || []
+    const requestId = prev.clientRequestId || requestKey()
     messages.splice(index - 1, 2)
-    this.setData({ messages: decorateList(messages, this.offset) }, () => this.startStream(text, atts))
+    this.refreshLatest() // 原任务若已写完，服务端回复到达时也会以最新消息为准
+    this.setData({ messages: decorateList(messages, this.offset) }, () => this.startStream(text, atts, requestId))
   },
 
-  startStream(text, atts) {
+  startStream(text, atts, existingRequestId) {
     const attachments = atts || []
+    const clientRequestId = existingRequestId || requestKey()
     const now = Date.now()
-    const userMsg = { key: localKey('u'), id: null, role: 'user', channel: 'mp', text, ts: now, occ: null, attachments, status: 'done', errorText: '', actions: [] }
+    const userMsg = { key: localKey('u'), id: null, role: 'user', channel: 'mp', text, ts: now, occ: null, attachments, status: 'done', errorText: '', actions: [], clientRequestId }
     const botMsg = { key: localKey('a'), id: null, role: 'assistant', channel: 'mp', text: '', ts: now, occ: null, attachments: [], status: 'streaming', errorText: '', actions: [], process: null }
     const messages = decorateList(this.data.messages.concat([userMsg, botMsg]), this.offset)
     this.botIndex = messages.length - 1
@@ -1030,7 +1042,7 @@ Page({
       },
       done: (d) => this.finishStream(true, d),
       error: (e) => this.finishStream(false, e)
-    }, attachments.map((a) => a.id).filter(Boolean))
+    }, attachments.map((a) => a.id).filter(Boolean), clientRequestId)
   },
 
   scheduleFlush() {
@@ -1095,6 +1107,9 @@ Page({
       update['messages[' + i + '].text'] = this.botText
       update['messages[' + i + '].status'] = 'error'
       update['messages[' + i + '].errorText'] = (payload && payload.message) || '没有回复成功'
+      // 服务端已经明确结束并记为失败：用户点重试就是重新发一次，换新的请求编号，否则只会取回同一个失败结果。
+      // 断网、超时这类没拿到结论的情况保留原编号，重试时只取回结果，不会重复执行。
+      if (payload && payload.final) update['messages[' + (i - 1) + '].clientRequestId'] = ''
     }
     this.liveStatus = ''
     this.setData(update, () => {
@@ -1102,6 +1117,10 @@ Page({
       this.scrollToBottom()
     })
     this.renderStatus()
+    if (payload && payload.pending) {
+      wx.showToast({ title: '原请求仍在处理，没有重复发送', icon: 'none' })
+      this.refreshLatest()
+    }
     if (this.actionsChanged) {
       this.actionsChanged = false
       this.loadNext()
@@ -1446,6 +1465,11 @@ Page({
       const j = this.pendingIndex(key)
       const att = (res && res.attachment) || {}
       if (j < 0) return
+      if (!att.id) {
+        this.setData({ ['pending[' + j + '].status']: 'error' }, () => this.syncComposer())
+        wx.showToast({ title: '附件上传结果不完整，请重试', icon: 'none' })
+        return
+      }
       this.setData({
         ['pending[' + j + '].status']: 'done',
         ['pending[' + j + '].progress']: 100,

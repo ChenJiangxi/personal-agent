@@ -157,13 +157,12 @@ Page({
   load() {
     return api.get('/api/journal', { limit: 40 }).then((res) => {
       const items = res.items || []
-      if (res.today) {
-        items.unshift(res.today)
-        // 「今天」以服务端（按用户时区）为准，手机时区不一样时也对得上
-        if (res.today.day && res.today.day !== this.data.today) {
-          this.setData({ today: res.today.day, todayText: dayText(res.today.day) })
-          if (this.data.isToday) this.setData({ day: res.today.day, dayText: dayText(res.today.day) })
-        }
+      if (res.today) items.unshift(res.today)
+      // 「今天」以服务端（按账号时区）为准：今天还没写时也要校正，否则手机时区不同会写到别的日期
+      const serverToday = res.today_day || (res.today && res.today.day)
+      if (serverToday && serverToday !== this.data.today) {
+        this.setData({ today: serverToday, todayText: dayText(serverToday) })
+        if (this.data.isToday) this.setData({ day: serverToday, dayText: dayText(serverToday) })
       }
       this.entries = {}
       items.forEach((e) => { if (e && e.day && !this.entries[e.day]) this.entries[e.day] = e })

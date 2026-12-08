@@ -63,8 +63,17 @@ def report_out(r: LabReport, tz: str, att: Attachment | None = None, *, with_ite
     from ..schemas import attachment_out
 
     items = list(r.items or [])
+    abnormal_count = sum(1 for x in items if x.get("flag") in ("high", "low"))
+    unknown_count = sum(1 for x in items if x.get("flag") not in ("high", "low", "normal"))
+    summary = r.summary or ""
+    if unknown_count:
+        note = f"另有 {unknown_count} 项缺少参考范围或无法判断，不能据此保证正常。"
+        if abnormal_count == 0 and (not summary or "都在参考范围内" in summary):
+            summary = f"未识别出明确异常，但有 {unknown_count} 项无法判断，不能说都在参考范围内。这只是参考，具体请问医生。"
+        elif "无法判断" not in summary and "未能判断" not in summary:
+            summary = (summary + " " + note).strip()
     out = {"id": r.id, "title": r.title or "检查报告", "date": r.date, "attachment": attachment_out(att) if att else None,
-           "abnormal_count": sum(1 for x in items if x.get("flag") in ("high", "low")), "summary": r.summary or "",
+           "abnormal_count": abnormal_count, "unknown_count": unknown_count, "summary": summary,
            "created_at": iso_local(r.created_at, tz)}
     if with_items:
         # 异常的排前面
@@ -207,6 +216,7 @@ async def import_report(s: AsyncSession, user: User, att: Attachment, title: str
     r = LabReport(user_id=user.id, title=(title or str(got.get("title") or "") or "检查报告").strip()[:60],
                   date=date_ if re.fullmatch(r"\d{4}-\d{2}-\d{2}", date_) else "", attachment_id=att.id, items=items)
     abnormal = [x for x in items if x["flag"] in ("high", "low")]
+    unknown = [x for x in items if x["flag"] not in ("high", "low", "normal")]
     if abnormal:
         lines = "\n".join(f"- {x['name']} {x['value']} {x['unit']}（参考 {x['ref']}，{'偏高' if x['flag'] == 'high' else '偏低'}）"
                           for x in abnormal[:20])
@@ -216,6 +226,10 @@ async def import_report(s: AsyncSession, user: User, att: Attachment, title: str
             await usage.add(s, user, 1)
         except Exception as e:  # noqa: BLE001  解读没写成不影响指标入库
             log.warning("体检解读没写成：%s", e.__class__.__name__)
+        if unknown:
+            r.summary = ((r.summary or "") + f" 另有 {len(unknown)} 项无法判断，不能据此保证正常。").strip()
+    elif unknown:
+        r.summary = f"未识别出明确异常，但有 {len(unknown)} 项无法判断，不能说都在参考范围内。这只是参考，具体请问医生。"
     else:
         r.summary = "单子上的指标都在参考范围内。这只是参考，具体请问医生。"
     s.add(r)

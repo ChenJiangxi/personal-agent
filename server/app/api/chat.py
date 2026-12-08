@@ -5,18 +5,21 @@
 """
 
 import asyncio
+import hashlib
 import json
 import logging
+import uuid
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from .. import db, media
 from ..locks import spawn, user_lock
-from ..models import Attachment, Message, Occurrence, Reminder, User
+from ..models import Attachment, ChatRequest, Message, Occurrence, Reminder, User
 from ..models import Proposal
 from ..schemas import attachment_out, message_out, occurrence_out
 from ..services import proposals as proposal_svc
@@ -34,6 +37,7 @@ BLOCKED_OUTPUT = "这个问题我回答不了，换个话题吧。"
 class ChatIn(BaseModel):
     text: str = Field(default="", max_length=2000)
     attachment_ids: list[int] = Field(default_factory=list, max_length=6)
+    client_request_id: str | None = Field(default=None, min_length=8, max_length=64)
 
 
 def _sse(event: str, data: dict) -> str:
@@ -47,9 +51,68 @@ async def post_chat(body: ChatIn, user: User = Depends(current_user)):
         raise HTTPException(400, "消息不能为空")
     user_id = user.id
     att_ids = list(dict.fromkeys(body.attachment_ids))
+    request_id = body.client_request_id or uuid.uuid4().hex
+    canonical = json.dumps({"text": text, "attachment_ids": att_ids}, ensure_ascii=False, sort_keys=True)
+    request_hash = hashlib.sha256(canonical.encode()).hexdigest()
+    created = False
+    try:
+        async with db.session() as s:
+            req = (await s.execute(select(ChatRequest).where(
+                ChatRequest.user_id == user_id, ChatRequest.client_request_id == request_id
+            ))).scalar_one_or_none()
+            if req is not None and req.request_hash != request_hash:
+                raise HTTPException(409, "同一个请求编号对应了不同内容，请作为新消息发送")
+            if req is None:
+                req = ChatRequest(user_id=user_id, client_request_id=request_id,
+                                  request_hash=request_hash, status="running", events=[])
+                s.add(req)
+                await s.commit()
+                created = True
+    except IntegrityError:
+        # 两个并发请求同时抢到同一编号：以已经插入的那条为准。
+        created = False
+
+    if not created:
+        async with db.session() as s:
+            req = (await s.execute(select(ChatRequest).where(
+                ChatRequest.user_id == user_id, ChatRequest.client_request_id == request_id
+            ))).scalar_one_or_none()
+        if req is None:
+            raise HTTPException(500, "请求登记失败，请稍后再试")
+        if req.request_hash != request_hash:
+            raise HTTPException(409, "同一个请求编号对应了不同内容，请作为新消息发送")
+
+        async def replay():
+            if req.status == "running":
+                yield _sse("pending", {"message": "原请求还在处理，没有重复发送。稍后刷新聊天即可同步。",
+                                       "client_request_id": request_id})
+                return
+            events = list(req.events or [])
+            ended = any(e.get("event") in ("done", "error") for e in events)
+            if req.status == "failed" and not ended:
+                # 中途被打断（如关服务时取消）：记录里只有半截回复，补一个明确的失败结尾
+                events.append({"event": "error", "data": {
+                    "message": req.error or "上次请求中断，请核对聊天记录后再决定", "final": True}})
+            for evt in events:
+                yield _sse(evt["event"], evt["data"])
+
+        return StreamingResponse(replay(), media_type="text/event-stream",
+                                 headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})
+
     queue: asyncio.Queue[str | None] = asyncio.Queue()
+    recorded: list[dict] = []
 
     async def work():
+        asked_id = None
+        reply_id = None
+        # 默认按失败记；只有 done 事件真正发出去后才改成 done。被取消（CancelledError）时也不会记成成功
+        final_status = "failed"
+        final_error = "处理中断，请核对聊天记录后再决定是否重新发送"
+
+        async def emit(event: str, data: dict):
+            recorded.append({"event": event, "data": data})
+            await queue.put(_sse(event, data))
+
         try:
             async with db.session() as s:
                 u = await s.get(User, user_id)
@@ -62,46 +125,64 @@ async def post_chat(body: ChatIn, user: User = Depends(current_user)):
                                 select(Attachment).where(Attachment.id.in_(att_ids), Attachment.user_id == user_id)
                             )
                         ).scalars().all()
+                        if len(rows) != len(att_ids):
+                            raise ValueError("有附件不存在或不属于这个账号")
                         atts = sorted(rows, key=lambda a: att_ids.index(a.id))
                         for a in atts:
                             if not a.text:
                                 tip = "正在看你发的图…" if a.kind == "image" else f"正在读「{a.name[:12]}」…"
-                                await queue.put(_sse("status", {"text": tip}))
+                                await emit("status", {"text": tip})
                                 a.text = await media.extract(a)
                         await s.commit()
                     check_text = "\n".join([text] + [a.text for a in atts]).strip()
                     if u.mp_openid and await mp.msg_sec_check(u.mp_openid, check_text) == "risky":
-                        await queue.put(_sse("blocked", {"text": BLOCKED_INPUT}))
-                        await queue.put(_sse("done", {"message_id": None, "user_message_id": None, "text": BLOCKED_INPUT}))
+                        await emit("blocked", {"text": BLOCKED_INPUT})
+                        await emit("done", {"message_id": None, "user_message_id": None, "text": BLOCKED_INPUT})
+                        final_status, final_error = "done", ""
                         return
 
                     async def on_delta(t: str):
-                        await queue.put(_sse("delta", {"text": t}))
+                        await emit("delta", {"text": t})
 
                     async def on_action(a: dict):
-                        await queue.put(_sse("action", a))
+                        await emit("action", a)
 
                     async def on_status(t: str):
-                        await queue.put(_sse("status", {"text": t}))
+                        await emit("status", {"text": t})
 
                     _result, asked, reply = await chat.handle(
                         s, u, text, "mp", on_delta=on_delta, on_action=on_action, attachments=atts, on_status=on_status
                     )
+                    asked_id, reply_id = asked.id, reply.id
                     final = reply.text
                     if u.mp_openid and await mp.msg_sec_check(u.mp_openid, final) == "risky":
                         await chat.replace_reply(s, reply, BLOCKED_OUTPUT)
                         final = BLOCKED_OUTPUT
-                        await queue.put(_sse("blocked", {"text": final}))
-                    await queue.put(
-                        _sse("done", {"message_id": reply.id, "user_message_id": asked.id, "text": final})
-                    )
+                        await emit("blocked", {"text": final})
+                    await emit("done", {"message_id": reply.id, "user_message_id": asked.id, "text": final})
+                    final_status, final_error = "done", ""
         except Exception:  # noqa: BLE001
             log.exception("小程序聊天出错 user=%s", user_id)
-            await queue.put(_sse("error", {"message": "出了点问题，稍后再试"}))
+            # final=True：服务端这次已经结束了，用户决定重发时要换新的请求编号
+            await emit("error", {"message": final_error, "final": True})
         finally:
+            try:
+                async with db.session() as s:
+                    saved = (await s.execute(select(ChatRequest).where(
+                        ChatRequest.user_id == user_id, ChatRequest.client_request_id == request_id
+                    ))).scalar_one_or_none()
+                    if saved is not None:
+                        saved.status = final_status
+                        saved.events = recorded
+                        saved.user_message_id = asked_id
+                        saved.reply_message_id = reply_id
+                        saved.error = final_error
+                        await s.commit()
+            except Exception:  # noqa: BLE001
+                log.exception("保存聊天去重结果失败 user=%s", user_id)
             await queue.put(None)
 
-    spawn(work(), name=f"mp-chat:{user_id}")
+    spawn(work(), name=f"mp-chat:{user_id}:{request_id}")
 
     async def stream():
         while True:

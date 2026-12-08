@@ -8,6 +8,7 @@ import hmac
 import io
 import logging
 import re
+import secrets
 import time
 import uuid
 import zipfile
@@ -29,6 +30,10 @@ IMAGE_MIMES = {"image/jpeg", "image/png", "image/webp", "image/gif", "image/heic
 IMAGE_EXTS = {".jpg", ".jpeg", ".png", ".webp", ".gif", ".heic"}
 
 
+class MediaSafetyError(Exception):
+    pass
+
+
 def _root() -> Path:
     p = Path(get_settings().upload_dir).resolve()
     p.mkdir(parents=True, exist_ok=True)
@@ -41,6 +46,15 @@ def kind_of(name: str, mime: str) -> str:
 
 
 async def save(s: AsyncSession, user_id: int, name: str, data: bytes, mime: str, kind: str | None = None) -> Attachment:
+    kind = kind or kind_of(name, mime)
+    if kind == "image":
+        from .wechat import mp
+
+        verdict = await mp.img_sec_check(data, mime)
+        if verdict == "risky":
+            raise MediaSafetyError("这张图片没有通过内容安全检查，请换一张")
+        if verdict == "unavailable" and not get_settings().mp_img_sec_fail_open:
+            raise MediaSafetyError("图片安全检查暂时不可用，请稍后重试")
     ext = Path(name).suffix.lower()[:10] or ""
     folder = _root() / str(user_id)
     folder.mkdir(parents=True, exist_ok=True)
@@ -48,7 +62,8 @@ async def save(s: AsyncSession, user_id: int, name: str, data: bytes, mime: str,
     path.write_bytes(data)
     att = Attachment(
         user_id=user_id,
-        kind=kind or kind_of(name, mime),
+        public_id=secrets.token_urlsafe(24),
+        kind=kind,
         name=(name or path.name)[:255],
         mime=mime or "",
         size=len(data),
@@ -68,9 +83,9 @@ def read_bytes(att: Attachment) -> bytes | None:
 
 # ---------- 签名链接：<image src> 带不了登录头，用有时效的签名代替 ----------
 
-def _sig(att_id: int, exp: int) -> str:
+def _sig(public_id: str, exp: int) -> str:
     key = get_settings().jwt_secret.encode()
-    return hmac.new(key, f"file:{att_id}:{exp}".encode(), hashlib.sha256).hexdigest()[:32]
+    return hmac.new(key, f"file:{public_id}:{exp}".encode(), hashlib.sha256).hexdigest()[:32]
 
 
 def signed_url(att: Attachment, ttl: int = 3600) -> str | None:
@@ -78,7 +93,7 @@ def signed_url(att: Attachment, ttl: int = 3600) -> str | None:
         return None
     exp = int(time.time()) + ttl
     base = get_settings().public_base_url.rstrip("/")
-    return f"{base}/api/files/{att.id}?exp={exp}&sig={_sig(att.id, exp)}"
+    return f"{base}/api/files/{att.public_id}?exp={exp}&sig={_sig(att.public_id, exp)}"
 
 
 _ATT_KEYS = ("attachment", "screenshot")
@@ -146,8 +161,8 @@ async def resign(s: AsyncSession, user_id: int, actions: list[dict]) -> list[dic
     return [fix(a) for a in actions]
 
 
-def check_sig(att_id: int, exp: int, sig: str) -> bool:
-    return exp >= time.time() and hmac.compare_digest(_sig(att_id, exp), sig or "")
+def check_sig(public_id: str, exp: int, sig: str) -> bool:
+    return exp >= time.time() and hmac.compare_digest(_sig(public_id, exp), sig or "")
 
 
 # ---------- 提取文字 ----------

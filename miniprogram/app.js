@@ -2,6 +2,8 @@ const config = require('./config')
 const subscribe = require('./utils/subscribe')
 
 const TOKEN_KEY = 'pa_token'
+const CONSENT_KEY = 'pa_consent_version'
+const CONSENT_VERSION = '2026-11-30'
 
 App({
   globalData: {
@@ -12,11 +14,31 @@ App({
     chatDraft: ''
   },
 
-  onLaunch() {
+  onLaunch(options) {
     this.globalData.token = wx.getStorageSync(TOKEN_KEY) || ''
-    // 每次启动都重新登录一次，拿到最新的用户信息和配置。失败时页面自己重试。
-    this.ready = this.login().catch(() => null)
+    // 新用户和需要重新确认隐私版本的用户：先展示说明，未同意前不创建账号。
+    if (this.needsConsent()) {
+      this.ready = Promise.resolve(this.globalData)
+      if (!options || options.path !== 'pages/onboarding/index') {
+        this._onboardingOpen = true
+        wx.reLaunch({
+          url: '/pages/onboarding/index?consent=1',
+          complete: () => { this._onboardingOpen = false }
+        })
+      }
+    } else {
+      // 每次启动都重新登录一次，拿到最新的用户信息和配置。失败时页面自己重试。
+      this.ready = this.login().catch(() => null)
+    }
     subscribe.refresh()
+  },
+
+  needsConsent() {
+    return wx.getStorageSync(CONSENT_KEY) !== CONSENT_VERSION
+  },
+
+  acceptConsent() {
+    wx.setStorageSync(CONSENT_KEY, CONSENT_VERSION)
   },
 
   // 已登录直接返回；否则发起（或复用进行中的）登录。resolve 的是 globalData。
@@ -28,6 +50,7 @@ App({
   },
 
   login() {
+    if (this.needsConsent()) return Promise.reject(new Error('请先阅读并同意使用说明'))
     if (this._loginPromise) return this._loginPromise
     const p = new Promise((resolve, reject) => {
       wx.login({
@@ -39,7 +62,7 @@ App({
           wx.request({
             url: config.API_BASE + '/api/auth/login',
             method: 'POST',
-            data: { code: res.code },
+            data: { code: res.code, privacy_version: wx.getStorageSync(CONSENT_KEY) || '' },
             header: { 'content-type': 'application/json' },
             success: (r) => {
               if (r.statusCode === 200 && r.data && r.data.token) {
@@ -78,9 +101,21 @@ App({
     if (cfg) this.globalData.config = cfg
   },
 
-  // 还没走完首次设置（起名、选样子和性格）的，先去设置页。tab 页的 onShow 里调用。
-  // 只认明确的 false：老版本服务端没有这个字段时不拦。resolve 为 true 表示已经跳走。
+  // 还没同意使用说明或走完首次设置的，先去引导页。tab 页的 onShow 里调用。
   guardOnboarding() {
+    if (this.needsConsent()) {
+      // 冷启动时 onLaunch 已经跳过一次；当前已在引导页或正在跳，就不再重开（重开会丢掉页面上的状态）
+      const pages = getCurrentPages()
+      const top = pages[pages.length - 1]
+      if (!this._onboardingOpen && !(top && top.route === 'pages/onboarding/index')) {
+        this._onboardingOpen = true
+        wx.reLaunch({
+          url: '/pages/onboarding/index?consent=1',
+          complete: () => { this._onboardingOpen = false }
+        })
+      }
+      return Promise.resolve(true)
+    }
     return this.ensureLogin().then((g) => {
       const u = g.user
       if (!u || u.onboarded !== false) return false

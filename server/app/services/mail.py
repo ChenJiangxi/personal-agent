@@ -296,6 +296,27 @@ def _search_sync(acc: MailAccount, secret: str, words: list[str], sender: str, d
         _close(conn)
 
 
+def _new_since_sync(acc: MailAccount, secret: str, after_uid: int, limit: int) -> list[dict]:
+    """自动化用：UID 比 after_uid 大的邮件，按 UID 从旧到新取前 limit 封。
+    不按日期取最新的若干封，否则一轮来信太多时较早的那些永远看不到。"""
+    conn = _open(acc, secret)
+    try:
+        typ, data = conn.uid("SEARCH", None, "UID", f"{max(after_uid, 0) + 1}:*")
+        raw = (data[0] or b"").split() if typ == "OK" and data else []
+        # 「N:*」在没有新信时也会返回现有最大的 UID，要再按大小过滤一遍
+        uids = sorted((u for u in raw if u.isdigit() and int(u) > after_uid), key=int)[:limit]
+        heads = _headers(conn, uids)
+        heads.sort(key=lambda h: int(h["uid"]))
+        for h in heads:
+            try:
+                h["snippet"] = re.sub(r"\s+", " ", _body_text(_fetch(conn, h["uid"], 60_000))[0])[:120]
+            except MailError:
+                pass
+        return heads
+    finally:
+        _close(conn)
+
+
 def _read_sync(acc: MailAccount, secret: str, uid: str) -> dict:
     conn = _open(acc, secret)
     try:

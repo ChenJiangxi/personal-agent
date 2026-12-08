@@ -30,6 +30,8 @@
 - `deploy/`：systemd 服务和 nginx 配置样例。
 - `docs/api.md`：小程序和服务端之间的接口约定。
 - `docs/DESIGN.md`：小程序的视觉约定。
+- `docs/PRIVACY.md`：首次使用说明、权限边界与隐私规则。
+- `docs/WECHAT_ACCEPTANCE.md`：真实微信环境的逐项验收记录；未打勾的项目不能当作已验证。
 - `tools/mp-preview/`：不装微信开发者工具也能在浏览器里看小程序界面（示例数据）。
 
 ## 在浏览器里预览小程序
@@ -123,12 +125,14 @@ python3 tools/mp-preview/serve.py
 ```bash
 cd server
 python3 -m venv .venv && source .venv/bin/activate   # Python 3.11+
-pip install -r requirements.txt
+pip install -r requirements.lock         # 锁定版本；正式部署也用它
 pip install -r requirements-sandbox.txt   # 可选：「算一算」能用 pandas、matplotlib 画图
 playwright install chromium               # 可选：「用浏览器看」
 cp .env.example .env    # 填好各项
 uvicorn app.main:app --host 127.0.0.1 --port 8000 --workers 1
 ```
+
+`requirements.txt` 写允许的版本范围，`requirements.lock` 是按它解析出的确切版本（Python 3.11+，Linux 和 macOS 通用）。改了 `requirements.txt` 后重新生成：`uv pip compile requirements.txt --universal --python-version 3.11 -o requirements.lock`。
 
 本地默认用 SQLite，启动时自动建表（`AUTO_CREATE_TABLES=true`）。
 
@@ -145,7 +149,7 @@ uvicorn app.main:app --host 127.0.0.1 --port 8000 --workers 1
 
 数据库：
 
-- 默认 SQLite，数据在 `server/data/agent.db`，备份就是拷这个文件。用户多了换 PostgreSQL：`DATABASE_URL=postgresql+asyncpg://用户:密码@主机:5432/库名`，再执行 `alembic upgrade head`。
+- 默认 SQLite，数据在 `server/data/agent.db`，用户上传的文件在 `server/data/uploads/`。数据库开了 WAL（最近写入先落在旁边的 `agent.db-wal` 里），服务运行时直接拷 `agent.db` 会丢最近的数据甚至拷出坏库；备份用 SQLite 自带的在线备份：`sqlite3 data/agent.db ".backup 'backup/agent-$(date +%F).db'"`，再连同 `data/uploads/` 一起存到别的机器。恢复前先停服务。用户多了换 PostgreSQL：`DATABASE_URL=postgresql+asyncpg://用户:密码@主机:5432/库名`，再执行 `alembic upgrade head`。
 - 改了 `app/models.py` 之后，在 `server/` 下执行 `alembic revision --autogenerate -m "说明"` 生成迁移文件，看一眼再提交。
 - 自动建表只会建缺的表，不会给已有的表加列。本地测试库表结构对不上时直接删掉 `data/agent.db` 重建；正式部署从第一天起就用 `alembic upgrade head`（systemd 样例已经这样做），不要混用。
 - 用户上传的原文件在 `server/data/uploads/`，超过 `UPLOAD_RETENTION_DAYS` 天自动删除，提取出的文字保留。

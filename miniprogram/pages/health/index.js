@@ -134,6 +134,14 @@ Page({
     this.load()
   },
 
+  onShow() {
+    const g = getApp().globalData
+    if (g.healthDirty) {
+      g.healthDirty = false
+      this.load()
+    }
+  },
+
   onPullDownRefresh() {
     this.load().then(() => wx.stopPullDownRefresh())
   },

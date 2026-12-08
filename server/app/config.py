@@ -27,6 +27,8 @@ class Settings(BaseSettings):
     mp_reminder_template_fields: dict[str, str] = {"title": "thing1", "time": "time2", "note": "thing3"}
     mp_state: str = "formal"
     mp_sec_check: bool = True
+    mp_img_sec_check: bool = True
+    mp_img_sec_fail_open: bool = False  # 对外服务默认失败关闭；仅本地排障可显式放行
 
     # 大模型（OpenAI 兼容接口）
     llm_base_url: str

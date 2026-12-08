@@ -21,6 +21,7 @@ def user_out(u: User, credits: int) -> dict:
         "agent_style": u.agent_style or "gentle",
         "avatar": u.avatar or "persimmon",
         "onboarded": bool(u.onboarded),
+        "privacy_version": u.privacy_version or "",
         "proactive": bool(u.proactive_enabled),
         "quiet_start": u.quiet_start or "23:00",
         "quiet_end": u.quiet_end or "08:00",

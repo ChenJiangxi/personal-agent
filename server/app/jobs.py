@@ -157,13 +157,16 @@ async def prune() -> None:
 
     from sqlalchemy import delete
 
-    from .models import AutomationRun, ToolCall, Trace
+    from .models import AutomationRun, ChatRequest, ToolCall, Trace
 
     if time.time() - _last_prune < 3600:
         return
     _last_prune = time.time()
     async with db.session() as s:
         await s.execute(delete(ToolCall).where(ToolCall.created_at < utcnow() - timedelta(days=30)))
+        # 聊天去重记录存着整段流式回复，只用于断线重试；3 天后没用了（还在跑的不动）
+        await s.execute(delete(ChatRequest).where(ChatRequest.created_at < utcnow() - timedelta(days=3),
+                                                  ChatRequest.status != "running"))
         # 记忆：过期的计划和事件、很久没用到的不重要的事收起来（不删）
         from .services import memory
 

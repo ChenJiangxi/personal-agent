@@ -71,7 +71,10 @@ async def create(s: AsyncSession, user: User, prompt: str, shape: str = "square"
         log.warning("做图失败 user=%s：%s", user.id, e.__class__.__name__)
         raise ImageError("做图服务暂时连不上，稍后再试") from e
     await usage.add(s, user, 1)
-    att = await media.save(s, user.id, f"{PREFIX}{utcnow():%Y%m%d%H%M%S}.png", raw, "image/png", kind="image")
+    try:
+        att = await media.save(s, user.id, f"{PREFIX}{utcnow():%Y%m%d%H%M%S}.png", raw, "image/png", kind="image")
+    except media.MediaSafetyError as e:
+        raise ImageError(str(e)) from None
     att.text = f"（生成的图片）{prompt[:500]}"
     await s.flush()
     return att

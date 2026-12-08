@@ -113,6 +113,14 @@ function decorateProposal(p, prev) {
   const prevChecked = {}
   ;((prev && prev.items) || []).forEach((it) => { prevChecked[it.index] = it.checked })
   const status = p.status || 'pending'
+  // 老版本把没勾选的项也存成 ok=false「没选，没办」，不算失败
+  const resultList = (p.results || []).filter((r) => r.ok || r.label !== '没选，没办')
+  const successCount = resultList.filter((r) => r.ok).length
+  const failedCount = resultList.length - successCount
+  let headText = PROPOSAL_HEAD[status] || ''
+  if (status === 'approved' && failedCount) {
+    headText = successCount ? '部分办好 · ' + successCount + ' 成功，' + failedCount + ' 失败' : '没办成'
+  }
   const items = (p.items || []).map((it) => {
     const r = results[it.index]
     return {
@@ -131,7 +139,7 @@ function decorateProposal(p, prev) {
     id: p.id,
     summary: p.summary || '',
     status,
-    headText: PROPOSAL_HEAD[status] || '',
+    headText,
     items,
     anyChecked: items.some((it) => it.checked),
     busy: false

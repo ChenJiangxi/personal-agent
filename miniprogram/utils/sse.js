@@ -47,8 +47,8 @@ function toArrayBuffer(data) {
  * status：{ text } 模型在查天气、看图时发来的进度，显示在聊天顶部名字下面。
  * 返回 { abort() }，abort 后不再回调。
  */
-function streamChat(text, handlers, attachmentIds) {
-  const body = { text: text || '' }
+function streamChat(text, handlers, attachmentIds, clientRequestId) {
+  const body = { text: text || '', client_request_id: clientRequestId }
   if (attachmentIds && attachmentIds.length) body.attachment_ids = attachmentIds
   const app = getApp()
   let task = null
@@ -80,8 +80,12 @@ function streamChat(text, handlers, attachmentIds) {
         const evt = parseBlock(block)
         if (evt) {
           dispatched = true
-          if (evt.name === 'error') {
-            call('error', { message: (evt.data && evt.data.message) || '回复出错了' })
+          if (evt.name === 'error' || evt.name === 'pending') {
+            call('error', {
+              message: (evt.data && evt.data.message) || (evt.name === 'pending' ? '原请求还在处理' : '回复出错了'),
+              pending: evt.name === 'pending',
+              final: !!(evt.data && evt.data.final)
+            })
           } else {
             call(evt.name, evt.data)
           }

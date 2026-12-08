@@ -873,7 +873,7 @@ Reminder 的 repeat 多一种 `{"freq": "yearly", "time": "09:00", "month": 3, "
 
 ## 日记（晚间复盘）
 
-- `GET /api/journal?before=YYYY-MM-DD&limit=30` → `{ "items": [JournalEntry], "has_more": bool, "today": JournalEntry | null }`
+- `GET /api/journal?before=YYYY-MM-DD&limit=30` → `{ "items": [JournalEntry], "has_more": bool, "today": JournalEntry | null, "today_day": "YYYY-MM-DD" }`（today_day 按账号时区算，日记页以它为「今天」）
 - `PUT /api/journal/{day}` `{ "mood"?: 1-5 | null, "text"?: "…" }` → `JournalEntry`（日记页手写；day 只能是今天或过去 7 天）
 - `DELETE /api/journal/{day}` → `{ "ok": true }`
 - `PATCH /api/me` 增加 `reflection`、`reflection_time`
@@ -920,7 +920,7 @@ Reminder 的 repeat 多一种 `{"freq": "yearly", "time": "09:00", "month": 3, "
 - `POST /api/recordings/{id}/finish` → `Recording`（status=processing；后台转文字、整理成纪要，几分钟内办完，办完推一条，纪要存成文档，待办出确认卡片）
 - `GET /api/recordings` → `{ "items": [Recording] }`；`GET /api/recordings/{id}` → `Recording`（带 transcript）
 - `DELETE /api/recordings/{id}` → `{ "ok": true }`（连录音文件一起删）
-- `POST /api/recordings/{id}/retry` → `Recording`（没整理成的再整理一次）
+- `POST /api/recordings/{id}/retry` `{ "accept_partial"?: bool }` → `Recording`（没整理成的再整理一次；没完整提交过的录音 `expected_parts` 为 0，要用户确认后带 `accept_partial: true`，只用已传上来的段，否则 409）
 
 ## 给微信 AI（小微）SKILL 调的接口
 

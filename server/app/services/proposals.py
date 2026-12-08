@@ -45,8 +45,7 @@ async def decide(s: AsyncSession, user: User, p: Proposal, approve: bool, indexe
     results, actions = [], []
     for i, it in enumerate(items):
         if i not in chosen:
-            results.append({"index": i, "ok": False, "label": "没选，没办"})
-            continue
+            continue  # 没选的不是失败；前端按缺失结果显示「没选，没办」
         result, action = await tools.execute(s, user, it["tool"], json.dumps(it.get("args") or {}, ensure_ascii=False),
                                              confirmed=True)
         if result.get("ok"):

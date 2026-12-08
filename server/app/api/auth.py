@@ -20,6 +20,7 @@ router = APIRouter()
 
 class LoginIn(BaseModel):
     code: str
+    privacy_version: str | None = Field(default=None, max_length=32)
 
 
 @router.post("/auth/login")
@@ -28,7 +29,10 @@ async def login(body: LoginIn, s: AsyncSession = Depends(get_session)):
         info = await mp.code2session(body.code)
     except WeChatAPIError as e:
         raise HTTPException(400, f"微信登录失败：{e.errmsg}") from None
-    user = await users.get_or_create_mp(s, info["openid"], info.get("unionid"))
+    try:
+        user = await users.get_or_create_mp(s, info["openid"], info.get("unionid"), body.privacy_version)
+    except PermissionError as e:
+        raise HTTPException(403, str(e)) from None
     await s.commit()
     return {
         "token": issue_token(user.id),
@@ -53,6 +57,7 @@ class MePatch(BaseModel):
     agent_style: Literal["gentle", "crisp", "witty"] | None = None
     avatar: Literal["persimmon", "greengage", "blueberry", "pomelo"] | None = None
     onboarded: bool | None = None
+    privacy_version: str | None = Field(default=None, min_length=1, max_length=32)
     proactive: bool | None = None
     quiet_start: str | None = Field(default=None, pattern=r"^\d{2}:\d{2}$")
     quiet_end: str | None = Field(default=None, pattern=r"^\d{2}:\d{2}$")
@@ -101,6 +106,9 @@ async def update_me(body: MePatch, user: User = Depends(current_user), s: AsyncS
         user.avatar = body.avatar
     if body.onboarded is not None:
         user.onboarded = body.onboarded
+    if body.privacy_version is not None and body.privacy_version != user.privacy_version:
+        user.privacy_version = body.privacy_version
+        user.privacy_accepted_at = utcnow()
     if body.proactive is not None:
         user.proactive_enabled = body.proactive
     if body.quiet_start:

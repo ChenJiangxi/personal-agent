@@ -108,10 +108,13 @@ async def handle(msg: dict[str, str]) -> None:
             elif mtype == "voice":
                 text, hint = await _voice_text(msg)
             elif mtype == "image":
-                att = await _save_image(s, user, msg)
-                if att is None:
+                try:
+                    att = await _save_image(s, user, msg)
+                except media.MediaSafetyError as e:
+                    att, hint = None, str(e)
+                if att is None and hint is None:
                     hint = "这张图没收到，再发一次？"
-                else:
+                elif att is not None:
                     atts, text = [att], ""
             elif mtype == "link":
                 text = f"[分享链接] {msg.get('Title', '')}\n{msg.get('Description', '')}\n{msg.get('Url', '')}".strip()

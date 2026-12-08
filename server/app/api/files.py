@@ -2,6 +2,7 @@ from pathlib import Path
 
 from fastapi import APIRouter, Depends, File, HTTPException, Query, UploadFile
 from fastapi.responses import FileResponse
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from .. import media, voice
@@ -28,7 +29,10 @@ async def upload(
 ):
     """先存下来；文字提取放到发消息时做，上传本身要快。"""
     data = await _read_limited(file, get_settings().upload_max_mb)
-    att = await media.save(s, user.id, file.filename or "文件", data, file.content_type or "")
+    try:
+        att = await media.save(s, user.id, file.filename or "文件", data, file.content_type or "")
+    except media.MediaSafetyError as e:
+        raise HTTPException(422, str(e)) from None
     await s.commit()
     return {"attachment": attachment_out(att)}
 
@@ -48,14 +52,14 @@ async def transcribe(file: UploadFile = File(...), user: User = Depends(current_
     return {"text": text}
 
 
-@router.get("/files/{att_id}")
+@router.get("/files/{public_id}")
 async def get_file(
-    att_id: int, exp: int = Query(...), sig: str = Query(...), s: AsyncSession = Depends(get_session)
+    public_id: str, exp: int = Query(...), sig: str = Query(...), s: AsyncSession = Depends(get_session)
 ):
-    """签名链接：<image src> 带不了登录头。"""
-    if not media.check_sig(att_id, exp, sig):
-        raise HTTPException(403, "链接已过期")
-    att = await s.get(Attachment, att_id)
-    if att is None or not att.path or not Path(att.path).is_file():
+    """签名只绑定不可复用的随机 public_id，旧整数 ID 链接在升级后失效。"""
+    att = (await s.execute(select(Attachment).where(Attachment.public_id == public_id))).scalar_one_or_none()
+    if att is None or not media.check_sig(public_id, exp, sig):
+        raise HTTPException(403, "链接无效或已过期")
+    if not att.path or not Path(att.path).is_file():
         raise HTTPException(404, "文件已经清理掉了")
     return FileResponse(att.path, media_type=att.mime or None, filename=att.name if att.kind == "file" else None)

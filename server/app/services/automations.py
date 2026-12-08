@@ -309,8 +309,10 @@ async def _room(s: AsyncSession, user_id: int, automation_id: int) -> bool:
     return total < DAILY_PER_USER
 
 
-async def emit(s: AsyncSession, user: User, kind: str, payload: dict, text: str, dedupe: str = "") -> int:
-    """有事发生了（记了账、收藏了、来了邮件）：匹配的自动化各排一次。返回排了几次。只写库，不调模型。"""
+async def emit(s: AsyncSession, user: User, kind: str, payload: dict, text: str, dedupe: str = "",
+               held: list | None = None) -> int:
+    """有事发生了（记了账、收藏了、来了邮件）：匹配的自动化各排一次。返回排了几次。只写库，不调模型。
+    held：传进来时，匹配上但因为今天次数满了没排的自动化编号记在这里（邮件据此不推进读取位置）。"""
     if in_run.get():
         return 0
     rows = (await s.execute(select(Automation).where(Automation.user_id == user.id, Automation.enabled.is_(True))))
@@ -322,6 +324,8 @@ async def emit(s: AsyncSession, user: User, kind: str, payload: dict, text: str,
                 AutomationRun.automation_id == a.id, AutomationRun.dedupe == dedupe[:120]).limit(1))).first():
             continue
         if not await _room(s, user.id, a.id):
+            if held is not None:
+                held.append(a.id)
             continue
         s.add(AutomationRun(automation_id=a.id, user_id=user.id, trigger_text=text[:200], payload=payload,
                             dedupe=dedupe[:120]))
@@ -373,22 +377,27 @@ async def poll_email(s: AsyncSession, user: User) -> int:
         return 0
     acc.auto_checked_at = utcnow()
     await s.commit()
-    found = await mail._run(s, acc, mail._search_sync, [], "", 2, False, 60)
     if not acc.auto_seen_uid:
         # 第一次（或刚重新打开）：只记位置。最近两天一封信都没有时记 -1，之后看到的都算新信
+        found = await mail._run(s, acc, mail._search_sync, [], "", 2, False, 60)
         acc.auto_seen_uid = max((int(h["uid"]) for h in found), default=-1)
         await s.commit()
         return 0
-    if not found:
-        return 0
-    top = max(int(h["uid"]) for h in found)
-    fresh = sorted((h for h in found if int(h["uid"]) > acc.auto_seen_uid), key=lambda h: int(h["uid"]))
-    acc.auto_seen_uid = max(acc.auto_seen_uid, top)
+    # 按 UID 从上次的位置往后取，每轮最多 20 封；没看完的下一轮接着看
+    batch = await mail._run(s, acc, mail._new_since_sync, acc.auto_seen_uid, 20)
     n = 0
-    for h in fresh[:20]:
+    seen = acc.auto_seen_uid
+    for h in batch:
         p = mail.mail_out(h, user.timezone)
+        held: list[int] = []
         n += await emit(s, user, "email", p, f"收到邮件：{p.get('from', '')} · {p.get('subject', '')}"[:200],
-                        dedupe=f"m{acc.id}:{h['uid']}")
+                        dedupe=f"m{acc.id}:{h['uid']}", held=held)
+        if held:
+            # 有匹配的自动化今天次数满了：停在这封之前，等额度空出来再处理，不能悄悄跳过。
+            # 已经排上的其他自动化靠 dedupe 不会重复排
+            break
+        seen = int(h["uid"])
+    acc.auto_seen_uid = seen
     await s.commit()
     return n
 

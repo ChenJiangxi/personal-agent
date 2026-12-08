@@ -1,5 +1,7 @@
 """小程序接口：登录、订阅消息、内容安全检查。"""
 
+import asyncio
+import io
 import logging
 
 from ..config import get_settings
@@ -46,6 +48,61 @@ async def send_subscribe(openid: str, template_id: str, page: str, values: dict[
         "lang": "zh_CN",
     }
     return await mp_app().call("POST", "/cgi-bin/message/subscribe/send", body=body)
+
+
+SEC_MAX_W, SEC_MAX_H, SEC_MAX_BYTES = 750, 1334, 1_000_000
+
+
+def _for_sec_check(data: bytes) -> bytes | None:
+    """img_sec_check 只收 750×1334 以内、1MB 以内的 PNG/JPEG/GIF。手机照片、长截图、WebP 都超，
+    直接送会报错被当成「检查不可用」拒掉；先缩成合规的 JPEG（只用于送检，原图照存）。打不开的返回 None。"""
+    try:
+        from PIL import Image, ImageOps
+
+        with Image.open(io.BytesIO(data)) as im:
+            im.seek(0)  # 动图只检第一帧
+            im = ImageOps.exif_transpose(im).convert("RGB")
+            im.thumbnail((SEC_MAX_W, SEC_MAX_H))
+            for quality in (85, 70, 55, 40):
+                buf = io.BytesIO()
+                im.save(buf, "JPEG", quality=quality)
+                if buf.tell() <= SEC_MAX_BYTES:
+                    return buf.getvalue()
+    except Exception as e:  # noqa: BLE001
+        log.warning("图片转成送检格式失败：%s", e.__class__.__name__)
+    return None
+
+
+async def img_sec_check(data: bytes, mime: str = "image/jpeg") -> str:
+    """图片安全检查：pass / risky / unavailable；默认不可用时不放行。"""
+    st = get_settings()
+    if not st.mp_img_sec_check:
+        return "pass"
+    data = await asyncio.to_thread(_for_sec_check, data)
+    if data is None:
+        return "unavailable"
+    mime = "image/jpeg"
+    for attempt in (0, 1):
+        try:
+            token = await mp_app().token(force=attempt == 1)
+            resp = await http().post(
+                "/wxa/img_sec_check",
+                params={"access_token": token},
+                files={"media": ("image", data, (mime or "image/jpeg").split(";")[0])},
+            )
+            result = resp.json()
+            code = int(result.get("errcode", 0) or 0)
+            if code in {40001, 40014, 42001} and attempt == 0:
+                continue
+            if code == 87014:
+                return "risky"
+            if code != 0:
+                raise WeChatAPIError(code, result.get("errmsg", ""), "img_sec_check")
+            return "pass"
+        except Exception as e:  # noqa: BLE001
+            log.warning("img_sec_check 调用失败：%s", e)
+            break
+    return "unavailable"
 
 
 async def msg_sec_check(openid: str, content: str) -> str:

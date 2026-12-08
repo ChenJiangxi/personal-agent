@@ -31,6 +31,8 @@ class User(Base):
     agent_style: Mapped[str] = mapped_column(String(16), default="gentle")  # gentle | crisp | witty
     avatar: Mapped[str] = mapped_column(String(16), default="persimmon")
     onboarded: Mapped[bool] = mapped_column(Boolean, default=False)
+    privacy_version: Mapped[str | None] = mapped_column(String(32))
+    privacy_accepted_at: Mapped[datetime | None] = mapped_column(DateTime)
     calendar_token: Mapped[str | None] = mapped_column(String(40), unique=True)  # 订阅日历链接里的密钥；None 表示没开
     briefing_enabled: Mapped[bool] = mapped_column(Boolean, default=True)  # 每天早上做早报
     briefing_time: Mapped[str] = mapped_column(String(5), default="07:30")
@@ -172,12 +174,32 @@ class Occurrence(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
 
 
+class ChatRequest(Base):
+    """小程序一次逻辑发送的持久去重记录；断线重试只取回结果，不重新执行工具。"""
+
+    __tablename__ = "chat_requests"
+    __table_args__ = (UniqueConstraint("user_id", "client_request_id"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    client_request_id: Mapped[str] = mapped_column(String(64))
+    request_hash: Mapped[str] = mapped_column(String(64))
+    status: Mapped[str] = mapped_column(String(16), default="running", index=True)  # running | done | failed
+    events: Mapped[list | None] = mapped_column(JSON)
+    user_message_id: Mapped[int | None] = mapped_column(Integer)
+    reply_message_id: Mapped[int | None] = mapped_column(Integer)
+    error: Mapped[str] = mapped_column(String(200), default="")
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+    updated_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow, onupdate=utcnow)
+
+
 class Attachment(Base):
     """用户发来的图片或文件。原文件过了保留期会删掉，提取出的文字留着。"""
 
     __tablename__ = "attachments"
 
     id: Mapped[int] = mapped_column(primary_key=True)
+    public_id: Mapped[str] = mapped_column(String(64), unique=True, index=True)
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
     kind: Mapped[str] = mapped_column(String(8))  # image | file | voice
     name: Mapped[str] = mapped_column(String(255))
@@ -840,7 +862,8 @@ class Recording(Base):
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
     title: Mapped[str] = mapped_column(String(60), default="")
     status: Mapped[str] = mapped_column(String(12), default="recording", index=True)  # recording | processing | done | failed
-    segments: Mapped[list | None] = mapped_column(JSON)  # [{attachment_id, seconds}]
+    expected_parts: Mapped[int | None] = mapped_column(Integer)
+    segments: Mapped[list | None] = mapped_column(JSON)  # [{attachment_id, seconds, ordinal, client_segment_id}]
     seconds: Mapped[int] = mapped_column(Integer, default=0)
     transcript: Mapped[str] = mapped_column(Text, default="")
     summary: Mapped[dict | None] = mapped_column(JSON)  # {points, decisions, todos: [{title, due, owner}]}
