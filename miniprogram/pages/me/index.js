@@ -1,3 +1,4 @@
+const tabbar = require('../../utils/tabbar')
 const changelog = require('../../utils/changelog')
 const api = require('../../utils/api')
 const subscribe = require('../../utils/subscribe')
@@ -70,6 +71,7 @@ Page({
   },
 
   onShow() {
+    tabbar.select(this, 3)
     getApp().guardOnboarding()
     this.setData(Object.assign(identity(), { logNew: changelog.hasNew() }))
     subscribe.refresh()

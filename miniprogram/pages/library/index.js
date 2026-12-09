@@ -1,5 +1,6 @@
 // 「功能」（第四版，底栏第三个）：它能帮你做的所有事，按用途分组，像系统设置。
 // 每行：功能图标 + 名字 + 右边一句当前状态（几条、开着几个）。状态拿不到就不写，不影响点进去。
+const tabbar = require('../../utils/tabbar')
 const api = require('../../utils/api')
 const { decorateSpace, formatMoney } = require('../../utils/format')
 const { spaceTone } = require('../../utils/tones')
@@ -105,6 +106,7 @@ Page({
   },
 
   onShow() {
+    tabbar.select(this, 2)
     getApp().guardOnboarding()
     this.load()
   },

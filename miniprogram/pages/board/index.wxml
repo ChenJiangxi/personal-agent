@@ -1,4 +1,4 @@
-<view class="td">
+<view class="tab-page td">
   <view class="td-bar {{barOn ? 'td-bar-on' : ''}}" style="height: {{barHeight}}px" aria-hidden="{{!barOn}}">
     <view class="td-bar-title" style="top: {{barTitleTop}}px; height: {{barTitleHeight}}px; line-height: {{barTitleHeight}}px">今天</view>
   </view>

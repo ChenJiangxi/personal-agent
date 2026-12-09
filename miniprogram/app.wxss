@@ -23,6 +23,8 @@ page {
   --shadow-1: 0 0 0 1rpx rgba(31, 36, 51, 0.07);
   --shadow-2: 0 2rpx 6rpx rgba(31, 36, 51, 0.04), 0 16rpx 40rpx rgba(31, 36, 51, 0.09);
   --radius-xl: 32rpx;
+  /* 底部悬浮页签栏占的高度（120 + 12 + 间距 + 安全区），页签页底部要留出来 */
+  --tabbar-space: calc(168rpx + env(safe-area-inset-bottom));
 
   /* 功能色只负责辨认类别；降低饱和度，避免整页像彩色图标墙。 */
   --amber: #C18B35;     --amber-soft: #F7F1E5;  --amber-ink: #805A18;
@@ -592,3 +594,6 @@ button.btn[disabled] { opacity: 0.4; }
 }
 .lt-bar-on { opacity: 1; }
 .lt-bar-title { position: absolute; left: 0; right: 0; text-align: center; font-size: 32rpx; font-weight: 600; }
+
+/* 页签页：底部给悬浮页签栏留位置 */
+.tab-page { padding-bottom: var(--tabbar-space); }

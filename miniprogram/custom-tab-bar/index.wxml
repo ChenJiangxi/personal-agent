@@ -1,0 +1,17 @@
+<view class="tb" aria-role="tablist">
+  <view
+    wx:for="{{tabs}}"
+    wx:key="path"
+    class="tb-item"
+    data-i="{{index}}"
+    bindtap="onTap"
+    aria-role="tab"
+    aria-selected="{{selected === index}}"
+    aria-label="{{item.label}}{{index === 1 && badge ? '，' + badge + ' 件待处理' : ''}}"
+  >
+    <view class="tb-dot {{selected === index ? 'tb-dot-on' : ''}}">
+      <image class="tb-icon" src="/assets/tab/{{item.icon}}{{selected === index ? '-active' : ''}}.png" mode="aspectFit" />
+    </view>
+    <text wx:if="{{index === 1 && badge}}" class="tb-badge">{{badge}}</text>
+  </view>
+</view>

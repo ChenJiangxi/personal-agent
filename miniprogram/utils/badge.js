@@ -1,12 +1,13 @@
-// 「今天」tab 上的数字：待确认的提醒 + 等你点头的确认卡片。聊天页和「今天」页拿到数据时都会调一次。
-const BOARD_TAB_INDEX = 1
-
+// 「今天」页签上的数字：待确认的提醒 + 等你点头的确认卡片。聊天页和「今天」页拿到数据时都会调一次。
+// 底部是自定义页签栏，wx.setTabBarBadge 管不到它：数字记在 globalData 里，再写给当前页的页签栏。
 function updateBoardBadge(count) {
-  if (count > 0) {
-    wx.setTabBarBadge({ index: BOARD_TAB_INDEX, text: count > 99 ? '99+' : String(count), fail() {} })
-  } else {
-    wx.removeTabBarBadge({ index: BOARD_TAB_INDEX, fail() {} })
-  }
+  const text = count > 0 ? (count > 99 ? '99+' : String(count)) : ''
+  const app = getApp()
+  if (app && app.globalData) app.globalData.boardBadge = text
+  const pages = getCurrentPages()
+  const page = pages[pages.length - 1]
+  const bar = page && typeof page.getTabBar === 'function' ? page.getTabBar() : null
+  if (bar) bar.setData({ badge: text })
 }
 
 module.exports = { updateBoardBadge }

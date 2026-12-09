@@ -56,6 +56,7 @@
     "backgroundColorBottom": "#F2F4F6"
   },
   "tabBar": {
+    "custom": true,
     "color": "#929AA4",
     "selectedColor": "#1F2433",
     "backgroundColor": "#FFFFFF",
@@ -70,8 +71,8 @@
       {
         "pagePath": "pages/board/index",
         "text": "今天",
-        "iconPath": "assets/tab/board.png",
-        "selectedIconPath": "assets/tab/board-active.png"
+        "iconPath": "assets/tab/today.png",
+        "selectedIconPath": "assets/tab/today-active.png"
       },
       {
         "pagePath": "pages/library/index",

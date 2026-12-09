@@ -1,3 +1,4 @@
+const tabbar = require('../../utils/tabbar')
 const api = require('../../utils/api')
 const cal = require('../../utils/calendar')
 const subscribe = require('../../utils/subscribe')
@@ -263,6 +264,7 @@ Page({
   },
 
   onShow() {
+    tabbar.select(this, 1)
     getApp().guardOnboarding()
     subscribe.refresh()
     this.visible = true

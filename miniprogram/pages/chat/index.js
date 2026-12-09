@@ -1,3 +1,4 @@
+const tabbar = require('../../utils/tabbar')
 const api = require('../../utils/api')
 const { streamChat } = require('../../utils/sse')
 const subscribe = require('../../utils/subscribe')
@@ -738,6 +739,7 @@ Page({
   },
 
   onShow() {
+    tabbar.select(this, 0)
     getApp().guardOnboarding()
     subscribe.refresh()
     this.syncConfig()

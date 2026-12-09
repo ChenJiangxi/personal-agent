@@ -1,0 +1,46 @@
+/* 悬浮胶囊：比页面底色深一档的磨砂底、细边和一层浮起的阴影；选中项白色圆底 */
+.tb {
+  position: fixed;
+  left: 40rpx;
+  right: 40rpx;
+  bottom: calc(env(safe-area-inset-bottom) + 12rpx);
+  z-index: 1000;
+  height: 120rpx;
+  padding: 0 12rpx;
+  display: flex;
+  align-items: center;
+  border-radius: 999rpx;
+  background: rgba(233, 236, 240, 0.92);
+  -webkit-backdrop-filter: blur(20px);
+  backdrop-filter: blur(20px);
+  box-shadow: 0 0 0 1rpx rgba(31, 36, 51, 0.05), 0 12rpx 36rpx rgba(31, 36, 51, 0.10);
+}
+.tb-item { flex: 1; height: 100%; position: relative; display: flex; align-items: center; justify-content: center; }
+.tb-dot {
+  width: 104rpx;
+  height: 104rpx;
+  border-radius: 999rpx;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: background-color 200ms cubic-bezier(0.2, 0, 0, 1), box-shadow 200ms cubic-bezier(0.2, 0, 0, 1);
+}
+.tb-dot-on { background: #FFFFFF; box-shadow: 0 6rpx 18rpx rgba(31, 36, 51, 0.12); }
+.tb-icon { width: 72rpx; height: 72rpx; }
+.tb-badge {
+  position: absolute;
+  top: 10rpx;
+  left: 50%;
+  margin-left: 20rpx;
+  min-width: 32rpx;
+  height: 32rpx;
+  padding: 0 8rpx;
+  box-sizing: border-box;
+  border-radius: 999rpx;
+  background: #E5533D;
+  color: #FFFFFF;
+  font-size: 20rpx;
+  font-weight: 600;
+  line-height: 32rpx;
+  text-align: center;
+}

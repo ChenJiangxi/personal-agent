@@ -1,4 +1,4 @@
-<view class="hub">
+<view class="tab-page hub">
   <!-- 滑过大标题后淡入的顶栏 -->
   <view class="lt-bar {{lt.on ? 'lt-bar-on' : ''}}" style="height: {{lt.barHeight}}px" aria-hidden="{{!lt.on}}">
     <view class="lt-bar-title" style="top: {{lt.titleTop}}px; height: {{lt.titleHeight}}px; line-height: {{lt.titleHeight}}px">功能</view>

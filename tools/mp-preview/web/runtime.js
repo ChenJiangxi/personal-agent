@@ -41,9 +41,9 @@
     if (src === undefined) throw new Error('模块不存在 ' + path)
     const module = { exports: {} }
     modules[path] = module
-    const fn = new Function('module', 'exports', 'require', 'wx', 'getApp', 'App', 'Page', 'getCurrentPages',
+    const fn = new Function('module', 'exports', 'require', 'wx', 'getApp', 'App', 'Page', 'Component', 'getCurrentPages',
       src + '\n//# sourceURL=' + path)
-    fn(module, module.exports, (rel) => requireModule(resolvePath(path, rel, '.js')), wx, getApp, App, Page, getCurrentPages)
+    fn(module, module.exports, (rel) => requireModule(resolvePath(path, rel, '.js')), wx, getApp, App, Page, Component, getCurrentPages)
     return module.exports
   }
   function App(def) {
@@ -51,13 +51,42 @@
     Object.keys(def).forEach((k) => { appInstance[k] = typeof def[k] === 'function' ? def[k].bind(appInstance) : clone(def[k]) })
   }
   function Page(def) { pendingPageDef = def }
+  // 自定义组件只支持自定义 tabBar（custom-tab-bar）：data、methods、lifetimes.attached
+  function Component(def) { pendingPageDef = def }
+  const customTab = () => !!(appJson.tabBar && appJson.tabBar.custom)
+  let tabBarProto = null
+  async function loadTabBarProto() {
+    if (tabBarProto) return tabBarProto
+    const route = 'custom-tab-bar/index'
+    const [wxml, wxss] = await Promise.all([fetchText(route + '.wxml'), fetchText(route + '.wxss')])
+    const path = route + '.js'
+    if (sources[path] === undefined) sources[path] = await fetchText(path)
+    pendingPageDef = null
+    delete modules[path]
+    requireModule(path)
+    tabBarProto = { def: pendingPageDef || {}, tpl: parseWxml(wxml), css: convertCss(wxss, route) }
+    pendingPageDef = null
+    return tabBarProto
+  }
+  function makeTabBar(page) {
+    const { def, tpl, css } = tabBarProto
+    const bar = { __tpl: tpl, __css: css }
+    Object.keys(def.methods || {}).forEach((k) => { bar[k] = def.methods[k].bind(bar) })
+    bar.data = clone(def.data || {}) || {}
+    bar.setData = (obj) => {
+      Object.keys(obj || {}).forEach((k) => setPath(bar.data, k, clone(obj[k])))
+      if (currentPage() === page) paint(page)
+    }
+    if (def.lifetimes && def.lifetimes.attached) def.lifetimes.attached.call(bar)
+    return bar
+  }
   function getApp() { return appInstance }
   function getCurrentPages() { return pageStack.slice() }
 
   // ---------- WXSS ----------
   const rpx = (css) => css.replace(/(-?\d*\.?\d+)rpx/g, (_, n) => (parseFloat(n) * 0.5) + 'px')
   function convertCss(css, route) {
-    const safe = route && isTabRoute(route) ? '0px' : SAFE_BOTTOM + 'px'
+    const safe = route && isTabRoute(route) && !customTab() ? '0px' : SAFE_BOTTOM + 'px'
     css = rpx(css).replace(/(?:env|constant)\(\s*safe-area-inset-bottom\s*\)/g, safe)
       .replace(/(?:env|constant)\(\s*safe-area-inset-top\s*\)/g, '0px')
     return css.replace(/([^{}]+)\{/g, (m, sel) => {
@@ -363,7 +392,11 @@
         })
       }
     }
-    page.getTabBar = () => null
+    if (customTab() && isTabRoute(route)) {
+      await loadTabBarProto()
+      page.__tabBar = makeTabBar(page)
+    }
+    page.getTabBar = () => page.__tabBar || null
     page.selectComponent = () => null
     return page
   }
@@ -398,6 +431,17 @@
     renderChildren(page.__tpl.childNodes, Object.assign({}, page.data), root, ctx)
     doc.body.replaceChildren(root)
     ctx.after.forEach((f) => f())
+    // 自定义 tabBar：画在页面里，浮在内容上（和微信一样）
+    let tbCss = doc.getElementById('tbcss')
+    if (!tbCss) { tbCss = doc.createElement('style'); tbCss.id = 'tbcss'; doc.head.appendChild(tbCss) }
+    tbCss.textContent = page.__tabBar ? page.__tabBar.__css : ''
+    if (page.__tabBar) {
+      const bctx = { doc, page: page.__tabBar, after: [], prevScroll: [], scrollIndex: 0 }
+      const frag = doc.createDocumentFragment()
+      renderChildren(page.__tabBar.__tpl.childNodes, Object.assign({}, page.__tabBar.data), frag, bctx)
+      doc.body.appendChild(frag)
+      bctx.after.forEach((f) => f())
+    }
     if (focused) { const t = doc.querySelector('textarea'); if (t) { t.focus(); t.selectionStart = t.selectionEnd = t.value.length } }
     paintChrome(page)
   }
@@ -418,7 +462,7 @@
     const bar = document.getElementById('tabbar')
     const tb = appJson.tabBar || {}
     const list = tb.list || []
-    const show = list.some((t) => t.pagePath === page.route)
+    const show = list.some((t) => t.pagePath === page.route) && !customTab()
     bar.style.display = show ? 'flex' : 'none'
     bar.style.background = tb.backgroundColor || '#ffffff'
     bar.style.borderTop = tb.borderStyle === 'white' ? '0.5px solid rgba(0,0,0,.04)' : '0.5px solid rgba(0,0,0,.12)'
