@@ -14,14 +14,15 @@ const GROUPS = [
     { key: 'recorder', title: '录音纪要', icon: 'recorder', url: '/pages/recorder/index' },
     { key: 'lists', title: '清单', icon: 'lists', url: '/pages/records/index?tab=lists' },
     { key: 'goals', title: '目标', icon: 'goals', url: '/pages/records/index?tab=goals' },
-    { key: 'habits', title: '习惯', icon: 'habits', url: '/pages/records/index?tab=habits' }
+    { key: 'habits', title: '习惯', icon: 'habits', url: '/pages/records/index?tab=habits' },
+    { key: 'focus', title: '专注', icon: 'tasks', url: '/pages/focus/index' }
   ] },
   { key: 'life', label: '生活', rows: [
     { key: 'money', title: '钱', icon: 'money', url: '/pages/money/index' },
     { key: 'health', title: '健康', icon: 'health', url: '/pages/health/index' },
     { key: 'family', title: '家庭', icon: 'family', url: '/pages/family/index' },
     { key: 'journal', title: '日记', icon: 'journal', url: '/pages/journal/index' },
-    { key: 'insights', title: '步数和回顾', icon: 'insights', url: '/pages/insights/index' }
+    { key: 'insights', title: '回顾和步数', icon: 'insights', url: '/pages/insights/index' }
   ] },
   { key: 'files', label: '资料', spaces: true, rows: [
     { key: 'saved', title: '收藏', icon: 'saved', url: '/pages/saved/index' },
