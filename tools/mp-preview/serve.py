@@ -1239,6 +1239,12 @@ class Handler(BaseHTTPRequestHandler):
             # 运行层启动时一次性预载全部 JS，require 才能同步取到
             files = sorted(str(f.relative_to(MP_ROOT)) for f in MP_ROOT.rglob("*.js") if "node_modules" not in f.parts)
             return self._json(files)
+        if path.startswith("/static/"):  # 服务端自带的图：表情包、功能介绍
+            root = (MP_ROOT.parent / "server" / "app" / "static").resolve()
+            f = (root / path[len("/static/"):]).resolve()
+            if root in f.parents and f.is_file():
+                return self._file(f)
+            return self._json({"detail": "not found"}, 404)
         if path.startswith("/mp/"):
             f = (MP_ROOT / path[4:]).resolve()
             if MP_ROOT in f.parents and f.is_file():

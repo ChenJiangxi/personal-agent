@@ -194,10 +194,20 @@
       else el.setAttribute(name, val === true ? '' : String(val))
     }
     el.__dataset = dataset
+    // 自定义组件 <shiba key size>（记事柴表情）：预览里直接画成一张图，其他自定义组件不支持
+    if (tag === 'shiba') {
+      const px = { s: 80, m: 120, l: 160 }[attrs.size || 'm'] || 120
+      const img = doc.createElement('img')
+      img.src = '/static/stickers/' + (attrs.key || 'okay') + '.png'
+      img.style.cssText = 'display:block;width:' + px + 'px;height:' + px + 'px;margin:0 auto 8px;border-radius:14px'
+      el.appendChild(img)
+    }
     if (tag === 'image') {
       const img = doc.createElement('img')
       const src = String(attrs.src || '')
-      img.src = /^(https?:|data:)/.test(src) ? src : MP + resolvePath(ctx.page.route, src)
+      // 服务端的图（表情包、功能介绍）：去掉域名，从预览服务取
+      img.src = /^https?:\/\/api\.example\.com\//.test(src) ? src.replace(/^https?:\/\/[^/]+/, '')
+        : (/^(https?:|data:)/.test(src) ? src : MP + resolvePath(ctx.page.route, src))
       if (attrs.mode === 'aspectFill') img.style.objectFit = 'cover'
       if (attrs.mode === 'widthFix') { el.style.height = 'auto'; img.style.height = 'auto' } // 和微信一样：宽度固定，高度按图片比例
       img.alt = attrs['aria-label'] || ''
@@ -701,12 +711,17 @@
     const files = await fetch('/__js').then((r) => r.json())
     await Promise.all(files.map(async (f) => { sources[f] = await fetchText(f) }))
     appCss = await fetchText('app.wxss')
+    const params = new URLSearchParams(location.search)
+    // 截图用：?storage=键:值 先写进本地存储（可以写多个），比如跳过首次使用的同意页
+    params.getAll('storage').forEach((kv) => {
+      const i = kv.indexOf(':')
+      if (i > 0) localStorage.setItem('wx:' + kv.slice(0, i), JSON.stringify(kv.slice(i + 1)))
+    })
     requireModule('app.js')
     if (appInstance.onLaunch) appInstance.onLaunch({})
-    const params = new URLSearchParams(location.search)
     const start = params.get('page') || appJson.pages[0]
     const query = []
-    const own = ['page', 'send', 'scroll', 'focus']
+    const own = ['page', 'send', 'scroll', 'focus', 'storage']
     params.forEach((v, k) => { if (!own.includes(k)) query.push(encodeURIComponent(k) + '=' + encodeURIComponent(v)) })
     const page = await openPage('/' + start + (query.length ? '?' + query.join('&') : ''), isTabRoute(start) ? 'tab' : 'relaunch')
     const send = params.get('send')

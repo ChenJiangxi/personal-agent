@@ -43,6 +43,7 @@ python3 tools/mp-preview/serve.py
 # 其他页：pages/board/index、pages/me/index、pages/occurrence/index&id=88
 # 聊天页自动发一句：?page=pages/chat/index&send=明晚七点提醒我给妈妈打电话
 # 截图用：&scroll=600 往下滚 600px；聊天页 &focus=1 显示输入框获得焦点时的样子
+# 跳过首次使用的同意页：&storage=pa_consent_version:2026-11-30（可写多个 storage=键:值）
 ```
 
 它在浏览器里原样加载 `miniprogram/` 的 WXML、WXSS 和 JS，数据来自脚本里写死的示例。

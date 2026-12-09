@@ -28,7 +28,7 @@
           <view class="me-name ellipsis">{{agentName}}</view>
           <view wx:if="{{styleText}}" class="cell-sub me-style">{{styleText}}</view>
         </view>
-        <button class="btn btn-soft btn-small me-edit" hover-class="btn-pressed" bindtap="onEditIdentity" aria-label="改名字、样子和性格">改样子</button>
+        <button class="btn btn-soft btn-small me-edit" hover-class="btn-pressed" bindtap="onEditIdentity" aria-label="改名字、称呼和性格">改名字</button>
       </view>
 
       <!-- 会员：会员到哪天，或免费版今天还剩几条 -->

@@ -87,7 +87,7 @@ Page({
       briefing: draft.briefing !== undefined ? !!draft.briefing : true,
       briefingTime: draft.briefingTime || '07:30'
     })
-    wx.setNavigationBarTitle({ title: edit ? '改名字和性格' : '开始使用' })
+    wx.setNavigationBarTitle({ title: edit ? '名字、称呼和性格' : '开始使用' })
     if (needs) {
       this.goStep(0)
     } else {
