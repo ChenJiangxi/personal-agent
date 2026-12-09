@@ -11,18 +11,9 @@ const STYLES = [
   { key: 'crisp', label: '干脆利落', sample: '明早 8 点，已设' },
   { key: 'witty', label: '有点损', sample: '8 点？行吧，这次别再赖床了' }
 ]
-const NAME_IDEAS = {
-  persimmon: ['小盯', '阿柿', '柿柿'],
-  greengage: ['小盯', '青青', '梅子'],
-  blueberry: ['小盯', '莓莓', '蓝蓝'],
-  pomelo: ['小盯', '柚柚', '团团']
-}
+const NAME_IDEAS = ['记事柴', '柴柴', '小折']
 const STEP_TITLES = ['先了解，再开始', '认识一下', '默认城市和早报', '提醒怎么找到你', '试着说第一句']
 const MAX_NAME = 12
-
-function avatarList(selected) {
-  return AVATARS.map((a) => ({ key: a.key, label: a.label, src: avatarSrc(a.key), on: a.key === selected }))
-}
 
 function progress(step) {
   return [1, 2, 3, 4].map((n) => ({ key: n, on: step >= n }))
@@ -41,13 +32,10 @@ Page({
     stepTitle: STEP_TITLES[0],
     nextText: '同意并继续',
     progress: progress(0),
-    avatars: avatarList('persimmon'),
-    avatarKey: 'persimmon',
-    avatarSrc: avatarSrc('persimmon'),
-    avatarHappy: avatarSrc('persimmon', true),
-    avatarLabel: '柿子',
-    avatarDesc: '圆眼睛一直盯着你的事',
-    ideas: NAME_IDEAS.persimmon,
+    avatarKey: 'shiba',
+    avatarSrc: avatarSrc('shiba'),
+    avatarHappy: avatarSrc('shiba', true),
+    ideas: NAME_IDEAS,
     name: '',
     styles: STYLES,
     style: 'gentle',
@@ -205,21 +193,9 @@ Page({
     const a = AVATARS.find((x) => x.key === key) || AVATARS[0]
     this.setData({
       avatarKey: a.key,
-      avatars: avatarList(a.key),
       avatarSrc: avatarSrc(a.key),
-      avatarHappy: avatarSrc(a.key, true),
-      avatarLabel: a.label,
-      avatarDesc: a.desc || '',
-      ideas: NAME_IDEAS[a.key] || NAME_IDEAS.persimmon
+      avatarHappy: avatarSrc(a.key, true)
     })
-  },
-
-  onPickAvatar(e) {
-    const key = e.currentTarget.dataset.key
-    if (key && key !== this.data.avatarKey) {
-      this.applyAvatar(key)
-      this.saveDraft()
-    }
   },
 
   onName(e) {
@@ -270,7 +246,7 @@ Page({
       return
     }
     if (this.data.step === 1 && !this.data.name.trim()) {
-      wx.showToast({ title: '起个名字，或用默认的小盯', icon: 'none' })
+      wx.showToast({ title: '起个名字，或用默认的记事柴', icon: 'none' })
       return
     }
     if (this.data.step < 3) {

@@ -1,26 +1,27 @@
 /* 设计变量与规则见 docs/DESIGN.md。页面只用这里的变量和公共类，不另写颜色。 */
 page {
-  /* 第五版：中性偏冷的画布承托白色内容，不再用发黄、发浑的纸色。 */
+  /* 第五版：中性偏冷的画布承托白色内容，不再用发黄、发浑的纸色。
+     第六版（品牌记事柴）：墨色改成标志里的藏青，强调色改成柴犬橙。 */
   --paper: #F2F4F6;
   --card: #FFFFFF;
   --sunk: #E9EDF1;
   /* 用户气泡比页面略深，但不抢正文和主按钮的视觉重量。 */
   --bubble: #E5EBF1;
-  --ink: #20242B;
+  --ink: #1F2433;
   /* 正文之外的弱化文字只有两级；第三级只用于时间戳等非关键内容。 */
   --ink-2: #626B76;
   --ink-3: #929AA4;
-  --line: rgba(32, 36, 43, 0.08);
-  --accent: #D5643B;
-  --accent-soft: #FAEEE8;
-  --accent-ink: #A84524;
+  --line: rgba(31, 36, 51, 0.08);
+  --accent: #E07A2F;
+  --accent-soft: #FCEFE5;
+  --accent-ink: #A9501A;
   --ok: #34765A;
   --ok-soft: #EAF3EE;
   --warn: #B95042;
   --warn-soft: #F8ECE9;
   /* 常规内容用细边和底色差分组，阴影只给真正浮起的层。 */
-  --shadow-1: 0 0 0 1rpx rgba(32, 36, 43, 0.07);
-  --shadow-2: 0 2rpx 6rpx rgba(32, 36, 43, 0.04), 0 16rpx 40rpx rgba(32, 36, 43, 0.09);
+  --shadow-1: 0 0 0 1rpx rgba(31, 36, 51, 0.07);
+  --shadow-2: 0 2rpx 6rpx rgba(31, 36, 51, 0.04), 0 16rpx 40rpx rgba(31, 36, 51, 0.09);
   --radius-xl: 32rpx;
 
   /* 功能色只负责辨认类别；降低饱和度，避免整页像彩色图标墙。 */
@@ -438,7 +439,7 @@ button.btn[disabled] { opacity: 0.4; }
   width: var(--ring-size);
   height: var(--ring-size);
   border-radius: 50%;
-  background: conic-gradient(var(--tone) calc(var(--p) * 1%), rgba(32, 36, 43, 0.08) 0);
+  background: conic-gradient(var(--tone) calc(var(--p) * 1%), rgba(31, 36, 51, 0.08) 0);
 }
 .ring::after {
   content: "";

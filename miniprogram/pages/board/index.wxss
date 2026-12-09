@@ -431,7 +431,7 @@ button.btn.tcard-cancel {
 }
 
 /* ======================================================================
-   第十批：早报入口、它想到的、本周回顾、小盯动起来
+   第十批：早报入口、它想到的、本周回顾、记事柴动起来
    ====================================================================== */
 
 /* ---------- 早报入口：普通次级入口，不做彩色圆环 ---------- */
@@ -506,7 +506,7 @@ button.btn.tcard-cancel {
 .td-week-go { margin-top: 16rpx; padding-top: 16rpx; box-shadow: inset 0 1rpx 0 var(--line); }
 .td-week-go .icon-s { margin-left: 4rpx; }
 
-/* ---------- 小盯：平时浮动呼吸，完成时跳一下 + 彩屑 ---------- */
+/* ---------- 记事柴：平时浮动呼吸，完成时跳一下 + 彩屑 ---------- */
 .mascot-wrap { position: relative; flex: none; }
 @keyframes mascot-float {
   0% { transform: translateY(0) scale(1); }
@@ -580,7 +580,7 @@ button.btn.tcard-cancel {
   left: 0;
   right: 0;
   height: 0;
-  border-top: 2rpx dashed rgba(32, 36, 43, 0.16);
+  border-top: 2rpx dashed rgba(31, 36, 51, 0.16);
   pointer-events: none;
 }
 .td-steps-track {

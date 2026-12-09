@@ -2,8 +2,8 @@
   "pages": [
     {
       "path": "pages/chat/index",
-      "name": "和小盯聊天",
-      "description": "和私人助理小盯说话，让它办事、回答、看它办过的事",
+      "name": "和记事柴聊天",
+      "description": "和私人助理记事柴说话，让它办事、回答、看它办过的事",
       "query": {
         "type": "object",
         "properties": {}
@@ -44,7 +44,7 @@
     {
       "path": "pages/memory/index",
       "name": "它了解的你",
-      "description": "小盯记住的关于用户的事，每条有来源，可以删",
+      "description": "记事柴记住的关于用户的事，每条有来源，可以删",
       "query": {
         "type": "object",
         "properties": {}

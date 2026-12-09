@@ -1,5 +1,5 @@
 <view class="ins">
-  <!-- 头部：周 / 月切换，一句话总结，笑眼小盯 -->
+  <!-- 头部：周 / 月切换，一句话总结，笑眼记事柴 -->
   <view class="ins-hero sky-tone tone-lilac">
     <view class="ins-seg" role="tablist">
       <view

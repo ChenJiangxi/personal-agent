@@ -50,7 +50,7 @@ function decorateOccurrence(o) {
   })
 }
 
-// 规则说明：图标 + 文字。小盯会来问的、AI 整理的用星芒；重复的用循环；一次性的显示备注；
+// 规则说明：图标 + 文字。记事柴会来问的、AI 整理的用星芒；重复的用循环；一次性的显示备注；
 // 别人帮你设的在后面注明是谁
 function decorateReminder(r) {
   let metaIcon = ''

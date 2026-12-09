@@ -1,4 +1,4 @@
-// 小盯做过的事：按天分组的时间线，能撤销的带「撤销」
+// 记事柴做过的事：按天分组的时间线，能撤销的带「撤销」
 const api = require('../../utils/api')
 const { formatClock, formatDayLong, dayKey } = require('../../utils/time')
 const { identity } = require('../../utils/avatar')

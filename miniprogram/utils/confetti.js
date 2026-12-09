@@ -1,4 +1,4 @@
-// 小盯完成时撒的一小把彩屑：生成每片的方向、旋转、颜色、延迟（px），页面用 style 里的 CSS 变量喂给动画
+// 记事柴完成时撒的一小把彩屑：生成每片的方向、旋转、颜色、延迟（px），页面用 style 里的 CSS 变量喂给动画
 const COLORS = ['cf-amber', 'cf-coral', 'cf-sky', 'cf-sage', 'cf-lilac', 'cf-accent']
 
 function burst(n) {

@@ -1,6 +1,6 @@
 # Agent 架构
 
-这份讲「小盯」这个 agent 是怎么搭起来的：一句话进来以后经过哪些环节、工具怎么组织和调度、后台怎么自己办事。
+这份讲「记事柴」这个 agent 是怎么搭起来的：一句话进来以后经过哪些环节、工具怎么组织和调度、后台怎么自己办事。
 记忆、主动性、技能这些能力的细节在 [AGENT.md](AGENT.md)，接口在 [api.md](api.md)。
 
 ## 1. 一句话进来以后
@@ -216,13 +216,13 @@ start_task ─► Task(queued) ─► 后台作业取出（最多 2 个同时）
 
 微信 2026-06 起向开发者开放「小程序 AI」，11-11 起可以评测、提审、上线。我们用其中的「AI 开发模式」：自己写 SKILL 给小微调用。
 
-- **声明**：`miniprogram/app.json` 的 `agent` 字段——三个 SKILL（`remind` 设提醒和看安排、`notes` 记清单和记账、`ask` 整句话交给小盯），
+- **声明**：`miniprogram/app.json` 的 `agent` 字段——三个 SKILL（`remind` 设提醒和看安排、`notes` 记清单和记账、`ask` 整句话交给记事柴），
   全局说明 `agent/AGENTS.md`（≤10000 字节），页面说明 `agent/page-meta.json`（≤8000 字节，小微据此回复能点进来的页面卡片）。
 - **代码**：SKILL 放在独立分包 `miniprogram/skills/`（全局 `lazyCodeLoading: requiredComponents`），每个目录有 `SKILL.md`（说明）、
   `mcp.json`（接口声明：名字、说明、输入输出 JSON Schema；输出里 `page` 标成 `page-link`）、`index.js`
   （`wx.modelContext.createSkill(path).registerAPI(name, fn)` 注册）。接口函数在微信客户端里运行，用 `wx.request` 调后端 `/api/skill/*`。
 - **后端**（`server/app/api/skill.py`）：设提醒、看安排、记清单、记账走固定接口（快、结果稳定），改数据走 `tools.execute`，
-  和聊天里一样记进「做过的事」；`/skill/ask` 交给小盯的 agent，回答也记进和小盯的聊天记录。
+  和聊天里一样记进「做过的事」；`/skill/ask` 交给记事柴的 agent，回答也记进和记事柴的聊天记录。
 - **独立分包不能引用主包代码**：服务端地址在 `miniprogram/skills/config.js` 里再写一遍，部署时和 `miniprogram/config.js` 一起改。
 - **上线**：公众平台「基础功能 → AI 能力」（或微信开发者助手「管理 → 微信AI管理」）申请开发模式；用最新的 Nightly 开发者工具调试；
   先过「微信评测」（综合、服务交付、交互体验、性能质量 ≥80 分，场景覆盖 ≥60 分）再提审；上线后对小微用户按 10% → 30% → 60% → 100% 放量。

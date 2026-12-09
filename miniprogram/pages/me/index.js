@@ -62,7 +62,7 @@ Page({
     invLoading: true,
     invites: [],
     agentName: '',
-    avatar: '/assets/avatars/persimmon.png'
+    avatar: '/assets/avatars/shiba.png'
   },
 
   onShow() {

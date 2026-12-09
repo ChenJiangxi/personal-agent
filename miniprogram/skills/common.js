@@ -1,4 +1,4 @@
-// SKILL 共用：带上登录 token 调小盯的后端（/api/skill/*）。
+// SKILL 共用：带上登录 token 调记事柴的后端（/api/skill/*）。
 // SKILL 在微信客户端的独立环境里运行：先用小程序存下的 token；没有或过期就重新 wx.login 换一个。
 const config = require('./config')
 
@@ -20,7 +20,7 @@ function login() {
               try { wx.setStorageSync(TOKEN_KEY, r.data.token) } catch (e) { /* 存不了就只用这一次 */ }
               resolve(r.data.token)
             } else if (r.statusCode === 403) {
-              reject(new Error('请先打开小盯小程序，看一下使用说明并同意，再回来用'))
+              reject(new Error('请先打开记事柴小程序，看一下使用说明并同意，再回来用'))
             } else {
               reject(new Error((r.data && r.data.detail) || '登录失败'))
             }
@@ -42,7 +42,7 @@ function send(method, path, data, token) {
       timeout: 120000,
       header: { 'content-type': 'application/json', Authorization: 'Bearer ' + token },
       success(r) { resolve(r) },
-      fail() { reject(new Error('网络不太好，没连上小盯')) }
+      fail() { reject(new Error('网络不太好，没连上记事柴')) }
     })
   })
 }

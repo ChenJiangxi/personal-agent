@@ -125,7 +125,7 @@ Page({
     history: { title: '', items: [], loading: false },
     reading: false, // 正在读体检单
     busyMed: null,
-    avatarHappy: '/assets/avatars/persimmon-happy.png'
+    avatarHappy: '/assets/avatars/shiba-happy.png'
   },
 
   onLoad() {

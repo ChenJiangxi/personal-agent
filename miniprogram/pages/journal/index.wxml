@@ -1,5 +1,5 @@
 <view class="jn">
-  <!-- 页头：今天的日期、连续写了几天；右边今天的心情脸（没选就是小盯） -->
+  <!-- 页头：今天的日期、连续写了几天；右边今天的心情脸（没选就是记事柴） -->
   <view class="jn-hero sky-tone {{heroTone}}">
     <view class="jn-hero-row">
       <view class="grow">

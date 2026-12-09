@@ -22,7 +22,7 @@ Page({
     error: '',
     people: [],
     soon: [],
-    avatarHappy: '/assets/avatars/persimmon-happy.png',
+    avatarHappy: '/assets/avatars/shiba-happy.png',
     sheet: false,
     saving: false,
     relations: RELATIONS,

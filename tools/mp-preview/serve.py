@@ -53,12 +53,12 @@ def next_weekday(hh, mm, weekdays):
 
 USER = {"id": 1, "has_oa": True, "timezone": "Asia/Shanghai", "nag_interval_min": 10, "nag_max": 2, "credits": 2,
         "city": "上海", "followups": True, "weekly_preview": False,
-        "agent_name": "小盯", "agent_style": "gentle", "avatar": "persimmon", "onboarded": True,
+        "agent_name": "记事柴", "agent_style": "gentle", "avatar": "shiba", "onboarded": True,
         "proactive": True, "quiet_start": "23:00", "quiet_end": "08:00",
         "werun": True, "step_goal": 8000, "reflection": True, "reflection_time": "21:30",
         "is_member": False, "member_until": None}
 # PATCH /api/me 会改这些；首次设置页可以直接打开 ?page=pages/onboarding/index 看
-CONFIG = {"agent_name": "小盯", "oa_name": "小盯助理", "reminder_template_id": "tmpl_preview", "membership": True}
+CONFIG = {"agent_name": "记事柴", "oa_name": "记事柴助理", "reminder_template_id": "tmpl_preview", "membership": True}
 
 # 会员（GET /api/member）：免费用户，今天用了 3/5 条，月卡、年卡能买。会员页 ?page=pages/member/index
 MEMBER = {"enabled": True, "is_member": False, "member_until": None,
@@ -1554,7 +1554,7 @@ class Handler(BaseHTTPRequestHandler):
         is_image = bool(re.search(r"\.(jpe?g|png|gif|webp|heic)$", name, re.I))
         host = "http://" + (self.headers.get("Host") or f"127.0.0.1:{PORT}")
         att = {"id": _new_id("att"), "kind": "image" if is_image else "file", "name": name or "文件",
-               "size": max(0, n - 300), "url": host + "/mp/assets/avatars/persimmon.png" if is_image else ""}
+               "size": max(0, n - 300), "url": host + "/mp/assets/avatars/shiba.png" if is_image else ""}
         return self._json({"attachment": att})
 
     def do_PATCH(self):

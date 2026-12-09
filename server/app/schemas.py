@@ -19,7 +19,7 @@ def user_out(u: User, credits: int) -> dict:
         "weekly_preview": u.weekly_preview,
         "agent_name": agent_name_of(u),
         "agent_style": u.agent_style or "gentle",
-        "avatar": u.avatar or "persimmon",
+        "avatar": "shiba",  # 只有记事柴一种样子；旧数据里的柿子等也按它返回
         "onboarded": bool(u.onboarded),
         "privacy_version": u.privacy_version or "",
         "proactive": bool(u.proactive_enabled),

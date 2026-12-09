@@ -55,7 +55,7 @@ class MePatch(BaseModel):
     weekly_preview: bool | None = None
     agent_name: str | None = Field(default=None, min_length=1, max_length=12)
     agent_style: Literal["gentle", "crisp", "witty"] | None = None
-    avatar: Literal["persimmon", "greengage", "blueberry", "pomelo"] | None = None
+    avatar: Literal["shiba"] | None = None
     onboarded: bool | None = None
     privacy_version: str | None = Field(default=None, min_length=1, max_length=32)
     proactive: bool | None = None

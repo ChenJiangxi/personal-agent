@@ -30,8 +30,8 @@ Page({
     snoozes: SNOOZES,
     busy: '',
     agentName: '',
-    avatar: '/assets/avatars/persimmon.png',
-    avatarHappy: '/assets/avatars/persimmon-happy.png'
+    avatar: '/assets/avatars/shiba.png',
+    avatarHappy: '/assets/avatars/shiba-happy.png'
   },
 
   onLoad(query) {

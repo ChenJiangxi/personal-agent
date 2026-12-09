@@ -2,7 +2,7 @@
   <view class="td-bar {{barOn ? 'td-bar-on' : ''}}" style="height: {{barHeight}}px" aria-hidden="{{!barOn}}">
     <view class="td-bar-title" style="top: {{barTitleTop}}px; height: {{barTitleHeight}}px; line-height: {{barTitleHeight}}px">今天</view>
   </view>
-  <!-- 页头：问候、日期、天气，右边小盯 -->
+  <!-- 页头：问候、日期、天气，右边记事柴 -->
   <view class="sky {{sky}} td-sky" style="padding-top: {{navTop}}px">
     <view class="td-top">
       <view class="grow td-top-text">
@@ -11,7 +11,7 @@
         <view class="td-date num rise rise-1">{{todayText}}<text wx:if="{{weather}}"> · {{weather.temp}} {{weather.text}}</text></view>
         <view wx:if="{{weather && (weather.range || weather.rain)}}" class="t-caption c-3 num rise rise-1">{{weather.range}}{{weather.rain ? ' · ' + weather.rain : ''}}</view>
       </view>
-      <!-- 小盯：平时轻轻浮动；完成一件事时跳一下，旁边撒一小把彩屑 -->
+      <!-- 记事柴：平时轻轻浮动；完成一件事时跳一下，旁边撒一小把彩屑 -->
       <view class="mascot-wrap rise rise-1">
         <image class="td-mascot {{celebrate ? 'mascot-hop' : 'mascot-idle'}}" src="{{needsYou && !celebrate ? avatar : avatarHappy}}" mode="aspectFit" aria-label="{{agentName}}" />
         <view wx:if="{{confetti.length}}" class="mascot-confetti" aria-hidden="true">

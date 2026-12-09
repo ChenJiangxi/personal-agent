@@ -19,7 +19,7 @@ Page({
     onCount: 0,
     runTotal: 0,
     busyId: null,
-    avatarHappy: '/assets/avatars/persimmon-happy.png'
+    avatarHappy: '/assets/avatars/shiba-happy.png'
   },
 
   onLoad() {

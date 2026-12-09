@@ -17,17 +17,11 @@
   <block wx:elif="{{edit}}">
     <scroll-view class="ob-scroll" scroll-y>
       <view class="page">
-        <view class="page-head"><view class="t-large">小盯的样子</view><view class="page-sub">名字、头像和说话风格随时都能改。</view></view>
-        <view class="section-label">样子</view>
-        <view class="avs avs-edit">
-          <view wx:for="{{avatars}}" wx:key="key" class="av-cell" hover-class="pressed-fade" data-key="{{item.key}}" bindtap="onPickAvatar" aria-role="radio" aria-checked="{{item.on}}" aria-label="{{item.label}}">
-            <view class="av-ring {{item.on ? 'av-ring-on' : ''}}"><image class="av-img-edit" src="{{item.src}}" mode="aspectFit" /></view>
-            <view class="t-micro {{item.on ? '' : 'c-3'}} av-label">{{item.label}}</view>
-          </view>
-        </view>
+        <view class="page-head"><view class="t-large">名字和性格</view><view class="page-sub">随时都能改。</view></view>
+        <image class="ob-hero-av" src="{{avatarSrc}}" mode="aspectFit" aria-hidden="true" />
         <view class="section-label">名字</view>
         <view class="card name-card">
-          <input class="name-input name-input-edit" value="{{name}}" maxlength="12" placeholder="比如：小盯" placeholder-class="name-ph" confirm-type="done" bindinput="onName" aria-label="助手名字" />
+          <input class="name-input name-input-edit" value="{{name}}" maxlength="12" placeholder="比如：记事柴" placeholder-class="name-ph" confirm-type="done" bindinput="onName" aria-label="助手名字" />
         </view>
         <view class="ideas">
           <view wx:for="{{ideas}}" wx:key="*this" class="tag idea {{name === item ? 'idea-on' : ''}}" hover-class="pressed-fade" data-name="{{item}}" bindtap="onIdea" aria-role="button" aria-label="用这个名字：{{item}}">{{item}}</view>
@@ -56,7 +50,7 @@
       <!-- 0. 隐私说明先于首次登录 -->
       <view wx:if="{{step === 0}}" class="ob-page ob-consent">
         <view class="t-heading">先了解，再开始</view>
-        <view class="t-body c-2 ob-lead">小盯可以查天气、设提醒、整理图片和记账。AI 可能出错，重要的事会等你确认。</view>
+        <view class="t-body c-2 ob-lead">记事柴可以查天气、设提醒、整理图片和记账。AI 可能出错，重要的事会等你确认。</view>
         <view class="card ob-policy">
           <view class="ob-policy-row"><text class="ob-policy-k">你主动提供</text><text class="grow">聊天、图片、文件、录音，以及你保存的提醒、日记和账单。</text></view>
           <view class="ob-policy-row"><text class="ob-policy-k">用于提供服务</text><text class="grow">模型服务商会处理当前任务需要的内容；搜索和天气服务会收到对应查询。</text></view>
@@ -78,15 +72,10 @@
       <!-- 1. 助手身份集中在一页，减少不必要的来回 -->
       <view wx:elif="{{step === 1}}" class="ob-page">
         <view class="t-heading">认识一下</view>
-        <view class="t-body c-2 ob-lead">选个喜欢的样子。名字和性格以后都能改。</view>
-        <view class="avs avs-edit ob-avatars">
-          <view wx:for="{{avatars}}" wx:key="key" class="av-cell" hover-class="pressed-fade" data-key="{{item.key}}" bindtap="onPickAvatar" aria-role="radio" aria-checked="{{item.on}}" aria-label="{{item.label}}">
-            <view class="av-ring {{item.on ? 'av-ring-on' : ''}}"><image class="av-img-edit" src="{{item.src}}" mode="aspectFit" /></view>
-            <view class="t-micro {{item.on ? '' : 'c-3'}} av-label">{{item.label}}</view>
-          </view>
-        </view>
+        <image class="ob-hero-av" src="{{avatarSrc}}" mode="aspectFit" aria-hidden="true" />
+        <view class="t-body c-2 ob-lead">给它起个名字，挑个说话的性格。以后都能改。</view>
         <view class="card name-card ob-field">
-          <input class="name-input name-input-edit" value="{{name}}" maxlength="12" placeholder="给它起个名字，比如小盯" placeholder-class="name-ph" bindinput="onName" aria-label="助手名字" />
+          <input class="name-input name-input-edit" value="{{name}}" maxlength="12" placeholder="给它起个名字，比如记事柴" placeholder-class="name-ph" bindinput="onName" aria-label="助手名字" />
         </view>
         <view class="ideas ob-name-ideas">
           <view wx:for="{{ideas}}" wx:key="*this" class="tag idea {{name === item ? 'idea-on' : ''}}" hover-class="pressed-fade" data-name="{{item}}" bindtap="onIdea">{{item}}</view>

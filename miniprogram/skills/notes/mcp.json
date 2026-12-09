@@ -32,7 +32,7 @@
           "page": {
             "type": "string",
             "format": "page-link",
-            "description": "在小盯里查看"
+            "description": "在记事柴里查看"
           }
         }
       },
@@ -86,7 +86,7 @@
           "page": {
             "type": "string",
             "format": "page-link",
-            "description": "在小盯里查看"
+            "description": "在记事柴里查看"
           }
         }
       },

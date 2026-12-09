@@ -41,14 +41,7 @@ button.btn.ob-policy-toggle { display: flex !important; margin: 0 auto !importan
 .ob-agree .check { margin-left: -16rpx; }
 
 /* 身份选择 */
-.ob-avatars { margin-top: 32rpx; }
-.avs { display: flex; align-items: center; justify-content: center; }
-.avs-edit { justify-content: space-between; padding: 0 8rpx; }
-.av-cell { display: flex; flex-direction: column; align-items: center; min-width: 112rpx; padding: 8rpx 0; }
-.av-ring { width: 128rpx; height: 128rpx; border-radius: 999rpx; display: flex; align-items: center; justify-content: center; }
-.av-ring-on { box-shadow: inset 0 0 0 4rpx var(--ink); }
-.av-img-edit { width: 104rpx; height: 104rpx; }
-.av-label { margin-top: 8rpx; }
+.ob-hero-av { display: block; width: 176rpx; height: 176rpx; margin: 8rpx auto 24rpx; }
 .ob-field { margin-top: 32rpx; }
 .name-card { padding: 0 28rpx; }
 .name-input { width: 100%; height: 104rpx; font-size: 34rpx; font-weight: 500; }

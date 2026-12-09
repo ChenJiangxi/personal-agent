@@ -702,7 +702,7 @@ Page({
     scrollTop: 0,
     scrollIntoView: '',
     agentName: '',
-    avatar: '/assets/avatars/persimmon.png',
+    avatar: '/assets/avatars/shiba.png',
     // 顶部一行：头像 + 名字 + 状态，和胶囊按钮对齐
     headTop: 20,
     headH: 32,
@@ -757,7 +757,7 @@ Page({
     Object.keys(this.uploads || {}).forEach((k) => this.uploads[k].abort())
   },
 
-  // 分享：聊天里「发给 TA」按钮带着邀请；其他情况分享小盯本身
+  // 分享：聊天里「发给 TA」按钮带着邀请；其他情况分享记事柴本身
   onShareAppMessage(e) {
     const ds = e && e.from === 'button' && e.target && e.target.dataset
     if (ds && ds.token) {

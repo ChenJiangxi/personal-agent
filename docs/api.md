@@ -16,11 +16,11 @@
   "nag_max": 2,                // 最多追问几次
   "credits": 3,                // 还剩几次小程序订阅消息额度
   "city": "上海",               // 查天气用的默认城市，可为空
-  "followups": true,           // 是否允许小盯主动跟进（事后来问结果）
+  "followups": true,           // 是否允许记事柴主动跟进（事后来问结果）
   "weekly_preview": false,     // 每周日晚上发下周预览
-  "agent_name": "小盯",         // 用户给助理起的名字
+  "agent_name": "记事柴",         // 用户给助理起的名字
   "agent_style": "gentle",     // 说话性格：gentle 温柔体贴 | crisp 干脆利落 | witty 有点损
-  "avatar": "persimmon",       // 头像：persimmon 柿子 | greengage 青梅 | blueberry 蓝莓 | pomelo 柚子
+  "avatar": "shiba",           // 头像：只有 shiba（记事柴）一种
   "onboarded": true,           // 是否走完首次设置；false 时小程序先进 pages/onboarding
   "proactive": true,           // 允许它在活跃时段主动找你（主动检查）
   "quiet_start": "23:00",      // 免打扰开始（主动检查、跟进、盯着的通知会避开；你自己设的提醒照常）
@@ -29,7 +29,7 @@
 
 // AppConfig（登录和 /me 都会返回）
 {
-  "agent_name": "小盯",
+  "agent_name": "记事柴",
   "oa_name": "某某服务号",
   "reminder_template_id": "xxxx"   // 订阅消息模板，wx.requestSubscribeMessage 用
 }
@@ -39,7 +39,7 @@
   "id": 12,
   "title": "上班打卡",
   "note": "",
-  "kind": "notify",            // notify 普通提醒；agent 到点由 AI 生成内容（如每日简报）；followup 小盯到点主动来问；habit 习惯打卡提醒；watch 帮你盯着
+  "kind": "notify",            // notify 普通提醒；agent 到点由 AI 生成内容（如每日简报）；followup 记事柴到点主动来问；habit 习惯打卡提醒；watch 帮你盯着
   "at": "2026-11-29T08:55:00+08:00",   // 一次性提醒的时间；重复提醒为 null
   "repeat": {                  // 一次性提醒为 null
     "freq": "weekly",          // daily | weekly | monthly | hourly（每 every 小时，从 time 起算）| workdays（中国法定工作日：跳过法定节假日，调休上班的周末照常提醒）
@@ -76,7 +76,7 @@
 // Skill：技能（内置或从你的习惯里学来的）
 { "name": "出差准备", "description": "出差前一天的清单和提醒", "builtin": true, "use_count": 2, "last_used_at": "..." }
 
-// Activity：小盯做过的事
+// Activity：记事柴做过的事
 { "id": 31, "kind": "reminder_created", "label": "设了提醒：明天 19:00 给妈妈打电话", "created_at": "...", "undoable": true, "undone": false }
 
 // Occurrence：某一次到点
@@ -663,7 +663,7 @@ Reminder 的 repeat 多一种 `{"freq": "yearly", "time": "09:00", "month": 3, "
 - `POST /api/proposals/{id}/reject` → `{ "proposal": Proposal }`
 - 服务号里同样会出确认：回「好」就办，回「不用」就算了。
 
-## 小盯做过的事
+## 记事柴做过的事
 
 - `GET /api/activities?before_id=&limit=30` → `{ "items": [Activity], "has_more": false }`，新的在前
 - `POST /api/activities/{id}/undo` → `{ "activity": Activity }`（取消提醒、删账、删清单项、忘掉记忆、停止盯着、撤回邀请……）
@@ -801,7 +801,7 @@ Reminder 的 repeat 多一种 `{"freq": "yearly", "time": "09:00", "month": 3, "
 - `GET /api/invites` → `{ "items": [Invite] }`（我发起的）
 - `GET /api/invites/{token}` → `Invite`
 - `POST /api/invites/{token}/accept` → `{ "reminder": Reminder }`
-- 分享卡片：页面 `onShareAppMessage` 返回 `{ title: "<from_label>请小盯提醒你<title>", path: "pages/invite/index?token=<token>" }`。
+- 分享卡片：页面 `onShareAppMessage` 返回 `{ title: "<from_label>请记事柴提醒你<title>", path: "pages/invite/index?token=<token>" }`。
 
 ## 它了解的你（记忆）
 
@@ -849,7 +849,7 @@ Reminder 的 repeat 多一种 `{"freq": "yearly", "time": "09:00", "month": 3, "
 - `pages/doc/index?id=<doc_id>`（文档详情）
 - `pages/invite/index?token=<token>`
 - `pages/onboarding/index`（首次设置；`?edit=1` 从「我的」进来修改）
-- `pages/activity/index`（小盯做过的事）
+- `pages/activity/index`（记事柴做过的事）
 
 ## 它会做的事
 
@@ -924,13 +924,13 @@ Reminder 的 repeat 多一种 `{"freq": "yearly", "time": "09:00", "month": 3, "
 
 ## 给微信 AI（小微）SKILL 调的接口
 
-都要登录（Bearer token），返回里 `text` 是写给用户的话，`page` 是在小盯里查看的页面。
+都要登录（Bearer token），返回里 `text` 是写给用户的话，`page` 是在记事柴里查看的页面。
 
 - `POST /api/skill/reminder` `{ "title", "at"?: "YYYY-MM-DD HH:MM", "repeat"?: Repeat, "note"? }` → `{ "text", "reminder_id", "page" }`
 - `GET /api/skill/agenda?days=1` → `{ "text", "items": [{ "title", "when" }], "page" }`
 - `POST /api/skill/list` `{ "list"?: "待办", "items": ["…"] }` → `{ "text", "page" }`
 - `POST /api/skill/expense` `{ "amount", "category"?, "note"? }` → `{ "text", "page" }`
-- `POST /api/skill/ask` `{ "text" }` → `{ "text", "actions": ["reminder_created", …], "page" }`（交给小盯的 agent，记进聊天记录）
+- `POST /api/skill/ask` `{ "text" }` → `{ "text", "actions": ["reminder_created", …], "page" }`（交给记事柴的 agent，记进聊天记录）
 
 ## 会员（小程序虚拟支付）
 

@@ -177,8 +177,8 @@ Page({
     busyId: null,
     usageText: '',
     usageHot: false,
-    avatar: '/assets/avatars/persimmon.png',
-    avatarHappy: '/assets/avatars/persimmon-happy.png',
+    avatar: '/assets/avatars/shiba.png',
+    avatarHappy: '/assets/avatars/shiba-happy.png',
     // 第三版：天色、问候、天气、主角卡、小组件
     navTop: 88,
     barOn: false,
@@ -195,7 +195,7 @@ Page({
     wMoney: null,
     wGoal: null,
     halfCount: 0,
-    // 第十批：早报入口、它想到的、回顾小组件、小盯完成时跳一下撒彩屑
+    // 第十批：早报入口、它想到的、回顾小组件、记事柴完成时跳一下撒彩屑
     brief: null,
     ideas: [],
     ideasBusy: false,
@@ -379,7 +379,7 @@ Page({
     })
   },
 
-  // 完成一件事：小盯跳一下，旁边撒一小把彩屑（1 秒内结束，不挡操作）
+  // 完成一件事：记事柴跳一下，旁边撒一小把彩屑（1 秒内结束，不挡操作）
   cheer() {
     clearTimeout(this.cheerTimer)
     this.setData({ celebrate: true, confetti: burst(14) })

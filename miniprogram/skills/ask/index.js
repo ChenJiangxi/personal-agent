@@ -1,4 +1,4 @@
-// 小微调用：整句话交给小盯（它的 agent 有用户的记忆、工具和偏好），回答也记进和小盯的聊天记录
+// 小微调用：整句话交给记事柴（它的 agent 有用户的记忆、工具和偏好），回答也记进和记事柴的聊天记录
 const { call, ok, fail } = require('../common')
 
 const skill = wx.modelContext.createSkill('skills/ask')

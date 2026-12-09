@@ -14,7 +14,7 @@ class Settings(BaseSettings):
     jwt_secret: str
     jwt_days: int = 30
     default_timezone: str = "Asia/Shanghai"
-    agent_name: str = "小盯"
+    agent_name: str = "记事柴"
 
     # 服务号
     oa_appid: str

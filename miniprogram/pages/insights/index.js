@@ -209,7 +209,7 @@ Page({
     loading: true,
     error: '',
     view: null,
-    avatarHappy: '/assets/avatars/persimmon-happy.png'
+    avatarHappy: '/assets/avatars/shiba-happy.png'
   },
 
   onLoad(options) {

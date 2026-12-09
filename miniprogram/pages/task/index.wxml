@@ -14,7 +14,7 @@
   </view>
 
   <block wx:elif="{{task}}">
-    <!-- 头部：状态色浅底，小盯在干活时晃、办完跳一下 -->
+    <!-- 头部：状态色浅底，记事柴在干活时晃、办完跳一下 -->
     <view class="tk-hero sky-tone {{task.statusTone}}">
       <view class="tk-hero-top">
         <view class="tk-mascot-wrap {{task.live ? 'tk-working' : ''}} {{cheer ? 'tk-cheer' : ''}}">

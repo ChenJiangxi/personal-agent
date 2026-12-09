@@ -45,7 +45,7 @@
     <block wx:for="{{slides}}" wx:for-item="s" wx:key="index">
       <view wx:if="{{index === cur}}" class="bf-slide">
 
-        <!-- 封面：问候、日期、天气，大号小盯说一句开场白 -->
+        <!-- 封面：问候、日期、天气，大号记事柴说一句开场白 -->
         <block wx:if="{{s.type === 'cover'}}">
           <view class="bf-cover-top">
             <view class="grow">

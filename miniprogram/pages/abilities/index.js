@@ -46,7 +46,7 @@ Page({
     always: [],
     later: [],
     legend: LEGEND,
-    avatarHappy: '/assets/avatars/persimmon-happy.png'
+    avatarHappy: '/assets/avatars/shiba-happy.png'
   },
 
   onLoad() {

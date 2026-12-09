@@ -29,7 +29,7 @@ class User(Base):
     # 用户给助理起的名字、性格、头像；onboarded=False 时小程序先走首次设置
     agent_name: Mapped[str | None] = mapped_column(String(16))
     agent_style: Mapped[str] = mapped_column(String(16), default="gentle")  # gentle | crisp | witty
-    avatar: Mapped[str] = mapped_column(String(16), default="persimmon")
+    avatar: Mapped[str] = mapped_column(String(16), default="shiba")
     onboarded: Mapped[bool] = mapped_column(Boolean, default=False)
     privacy_version: Mapped[str | None] = mapped_column(String(32))
     privacy_accepted_at: Mapped[datetime | None] = mapped_column(DateTime)
@@ -293,7 +293,7 @@ class Proposal(Base):
 
 
 class Activity(Base):
-    """小盯做过的事，给用户看、能撤销。ref 记撤销要用的东西。"""
+    """记事柴做过的事，给用户看、能撤销。ref 记撤销要用的东西。"""
 
     __tablename__ = "activities"
 

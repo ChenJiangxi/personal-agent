@@ -37,7 +37,7 @@ Page({
     form: emptyForm(),
     busy: false,
     busyId: null,
-    avatarHappy: '/assets/avatars/persimmon-happy.png'
+    avatarHappy: '/assets/avatars/shiba-happy.png'
   },
 
   onLoad() {
@@ -130,7 +130,7 @@ Page({
     if (!t) return
     wx.showActionSheet({
       itemList: ['改一下', '不再关注'],
-      itemColor: '#20242B',
+      itemColor: '#1F2433',
       success: (r) => {
         if (r.tapIndex === 0) {
           this.setData({ sheet: true, form: { id: t.id, title: t.title, query: t.query || '' } })

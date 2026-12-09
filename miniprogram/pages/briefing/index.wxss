@@ -243,7 +243,7 @@ page { background: var(--paper); }
 }
 .bf-state-face { width: 200rpx; height: 200rpx; margin-bottom: 32rpx; }
 
-/* ---------- 小盯：平时轻轻浮动、呼吸 ---------- */
+/* ---------- 记事柴：平时轻轻浮动、呼吸 ---------- */
 @keyframes mascot-float {
   0% { transform: translateY(0) scale(1); }
   50% { transform: translateY(-10rpx) scale(1.025); }

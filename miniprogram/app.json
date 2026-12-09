@@ -40,7 +40,7 @@
     "pages/member/index"
   ],
   "window": {
-    "navigationBarTitleText": "小盯",
+    "navigationBarTitleText": "记事柴",
     "navigationBarBackgroundColor": "#F2F4F6",
     "navigationBarTextStyle": "black",
     "backgroundColor": "#F2F4F6",
@@ -50,7 +50,7 @@
   },
   "tabBar": {
     "color": "#929AA4",
-    "selectedColor": "#20242B",
+    "selectedColor": "#1F2433",
     "backgroundColor": "#FFFFFF",
     "borderStyle": "black",
     "list": [
@@ -107,7 +107,7 @@
       },
       {
         "name": "ask",
-        "description": "把用户的话交给他的私人助理小盯办：回想说过的事、按他的偏好办事、记住某件事、查资料、盯网页或价格、建自动化、记健康数据",
+        "description": "把用户的话交给他的私人助理记事柴办：回想说过的事、按他的偏好办事、记住某件事、查资料、盯网页或价格、建自动化、记健康数据",
         "path": "skills/ask"
       }
     ],

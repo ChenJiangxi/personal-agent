@@ -32,7 +32,7 @@ Page({
     const cfg = (app.globalData && app.globalData.config) || {}
     const u = (app.globalData && app.globalData.user) || {}
     this.focus = options && options.focus
-    this.setData({ agentName: u.agent_name || cfg.agent_name || '小盯' })
+    this.setData({ agentName: u.agent_name || cfg.agent_name || '记事柴' })
   },
 
   onReady() {

@@ -1,12 +1,11 @@
-// 用户给助理选的样子和名字。所有出现小盯头像和名字的地方都从这里取。
+// 助理的样子和名字。所有出现助理头像和名字的地方都从这里取。
+// 样子只有品牌形象记事柴一种（便签头柴犬，右耳是折角）；名字用户可以改。
+// 以前存的柿子、青梅等旧样子一律按记事柴显示。
 const AVATARS = [
-  { key: 'persimmon', label: '柿子', desc: '圆眼睛一直盯着你的事' },
-  { key: 'greengage', label: '青梅', desc: '安安静静，不催你也不慌' },
-  { key: 'blueberry', label: '蓝莓', desc: '手脚麻利，说办就办' },
-  { key: 'pomelo', label: '柚子', desc: '嘴上有点损，事一件不落' }
+  { key: 'shiba', label: '记事柴', desc: '耳朵折个角，事就记下了' }
 ]
-const DEFAULT_KEY = 'persimmon'
-const DEFAULT_NAME = '小盯'
+const DEFAULT_KEY = 'shiba'
+const DEFAULT_NAME = '记事柴'
 
 function validKey(key) {
   return AVATARS.some((a) => a.key === key) ? key : DEFAULT_KEY

@@ -141,9 +141,9 @@ Page({
     loading: true,
     error: '',
     task: null,
-    avatar: '/assets/avatars/persimmon.png',
-    avatarHappy: '/assets/avatars/persimmon-happy.png',
-    cheer: false, // 刚办完的那一下：小盯跳一下
+    avatar: '/assets/avatars/shiba.png',
+    avatarHappy: '/assets/avatars/shiba-happy.png',
+    cheer: false, // 刚办完的那一下：记事柴跳一下
     busy: false,
     filter: null // 只看哪条线（branch id）
   },

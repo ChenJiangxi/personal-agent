@@ -37,7 +37,7 @@ Page({
     loading: true,
     error: '',
     items: [],
-    avatarHappy: '/assets/avatars/persimmon-happy.png'
+    avatarHappy: '/assets/avatars/shiba-happy.png'
   },
 
   onShow() {
