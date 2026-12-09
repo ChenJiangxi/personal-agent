@@ -1,0 +1,2 @@
+.intro-shot { display: block; width: 100%; margin-bottom: 24rpx; border-radius: var(--radius-l); background: var(--sunk); }
+.intro-go { margin-top: 16rpx; }

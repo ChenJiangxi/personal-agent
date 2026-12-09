@@ -73,6 +73,7 @@ async def board(user: User = Depends(current_user), s: AsyncSession = Depends(ge
         "recent": [occurrence_out(o, r, tz) for o, r in recent],
         "goals": await goals_svc.board(s, user),
         "todo": await records_svc.todo_day(s, user),
+        "todo_week": await records_svc.week_counts(s, user),
         "usage": await usage.today(s, user),
         "weather": await _weather(user),
     }

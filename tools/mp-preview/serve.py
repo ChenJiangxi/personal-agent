@@ -58,7 +58,7 @@ USER = {"id": 1, "has_oa": True, "timezone": "Asia/Shanghai", "nag_interval_min"
         "werun": True, "step_goal": 8000, "reflection": True, "reflection_time": "21:30",
         "is_member": False, "member_until": None}
 # PATCH /api/me 会改这些；首次设置页可以直接打开 ?page=pages/onboarding/index 看
-CONFIG = {"agent_name": "记事柴", "oa_name": "记事柴助理", "reminder_template_id": "tmpl_preview", "membership": True}
+CONFIG = {"agent_name": "记事柴", "oa_name": "记事柴助理", "reminder_template_id": "tmpl_preview", "membership": True, "referral_days": 7}
 
 # 会员（GET /api/member）：免费用户，今天用了 3/5 条，月卡、年卡能买。会员页 ?page=pages/member/index
 MEMBER = {"enabled": True, "is_member": False, "member_until": None,
@@ -1266,6 +1266,28 @@ class Handler(BaseHTTPRequestHandler):
         if m:
             inv = INVITES.get(m.group(1))
             return self._json(inv) if inv else self._json({"detail": "邀请不存在或已失效"}, 404)
+        if path == "/api/lists/day":
+            day = (re.search(r"day=([0-9-]+)", query) or [None, ""])[1]
+            return self._json({"day": day, "groups": [{"name": "工作", "items": [
+                {"id": 9101, "content": "写比赛计划书", "done": False, "due_text": "明天"}]}]})
+        if path == "/api/insights/heatmap":
+            today = datetime.now(TZ).date()
+            first = today.replace(day=1)
+            nxt = (first.replace(day=28) + timedelta(days=4)).replace(day=1)
+            days, d, i = [], first, 0
+            while d < nxt:
+                days.append({"day": d.isoformat(), "count": (i * 7) % 5 if d <= today else 0, "future": d > today})
+                d += timedelta(days=1)
+                i += 1
+            prev = (first - timedelta(days=1)).replace(day=1)
+            return self._json({"month": f"{first:%Y-%m}", "label": f"{first.year}年{first.month}月",
+                               "first_weekday": first.weekday(), "days": days, "total": sum(x["count"] for x in days),
+                               "max": 4, "active_days": sum(1 for x in days if x["count"]), "prev": f"{prev:%Y-%m}", "next": None})
+        if path == "/api/referral":
+            return self._json({"enabled": True, "code": "K7PX3M", "days": 7, "joined": 2, "rewarded": 1,
+                               "earned_days": 7, "max_times": 20, "can_enter_code": True})
+        if path == "/api/focus/current":
+            return self._json({"session": None})
         if path == "/api/board":
             pending = [o for o in OCCURRENCES.values() if o["status"] in ("sent", "pending")]
             recent = sorted((o for o in OCCURRENCES.values() if o["status"] not in ("sent", "pending")),
@@ -1280,6 +1302,8 @@ class Handler(BaseHTTPRequestHandler):
                 "weather": {"city": "上海", "temp": 14, "text": "多云", "high": 16, "low": 9, "rain_chance": 20},
                 "goals": sorted((goal_out(g, False) for g in GOALS if g["status"] == "active"),
                                 key=lambda g: (g["next_step"] or {}).get("due") or "9999")[:5],
+                "todo_week": [{"day": (datetime.now(TZ).date() + timedelta(days=i)).isoformat(), "count": [4, 1, 0, 2, 0, 0, 1][i]}
+                              for i in range(7)],
                 # 今天要做：按用户自己的分组（预览用的固定数据，勾选不回写）
                 "todo": [
                     {"name": "工作", "items": [
@@ -1390,6 +1414,14 @@ class Handler(BaseHTTPRequestHandler):
         body = self._body()
         if path == "/api/auth/login":
             return self._json({"token": "preview-token", "user": USER, "config": CONFIG})
+        if path == "/api/focus":
+            now = datetime.now(TZ)
+            mins = int(body.get("minutes") or 25)
+            return self._json({"id": 1, "item_id": body.get("item_id"), "title": body.get("title") or "专注一会儿",
+                               "minutes": mins, "status": "running", "actual_min": 0,
+                               "now_ms": int(now.timestamp() * 1000), "ends_at_ms": int(now.timestamp() * 1000) + mins * 60000})
+        if re.fullmatch(r"/api/focus/\d+/finish", path):
+            return self._json({"session": {"id": 1, "status": "done", "actual_min": 25}, "item": None})
         if path == "/api/people":
             name = (body.get("name") or "").strip()
             if not name:

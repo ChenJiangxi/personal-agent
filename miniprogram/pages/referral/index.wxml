@@ -1,0 +1,40 @@
+<view class="page">
+  <view wx:if="{{loading}}" class="state"><view class="state-text">正在加载…</view></view>
+  <view wx:elif="{{error}}" class="state">
+    <shiba key="sorry" />
+    <view class="state-title">没加载出来</view>
+    <view class="state-text">{{error}}</view>
+  </view>
+  <view wx:elif="{{!st.enabled}}" class="state">
+    <shiba key="rest" />
+    <view class="state-title">现在没有邀请活动</view>
+  </view>
+  <block wx:else>
+    <view class="card rf-card">
+      <shiba key="love" size="s" />
+      <view class="t-micro c-2 rf-label">我的邀请码</view>
+      <view class="rf-code num" bindtap="onCopy" aria-role="button" aria-label="邀请码 {{st.code}}，点一下复制">{{st.code}}</view>
+      <view class="t-caption c-2 rf-rule">朋友第一次用{{agentName}}时填这个码，完成首次设置后，你们各得 {{st.days}} 天会员。每人最多算 {{st.max_times}} 次。</view>
+      <view class="row rf-btns">
+        <button class="btn btn-soft grow" hover-class="btn-pressed" bindtap="onCopy">复制邀请码</button>
+        <button class="btn btn-ink grow" hover-class="btn-pressed" open-type="share">发给朋友</button>
+      </view>
+    </view>
+
+    <view class="group-label">进展</view>
+    <view class="card">
+      <view class="cell"><text class="grow cell-title">填了你邀请码的朋友</text><text class="num c-2">{{st.joined}} 人</text></view>
+      <view class="cell line"><text class="grow cell-title">已完成首次设置</text><text class="num c-2">{{st.rewarded}} 人</text></view>
+      <view class="cell line"><text class="grow cell-title">你得到的会员</text><text class="num c-2">{{st.earned_days}} 天</text></view>
+    </view>
+
+    <block wx:if="{{st.can_enter_code}}">
+      <view class="group-label">朋友邀请你来的？</view>
+      <view class="card rf-enter">
+        <input class="grow rf-input num" value="{{code}}" maxlength="12" placeholder="填朋友的邀请码" placeholder-class="c-3" confirm-type="done" bindinput="onCodeInput" bindconfirm="onSubmitCode" aria-label="朋友的邀请码" />
+        <button class="btn btn-ink btn-small" hover-class="btn-pressed" disabled="{{!code || saving}}" bindtap="onSubmitCode">确定</button>
+      </view>
+      <view class="t-caption c-3 rf-note">注册 7 天内可以填，只能填一次。</view>
+    </block>
+  </block>
+</view>

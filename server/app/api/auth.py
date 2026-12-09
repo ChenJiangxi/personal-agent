@@ -21,6 +21,7 @@ router = APIRouter()
 class LoginIn(BaseModel):
     code: str
     privacy_version: str | None = Field(default=None, max_length=32)
+    ref: str | None = Field(default=None, max_length=12)  # 从别人分享的卡片进来时带的邀请码
 
 
 @router.post("/auth/login")
@@ -33,6 +34,11 @@ async def login(body: LoginIn, s: AsyncSession = Depends(get_session)):
         user = await users.get_or_create_mp(s, info["openid"], info.get("unionid"), body.privacy_version)
     except PermissionError as e:
         raise HTTPException(403, str(e)) from None
+    if body.ref:
+        from ..services import referral
+
+        if referral.can_be_invited(user):
+            await referral.attach(s, user, body.ref)  # 码不对就算了，不影响登录
     await s.commit()
     return {
         "token": issue_token(user.id),
@@ -109,6 +115,10 @@ async def update_me(body: MePatch, user: User = Depends(current_user), s: AsyncS
         user.avatar = body.avatar
     if body.onboarded is not None:
         user.onboarded = body.onboarded
+        if body.onboarded:
+            from ..services import referral
+
+            await referral.maybe_reward(s, user)  # 被邀请来的，完成首次设置时双方各加天数
     if body.privacy_version is not None and body.privacy_version != user.privacy_version:
         user.privacy_version = body.privacy_version
         user.privacy_accepted_at = utcnow()

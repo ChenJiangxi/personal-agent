@@ -29,6 +29,7 @@
     </view>
 
     <view wx:elif="{{error && !view}}" class="state">
+      <shiba key="sorry" />
       <view class="state-title">回顾没拿到</view>
       <view class="state-text">{{error}}</view>
       <button class="btn btn-soft btn-small" hover-class="btn-pressed" bindtap="onRetry">重试</button>
@@ -159,6 +160,31 @@
         </view>
       </view>
 
+      <!-- 做完的事：这个月每天做完了几件（确认的提醒、勾掉的待办、打卡、专注），周一开头的月历 -->
+      <view wx:if="{{heat}}" class="card ins-card tone-persimmon rise rise-1">
+        <view class="ins-head">
+          <view class="icon-tile"><image class="clay" src="/assets/clay/tasks.png" mode="aspectFit" /></view>
+          <text class="ins-title">做完的事</text>
+          <view class="grow"></view>
+          <view class="icon-btn" hover-class="pressed" bindtap="onHeatPrev" aria-role="button" aria-label="上个月"><text class="hm-arrow">‹</text></view>
+          <text class="t-caption c-2 num hm-month">{{heat.label}}</text>
+          <view class="icon-btn {{heat.next ? '' : 'hm-off'}}" hover-class="pressed" bindtap="onHeatNext" aria-role="button" aria-label="下个月"><text class="hm-arrow">›</text></view>
+        </view>
+        <view class="row hm-sum">
+          <text class="figure figure-m c-tone num">{{heat.total}}</text><text class="figure-unit">件</text>
+          <text class="t-caption c-2 num hm-days">{{heat.activeDays}} 天有做完的事</text>
+        </view>
+        <view class="hm-grid">
+          <text wx:for="{{weekLabels}}" wx:key="*this" class="t-micro c-3 hm-wl">{{item}}</text>
+          <view
+            wx:for="{{heat.cells}}"
+            wx:key="key"
+            class="hm-cell hm-l{{item.level}} {{item.blank ? 'hm-blank' : ''}} {{item.today ? 'hm-today' : ''}} {{item.future ? 'hm-future' : ''}}"
+            aria-label="{{item.blank ? '' : item.d + ' 日，做完 ' + item.count + ' 件'}}"
+          ><text wx:if="{{!item.blank}}" class="hm-num num">{{item.d}}</text></view>
+        </view>
+      </view>
+
       <!-- 习惯：最近 28 天的打卡格子 -->
       <view wx:if="{{view.habits.length}}" class="card ins-card tone-sage rise rise-1">
         <view class="ins-head">
@@ -243,6 +269,15 @@
             </view>
           </view>
           <image class="tile-art ins-art" src="/assets/clay/saved.png" mode="aspectFit" />
+        </view>
+
+        <view class="tile tile-tint tone-sky span-2">
+          <view class="tile-label">专注</view>
+          <view class="tile-body">
+            <text class="figure figure-l">{{view.focus.minutes}}</text><text class="figure-unit">分钟</text>
+            <view class="tile-meta">{{view.focus.count ? view.focus.count + ' 次' : '在「今天要做」里点计时开始'}}</view>
+          </view>
+          <image class="tile-art ins-art" src="/assets/clay/tasks.png" mode="aspectFit" />
         </view>
 
         <view class="tile tile-tint tone-coral" hover-class="press-scale" bindtap="onPeople" aria-role="link" aria-label="身边的人">

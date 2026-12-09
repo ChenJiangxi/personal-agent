@@ -136,6 +136,20 @@ def limit_text(user: User) -> str:
             "设好的提醒照常会准时叫你。")
 
 
+def add_days(user: User, days: int) -> None:
+    """白送的天数（邀请奖励等）：在会员到期时间上叠加，过期了就从现在算。"""
+    now = utcnow()
+    base = user.member_until if user.member_until and user.member_until > now else now
+    user.member_until = base + timedelta(days=days)
+
+
+def days_left(user: User) -> int:
+    if not user.member_until:
+        return 0
+    secs = (user.member_until - utcnow()).total_seconds()
+    return max(0, int((secs + 86399) // 86400))
+
+
 async def status_out(s: AsyncSession, user: User) -> dict:
     used = await messages_today(s, user)
     limit = daily_limit(user)
@@ -143,6 +157,7 @@ async def status_out(s: AsyncSession, user: User) -> dict:
         "enabled": enabled(),
         "is_member": is_member(user),
         "member_until": iso_local(user.member_until, user.timezone) if user.member_until else None,
+        "days_left": days_left(user),
         "messages_today": used,
         "messages_limit": limit,
         "messages_left": max(0, limit - used),

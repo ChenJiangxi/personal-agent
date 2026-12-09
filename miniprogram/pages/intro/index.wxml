@@ -1,0 +1,14 @@
+<view class="page intro">
+  <image
+    wx:for="{{shots}}"
+    wx:key="*this"
+    class="intro-shot"
+    src="{{item}}"
+    mode="widthFix"
+    lazy-load
+    data-src="{{item}}"
+    bindtap="onPreview"
+    aria-label="功能介绍第 {{index + 1}} 张"
+  />
+  <button class="btn btn-ink btn-large btn-block intro-go" hover-class="btn-pressed" bindtap="goChat">去聊天试试</button>
+</view>

@@ -51,3 +51,9 @@ button.btn.me-credit { flex: none; margin-right: -16rpx !important; }
 .me-sk-profile { height: 168rpx; margin-top: 32rpx; }
 .me-sk-label { width: 160rpx; height: 32rpx; margin: 48rpx 8rpx 16rpx; border-radius: 8rpx; }
 .me-sk-card { height: 420rpx; }
+
+/* 会员剩余天数：大数字 + 右边一只记事柴 */
+.me-mem-big { display: flex; align-items: center; gap: 24rpx; padding: 28rpx 32rpx; }
+.me-mem-num { align-items: baseline; margin: 4rpx 0; }
+.me-mem-unit { margin-left: 8rpx; }
+.me-new { margin-right: 8rpx; background: var(--accent-soft); color: var(--accent-ink); }

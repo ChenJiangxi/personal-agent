@@ -1,0 +1,1 @@
+<image class="shiba shiba-{{size}}" src="{{src}}" mode="aspectFit" lazy-load aria-hidden="true" />

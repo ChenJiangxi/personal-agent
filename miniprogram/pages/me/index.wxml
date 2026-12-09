@@ -8,6 +8,7 @@
     <view class="page-head"><view class="t-large">我的</view></view>
 
     <view wx:if="{{!user && error}}" class="state">
+      <shiba key="sorry" />
       <view class="state-title">没加载出来</view>
       <view class="state-text">{{error}}</view>
       <button class="btn btn-soft btn-small" hover-class="btn-pressed" bindtap="onRetry">重试</button>
@@ -32,7 +33,16 @@
 
       <!-- 会员：会员到哪天，或免费版今天还剩几条 -->
       <view wx:if="{{showMember}}" class="card me-member">
-        <view class="cell has-icon" hover-class="pressed" hover-stay-time="80" bindtap="openMember" aria-role="link" aria-label="会员，{{memberLine}}">
+        <!-- 会员：剩几天放大写，下面一行到哪天；免费版还是一行 -->
+        <view wx:if="{{memberDays}}" class="me-mem-big" hover-class="pressed" hover-stay-time="80" bindtap="openMember" aria-role="link" aria-label="会员还有 {{memberDays}} 天">
+          <view class="grow">
+            <view class="t-micro c-2">会员还有</view>
+            <view class="row me-mem-num"><text class="figure figure-xl num">{{memberDays}}</text><text class="figure-unit me-mem-unit">天</text></view>
+            <view class="t-caption c-2">{{memberLine}} · 续费会接着往后加</view>
+          </view>
+          <shiba key="praise" size="s" />
+        </view>
+        <view wx:else class="cell has-icon" hover-class="pressed" hover-stay-time="80" bindtap="openMember" aria-role="link" aria-label="会员，{{memberLine}}">
           <view class="icon-tile icon-solid tone-amber"><image class="icon-m" src="/assets/icons/star.svg" mode="aspectFit" /></view>
           <text class="grow cell-title num ellipsis">{{memberLine}}</text>
           <image class="cell-chevron" src="/assets/icons/chevron.svg" mode="aspectFit" />
@@ -215,6 +225,29 @@
         <view class="cell has-icon line" hover-class="pressed" hover-stay-time="80" bindtap="openDelete" aria-role="link" aria-label="注销账号">
           <view class="icon-tile icon-gray"><image class="icon-m" src="/assets/icons/close.svg" mode="aspectFit" /></view>
           <text class="grow cell-title c-warn">注销账号</text>
+          <image class="cell-chevron" src="/assets/icons/chevron.svg" mode="aspectFit" />
+        </view>
+      </view>
+
+      <view class="group-label">认识{{agentName}}</view>
+      <view class="card">
+        <view class="cell has-icon" hover-class="pressed" hover-stay-time="80" bindtap="openIntro" aria-role="link">
+          <view class="icon-tile icon-solid tone-sky"><image class="icon-m" src="/assets/icons/layout.svg" mode="aspectFit" /></view>
+          <text class="grow cell-title">功能介绍</text>
+          <image class="cell-chevron" src="/assets/icons/chevron.svg" mode="aspectFit" />
+        </view>
+        <view class="cell has-icon line" hover-class="pressed" hover-stay-time="80" bindtap="openChangelog" aria-role="link">
+          <view class="icon-tile icon-solid tone-sage"><image class="icon-m" src="/assets/icons/note.svg" mode="aspectFit" /></view>
+          <text class="grow cell-title">更新日志</text>
+          <text wx:if="{{logNew}}" class="tag me-new">新</text>
+          <image class="cell-chevron" src="/assets/icons/chevron.svg" mode="aspectFit" />
+        </view>
+        <view wx:if="{{referralDays}}" class="cell has-icon line" hover-class="pressed" hover-stay-time="80" bindtap="openReferral" aria-role="link">
+          <view class="icon-tile icon-solid tone-coral"><image class="icon-m" src="/assets/icons/gift.svg" mode="aspectFit" /></view>
+          <view class="grow">
+            <view class="cell-title">邀请朋友</view>
+            <view class="cell-sub">朋友填你的邀请码，你们各得 {{referralDays}} 天会员</view>
+          </view>
           <image class="cell-chevron" src="/assets/icons/chevron.svg" mode="aspectFit" />
         </view>
       </view>

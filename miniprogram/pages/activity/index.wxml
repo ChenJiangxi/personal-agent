@@ -11,6 +11,7 @@
   </view>
 
   <view wx:elif="{{!items.length}}" class="state">
+    <shiba key="okay" />
     <image class="state-mascot" src="{{avatarHappy}}" mode="aspectFit" />
     <view class="state-title">还没做过什么</view>
     <view class="state-text">在聊天里交代件事试试，比如「明早 8 点叫我起床」</view>

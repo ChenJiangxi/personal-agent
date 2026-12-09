@@ -168,6 +168,24 @@ function decorateTodo(groups) {
   })).filter((g) => g.items.length)
 }
 
+// 一周日期条：今天、明天，后面写星期几；有事的日子带个数
+const WEEK_CN = ['日', '一', '二', '三', '四', '五', '六']
+function decorateDays(days, picked) {
+  const list = days || []
+  const sel = picked && list.some((d) => d.day === picked) ? picked : (list[0] && list[0].day)
+  return list.map((d, i) => {
+    const parts = d.day.split('-')
+    const dt = new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]))
+    return {
+      day: d.day,
+      name: i === 0 ? '今天' : (i === 1 ? '明天' : '周' + WEEK_CN[dt.getDay()]),
+      num: Number(parts[2]),
+      count: d.count || 0,
+      on: d.day === sel
+    }
+  })
+}
+
 function todoLeftOf(todo) {
   return todo.reduce((n, g) => n + g.items.filter((it) => !it.done).length, 0)
 }
@@ -192,6 +210,11 @@ Page({
     goals: [],
     todo: [],
     todoLeft: 0,
+    week: [],
+    weekAny: false,
+    todoDay: '',
+    todoDayText: '今天',
+    todoLoading: false,
     showLater: false,
     showRecent: false,
     busyId: null,
@@ -399,6 +422,35 @@ Page({
     })
   },
 
+  // 一周日期条：点一天看那天要做的
+  onPickDay(e) {
+    const day = e.currentTarget.dataset.day
+    if (!day || day === this.data.todoDay) return
+    const week = this.data.week.map((d) => Object.assign({}, d, { on: d.day === day }))
+    const picked = week.find((d) => d.on)
+    this.setData({ week, todoDay: day, todoDayText: picked ? picked.name : '' })
+    this.loadTodoDay(day)
+  },
+
+  loadTodoDay(day) {
+    this.setData({ todoLoading: true })
+    api.get('/api/lists/day?day=' + day).then((res) => {
+      if (res.day !== this.data.todoDay && this.data.todoDay) return // 等结果时又点了别的日子
+      const todo = decorateTodo(res.groups)
+      this.setData({ todo, todoLeft: todoLeftOf(todo), todoLoading: false })
+    }).catch((err) => {
+      this.setData({ todoLoading: false })
+      wx.showToast({ title: err.message, icon: 'none' })
+    })
+  },
+
+  // 从一件待办开始专注
+  onTodoFocus(e) {
+    const it = this.data.todo[e.currentTarget.dataset.gi].items[e.currentTarget.dataset.ii]
+    if (!it) return
+    wx.navigateTo({ url: '/pages/focus/index?item_id=' + it.id + '&title=' + encodeURIComponent(it.content) })
+  },
+
   // 今天要做：点圆圈勾掉或取消，先改界面，失败再改回来
   onTodoToggle(e) {
     const gi = e.currentTarget.dataset.gi
@@ -449,8 +501,14 @@ Page({
         tasks: visibleTasks(res.tasks, this.data.tasks)
       })
       const goals = (res.goals || []).slice(0, GOALS_SHOWN).map(decorateGoal)
-      const todo = decorateTodo(res.todo)
+      const week = decorateDays(res.todo_week, this.data.todoDay)
+      // 看的是别的日子时，那天的单子另取，这里只更新日期条
+      const onToday = !this.data.todoDay || this.data.todoDay === (week[0] && week[0].day)
+      const todo = onToday ? decorateTodo(res.todo) : this.data.todo
+      if (!onToday) this.loadTodoDay(this.data.todoDay)
       this.setData(Object.assign({
+        week,
+        weekAny: week.some((d) => d.count),
         watches: (res.watches || []).map(decorateWatch),
         goals,
         todo,

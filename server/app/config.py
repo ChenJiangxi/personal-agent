@@ -118,6 +118,10 @@ class Settings(BaseSettings):
     membership_enabled: bool = False
     free_daily_messages: int = 5  # 免费用户每天能发几条消息（按用户发的消息算，不按模型调用算）
     member_daily_messages: int = 200
+    # 邀请：新朋友填了邀请码并完成首次设置，双方各加几天会员；0 = 不开邀请
+    # 上线前先对照小程序运营规范里「诱导分享」的条款，界面上不要写「分享得奖励」
+    referral_days: int = 7
+    referral_max_per_user: int = 20  # 一个人最多因为邀请拿几次奖励
     # 卖的会员卡，JSON 数组：[{"id": "vip_month", "name": "月卡", "days": 31, "price": 1500}]
     # id 是虚拟支付后台「道具管理」里的道具 ID；price 单位分，必须和后台道具价格一致
     member_products: str = ""

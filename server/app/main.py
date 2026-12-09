@@ -74,6 +74,8 @@ app.include_router(api_router)
 app.include_router(calendar_router)
 # 记事柴表情包：小程序直接按链接显示（域名要在 downloadFile 合法域名里）
 app.mount("/static/stickers", StaticFiles(directory=stickers.DIR), name="stickers")
+# 功能介绍页的六张图（不进小程序包，太大）
+app.mount("/static/intro", StaticFiles(directory=stickers.DIR.parent / "intro"), name="intro")
 
 
 @app.get("/livez")

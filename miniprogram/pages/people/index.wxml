@@ -11,6 +11,7 @@
   </view>
 
   <view wx:elif="{{!people.length}}" class="state">
+    <shiba key="love" />
     <image class="state-mascot" src="{{avatarHappy}}" mode="aspectFit" />
     <view class="state-title">还没记下谁</view>
     <view class="state-text">在聊天里说「妈妈生日是农历十月初八，她膝盖不好」，我就记下了。生日前一周提醒你，还能帮你想送什么</view>

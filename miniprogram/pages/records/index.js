@@ -322,12 +322,18 @@ Page({
   onItemMore(e) {
     const id = e.currentTarget.dataset.id
     if (String(id).indexOf('tmp') === 0) return
-    // 前三项改哪天做（出现在那天「今天」页的「今天要做」里），最后一项删除
+    // 专注做这件；改哪天做（出现在那天「今天」页的「今天要做」里）；删除
+    const found = this.findItem(id)
     wx.showActionSheet({
-      itemList: ['今天做', '明天做', '不定哪天', '删除'],
+      itemList: ['专注做这件', '今天做', '明天做', '不定哪天', '删除'],
       success: (r) => {
-        if (r.tapIndex < 3) {
-          this.setDue(id, r.tapIndex === 2 ? '' : dayOffset(r.tapIndex))
+        if (r.tapIndex === 0) {
+          const title = found ? found.item.content : ''
+          wx.navigateTo({ url: '/pages/focus/index?item_id=' + id + '&title=' + encodeURIComponent(title) })
+          return
+        }
+        if (r.tapIndex < 4) {
+          this.setDue(id, r.tapIndex === 3 ? '' : dayOffset(r.tapIndex - 1))
           return
         }
         const prev = this.data.lists

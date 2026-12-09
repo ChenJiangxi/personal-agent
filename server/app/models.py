@@ -36,6 +36,10 @@ class User(Base):
     privacy_version: Mapped[str | None] = mapped_column(String(32))
     privacy_accepted_at: Mapped[datetime | None] = mapped_column(DateTime)
     member_until: Mapped[datetime | None] = mapped_column(DateTime)  # 会员到期时间（UTC）；None 或已过期是免费用户
+    # 邀请：自己的邀请码；谁邀请的我（users.id）；我这一笔邀请奖励发过没有（双方各加天数，只发一次）
+    ref_code: Mapped[str | None] = mapped_column(String(12), unique=True)
+    referred_by: Mapped[int | None] = mapped_column(Integer, index=True)
+    referral_rewarded: Mapped[bool] = mapped_column(Boolean, default=False)
     calendar_token: Mapped[str | None] = mapped_column(String(40), unique=True)  # 订阅日历链接里的密钥；None 表示没开
     briefing_enabled: Mapped[bool] = mapped_column(Boolean, default=True)  # 每天早上做早报
     briefing_time: Mapped[str] = mapped_column(String(5), default="07:30")
@@ -901,3 +905,22 @@ class Recording(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
     finished_at: Mapped[datetime | None] = mapped_column(DateTime)
 
+
+
+class FocusSession(Base):
+    """专注：从一件待办（或随手起个名字）开始，定好分钟数；结束时问做完没有。
+    running 进行中 → done 到点或提前结束 / cancelled 放弃。到点那一刻另有一条提醒（reminder_id），用户离开小程序也能收到。"""
+
+    __tablename__ = "focus_sessions"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    item_id: Mapped[int | None] = mapped_column(ForeignKey("list_items.id", ondelete="SET NULL"))
+    title: Mapped[str] = mapped_column(String(200))
+    planned_min: Mapped[int] = mapped_column(Integer)
+    started_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow, index=True)
+    ends_at: Mapped[datetime] = mapped_column(DateTime)
+    ended_at: Mapped[datetime | None] = mapped_column(DateTime)
+    actual_min: Mapped[int] = mapped_column(Integer, default=0)
+    status: Mapped[str] = mapped_column(String(16), default="running")  # running | done | cancelled
+    reminder_id: Mapped[int | None] = mapped_column(Integer)

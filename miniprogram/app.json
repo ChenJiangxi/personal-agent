@@ -1,4 +1,7 @@
 {
+  "usingComponents": {
+    "shiba": "/components/shiba/index"
+  },
   "pages": [
     "pages/chat/index",
     "pages/board/index",
@@ -37,7 +40,11 @@
     "pages/health/report",
     "pages/billimport/index",
     "pages/recorder/index",
-    "pages/member/index"
+    "pages/member/index",
+    "pages/focus/index",
+    "pages/intro/index",
+    "pages/changelog/index",
+    "pages/referral/index"
   ],
   "window": {
     "navigationBarTitleText": "记事柴",

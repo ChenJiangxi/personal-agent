@@ -159,4 +159,59 @@ async def build(s: AsyncSession, user: User, rng: str = "week") -> dict:
         "spending": spending, "habits": habits_out, "goals": goals_out, "reminders": reminders, "agent": agent,
         "saved": {"count": len(saved_rows), "top_tags": [t for t, _ in tag_count.most_common(4)]},
         "people": {"contacted": contacted, "upcoming": upcoming},
+        "focus": await _focus(s, user, a, b),
+    }
+
+
+async def _focus(s: AsyncSession, user: User, a: datetime, b: datetime) -> dict:
+    from . import focus
+
+    minutes, count = await focus.minutes_between(s, user, a, b)
+    return {"minutes": minutes, "count": count}
+
+
+async def heatmap(s: AsyncSession, user: User, month: str | None = None) -> dict:
+    """一个月里每天做完了几件：确认的提醒、勾掉的清单项、打卡、完成的专注，加在一起。"""
+    from ..models import FocusSession, ListItem
+
+    tz = user.timezone
+    today = now_local(tz).date()
+    if month:
+        y, m = (int(x) for x in month.split("-"))
+        first = date(y, m, 1)
+    else:
+        first = today.replace(day=1)
+    nxt = (first.replace(day=28) + timedelta(days=4)).replace(day=1)
+    a, b = _utc(user, first), _utc(user, nxt)
+    count: Counter = Counter()
+    for (t,) in (await s.execute(select(Occurrence.confirmed_at).where(
+            Occurrence.user_id == user.id, Occurrence.status == "confirmed",
+            Occurrence.confirmed_at >= a, Occurrence.confirmed_at < b))).all():
+        count[to_local(t, tz).date()] += 1
+    for (t,) in (await s.execute(select(ListItem.done_at).where(
+            ListItem.user_id == user.id, ListItem.done.is_(True), ListItem.done_at >= a, ListItem.done_at < b))).all():
+        count[to_local(t, tz).date()] += 1
+    for (t,) in (await s.execute(select(FocusSession.ended_at).where(
+            FocusSession.user_id == user.id, FocusSession.status == "done",
+            FocusSession.ended_at >= a, FocusSession.ended_at < b))).all():
+        count[to_local(t, tz).date()] += 1
+    for (d,) in (await s.execute(select(HabitCheckin.day).where(
+            HabitCheckin.user_id == user.id, HabitCheckin.day >= first.isoformat(), HabitCheckin.day < nxt.isoformat()))).all():
+        count[date.fromisoformat(d)] += 1
+    days = []
+    d = first
+    while d < nxt:
+        days.append({"day": d.isoformat(), "count": count.get(d, 0), "future": d > today})
+        d += timedelta(days=1)
+    prev = (first - timedelta(days=1)).replace(day=1)
+    return {
+        "month": f"{first.year}-{first.month:02d}",
+        "label": f"{first.year}年{first.month}月",
+        "first_weekday": first.weekday(),  # 0 = 周一
+        "days": days,
+        "total": sum(x["count"] for x in days),
+        "max": max([x["count"] for x in days] or [0]),
+        "active_days": sum(1 for x in days if x["count"]),
+        "prev": f"{prev.year}-{prev.month:02d}",
+        "next": f"{nxt.year}-{nxt.month:02d}" if nxt <= today.replace(day=1) else None,
     }

@@ -1,0 +1,12 @@
+<view class="page">
+  <view wx:for="{{entries}}" wx:key="id" class="cl-entry">
+    <view class="t-micro c-2 num">{{item.id}}</view>
+    <view class="t-title cl-title">{{item.title}}</view>
+    <view class="card cl-card">
+      <view wx:for="{{item.items}}" wx:for-item="line" wx:key="*this" class="row cl-line">
+        <view class="cl-dot"></view>
+        <text class="grow t-body break">{{line}}</text>
+      </view>
+    </view>
+  </view>
+</view>

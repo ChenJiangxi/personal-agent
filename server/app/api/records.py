@@ -17,6 +17,14 @@ router = APIRouter()
 
 # ---------- 清单 ----------
 
+@router.get("/lists/day")
+async def list_day(day: str = Query(pattern=r"^\d{4}-\d{2}-\d{2}$"), user: User = Depends(current_user),
+                   s: AsyncSession = Depends(get_session)):
+    """某一天要做的，按用户的分组。看今天时带上最近一周没做完的。"""
+    today = records.today_str(user)
+    return {"day": day, "groups": await records.todo_day(s, user, day, carry_over=day == today)}
+
+
 @router.get("/lists")
 async def get_lists(user: User = Depends(current_user), s: AsyncSession = Depends(get_session)):
     return {"lists": await records.lists_overview(s, user)}

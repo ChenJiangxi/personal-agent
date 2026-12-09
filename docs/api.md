@@ -644,7 +644,7 @@ Reminder 的 repeat 多一种 `{"freq": "yearly", "time": "09:00", "month": 3, "
 
 ## 看板
 
-- `GET /api/board` → `{ "proposals": [Proposal], "pending": [Occurrence], "tasks": [Task], "watches": [Reminder], "upcoming": [Reminder], "recent": [Occurrence], "goals": [Goal], "todo": [{ "name": "工作", "items": [ListItem] }], "usage": { "calls": 37, "limit": 400 } }`（todo：清单里排在今天的，加上之前排了日子还没做完的，按用户自己的分组，组按加进来的先后排；今天做完的也在，done=true）
+- `GET /api/board` → `{ "proposals": [Proposal], "pending": [Occurrence], "tasks": [Task], "watches": [Reminder], "upcoming": [Reminder], "recent": [Occurrence], "goals": [Goal], "todo": [{ "name": "工作", "items": [ListItem] }], "todo_week": [{ "day": "2026-12-10", "count": 3 }], "usage": { "calls": 37, "limit": 400 } }`（todo：清单里排在今天的，加上之前排了日子还没做完的，按用户自己的分组，组按加进来的先后排；今天做完的也在，done=true）
   - `goals`：进行中的目标（不带 steps，带 next_step），下一步有截止日期且最近的排前面，最多 5 个
   - `weather`：`{ "city": "上海", "temp": 14.2, "text": "多云", "icon": "partly", "high": 16, "low": 9, "rain_chance": 20 } | null`（icon 同 Weather）（设了城市才有；第三版视觉放在顶部问候旁边）
   - `proposals`：还在等你点头的确认卡片（status=pending），可在看板上直接「好，办吧 / 不用」
@@ -673,6 +673,13 @@ Reminder 的 repeat 多一种 `{"freq": "yearly", "time": "09:00", "month": 3, "
 ## 记录：清单、账本、习惯
 
 - `GET /api/lists` → `{ "lists": [{ "name": "购物", "items": [ListItem] }] }`，未完成的在前
+- `GET /api/lists/day?day=2026-12-11` → `{ "day", "groups": [{ "name": "工作", "items": [ListItem] }] }`：那天要做的，按用户的分组；看今天时带上最近一周没做完的
+- `POST /api/focus` `{ "minutes": 5-120, "item_id"?: 12, "title"?: "..." }` → FocusSession `{ id, item_id, title, minutes, status, actual_min, started_at, ends_at, ends_at_ms, now_ms }`（倒计时用 ends_at_ms - now_ms，不受手机时钟影响；服务端同时设一条到点提醒，system_key=focus）
+- `GET /api/focus/current` → `{ "session": FocusSession | null }`（进行中的，到点后 30 分钟内还算）
+- `POST /api/focus/{id}/finish` `{ "cancelled"?: false, "done_item"?: true }` → `{ "session", "item": ListItem | null }`（提前结束会取消到点提醒；done_item 顺手勾掉那件待办）
+- `GET /api/referral` → `{ enabled, code, days, joined, rewarded, earned_days, max_times, can_enter_code }`；`POST /api/referral/code` `{ "code" }` → 同上，或 400 带原因
+- `POST /api/auth/login` 可带 `ref`（从分享卡片 `?ref=` 进来时的邀请码），只对新建的账号生效
+- `GET /api/insights/heatmap?month=2026-12` → `{ month, label, first_weekday（0=周一）, days: [{day, count, future}], total, max, active_days, prev, next }`：每天做完几件（确认的提醒 + 勾掉的清单项 + 打卡 + 完成的专注）
 - `POST /api/lists/items` `{ "list": "购物", "content": "牛奶", "due"?: "2026-12-10" }` → `ListItem`
 - `PATCH /api/lists/items/{id}` `{ "done"?: true, "content"?: "...", "due"?: "2026-12-10" 或 "" }` → `ListItem`（due 空字符串 = 不定哪天）
 - ListItem 带 `due`（哪天做，用户时区 YYYY-MM-DD，可空）和 `due_text`（今天 / 明天 / 后天 / 已过 2 天 / 12月20日（周六））

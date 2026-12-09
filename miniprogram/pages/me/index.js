@@ -1,3 +1,4 @@
+const changelog = require('../../utils/changelog')
 const api = require('../../utils/api')
 const subscribe = require('../../utils/subscribe')
 const { updateBoardBadge } = require('../../utils/badge')
@@ -59,6 +60,9 @@ Page({
     // 会员那一行：只在开了会员制时显示
     showMember: false,
     memberLine: '',
+    memberDays: 0,
+    logNew: false,
+    referralDays: 0,
     invLoading: true,
     invites: [],
     agentName: '',
@@ -67,7 +71,7 @@ Page({
 
   onShow() {
     getApp().guardOnboarding()
-    this.setData(identity())
+    this.setData(Object.assign(identity(), { logNew: changelog.hasNew() }))
     subscribe.refresh()
     this.loadMe()
     this.loadMember()
@@ -90,11 +94,24 @@ Page({
       // 条数回来之前先按用户信息显示（会员到哪天 / 免费版）
       const line = member.statusLine(g.user)
       if (line && !this.data.memberLine) this.setData({ showMember: true, memberLine: line })
+      this.setData({ referralDays: (g.config && g.config.referral_days) || 0 })
       return api.get('/api/member').then((st) => {
         member.syncUser(st)
-        this.setData({ showMember: !!st.enabled, memberLine: member.statusLine(st) })
+        this.setData({ showMember: !!st.enabled, memberLine: member.statusLine(st), memberDays: st.is_member ? (st.days_left || 0) : 0 })
       })
     }).catch(() => {})
+  },
+
+  openIntro() {
+    wx.navigateTo({ url: '/pages/intro/index' })
+  },
+
+  openChangelog() {
+    wx.navigateTo({ url: '/pages/changelog/index' })
+  },
+
+  openReferral() {
+    wx.navigateTo({ url: '/pages/referral/index' })
   },
 
   openMember() {

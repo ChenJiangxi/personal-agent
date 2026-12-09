@@ -54,6 +54,7 @@ def config_out() -> dict:
         "oa_name": s.oa_name,
         "reminder_template_id": s.mp_reminder_template_id,
         "membership": s.membership_enabled,
+        "referral_days": s.referral_days if s.membership_enabled else 0,  # 0 = 不开邀请
     }
 
 

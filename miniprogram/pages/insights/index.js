@@ -180,6 +180,27 @@ function moodsView(md, range) {
   }
 }
 
+// 热力图：周一开头的月历，格子按做完的件数分 5 档（0 档是浅底）
+function decorateHeat(d) {
+  const days = d.days || []
+  const max = d.max || 0
+  const today = (() => {
+    const t = new Date()
+    const p = (x) => (x < 10 ? '0' : '') + x
+    return t.getFullYear() + '-' + p(t.getMonth() + 1) + '-' + p(t.getDate())
+  })()
+  const cells = []
+  for (let i = 0; i < (d.first_weekday || 0); i++) cells.push({ key: 'b' + i, blank: true, level: 0 })
+  days.forEach((x) => {
+    const level = x.count && max ? Math.max(1, Math.min(4, Math.ceil(x.count * 4 / max))) : 0
+    cells.push({ key: x.day, d: Number(x.day.slice(8)), level, future: x.future, today: x.day === today, count: x.count })
+  })
+  return {
+    month: d.month, label: d.label, prev: d.prev, next: d.next,
+    total: d.total || 0, activeDays: d.active_days || 0, cells
+  }
+}
+
 function decorate(d, range) {
   const r = d.reminders || {}
   return {
@@ -187,6 +208,7 @@ function decorate(d, range) {
     highlight: d.highlight || '',
     spend: spending(d.spending || {}, range),
     habits: habits(d.habits),
+    focus: d.focus || { minutes: 0, count: 0 },
     goals: goals(d.goals),
     reminders: { done: r.done || 0, missed: r.missed || 0, rate: Math.round(Number(r.on_time_rate || 0)) },
     agent: agent(d.agent),
@@ -209,6 +231,8 @@ Page({
     loading: true,
     error: '',
     view: null,
+    heat: null,
+    weekLabels: ['一', '二', '三', '四', '五', '六', '日'],
     avatarHappy: '/assets/avatars/shiba-happy.png'
   },
 
@@ -216,10 +240,26 @@ Page({
     const range = options && options.range === 'month' ? 'month' : 'week'
     this.setData(Object.assign({ range }, identity()))
     this.load()
+    this.loadHeat()
   },
 
   onPullDownRefresh() {
-    this.load().then(() => wx.stopPullDownRefresh())
+    Promise.all([this.load(), this.loadHeat(this.data.heat && this.data.heat.month)]).then(() => wx.stopPullDownRefresh())
+  },
+
+  // 完成热力图：这个月每天做完了几件，可以翻到以前的月份
+  loadHeat(month) {
+    return api.get('/api/insights/heatmap', month ? { month } : {}).then((d) => {
+      this.setData({ heat: decorateHeat(d) })
+    }).catch(() => {}) // 热力图拿不到不影响回顾的其余部分
+  },
+
+  onHeatPrev() {
+    if (this.data.heat && this.data.heat.prev) this.loadHeat(this.data.heat.prev)
+  },
+
+  onHeatNext() {
+    if (this.data.heat && this.data.heat.next) this.loadHeat(this.data.heat.next)
   },
 
   load() {

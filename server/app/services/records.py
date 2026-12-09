@@ -167,6 +167,27 @@ async def todo_day(s: AsyncSession, user: User, day: str | None = None, *, carry
     return [{"name": k, "items": v} for k, v in groups.items()]
 
 
+async def week_counts(s: AsyncSession, user: User, days: int = 7) -> list[dict]:
+    """从今天起每天还有几件没做（今天算上最近一周过期没做的），给一周日期条用。"""
+    tz = user.timezone
+    today = now_local(tz).date()
+    last = (today + timedelta(days=days - 1)).isoformat()
+    oldest = (today - timedelta(days=7)).isoformat()
+    cond, _ = await _visible(s, user)
+    rows = (await s.execute(
+        select(ListItem.due).where(cond, ListItem.done.is_(False), ListItem.due >= oldest, ListItem.due <= last)
+    )).scalars().all()
+    count: dict[str, int] = {}
+    for d in rows:
+        key = max(d, today.isoformat())  # 过期没做的都算到今天
+        count[key] = count.get(key, 0) + 1
+    out = []
+    for i in range(days):
+        d = today + timedelta(days=i)
+        out.append({"day": d.isoformat(), "count": count.get(d.isoformat(), 0)})
+    return out
+
+
 def render_todo(groups: list[dict], limit: int = 12) -> str:
     """给模型和推送看的文字：每组一行。"""
     lines, n = [], 0

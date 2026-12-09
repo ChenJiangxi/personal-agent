@@ -1,0 +1,51 @@
+<view class="fc page">
+  <view class="fc-head">
+    <view class="t-micro c-2">{{state === 'done' ? '这次专注' : '专注做'}}</view>
+    <view class="t-heading fc-title break">{{title || '专注一会儿'}}</view>
+  </view>
+
+  <view class="fc-stage">
+    <shiba wx:if="{{state === 'done'}}" key="{{checked ? 'party' : 'praise'}}" size="l" />
+    <image wx:elif="{{state === 'ask'}}" class="fc-dog" src="/assets/avatars/shiba-happy.png" mode="aspectFit" aria-hidden="true" />
+    <image wx:else class="fc-dog {{state === 'running' ? 'fc-dog-run' : ''}}" src="/assets/avatars/shiba.png" mode="aspectFit" aria-hidden="true" />
+  </view>
+
+  <block wx:if="{{state === 'idle' || state === 'running' || state === 'loading'}}">
+    <view class="figure figure-xl num fc-time" aria-live="polite">{{left}}</view>
+    <view class="fc-bar"><view class="fc-bar-fill" style="width: {{pct}}%"></view></view>
+  </block>
+
+  <view wx:if="{{state === 'idle'}}" class="fc-actions">
+    <view class="fc-opts" aria-role="radiogroup">
+      <view
+        wx:for="{{options}}"
+        wx:key="*this"
+        class="tag fc-opt {{minutes === item ? 'fc-opt-on' : ''}}"
+        hover-class="pressed-fade"
+        data-m="{{item}}"
+        bindtap="onPickMinutes"
+        aria-role="radio"
+        aria-checked="{{minutes === item}}"
+      >{{item}} 分钟</view>
+    </view>
+    <button class="btn btn-ink btn-large btn-block" hover-class="btn-pressed" disabled="{{busy}}" bindtap="onStart">开始专注</button>
+  </view>
+
+  <view wx:elif="{{state === 'running'}}" class="fc-actions">
+    <view class="t-caption c-2 fc-hint">切出去也没关系，到点我会叫你</view>
+    <button class="btn btn-soft btn-large btn-block" hover-class="btn-pressed" bindtap="onStopEarly">提前结束</button>
+    <button class="btn btn-text btn-block fc-quit" hover-class="btn-pressed" bindtap="onGiveUp">不专注了</button>
+  </view>
+
+  <view wx:elif="{{state === 'ask'}}" class="fc-actions">
+    <view class="t-title fc-ask">做完了吗？</view>
+    <button class="btn btn-ink btn-large btn-block" hover-class="btn-pressed" disabled="{{busy}}" bindtap="onDone">{{itemId ? '做完了，勾掉' : '做完了'}}</button>
+    <button class="btn btn-soft btn-large btn-block" hover-class="btn-pressed" disabled="{{busy}}" bindtap="onMore">还没，再来 10 分钟</button>
+    <button class="btn btn-text btn-block" hover-class="btn-pressed" disabled="{{busy}}" bindtap="onNotYet">先这样</button>
+  </view>
+
+  <view wx:elif="{{state === 'done'}}" class="fc-actions">
+    <view class="t-body c-2 fc-ask num">专注了 {{spent}} 分钟{{checked ? '，已经勾掉' : ''}}</view>
+    <button class="btn btn-ink btn-large btn-block" hover-class="btn-pressed" bindtap="onBack">好</button>
+  </view>
+</view>

@@ -53,12 +53,14 @@
   </view>
 
   <view wx:elif="{{error}}" class="state">
+    <shiba key="sorry" />
     <view class="state-title">没加载出来</view>
     <view class="state-text">{{error}}</view>
     <button class="btn btn-soft btn-small" hover-class="btn-pressed" bindtap="onRetry">重试</button>
   </view>
 
-  <view wx:elif="{{!proposals.length && !pending.length && !upcoming.length && !recent.length && !watches.length && !tasks.length && !goals.length && !todo.length && !wDate && !wMoney && !ideas.length && !wWeek}}" class="state">
+  <view wx:elif="{{!proposals.length && !pending.length && !upcoming.length && !recent.length && !watches.length && !tasks.length && !goals.length && !todo.length && !weekAny && !wDate && !wMoney && !ideas.length && !wWeek}}" class="state">
+    <shiba key="rest" />
     <view class="state-title">今天还没有事</view>
     <view class="state-text">要提醒的、要查的、要盯着的，在聊天里说一句就行</view>
     <button class="btn btn-ink" hover-class="btn-pressed" bindtap="goChat">去聊天</button>
@@ -247,9 +249,28 @@
     </block>
 
     <!-- 今天要做：清单里排在今天的，按用户自己的分组（工作 / 科研 / 实习），点圆圈勾掉 -->
-    <block wx:if="{{todo.length}}">
-      <view class="section-head"><text class="section-title">今天要做</text><text class="t-caption c-2 num">{{todoLeft ? '还有 ' + todoLeft + ' 件' : '都做完了'}}</text></view>
-      <view class="card td-todo">
+    <block wx:if="{{todo.length || todoDay || weekAny}}">
+      <view class="section-head"><text class="section-title">{{todoDayText === '今天' || !todoDayText ? '今天要做' : todoDayText + '要做'}}</text><text class="t-caption c-2 num">{{todo.length ? (todoLeft ? '还有 ' + todoLeft + ' 件' : '都做完了') : ''}}</text></view>
+      <!-- 一周日期条：今天往后 7 天，有事的日子下面一个小数字 -->
+      <scroll-view wx:if="{{week.length}}" class="td-week" scroll-x enhanced show-scrollbar="{{false}}">
+        <view
+          wx:for="{{week}}"
+          wx:key="day"
+          class="td-day {{item.on ? 'td-day-on' : ''}}"
+          hover-class="pressed-fade"
+          data-day="{{item.day}}"
+          bindtap="onPickDay"
+          aria-role="tab"
+          aria-selected="{{item.on}}"
+          aria-label="{{item.name}} {{item.num}} 日，{{item.count}} 件"
+        >
+          <text class="td-day-name">{{item.name}}</text>
+          <text class="td-day-num num">{{item.num}}</text>
+          <text class="td-day-count num">{{item.count ? item.count : ''}}</text>
+        </view>
+      </scroll-view>
+      <view wx:if="{{!todo.length}}" class="card td-todo td-todo-empty t-caption c-2">{{todoLoading ? '正在看…' : '这天还没排事。在聊天里说「周五要做……」就会排上'}}</view>
+      <view wx:else class="card td-todo">
         <block wx:for="{{todo}}" wx:for-item="g" wx:for-index="gi" wx:key="name">
           <view class="td-todo-group {{gi ? 'td-todo-sep' : ''}}">{{g.name}}</view>
           <view wx:for="{{g.items}}" wx:key="id" class="td-todo-row">
@@ -265,6 +286,17 @@
             ><view class="check-ring"></view></view>
             <text class="grow break td-todo-text {{item.done ? 'td-todo-done' : ''}}">{{item.content}}</text>
             <text wx:if="{{item.late && !item.done}}" class="t-micro c-accent td-todo-late">{{item.late}}</text>
+            <view
+              wx:if="{{!item.done}}"
+              class="icon-btn td-todo-focus"
+              hover-class="pressed"
+              hover-stay-time="80"
+              data-gi="{{gi}}"
+              data-ii="{{index}}"
+              bindtap="onTodoFocus"
+              aria-role="button"
+              aria-label="专注做：{{item.content}}"
+            ><image class="icon-m" src="/assets/icons/timer.svg" mode="aspectFit" /></view>
           </view>
         </block>
       </view>

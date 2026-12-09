@@ -391,3 +391,23 @@
 @media (prefers-reduced-motion: reduce) {
   .ins-mood-stem { animation: none; }
 }
+
+/* 做完的事：月历热力图。0 档浅底，1-4 档柴犬橙由浅到深；今天描一圈 */
+.hm-month { margin: 0 4rpx; }
+.hm-arrow { font-size: 40rpx; line-height: 1; color: var(--ink-2); }
+.hm-off { opacity: 0.3; }
+.hm-sum { align-items: baseline; margin: 4rpx 0 20rpx; }
+.hm-days { margin-left: 16rpx; }
+.hm-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 8rpx; }
+.hm-wl { text-align: center; padding-bottom: 4rpx; }
+.hm-cell { height: 64rpx; border-radius: 14rpx; display: flex; align-items: center; justify-content: center; }
+.hm-num { font-size: 20rpx; color: var(--ink-2); }
+.hm-l0 { background: var(--sunk); }
+.hm-l1 { background: rgba(224, 122, 47, 0.22); }
+.hm-l2 { background: rgba(224, 122, 47, 0.45); }
+.hm-l3 { background: rgba(224, 122, 47, 0.72); }
+.hm-l4 { background: var(--accent); }
+.hm-l3 .hm-num, .hm-l4 .hm-num { color: var(--card); }
+.hm-blank { background: transparent; }
+.hm-future { opacity: 0.45; }
+.hm-today { box-shadow: inset 0 0 0 3rpx var(--ink); }

@@ -1,0 +1,4 @@
+.shiba { display: block; margin: 0 auto 16rpx; border-radius: 28rpx; }
+.shiba-s { width: 160rpx; height: 160rpx; }
+.shiba-m { width: 240rpx; height: 240rpx; }
+.shiba-l { width: 320rpx; height: 320rpx; }

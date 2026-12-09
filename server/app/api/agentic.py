@@ -117,6 +117,12 @@ async def refresh_ideas(user: User = Depends(current_user), s: AsyncSession = De
     return {"items": [ideas.idea_out(i, user.timezone) for i in rows]}
 
 
+@router.get("/insights/heatmap")
+async def get_heatmap(month: str | None = Query(default=None, pattern=r"^\d{4}-\d{2}$"),
+                      user: User = Depends(current_user), s: AsyncSession = Depends(get_session)):
+    return await insights.heatmap(s, user, month)
+
+
 @router.get("/insights")
 async def get_insights(range: str = Query(default="week", pattern="^(week|month)$"),  # noqa: A002
                        user: User = Depends(current_user), s: AsyncSession = Depends(get_session)):

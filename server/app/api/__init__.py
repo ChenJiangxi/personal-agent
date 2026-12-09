@@ -1,8 +1,8 @@
 from fastapi import APIRouter
 
-from . import activities, agentic, auth, automations, daily, life, member, skill, board, chat, docs, files, goals, home, invites, library, memories, proposals, records
+from . import activities, agentic, auth, automations, daily, focus, life, member, referral, skill, board, chat, docs, files, goals, home, invites, library, memories, proposals, records
 
 router = APIRouter(prefix="/api")
 for module in (auth, chat, board, memories, files, records, invites, proposals, activities, goals, docs, library, home,
-               agentic, automations, daily, life, skill, member):
+               agentic, automations, daily, life, skill, member, focus, referral):
     router.include_router(module.router)

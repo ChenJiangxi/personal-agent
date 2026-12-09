@@ -1,0 +1,5 @@
+.cl-entry { margin-bottom: 48rpx; }
+.cl-title { margin: 4rpx 0 16rpx; }
+.cl-card { padding: 20rpx 32rpx; }
+.cl-line { align-items: flex-start; gap: 16rpx; padding: 10rpx 0; }
+.cl-dot { flex: none; width: 10rpx; height: 10rpx; margin-top: 20rpx; border-radius: 999rpx; background: var(--accent); }

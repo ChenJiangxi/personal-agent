@@ -2,6 +2,7 @@ const config = require('./config')
 const subscribe = require('./utils/subscribe')
 
 const TOKEN_KEY = 'pa_token'
+const REF_KEY = 'pa_ref'
 const CONSENT_KEY = 'pa_consent_version'
 const CONSENT_VERSION = '2026-11-30'
 
@@ -31,7 +32,12 @@ App({
     logError('unhandledRejection', res && res.reason)
   },
 
+  onShow(options) {
+    this.keepRef(options)
+  },
+
   onLaunch(options) {
+    this.keepRef(options)
     this.globalData.token = wx.getStorageSync(TOKEN_KEY) || ''
     // 新用户和需要重新确认隐私版本的用户：先展示说明，未同意前不创建账号。
     if (this.needsConsent()) {
@@ -48,6 +54,14 @@ App({
       this.ready = this.login().catch(() => null)
     }
     subscribe.refresh()
+  },
+
+  // 从朋友分享的卡片进来：路径里带 ref=邀请码，先存着，登录时交给服务端
+  keepRef(options) {
+    const ref = options && options.query && options.query.ref
+    if (ref) {
+      try { wx.setStorageSync(REF_KEY, String(ref).slice(0, 12)) } catch (e) { /* 存不了就算了 */ }
+    }
   },
 
   needsConsent() {
@@ -79,7 +93,7 @@ App({
           wx.request({
             url: config.API_BASE + '/api/auth/login',
             method: 'POST',
-            data: { code: res.code, privacy_version: wx.getStorageSync(CONSENT_KEY) || '' },
+            data: { code: res.code, privacy_version: wx.getStorageSync(CONSENT_KEY) || '', ref: wx.getStorageSync(REF_KEY) || '' },
             header: { 'content-type': 'application/json' },
             success: (r) => {
               if (r.statusCode === 200 && r.data && r.data.token) {
@@ -87,6 +101,7 @@ App({
                 this.globalData.user = r.data.user || null
                 this.globalData.config = r.data.config || null
                 wx.setStorageSync(TOKEN_KEY, r.data.token)
+                if (wx.getStorageSync(REF_KEY)) wx.removeStorageSync(REF_KEY)
                 resolve(this.globalData)
               } else {
                 const detail = r.data && typeof r.data.detail === 'string' ? r.data.detail : ''
