@@ -1501,3 +1501,8 @@ button.btn.mbc-btn { flex: none; margin-left: 16rpx !important; }
 
 /* 记事柴表情包：不放卡片，和气泡左对齐 */
 .stk { display: block; width: 240rpx; height: 240rpx; margin-top: 16rpx; border-radius: 24rpx; }
+
+/* 系统开了「减弱动态效果」：输入栏直接换位置，不滑 */
+@media (prefers-reduced-motion: reduce) {
+  .composer-wrap { transition: none; }
+}

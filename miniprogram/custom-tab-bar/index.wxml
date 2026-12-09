@@ -3,6 +3,8 @@
     wx:for="{{tabs}}"
     wx:key="path"
     class="tb-item"
+    hover-class="tb-pressed"
+    hover-stay-time="80"
     data-i="{{index}}"
     bindtap="onTap"
     aria-role="tab"
