@@ -1,7 +1,6 @@
 .chat {
+  position: relative;
   height: 100vh;
-  box-sizing: border-box;
-  padding-bottom: var(--tabbar-space); /* 输入栏落在悬浮页签栏上面 */
   display: flex;
   flex-direction: column;
 }
@@ -379,15 +378,23 @@ button.btn.invite-btn {
   height: 152rpx;
 }
 
+/* 列表最后一段空白：输入栏和页签栏浮在列表上，最新一条要能滚到它们上面。实际高度量出来后用行内样式覆盖 */
 .list-end {
-  height: 24rpx;
+  height: calc(var(--tabbar-top) + 140rpx);
 }
 
 /* ---------- 输入栏 ---------- */
+/* 输入栏浮在消息上，紧贴在页签栏上面；页签栏收起时落到屏幕底部 */
 .composer-wrap {
-  flex: none;
-  padding: 12rpx 24rpx 20rpx;
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: calc(var(--tabbar-top) + 12rpx);
+  z-index: 10;
+  padding: 0 24rpx;
+  transition: bottom 240ms var(--ease);
 }
+.cw-low { bottom: calc(env(safe-area-inset-bottom) + 12rpx); }
 .composer {
   display: flex;
   align-items: flex-end;

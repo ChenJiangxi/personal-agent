@@ -293,7 +293,7 @@
     else if (ev.type === 'confirm') el.addEventListener('keydown', (d) => { if (d.key === 'Enter' && !d.shiftKey) { d.preventDefault(); fire({ value: el.value }) } })
     else if (ev.type === 'focus' || ev.type === 'blur') el.addEventListener(ev.type, () => fire({ value: el.value }))
     else if (ev.type === 'scrolltoupper') el.addEventListener('scroll', () => { if (el.scrollTop < 40) fire({}) })
-    else if (ev.type === 'scroll') el.addEventListener('scroll', () => fire({ scrollTop: el.scrollTop }))
+    else if (ev.type === 'scroll') el.addEventListener('scroll', () => fire({ scrollTop: el.scrollTop, scrollHeight: el.scrollHeight }))
   }
   function attachSwitch(el, attrs, events, page) {
     const change = events.find((e) => e.type === 'change')

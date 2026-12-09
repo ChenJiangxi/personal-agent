@@ -9,7 +9,7 @@ const TABS = [
 ]
 
 Component({
-  data: { tabs: TABS, selected: -1, badge: '' },
+  data: { tabs: TABS, selected: -1, badge: '', hidden: false },
   lifetimes: {
     attached() {
       const g = (getApp() && getApp().globalData) || {}

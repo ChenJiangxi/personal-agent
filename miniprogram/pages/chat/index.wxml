@@ -23,6 +23,7 @@
   <scroll-view
     class="list"
     scroll-y
+    bindscroll="onListScroll"
     scroll-top="{{scrollTop}}"
     scroll-into-view="{{scrollIntoView}}"
     upper-threshold="80"
@@ -916,10 +917,10 @@
         </view>
       </block>
     </block>
-    <view class="list-end"></view>
+    <view class="list-end" style="{{endPad ? 'height: ' + endPad + 'px' : ''}}"></view>
   </scroll-view>
 
-  <view class="composer-wrap">
+  <view class="composer-wrap {{barHidden ? 'cw-low' : ''}}">
     <!-- 录音中：浮在输入栏上方 -->
     <view wx:if="{{rec.active}}" class="rec card {{rec.cancel ? 'rec-cancel' : ''}}" aria-live="polite">
       <view wx:if="{{rec.phase === 'recognizing'}}" class="row">
@@ -1013,6 +1014,7 @@
         disable-default-padding
         confirm-type="send"
         bindinput="onInput"
+        bindlinechange="measureBottom"
         bindfocus="onInputFocus"
         bindblur="onInputBlur"
         bindconfirm="onSend"

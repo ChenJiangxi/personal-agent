@@ -1,4 +1,4 @@
-<view class="tb" aria-role="tablist">
+<view class="tb {{hidden ? 'tb-hide' : ''}}" aria-role="tablist" aria-hidden="{{hidden}}">
   <view
     wx:for="{{tabs}}"
     wx:key="path"

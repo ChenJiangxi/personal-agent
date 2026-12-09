@@ -725,7 +725,9 @@ Page({
     canSend: false,
     showMic: true,
     // 录音：phase = recording | recognizing
-    rec: { active: false, phase: '', seconds: 0, cancel: false }
+    rec: { active: false, phase: '', seconds: 0, cancel: false },
+    barHidden: false,
+    endPad: 0
   },
 
   onLoad() {
@@ -738,8 +740,13 @@ Page({
     this.loadLatest()
   },
 
+  onReady() {
+    this.measureBottom()
+  },
+
   onShow() {
     tabbar.select(this, 0)
+    if (this.data.barHidden) this.setData({ barHidden: false }, () => this.measureBottom())
     getApp().guardOnboarding()
     subscribe.refresh()
     this.syncConfig()
@@ -758,6 +765,7 @@ Page({
     this.stopWaitReply()
     clearTimeout(this.flushTimer)
     clearTimeout(this.chipsTimer)
+    clearTimeout(this.barTimer)
     clearInterval(this.recTimer)
     Object.keys(this.uploads || {}).forEach((k) => this.uploads[k].abort())
   },
@@ -986,15 +994,55 @@ Page({
     if (item.attach) this.onPlus()
   },
 
-  // 输入框为空且有焦点时，输入栏上方露出一排示例
+  // 输入框为空且有焦点时，输入栏上方露出一排示例。打字时键盘把整页顶上去，页签栏夹在中间只占地方，先收起来
   onInputFocus() {
     clearTimeout(this.chipsTimer)
     this.setData({ inputFocused: true })
+    this.setBar(true)
   },
 
   onInputBlur() {
     clearTimeout(this.chipsTimer)
-    this.chipsTimer = setTimeout(() => this.setData({ inputFocused: false }), CHIPS_HIDE_DELAY)
+    this.chipsTimer = setTimeout(() => this.setData({ inputFocused: false }, () => this.measureBottom()), CHIPS_HIDE_DELAY)
+    this.setBar(false)
+  },
+
+  // ---------- 对话区尽量大：消息排到屏幕底，输入栏和页签栏浮在上面 ----------
+  // 往上翻旧消息时收起页签栏（输入栏落到底部），往下翻或回到底部再放出来
+  onListScroll(e) {
+    const top = e.detail.scrollTop
+    const last = this.lastTop == null ? top : this.lastTop
+    this.lastTop = top
+    const nearBottom = e.detail.scrollHeight - top - (this.listH || 600) < 120
+    this.atBottom = nearBottom
+    if (this.data.inputFocused) return
+    if (!nearBottom && top < last - 6) this.setBar(true)
+    else if (nearBottom || top > last + 6) this.setBar(false)
+  },
+
+  setBar(hidden) {
+    tabbar.hide(this, hidden)
+    if (this.data.barHidden === hidden) return
+    this.setData({ barHidden: hidden })
+    clearTimeout(this.barTimer)
+    this.barTimer = setTimeout(() => this.measureBottom(), 260) // 等输入栏挪完再量
+  },
+
+  // 量输入栏上沿到列表底的距离，作为列表最后的空白；最新一条正好停在输入栏上面
+  measureBottom() {
+    const q = this.createSelectorQuery()
+    q.select('.list').boundingClientRect()
+    q.select('.composer-wrap').boundingClientRect()
+    q.exec((res) => {
+      const list = res && res[0]
+      const bar = res && res[1]
+      if (!list || !bar) return
+      this.listH = list.height
+      const pad = Math.max(0, Math.round(list.bottom - bar.top + 12))
+      if (Math.abs(pad - this.data.endPad) <= 2) return
+      // 在底部时跟着贴底，免得最新一条被挪上来的输入栏挡住
+      this.setData({ endPad: pad }, () => { if (this.atBottom !== false) this.scrollToBottom() })
+    })
   },
 
   // 输入栏右侧按钮：没字没附件时是麦克风，否则是发送；上传中或失败的附件都不能被静默略过
@@ -1006,7 +1054,7 @@ Page({
     this.setData({
       canSend: !this.data.streaming && !uploading && !failed && (this.data.hasInput || ready),
       showMic: !this.data.hasInput && !pending.length
-    })
+    }, () => this.measureBottom()) // 附件条、示例出现或消失时，输入栏高度会变
   },
 
   onSend() {
