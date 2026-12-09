@@ -470,6 +470,8 @@
                   <text wx:for="{{act.tags}}" wx:for-item="tg" wx:key="*this" class="tag svc-tag">{{tg}}</text>
                 </view>
               </view>
+              <!-- 记事柴表情包 -->
+              <image wx:elif="{{act.kind === 'sticker'}}" class="stk" src="{{act.url}}" mode="aspectFit" lazy-load aria-hidden="true" />
               <!-- 它做的图：大图，点开预览后长按可转发 -->
               <view wx:elif="{{act.kind === 'image'}}" class="imgc">
                 <image

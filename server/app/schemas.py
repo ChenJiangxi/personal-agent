@@ -19,6 +19,7 @@ def user_out(u: User, credits: int) -> dict:
         "weekly_preview": u.weekly_preview,
         "agent_name": agent_name_of(u),
         "agent_style": u.agent_style or "gentle",
+        "user_title": u.user_title or "",
         "avatar": "shiba",  # 只有记事柴一种样子；旧数据里的柿子等也按它返回
         "onboarded": bool(u.onboarded),
         "privacy_version": u.privacy_version or "",
@@ -70,6 +71,7 @@ def reminder_out(r: Reminder) -> dict:
         "require_confirm": r.require_confirm,
         "status": r.status,
         "from_label": r.from_label,
+        "lead_min": r.lead_min or 0,
         "watch": {
             "check": r.prompt,
             "last_status": r.watch_state or None,

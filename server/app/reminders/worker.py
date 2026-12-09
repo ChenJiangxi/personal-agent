@@ -72,9 +72,59 @@ async def run(stop: asyncio.Event) -> None:
 
 
 async def tick() -> None:
+    await send_heads_up()
     await materialize_due()
     await deliver_pending()
     await nag_unconfirmed()
+
+
+LEAD_MAX = timedelta(minutes=180)
+
+
+async def send_heads_up() -> None:
+    """开始前先叫一次：到了「下次时间 - 提前量」、还没到正点、这一次还没叫过。"""
+    now = utcnow()
+    async with db.session() as s:
+        rows = (
+            await s.execute(
+                select(Reminder)
+                .where(Reminder.status == "active", Reminder.lead_min > 0,
+                       Reminder.next_fire_at > now, Reminder.next_fire_at <= now + LEAD_MAX)
+                .order_by(Reminder.next_fire_at)
+                .limit(BATCH)
+            )
+        ).scalars().all()
+        due = [r.id for r in rows
+               if r.lead_sent_for != r.next_fire_at and r.next_fire_at - timedelta(minutes=r.lead_min) <= now]
+    for rid in due:
+        await _heads_up_one(rid)
+
+
+async def _heads_up_one(rid: int) -> None:
+    async with db.session() as s:
+        r = await s.get(Reminder, rid)
+        if r is None:
+            return
+        lock = user_lock(r.user_id)
+        if lock.locked():
+            return  # 用户正在对话，下一轮再发
+        async with lock:
+            await s.refresh(r)
+            now = utcnow()
+            if r.status != "active" or not r.next_fire_at or r.next_fire_at <= now or r.lead_sent_for == r.next_fire_at:
+                return
+            # 先记下「这一次叫过了」：提前那声只试一次，出错也不重试，免得每轮都发
+            r.lead_sent_for = r.next_fire_at
+            user = await s.get(User, r.user_id)
+            try:
+                await delivery.send_heads_up(s, user, r)
+            except Exception:  # noqa: BLE001
+                log.exception("提前提醒发送出错 reminder=%s", rid)
+                await s.rollback()
+                r = await s.get(Reminder, rid)
+                if r is not None and r.next_fire_at:
+                    r.lead_sent_for = r.next_fire_at
+            await s.commit()
 
 
 async def materialize_due() -> None:

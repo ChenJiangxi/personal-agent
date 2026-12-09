@@ -53,7 +53,7 @@ def next_weekday(hh, mm, weekdays):
 
 USER = {"id": 1, "has_oa": True, "timezone": "Asia/Shanghai", "nag_interval_min": 10, "nag_max": 2, "credits": 2,
         "city": "上海", "followups": True, "weekly_preview": False,
-        "agent_name": "记事柴", "agent_style": "gentle", "avatar": "shiba", "onboarded": True,
+        "agent_name": "记事柴", "agent_style": "gentle", "user_title": "", "avatar": "shiba", "onboarded": True,
         "proactive": True, "quiet_start": "23:00", "quiet_end": "08:00",
         "werun": True, "step_goal": 8000, "reflection": True, "reflection_time": "21:30",
         "is_member": False, "member_until": None}
@@ -1686,7 +1686,7 @@ class Handler(BaseHTTPRequestHandler):
                 it["content"] = body["content"]
             return self._json(it)
         for k in ("timezone", "nag_interval_min", "nag_max", "city", "followups", "weekly_preview",
-                  "agent_name", "agent_style", "avatar", "onboarded", "proactive", "quiet_start", "quiet_end"):
+                  "agent_name", "agent_style", "user_title", "avatar", "onboarded", "proactive", "quiet_start", "quiet_end"):
             if k in body:
                 USER[k] = body[k]
         return self._json({"user": USER, "config": CONFIG})

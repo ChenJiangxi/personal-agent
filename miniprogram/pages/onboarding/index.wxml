@@ -17,7 +17,7 @@
   <block wx:elif="{{edit}}">
     <scroll-view class="ob-scroll" scroll-y>
       <view class="page">
-        <view class="page-head"><view class="t-large">名字和性格</view><view class="page-sub">随时都能改。</view></view>
+        <view class="page-head"><view class="t-large">名字、称呼和性格</view><view class="page-sub">随时都能改。</view></view>
         <image class="ob-hero-av" src="{{avatarSrc}}" mode="aspectFit" aria-hidden="true" />
         <view class="section-label">名字</view>
         <view class="card name-card">
@@ -25,6 +25,13 @@
         </view>
         <view class="ideas">
           <view wx:for="{{ideas}}" wx:key="*this" class="tag idea {{name === item ? 'idea-on' : ''}}" hover-class="pressed-fade" data-name="{{item}}" bindtap="onIdea" aria-role="button" aria-label="用这个名字：{{item}}">{{item}}</view>
+        </view>
+        <view class="section-label">它怎么称呼你</view>
+        <view class="card name-card">
+          <input class="name-input name-input-edit" value="{{title}}" maxlength="8" placeholder="空着就不加称呼" placeholder-class="name-ph" confirm-type="done" bindinput="onTitle" aria-label="怎么称呼你" />
+        </view>
+        <view class="ideas">
+          <view wx:for="{{titleIdeas}}" wx:key="*this" class="tag idea {{title === item ? 'idea-on' : ''}}" hover-class="pressed-fade" data-title="{{item}}" bindtap="onTitleIdea" aria-role="button" aria-label="叫我{{item}}">{{item}}</view>
         </view>
         <view class="section-label">性格</view>
         <view wx:for="{{styles}}" wx:key="key" class="card style-card {{style === item.key ? 'style-on' : ''}}" hover-class="pressed" data-key="{{item.key}}" bindtap="onPickStyle" aria-role="radio" aria-checked="{{style === item.key}}" aria-label="{{item.label}}">
@@ -73,12 +80,18 @@
       <view wx:elif="{{step === 1}}" class="ob-page">
         <view class="t-heading">认识一下</view>
         <image class="ob-hero-av" src="{{avatarSrc}}" mode="aspectFit" aria-hidden="true" />
-        <view class="t-body c-2 ob-lead">给它起个名字，挑个说话的性格。以后都能改。</view>
+        <view class="t-body c-2 ob-lead">给它起个名字，告诉它怎么称呼你，再挑个说话的性格。以后都能改。</view>
         <view class="card name-card ob-field">
           <input class="name-input name-input-edit" value="{{name}}" maxlength="12" placeholder="给它起个名字，比如记事柴" placeholder-class="name-ph" bindinput="onName" aria-label="助手名字" />
         </view>
         <view class="ideas ob-name-ideas">
           <view wx:for="{{ideas}}" wx:key="*this" class="tag idea {{name === item ? 'idea-on' : ''}}" hover-class="pressed-fade" data-name="{{item}}" bindtap="onIdea">{{item}}</view>
+        </view>
+        <view class="card name-card ob-field">
+          <input class="name-input name-input-edit" value="{{title}}" maxlength="8" placeholder="它怎么称呼你？空着就不加称呼" placeholder-class="name-ph" bindinput="onTitle" aria-label="怎么称呼你" />
+        </view>
+        <view class="ideas ob-name-ideas">
+          <view wx:for="{{titleIdeas}}" wx:key="*this" class="tag idea {{title === item ? 'idea-on' : ''}}" hover-class="pressed-fade" data-title="{{item}}" bindtap="onTitleIdea">{{item}}</view>
         </view>
         <view wx:for="{{styles}}" wx:key="key" class="card style-card style-compact {{style === item.key ? 'style-on' : ''}}" hover-class="pressed" data-key="{{item.key}}" bindtap="onPickStyle" aria-role="radio" aria-checked="{{style === item.key}}">
           <view class="grow"><view class="t-title">{{item.label}}</view><view class="t-caption c-2 style-sample">「{{item.sample}}」</view></view>

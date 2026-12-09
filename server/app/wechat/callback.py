@@ -19,7 +19,6 @@ from ..locks import spawn, user_lock
 from ..models import Occurrence, Reminder
 from ..reminders import delivery
 from ..services import chat, users
-from ..schemas import agent_name_of
 from ..timeutil import human_time
 from . import crypto, oa
 
@@ -132,6 +131,14 @@ async def handle(msg: dict[str, str]) -> None:
                 await delivery.send_oa(s, user, hint or "没听清，再说一次？")
                 await s.commit()
                 return
+            from ..services import stickers, tutorial
+
+            # 上手教程的口令（带柴上岗 / 跳过 / 跳过教程）直接回，不进模型、不算条数
+            cmd = tutorial.command(user, text) if mtype == "text" else None
+            if cmd:
+                await delivery.send_oa(s, user, cmd)
+                await s.commit()
+                return
             result, _asked, reply = await chat.handle(s, user, text, "oa", attachments=atts)
             more = delivery.mp_link("在小程序里看全文", "pages/chat/index")
             out = delivery.fit_oa(reply.text, more)
@@ -155,7 +162,16 @@ async def handle(msg: dict[str, str]) -> None:
                     out += "\n" + delivery.mp_link("点这里看图，长按可以转发", "pages/chat/index")
                 if a.get("type") == "item_saved":
                     out += "\n" + delivery.mp_link("看收藏", f"pages/saved/detail?id={a['item']['id']}")
-            await delivery.send_oa(s, user, out)
+            sent = await delivery.send_oa(s, user, out)
+            sticker = next((a["key"] for a in result.actions if a.get("type") == "sticker"), None)
+            if sent and sticker:
+                await stickers.send_oa(s, user, sticker)
+            # 上手教程：这一步做到了就推下一步；第一次在服务号聊天时提一次教程
+            if sent:
+                before = user.oa_tutorial or 0
+                nxt = tutorial.after_turn(user, text=text or "", actions=result.actions, had_image=bool(atts))
+                if nxt and await delivery.send_oa(s, user, nxt) and before == 4 and user.oa_tutorial == tutorial.DONE:
+                    await stickers.send_oa(s, user, "party")
             await s.commit()
 
 
@@ -170,16 +186,14 @@ async def _event(s, user, msg: dict[str, str]) -> None:
         user.oa_subscribed = True
         await s.commit()
         if event == "subscribe":
-            lib = delivery.mp_link("打开小程序", "pages/library/index")
-            await _send_now(
-                user,
-                f"我是{agent_name_of(user)}，住在你微信里的私人助理。可以这样用我：\n"
-                "· 看到好文章直接转发给我，我存好，以后问得出来\n"
-                "· 「妈妈生日农历十月初八，她膝盖不好」——到日子我提醒你，帮你想礼物\n"
-                "· 「帮我写个请假条」「做张生日贺卡」\n"
-                "· 「工作日早上 8:55 提醒我打卡」，没确认我会追问\n"
-                f"直接发消息就行。存下的东西都在这里：{lib}",
-            )
+            from ..services import stickers, tutorial
+
+            if not 1 <= (user.oa_tutorial or 0) <= 4:
+                user.oa_tutorial = tutorial.OFFERED
+                await s.commit()
+            # 关注后 1 分钟内能发 3 条：一张「我在」表情 + 欢迎语（带「带柴上岗」「跳过教程」）
+            await stickers.send_now(user, "hello")
+            await _send_now(user, tutorial.offer_text(user, first=True))
         return
     if event == "click" and msg.get("EventKey") == "TODAY":
         await _send_now(user, await _today_text(s, user))

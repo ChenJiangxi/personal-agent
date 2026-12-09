@@ -168,7 +168,37 @@ async def deliver(s: AsyncSession, user: User, r: Reminder, occ: Occurrence, *, 
     finally:
         _net_error.reset(token)
     if channel:
-        s.add(Message(user_id=user.id, role="assistant", text=_plain(oa_text), channel="push", occurrence_id=occ.id))
+        from ..services import stickers
+
+        key = stickers.for_reminder(r, nag=nag, nag_count=occ.nag_count)
+        acts = [stickers.action(key)] if key else None
+        s.add(Message(user_id=user.id, role="assistant", text=_plain(oa_text), channel="push", occurrence_id=occ.id,
+                      actions=acts))
+        await s.flush()
+        if key and channel == "oa":
+            await stickers.send_oa(s, user, key)
+    return channel
+
+
+async def send_heads_up(s: AsyncSession, user: User, r: Reminder) -> str | None:
+    """有开始时间的事，开始前先叫一次。服务号窗口里有余量就发服务号；否则只有订阅额度还剩 2 次以上才用，
+    留一次给正点那条（正点那条更要紧）。"""
+    local = to_local(r.next_fire_at, user.timezone)
+    mins = max(1, round((r.next_fire_at - utcnow()).total_seconds() / 60))
+    text = f"⏳ 还有 {mins} 分钟：{r.title}（{local:%H:%M}）" + (f"\n{r.lead_note}" if r.lead_note else "")
+    channel = None
+    if await send_oa(s, user, text):
+        channel = "oa"
+    else:
+        tid = get_settings().mp_reminder_template_id
+        row = await credit_row(s, user.id, tid) if (user.mp_openid and tid) else None
+        if row is not None and row.credits >= 2 and await send_mp(
+            s, user, "pages/board/index",
+            {"title": f"{mins} 分钟后：{r.title}", "time": f"{local:%Y年%m月%d日 %H:%M}", "note": r.lead_note or "提前叫你一声"},
+        ):
+            channel = "mp"
+    if channel:
+        s.add(Message(user_id=user.id, role="assistant", text=text, channel="push"))
         await s.flush()
     return channel
 

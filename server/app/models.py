@@ -29,6 +29,8 @@ class User(Base):
     # 用户给助理起的名字、性格、头像；onboarded=False 时小程序先走首次设置
     agent_name: Mapped[str | None] = mapped_column(String(16))
     agent_style: Mapped[str] = mapped_column(String(16), default="gentle")  # gentle | crisp | witty
+    user_title: Mapped[str | None] = mapped_column(String(16))  # 用户想被怎么称呼：老大、小王；空 = 不加称呼
+    oa_tutorial: Mapped[int] = mapped_column(Integer, default=0)  # 服务号上手教程：0 没提过 8 提过 1-4 第几步 9 完成或跳过
     avatar: Mapped[str] = mapped_column(String(16), default="shiba")
     onboarded: Mapped[bool] = mapped_column(Boolean, default=False)
     privacy_version: Mapped[str | None] = mapped_column(String(32))
@@ -148,6 +150,10 @@ class Reminder(Base):
     watch_checked_at: Mapped[datetime | None] = mapped_column(DateTime)
     stop_after_notify: Mapped[bool] = mapped_column(Boolean, default=True)
     ends_at: Mapped[datetime | None] = mapped_column(DateTime)
+    # 开始前先叫一次：提前几分钟、那次说什么（该准备什么）、已经为哪一次叫过（等于那次的 next_fire_at）
+    lead_min: Mapped[int] = mapped_column(Integer, default=0)
+    lead_note: Mapped[str] = mapped_column(String(200), default="")
+    lead_sent_for: Mapped[datetime | None] = mapped_column(DateTime)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
     updated_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow, onupdate=utcnow)
 

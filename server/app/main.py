@@ -4,6 +4,7 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 from fastapi.responses import JSONResponse
+from fastapi.staticfiles import StaticFiles
 from sqlalchemy import text, update
 
 from . import db, jobs, locks, startup
@@ -13,6 +14,7 @@ from .api.calendar_feed import router as calendar_router
 from .config import get_settings
 from .models import ChatRequest, Task
 from .reminders import holidays, worker
+from .services import stickers
 from .wechat import client as wechat_client
 from .wechat.callback import router as oa_router
 from .timeutil import utcnow
@@ -70,6 +72,8 @@ app.include_router(oa_router)
 app.include_router(mp_push_router)
 app.include_router(api_router)
 app.include_router(calendar_router)
+# 记事柴表情包：小程序直接按链接显示（域名要在 downloadFile 合法域名里）
+app.mount("/static/stickers", StaticFiles(directory=stickers.DIR), name="stickers")
 
 
 @app.get("/livez")

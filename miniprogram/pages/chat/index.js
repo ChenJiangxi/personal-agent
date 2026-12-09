@@ -605,6 +605,9 @@ function buildAction(a) {
         : '记在' + clip(p.name, 6) + '名下：' + (what || '更新了')
       return chip(label, { icon: 'people', link: p.id ? 'person:' + p.id : '' })
     }
+    // 记事柴表情包：跟在回复后面的一张小图
+    case 'sticker':
+      return a.url ? { kind: 'sticker', id: 'stk-' + a.key, url: a.url, key: a.key } : null
     case 'image_created':
       return imageCard(a)
     case 'email_found':

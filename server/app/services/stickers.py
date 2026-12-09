@@ -1,0 +1,164 @@
+"""记事柴表情包：按这一轮做了什么挑一张，跟在回复后面发。
+
+- 不花模型：按这一轮的动作（设了提醒、记了账、打了卡……）和用户这句话（早、晚安、谢谢）挑，挑不出就不发。
+- 不刷屏：同一个人 3 分钟内最多一张（出错时的「抱歉」不受限）。
+- 小程序：回复的 actions 里带 {"type": "sticker", "key", "url"}，聊天页直接显示图片。
+- 服务号：上传成临时素材（3 天有效，进程内缓存 media_id）再发图片消息；客服消息 48 小时只能发 5 条，
+  所以窗口里至少还剩 2 条时才发，给提醒留位置。
+图片在 app/static/stickers/，由 main.py 挂在 /static/stickers/；生成脚本在品牌工作目录 round22-stickers/stickers.py。
+"""
+
+import asyncio
+import logging
+import re
+import time
+from pathlib import Path
+
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from ..config import get_settings
+from ..models import Reminder, User
+from ..timeutil import now_local
+
+log = logging.getLogger(__name__)
+
+DIR = Path(__file__).resolve().parent.parent / "static" / "stickers"
+KEYS = frozenset(p.stem for p in DIR.glob("*.png"))
+GAP_SEC = 180
+MEDIA_TTL = 2.5 * 86400  # 临时素材 3 天过期，提前半天重新上传
+_last: dict[int, float] = {}  # user_id → 上次发表情的时间（单进程，重启后清零无所谓）
+_media: dict[str, tuple[str, float]] = {}  # key → (media_id, 上传时间)
+_media_lock = asyncio.Lock()
+
+_GREET = re.compile(r"^(hi|hello|hey|你好|您好|在吗|在不在|嗨|哈喽|喂)[!！。.~～?？]*$", re.I)
+_THANKS = re.compile(r"谢谢|多谢|感谢|辛苦了|你真好|爱你")
+_NIGHT = re.compile(r"晚安|我睡了|去睡了")
+_MORNING = re.compile(r"^(早|早安|早上好|早呀|早啊)")
+
+# 动作 → 表情，按先后顺序挑第一个对上的
+_BY_ACTION = (
+    ("occurrence_confirmed", "praise"),
+    ("habit_checked", "praise"),
+    ("goal_created", "cheer"),
+    ("expense_added", "money"),
+    ("meal_logged", "eat"),
+    ("watch_created", "watch"),
+    ("task_started", "search"),
+    ("doc_saved", "done"),
+    ("journal_saved", "noted"),
+    ("item_saved", "noted"),
+    ("person_saved", "noted"),
+)
+# 提醒标题 → 到点时配的表情
+_BY_TITLE = (
+    (re.compile(r"喝水|补水"), "water"),
+    (re.compile(r"吃饭|午饭|晚饭|早饭|早餐|午餐|晚餐|外卖|夜宵"), "eat"),
+    (re.compile(r"休息|午休|歇|眼保健操|站起来|活动"), "rest"),
+    (re.compile(r"睡觉|早点睡|该睡"), "sleep"),
+)
+
+
+def enabled() -> bool:
+    return bool(KEYS) and bool(get_settings().public_base_url)
+
+
+def url(key: str) -> str:
+    return f"{get_settings().public_base_url.rstrip('/')}/static/stickers/{key}.png"
+
+
+def action(key: str) -> dict:
+    return {"type": "sticker", "key": key, "url": url(key)}
+
+
+def for_turn(user: User, text: str, actions: list[dict] | None, *, failed: bool = False) -> str | None:
+    """这一轮配哪张；不配返回 None。"""
+    if not enabled():
+        return None
+    if failed:
+        return "sorry"
+    types = [a.get("type") for a in actions or []]
+    if "proposal_created" in types or "member_limit" in types:
+        return None  # 有确认卡片或额度提示时别分散注意力
+    n = types.count("reminder_created")
+    if n:
+        return "onit" if n >= 2 else "noted"
+    for t, key in _BY_ACTION:
+        if t in types:
+            return key
+    t = (text or "").strip()
+    hour = now_local(user.timezone).hour
+    if _NIGHT.search(t):
+        return "night"
+    if _MORNING.match(t) and 5 <= hour < 11:
+        return "morning"
+    if _THANKS.search(t):
+        return "love" if "爱" in t else "thanks"
+    if _GREET.match(t):
+        return "hello"
+    if hour < 4 and not types:
+        return "sleep"
+    return None
+
+
+def for_reminder(r: Reminder, *, nag: bool, nag_count: int = 0) -> str | None:
+    if not enabled() or r.kind not in ("notify", "habit"):
+        return None
+    if nag:
+        return "hurry" if nag_count == 0 else None  # 只在第一次追问时配，后面的追问不再加图
+    for pat, key in _BY_TITLE:
+        if pat.search(r.title or ""):
+            return key
+    return "alert"
+
+
+def take(user_id: int, key: str) -> bool:
+    """限频：3 分钟内发过就不发（「抱歉」除外）。拿到发送机会时记下时间。"""
+    now = time.monotonic()
+    if key != "sorry" and now - _last.get(user_id, -1e9) < GAP_SEC:
+        return False
+    _last[user_id] = now
+    return True
+
+
+async def _media_id(key: str) -> str:
+    from ..wechat import oa
+
+    async with _media_lock:
+        hit = _media.get(key)
+        if hit and time.time() - hit[1] < MEDIA_TTL:
+            return hit[0]
+        data = await asyncio.to_thread((DIR / f"{key}.png").read_bytes)
+        mid = await oa.upload_image(data, f"{key}.png")
+        _media[key] = (mid, time.time())
+        return mid
+
+
+async def send_now(user: User, key: str) -> None:
+    """关注、点菜单这类事件之后的短时窗口里发一张，不占 48 小时窗口的条数。出错就算了。"""
+    from ..wechat import oa
+
+    if not enabled() or key not in KEYS:
+        return
+    try:
+        await oa.send_image(user.oa_openid, await _media_id(key))
+    except Exception as e:  # noqa: BLE001
+        log.info("服务号表情没发出去 user=%s key=%s：%s", user.id, key, e)
+        _media.pop(key, None)
+
+
+async def send_oa(s: AsyncSession, user: User, key: str) -> bool:
+    """在服务号里发一张表情。窗口里少于 2 条余量、或出任何错，都只是不发。"""
+    from ..reminders import delivery
+    from ..wechat import oa
+
+    if key not in KEYS or delivery.window_left(user) < 2:
+        return False
+    try:
+        await oa.send_image(user.oa_openid, await _media_id(key))
+    except Exception as e:  # noqa: BLE001  表情发不出去不影响正事
+        log.info("服务号表情没发出去 user=%s key=%s：%s", user.id, key, e)
+        _media.pop(key, None)  # 可能是素材过期，下次重新上传
+        return False
+    user.oa_window_sent += 1
+    await s.flush()
+    return True

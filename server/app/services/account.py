@@ -24,7 +24,7 @@ FILES_BUDGET = 100 * 1024 * 1024
 # 不导出的列：密钥、加密的授权码、向量、服务器上的路径、订阅日历的密钥
 SKIP_COLUMNS = {"secret_enc", "embedding", "path", "calendar_token", "token", "headers"}
 SKIP_TABLES = {"traces", "trace_spans", "tool_calls", "usage_daily", "subscription_credits", "chat_requests"}
-USER_FIELDS = ("timezone", "city", "agent_name", "agent_style", "avatar", "nag_interval_min", "nag_max",
+USER_FIELDS = ("timezone", "city", "agent_name", "agent_style", "user_title", "avatar", "nag_interval_min", "nag_max",
                "followups_enabled", "proactive_enabled", "quiet_start", "quiet_end", "briefing_enabled", "briefing_time",
                "werun", "step_goal", "reflection_enabled", "reflection_time", "created_at")
 

@@ -1489,3 +1489,6 @@ button.btn.hoc-btn-call { font-family: -apple-system, "SF Pro Display", sans-ser
 .mbc { align-self: stretch; display: flex; align-items: center; padding: 16rpx 16rpx 16rpx 28rpx; }
 .mbc-text { line-height: 1.45; }
 button.btn.mbc-btn { flex: none; margin-left: 16rpx !important; }
+
+/* 记事柴表情包：不放卡片，和气泡左对齐 */
+.stk { display: block; width: 240rpx; height: 240rpx; margin-top: 16rpx; border-radius: 24rpx; }

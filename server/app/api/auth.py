@@ -55,6 +55,7 @@ class MePatch(BaseModel):
     weekly_preview: bool | None = None
     agent_name: str | None = Field(default=None, min_length=1, max_length=12)
     agent_style: Literal["gentle", "crisp", "witty"] | None = None
+    user_title: str | None = Field(default=None, max_length=8)  # 空字符串 = 不加称呼
     avatar: Literal["shiba"] | None = None
     onboarded: bool | None = None
     privacy_version: str | None = Field(default=None, min_length=1, max_length=32)
@@ -102,6 +103,8 @@ async def update_me(body: MePatch, user: User = Depends(current_user), s: AsyncS
         user.agent_name = body.agent_name.strip()
     if body.agent_style is not None:
         user.agent_style = body.agent_style
+    if body.user_title is not None:
+        user.user_title = body.user_title.strip() or None
     if body.avatar is not None:
         user.avatar = body.avatar
     if body.onboarded is not None:

@@ -12,6 +12,9 @@ const STYLES = [
   { key: 'witty', label: '有点损', sample: '8 点？行吧，这次别再赖床了' }
 ]
 const NAME_IDEAS = ['记事柴', '柴柴', '小折']
+// 它怎么称呼用户；空着就不加称呼
+const TITLE_IDEAS = ['老大', '老板', '同学']
+const MAX_TITLE = 8
 const STEP_TITLES = ['先了解，再开始', '认识一下', '默认城市和早报', '提醒怎么找到你', '试着说第一句']
 const MAX_NAME = 12
 
@@ -37,6 +40,8 @@ Page({
     avatarHappy: avatarSrc('shiba', true),
     ideas: NAME_IDEAS,
     name: '',
+    titleIdeas: TITLE_IDEAS,
+    title: '',
     styles: STYLES,
     style: 'gentle',
     city: '',
@@ -77,6 +82,7 @@ Page({
       agreed: !needs,
       step: needs ? 0 : 1,
       name: draft.name || '',
+      title: draft.title || '',
       city: draft.city || '',
       briefing: draft.briefing !== undefined ? !!draft.briefing : true,
       briefingTime: draft.briefingTime || '07:30'
@@ -114,6 +120,7 @@ Page({
     this.applyAvatar(validKey(d.avatarKey || u.avatar))
     this.setData({
       name: d.name || u.agent_name || cfg.agent_name || DEFAULT_NAME,
+      title: d.title !== undefined ? d.title : (u.user_title || ''),
       style: d.style || (STYLES.some((s) => s.key === u.agent_style) ? u.agent_style : 'gentle'),
       city: d.city !== undefined ? d.city : (u.city || ''),
       briefing: d.briefing !== undefined ? !!d.briefing : u.briefing !== false,
@@ -134,6 +141,7 @@ Page({
         step: d.step,
         avatarKey: d.avatarKey,
         name: d.name,
+        title: d.title,
         style: d.style,
         city: d.city,
         briefing: d.briefing,
@@ -205,6 +213,18 @@ Page({
 
   onIdea(e) {
     this.setData({ name: e.currentTarget.dataset.name || '' })
+    this.saveDraft()
+  },
+
+  onTitle(e) {
+    this.setData({ title: (e.detail.value || '').slice(0, MAX_TITLE) })
+    this.saveDraft()
+  },
+
+  // 再点一次选中的称呼就是不用称呼
+  onTitleIdea(e) {
+    const t = e.currentTarget.dataset.title || ''
+    this.setData({ title: this.data.title === t ? '' : t })
     this.saveDraft()
   },
 
@@ -310,11 +330,13 @@ Page({
     const payload = edit ? {
       agent_name: name,
       agent_style: this.data.style,
+      user_title: this.data.title.trim(),
       avatar: this.data.avatarKey,
       onboarded: true
     } : {
       agent_name: name,
       agent_style: this.data.style,
+      user_title: this.data.title.trim(),
       avatar: this.data.avatarKey,
       city: this.data.city.trim(),
       briefing: this.data.briefing,

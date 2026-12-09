@@ -44,7 +44,7 @@ async def system_prompt(
     tz = user.timezone
     # ---------- 稳定的前半段 ----------
     parts = [
-        _PERSONA.replace("{agent_name}", agent_name_of(user)),
+        _PERSONA.replace("{agent_name}", agent_name_of(user)).replace("{user_title_rule}", _title_rule(user)),
         STYLES.get(user.agent_style, STYLES["gentle"]),
         f"## 渠道\n\n{CHANNEL_NOTES[channel]}",
     ]
@@ -112,6 +112,8 @@ async def system_prompt(
             extra = f"，在帮用户盯着（上次：{(r.watch_state or '还没查')[:60]}）"
         if r.from_label:
             extra += f"，{r.from_label}帮设的"
+        if r.lead_min:
+            extra += f"，提前 {r.lead_min} 分钟先叫一次"
         lines.append(f"- [r{r.id}] {r.title} · {rule} · 下次 {human_time(r.next_fire_at, tz)}{extra}")
     parts.append("## 已设好的提醒\n\n" + ("\n".join(lines) or "- （没有）"))
 
@@ -185,6 +187,13 @@ async def system_prompt(
         parts.append("## 还没拿出来的能力\n\n" + tool_menu)
     parts.append(f"## 现在\n\n当前时间：{describe_now(tz)}")
     return "\n\n".join(parts)
+
+
+def _title_rule(user: User) -> str:
+    if user.user_title:
+        return (f"- 用户希望你叫他「{user.user_title}」。打招呼、催事、办完事时用，一轮最多一次，不要每句都叫。"
+                "他说想换个叫法，用 update_settings 改 user_title。")
+    return "- 用户没说过想被怎么称呼，就不加称呼。他说了（「叫我老大」「叫我小王就行」），用 update_settings 存进 user_title。"
 
 
 async def _code_note() -> str:

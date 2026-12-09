@@ -20,6 +20,7 @@
   "weekly_preview": false,     // 每周日晚上发下周预览
   "agent_name": "记事柴",         // 用户给助理起的名字
   "agent_style": "gentle",     // 说话性格：gentle 温柔体贴 | crisp 干脆利落 | witty 有点损
+  "user_title": "老大",         // 它怎么称呼用户；空字符串 = 不加称呼
   "avatar": "shiba",           // 头像：只有 shiba（记事柴）一种
   "onboarded": true,           // 是否走完首次设置；false 时小程序先进 pages/onboarding
   "proactive": true,           // 允许它在活跃时段主动找你（主动检查）
@@ -564,7 +565,7 @@ Reminder 的 repeat 多一种 `{"freq": "yearly", "time": "09:00", "month": 3, "
 - `POST /api/auth/login` `{ "code": "<wx.login 的 code>" }`
   → `{ "token": "...", "user": User, "config": AppConfig }`
 - `GET /api/me` → `{ "user": User, "config": AppConfig }`
-- `PATCH /api/me` `{ "timezone"?, "nag_interval_min"?, "nag_max"?, "city"?, "followups"?, "weekly_preview"?, "agent_name"?, "agent_style"?, "avatar"?, "onboarded"?, "proactive"?, "quiet_start"?, "quiet_end"?, "briefing"?: bool, "briefing_time"?: "07:30" }` → `{ "user": User, "config": AppConfig }`
+- `PATCH /api/me` `{ "timezone"?, "nag_interval_min"?, "nag_max"?, "city"?, "followups"?, "weekly_preview"?, "agent_name"?, "agent_style"?, "user_title"?: "最多 8 字，空字符串为不加称呼", "avatar"?, "onboarded"?, "proactive"?, "quiet_start"?, "quiet_end"?, "briefing"?: bool, "briefing_time"?: "07:30" }` → `{ "user": User, "config": AppConfig }`
 - User 增加 `briefing: true`（每天早上做早报）、`briefing_time: "07:30"`
 
 ## 聊天
@@ -633,6 +634,7 @@ Reminder 的 repeat 多一种 `{"freq": "yearly", "time": "09:00", "month": 3, "
   | `topic_followed` / `topic_unfollowed` | `topic` | 小条「开始关注：xxx，每天早报里给你」/「不再关注：xxx」，点开 pages/topics/index |
   | `handoff` | 见「第十二批」 | 交给手机去办的卡片：拨号、导航、复制、存通讯录 |
   | `memories_used` | `items: [{id, content}]` | 回答下面一行小字「参考了 N 条关于你的记忆」，点开看是哪几条 |
+  | `sticker` | `key`、`url`（服务端 `/static/stickers/<key>.png`，360×360） | 记事柴表情包：回复下面一张 240rpx 的小图，不放卡片。服务端按这一轮做了什么挑（设提醒、记账、打卡、早安晚安、谢谢等），3 分钟内最多一张；到点的提醒和第一次追问也会带 |
   | `health_logged` | `metric`（HealthMetric） | 小条「记下血压：128/82 mmHg」，点开健康页 |
   | `meal_logged` | `meal`（Meal） | 小卡片：哪一餐、吃了什么、约多少千卡（参考），点开健康页 |
   | `lab_report_saved` | `report`（LabReport，不带 items） | 卡片：报告标题、日期、「2 项超出参考范围」、解读前两行，「查看」→ pages/health/report?id= |

@@ -1,6 +1,6 @@
 """服务号接口。客服消息只有企业主体已认证的服务号能调。"""
 
-from .client import oa_app
+from .client import _TOKEN_ERRORS, WeChatAPIError, _json, http, oa_app
 
 # 客服消息窗口相关错误码
 ERR_OUT_OF_TIME = 45015  # 超过 48 小时
@@ -15,6 +15,28 @@ async def send_text(openid: str, content: str, *, ai: bool = True) -> dict:
         # 2025-11 起：消息下方显示「内容由第三方AI生成」
         body["aimsgcontext"] = {"is_ai_msg": 1}
     return await oa_app().call("POST", "/cgi-bin/message/custom/send", body=body)
+
+
+async def send_image(openid: str, media_id: str) -> dict:
+    body = {"touser": openid, "msgtype": "image", "image": {"media_id": media_id}}
+    return await oa_app().call("POST", "/cgi-bin/message/custom/send", body=body)
+
+
+async def upload_image(data: bytes, filename: str) -> str:
+    """上传临时图片素材（3 天内有效），返回 media_id。"""
+    app, path = oa_app(), "/cgi-bin/media/upload"
+    for attempt in (0, 1):
+        token = await app.token(force=attempt == 1)
+        resp = await http().post(path, params={"access_token": token, "type": "image"},
+                                 files={"media": (filename, data, "image/png")})
+        res = _json(resp)
+        code = int(res.get("errcode", 0) or 0)
+        if code in _TOKEN_ERRORS and attempt == 0:
+            continue
+        if code or not res.get("media_id"):
+            raise WeChatAPIError(code or -1, res.get("errmsg", "没有返回 media_id"), path)
+        return res["media_id"]
+    raise WeChatAPIError(-1, "unreachable", path)
 
 
 async def send_typing(openid: str) -> None:

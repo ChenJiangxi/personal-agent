@@ -60,6 +60,9 @@ TOOLS = [
                 "description": "notify 到点发提醒；agent 到点由你按 prompt 生成内容再发",
             },
             "prompt": {"type": "string", "description": "kind=agent 时到点要生成什么"},
+            "remind_before_min": {"type": "integer", "minimum": 0, "maximum": 180,
+                                  "description": "有开始时间的事，开始前几分钟先叫一次（开会 10、要出门的 30-60）；0 为不提前"},
+            "before_note": {"type": "string", "description": "提前那次说什么，一句该准备的事，如「检查一下耳机和网络」"},
         },
         ["title"],
     ),
@@ -74,6 +77,9 @@ TOOLS = [
             "note": {"type": "string"},
             "require_confirm": {"type": "boolean"},
             "prompt": {"type": "string"},
+            "remind_before_min": {"type": "integer", "minimum": 0, "maximum": 180,
+                                  "description": "有开始时间的事，开始前几分钟先叫一次（开会 10、要出门的 30-60）；0 为不提前"},
+            "before_note": {"type": "string", "description": "提前那次说什么，一句该准备的事，如「检查一下耳机和网络」"},
         },
         ["reminder_id"],
     ),
@@ -100,12 +106,14 @@ TOOLS = [
     ),
     _fn(
         "update_settings",
-        "改用户设置：追问间隔和次数、是否主动跟进、所在城市。",
+        "改用户设置：追问间隔和次数、是否主动跟进、所在城市、怎么称呼用户。",
         {
             "nag_interval_min": {"type": "integer", "minimum": 1, "maximum": 240, "description": "没确认时隔几分钟追问"},
             "nag_max": {"type": "integer", "minimum": 0, "maximum": 5, "description": "最多追问几次，0 为不追问"},
             "followups": {"type": "boolean", "description": "是否允许你主动跟进；用户说「别老问我」时设 false"},
             "city": {"type": "string", "description": "用户所在城市，查天气用"},
+            "user_title": {"type": "string", "maxLength": 8,
+                           "description": "用户希望你怎么称呼他，如「老大」「小王」；用户说别这么叫了就传空字符串"},
         },
         [],
     ),
@@ -150,6 +158,16 @@ async def _own(s: AsyncSession, model, obj_id, user: User):
     return obj
 
 
+def _apply_lead(r: Reminder, args: dict) -> None:
+    """开始前先叫一次。离开始已经不到提前量的（比如 14:55 设 15:00 的会、提前 10 分钟），这一次就不提前叫了。"""
+    if args.get("remind_before_min") is not None:
+        r.lead_min = max(0, min(180, int(args["remind_before_min"])))
+    if args.get("before_note") is not None:
+        r.lead_note = str(args["before_note"]).strip()[:200]
+    if r.lead_min and r.next_fire_at and r.next_fire_at - timedelta(minutes=r.lead_min) <= utcnow():
+        r.lead_sent_for = r.next_fire_at
+
+
 async def create_reminder(s, user, args):
     at, repeat = args.get("at"), args.get("repeat")
     if not at and not repeat:
@@ -175,6 +193,7 @@ async def create_reminder(s, user, args):
     if r.kind == "agent" and not r.prompt:
         raise ToolError("kind=agent 需要 prompt")
     _apply_schedule(r, at, repeat)
+    _apply_lead(r, args)
     s.add(r)
     await s.flush()
     out = reminder_out(r)
@@ -196,6 +215,7 @@ async def update_reminder(s, user, args):
         r.require_confirm = bool(args["require_confirm"])
     if args.get("at") or args.get("repeat"):
         _apply_schedule(r, args.get("at"), args.get("repeat"))
+    _apply_lead(r, args)
     await s.flush()
     return (
         {"ok": True, "rule": repeat_text(r.repeat) or "一次性", "next": human_time(r.next_fire_at, user.timezone)},
@@ -277,9 +297,11 @@ async def update_settings(s, user, args):
             await set_city(user, str(args["city"]))
         except ValueError as e:
             raise ToolError(str(e)) from None
+    if args.get("user_title") is not None:
+        user.user_title = str(args["user_title"]).strip()[:8] or None
     await s.flush()
     return {"ok": True, "nag_interval_min": user.nag_interval_min, "nag_max": user.nag_max,
-            "followups": user.followups_enabled, "city": user.city}, None
+            "followups": user.followups_enabled, "city": user.city, "user_title": user.user_title or ""}, None
 
 
 _EXECUTORS = {

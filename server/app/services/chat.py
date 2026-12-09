@@ -108,6 +108,18 @@ async def _run_turn(s, user, text, channel, model_text, past, asked, attachments
             await membership.give_back_message(s, user)
         except Exception:  # noqa: BLE001
             log.warning("退回条数失败 user=%s", user.id)
+    if channel in ("mp", "oa"):
+        from . import stickers
+
+        key = stickers.for_turn(user, text, result.actions, failed=failed)
+        if key and stickers.take(user.id, key):
+            act = stickers.action(key)
+            result.actions.append(act)
+            if on_action:
+                try:
+                    await on_action(act)
+                except Exception:  # noqa: BLE001  推给小程序失败不影响存回复，刷新后能看到
+                    log.info("表情没推到小程序 user=%s", user.id)
     reply = Message(user_id=user.id, role="assistant", text=result.text or "嗯。", channel=channel,
                     actions=result.actions or None)
     s.add(reply)
