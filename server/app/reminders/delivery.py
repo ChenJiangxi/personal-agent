@@ -6,6 +6,7 @@
 都不行就返回 None，由调用方记为未送达，用户下次打开看板时能看到。
 """
 
+import contextvars
 import logging
 import re
 from datetime import timedelta
@@ -18,6 +19,13 @@ from ..services.users import credit_row
 from ..timeutil import to_local, utcnow
 from ..wechat import mp, oa
 from ..wechat.client import WeChatAPIError
+
+# 发送时碰到的是网络类错误（超时、断网），不是微信明确拒绝：提醒不能就此记成未送达，要让提醒引擎稍后重试
+_net_error: contextvars.ContextVar[bool] = contextvars.ContextVar("pa_delivery_net_error", default=False)
+
+
+class DeliveryNetworkError(Exception):
+    pass
 
 log = logging.getLogger(__name__)
 
@@ -54,6 +62,10 @@ async def send_oa(s: AsyncSession, user: User, text: str) -> bool:
                 user.oa_subscribed = False
             await s.flush()
         return False
+    except Exception as e:  # noqa: BLE001  超时、断网、返回的不是 JSON：这个通道先算没发成，换下一个通道
+        log.warning("服务号客服消息发送出错 user=%s：%s", user.id, e.__class__.__name__)
+        _net_error.set(True)
+        return False
     user.oa_window_sent += 1
     await s.flush()
     return True
@@ -87,6 +99,10 @@ async def send_mp(s: AsyncSession, user: User, page: str, values: dict[str, str]
         if e.errcode == mp.ERR_NO_SUBSCRIPTION:
             row.credits = 0
             await s.flush()
+        return False
+    except Exception as e:  # noqa: BLE001  网络类错误：这个通道先算没发成
+        log.warning("订阅消息发送出错 user=%s：%s", user.id, e.__class__.__name__)
+        _net_error.set(True)
         return False
     row.credits -= 1
     await s.flush()
@@ -140,10 +156,17 @@ async def deliver(s: AsyncSession, user: User, r: Reminder, occ: Occurrence, *, 
     """发出提醒或追问，返回用的通道（oa / mp）或 None。发出去的内容记进聊天记录。"""
     oa_text = compose_oa(r, occ, nag)
     channel = None
-    if await send_oa(s, user, oa_text):
-        channel = "oa"
-    elif await send_mp(s, user, _occ_page(occ), compose_mp(r, occ, nag, user)):
-        channel = "mp"
+    token = _net_error.set(False)
+    try:
+        if await send_oa(s, user, oa_text):
+            channel = "oa"
+        elif await send_mp(s, user, _occ_page(occ), compose_mp(r, occ, nag, user)):
+            channel = "mp"
+        if channel is None and _net_error.get():
+            # 两个通道都没发成，且有网络错误：抛出去，提醒引擎隔一分钟重试（最多 3 次），不直接记成未送达
+            raise DeliveryNetworkError("发送时网络出错")
+    finally:
+        _net_error.reset(token)
     if channel:
         s.add(Message(user_id=user.id, role="assistant", text=_plain(oa_text), channel="push", occurrence_id=occ.id))
         await s.flush()

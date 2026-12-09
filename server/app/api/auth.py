@@ -59,8 +59,8 @@ class MePatch(BaseModel):
     onboarded: bool | None = None
     privacy_version: str | None = Field(default=None, min_length=1, max_length=32)
     proactive: bool | None = None
-    quiet_start: str | None = Field(default=None, pattern=r"^\d{2}:\d{2}$")
-    quiet_end: str | None = Field(default=None, pattern=r"^\d{2}:\d{2}$")
+    quiet_start: str | None = Field(default=None, pattern=r"^([01]\d|2[0-3]):[0-5]\d$")
+    quiet_end: str | None = Field(default=None, pattern=r"^([01]\d|2[0-3]):[0-5]\d$")
     briefing: bool | None = None
     briefing_time: str | None = Field(default=None, pattern=r"^([01]\d|2[0-3]):[0-5]\d$")
     werun: bool | None = None  # 只能关；打开要走 POST /api/werun（带上微信给的加密数据）

@@ -1,37 +1,67 @@
-# systemd 服务样例。假设代码在 /srv/personal-agent，用系统用户 agent 运行：
-#   sudo useradd --system --home /srv/personal-agent --shell /usr/sbin/nologin agent
+# systemd 服务样例。完整步骤见 docs/DEPLOY.md。约定：
+#   代码 /srv/personal-agent（归 root，服务只读），数据 /var/lib/personal-agent（归 agent，systemd 自动建），
+#   配置 /srv/personal-agent/server/.env（root:agent 0640）。
 #   sudo cp deploy/personal-agent.service /etc/systemd/system/
 #   sudo systemctl daemon-reload && sudo systemctl enable --now personal-agent
 #   journalctl -u personal-agent -f        # 看日志
 [Unit]
 Description=personal-agent 微信私人助理
-After=network-online.target postgresql.service
+After=network-online.target postgresql.service docker.service
 Wants=network-online.target
+# 配置错了会一直启动失败：5 分钟里失败 5 次就停下，别无限重启
+StartLimitIntervalSec=300
+StartLimitBurst=5
 
 [Service]
 Type=simple
 User=agent
 Group=agent
 WorkingDirectory=/srv/personal-agent/server
+# 数据目录：/var/lib/personal-agent，归 agent 所有，重新部署代码不会动它
+StateDirectory=personal-agent
+StateDirectoryMode=0750
+UMask=0027
 # 配置读 WorkingDirectory 下的 .env；这里的环境变量优先于 .env
 Environment=AUTO_CREATE_TABLES=false
 Environment=PYTHONUNBUFFERED=1
-# 启动前把表结构升级到最新
+Environment=DATABASE_URL=sqlite+aiosqlite:////var/lib/personal-agent/agent.db
+# 用 PostgreSQL：把地址写进 /etc/personal-agent/db.env（一行 DATABASE_URL=…，root:agent 0640），会覆盖上面那行。
+# 不写在这个文件里：服务文件人人可读，`systemctl show` 也能看到里面的密码；备份脚本也从这里读到它
+EnvironmentFile=-/etc/personal-agent/db.env
+Environment=UPLOAD_DIR=/var/lib/personal-agent/uploads
+# 临时文件放数据目录：「算一算」用 docker 时要把临时目录挂进容器，PrivateTmp 下的 /tmp 容器看不到
+Environment=TMPDIR=/var/lib/personal-agent/tmp
+# 「用浏览器看」：浏览器装在这里（安装时也要设同一个变量），家目录对服务不可见
+Environment=PLAYWRIGHT_BROWSERS_PATH=/opt/ms-playwright
+ExecStartPre=/bin/mkdir -p /var/lib/personal-agent/tmp /var/lib/personal-agent/uploads /var/lib/personal-agent/backups
+# 升级表结构之前先备份一次数据库（第一次部署还没有库时跳过）
+ExecStartPre=/srv/personal-agent/deploy/backup.sh pre-migrate
 ExecStartPre=/srv/personal-agent/server/.venv/bin/alembic upgrade head
 # 只能一个进程：提醒引擎、发送去重和每个用户的锁都在进程内
+# 访问日志关掉：文件签名链接、日历订阅链接里带着凭证，出错信息照常记
 ExecStart=/srv/personal-agent/server/.venv/bin/uvicorn app.main:app \
     --host 127.0.0.1 --port 8000 --workers 1 \
-    --proxy-headers --forwarded-allow-ips 127.0.0.1
-Restart=on-failure
+    --proxy-headers --forwarded-allow-ips 127.0.0.1 \
+    --no-access-log --timeout-graceful-shutdown 20
+Restart=always
 RestartSec=5
-# 停机时等正在进行的对话和后台任务收尾
-TimeoutStopSec=30
+# 启动前要备份数据库、升级表结构，库大了比默认的 90 秒久
+TimeoutStartSec=15min
+# 停机：uvicorn 最多等 20 秒让聊天流收尾，再跑停提醒引擎、等后台任务的收尾；这里留足时间
+TimeoutStopSec=45
 
 NoNewPrivileges=true
 PrivateTmp=true
 ProtectSystem=strict
 ProtectHome=true
-ReadWritePaths=/srv/personal-agent/server/data
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true
+LockPersonality=true
+CapabilityBoundingSet=
+# AF_NETLINK：本机方式跑代码时 bubblewrap 要用它建隔离网络；不要加 RestrictNamespaces，会让 bubblewrap 失效
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6 AF_NETLINK
 
 [Install]
 WantedBy=multi-user.target

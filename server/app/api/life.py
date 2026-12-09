@@ -81,8 +81,11 @@ class ReportIn(BaseModel):
 @router.post("/health/reports")
 async def import_report(body: ReportIn, user: User = Depends(current_user), s: AsyncSession = Depends(get_session)):
     from .. import tracing
+    from ..services import usage
 
     att = await _own(s, Attachment, body.attachment_id, user, "个文件")
+    if await usage.over_limit(s, user):  # 识图要调模型：先看今天的用量，别等调完才记
+        raise HTTPException(429, "今天用得有点多了，明天再读这份报告吧")
     try:
         async with tracing.trace("health", user.id, "读体检单"):
             r = await health.import_report(s, user, att, body.title)

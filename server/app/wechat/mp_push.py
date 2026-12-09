@@ -57,13 +57,13 @@ async def verify(signature: str = "", timestamp: str = "", nonce: str = "", echo
 async def receive(request: Request):
     st = get_settings()
     q = request.query_params
-    # Token 没配时签名谁都算得出来，等于没验：直接拒收，免得有人伪造发货通知白拿会员
-    if not st.mp_push_token:
-        raise HTTPException(403, "push not configured")
     if not crypto.check_signature(st.mp_push_token, q.get("signature", ""), q.get("timestamp", ""), q.get("nonce", "")):
         raise HTTPException(403, "bad signature")
-    if st.mp_push_aes_key and q.get("encrypt_type") != "aes":
-        raise HTTPException(403, "plaintext push not accepted")  # 配了安全模式就只收加密的
+    if not crypto.fresh(q.get("timestamp", "")):
+        raise HTTPException(403, "stale")
+    # 明文推送的签名不覆盖消息内容：没配 EncodingAESKey 或者发来明文，一律拒收
+    if not st.mp_push_aes_key or q.get("encrypt_type") != "aes":
+        raise HTTPException(403, "plaintext push not accepted")
     raw = (await request.body()).decode("utf-8", "replace")
     is_json = raw.lstrip().startswith("{")
     try:

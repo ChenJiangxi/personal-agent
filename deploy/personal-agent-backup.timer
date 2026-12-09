@@ -1,0 +1,10 @@
+[Unit]
+Description=每天 04:30 备份 personal-agent
+
+[Timer]
+OnCalendar=*-*-* 04:30:00
+Persistent=true
+RandomizedDelaySec=10m
+
+[Install]
+WantedBy=timers.target

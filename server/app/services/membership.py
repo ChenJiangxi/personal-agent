@@ -167,8 +167,9 @@ def _app_key(env: int) -> str:
 
 def pay_ready() -> bool:
     st = get_settings()
-    # 没配消息推送的 Token 时收不到（也验不了）发货通知，不开放购买
-    return bool(enabled() and st.xpay_offer_id and _app_key(st.xpay_env) and products() and st.mp_push_token)
+    # 没配消息推送的 Token 和 EncodingAESKey（安全模式）时，发货通知收不到也验不了，不开放购买
+    return bool(enabled() and st.xpay_offer_id and _app_key(st.xpay_env) and products()
+                and st.mp_push_token and st.mp_push_aes_key)
 
 
 async def create_order(s: AsyncSession, user: User, product_id: str, session_key: str) -> dict:
@@ -276,6 +277,18 @@ async def on_deliver_notify(s: AsyncSession, msg: dict) -> bool:
         return False
     if goods.get("ProductId") and str(goods.get("ProductId")) != order.product_id:
         log.error("发货通知的商品对不上 order=%s %s≠%s", no, goods.get("ProductId"), order.product_id)
+        return False
+    if order.status == "paid":
+        return True  # 微信重推
+    # 不只信推送内容：向微信查一次，确认真的付了款才加天数。查不到就回失败，让微信稍后重推
+    try:
+        data = await _xpay_post("/xpay/query_order", {"openid": user.mp_openid, "env": order.env,
+                                                      "order_id": order.out_trade_no}, order.env)
+    except Exception as e:  # noqa: BLE001
+        log.warning("发货通知核对订单失败 order=%s：%s", no, e)
+        return False
+    if int((data.get("order") or {}).get("status", -1)) not in PAID_STATUSES:
+        log.error("发货通知说已付款，但微信查到的订单状态不是已付款 order=%s", no)
         return False
     await mark_paid(s, order, str(pay.get("TransactionId") or pay.get("MchOrderNo") or ""))
     await s.commit()

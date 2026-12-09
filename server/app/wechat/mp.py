@@ -51,6 +51,7 @@ async def send_subscribe(openid: str, template_id: str, page: str, values: dict[
 
 
 SEC_MAX_W, SEC_MAX_H, SEC_MAX_BYTES = 750, 1334, 1_000_000
+SEC_MAX_PIXELS = 60_000_000
 
 
 def _for_sec_check(data: bytes) -> bytes | None:
@@ -60,7 +61,11 @@ def _for_sec_check(data: bytes) -> bytes | None:
         from PIL import Image, ImageOps
 
         with Image.open(io.BytesIO(data)) as im:
+            if im.width * im.height > SEC_MAX_PIXELS:
+                return None  # 像素多到不正常（解码炸弹），不解码
             im.seek(0)  # 动图只检第一帧
+            # JPEG 直接按缩小后的尺寸解码，大照片不必先解出原尺寸（能省几百 MB 内存）
+            im.draft("RGB", (SEC_MAX_W * 2, SEC_MAX_H * 2))
             im = ImageOps.exif_transpose(im).convert("RGB")
             im.thumbnail((SEC_MAX_W, SEC_MAX_H))
             for quality in (85, 70, 55, 40):
@@ -105,17 +110,29 @@ async def img_sec_check(data: bytes, mime: str = "image/jpeg") -> str:
     return "unavailable"
 
 
+SEC_CHUNK = 2500  # msg_sec_check 一次最多送这么多字
+SEC_MAX_CHUNKS = 4
+_SEC_RANK = {"pass": 0, "review": 1, "risky": 2}
+
+
 async def msg_sec_check(openid: str, content: str) -> str:
-    """返回 pass / review / risky。接口出错时放行并记日志，不挡住聊天。"""
+    """返回 pass / review / risky。长文本分段送检（最多 4 段），取最严的结果。接口出错时放行并记日志，不挡住聊天。"""
     if not get_settings().mp_sec_check or not content.strip():
         return "pass"
-    try:
-        data = await mp_app().call(
-            "POST",
-            "/wxa/msg_sec_check",
-            body={"content": content[:2500], "version": 2, "scene": 2, "openid": openid},
-        )
-    except Exception as e:  # noqa: BLE001
-        log.warning("msg_sec_check 调用失败，放行：%s", e)
-        return "pass"
-    return (data.get("result") or {}).get("suggest", "pass")
+    worst = "pass"
+    for i in range(0, min(len(content), SEC_CHUNK * SEC_MAX_CHUNKS), SEC_CHUNK):
+        try:
+            data = await mp_app().call(
+                "POST",
+                "/wxa/msg_sec_check",
+                body={"content": content[i:i + SEC_CHUNK], "version": 2, "scene": 2, "openid": openid},
+            )
+        except Exception as e:  # noqa: BLE001
+            log.warning("msg_sec_check 调用失败，放行：%s", e)
+            continue
+        suggest = (data.get("result") or {}).get("suggest", "pass")
+        if _SEC_RANK.get(suggest, 0) > _SEC_RANK[worst]:
+            worst = suggest
+        if worst == "risky":
+            break
+    return worst

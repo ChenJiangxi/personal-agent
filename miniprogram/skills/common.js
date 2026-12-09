@@ -12,14 +12,17 @@ function login() {
         wx.request({
           url: config.API_BASE + '/api/auth/login',
           method: 'POST',
-          data: { code: res.code },
+          // 新用户要先在小程序里同意使用说明；主包同意后存的版本号一起带上
+          data: { code: res.code, privacy_version: wx.getStorageSync('pa_consent_version') || '' },
           header: { 'content-type': 'application/json' },
           success(r) {
             if (r.statusCode === 200 && r.data && r.data.token) {
               try { wx.setStorageSync(TOKEN_KEY, r.data.token) } catch (e) { /* 存不了就只用这一次 */ }
               resolve(r.data.token)
+            } else if (r.statusCode === 403) {
+              reject(new Error('请先打开小盯小程序，看一下使用说明并同意，再回来用'))
             } else {
-              reject(new Error('登录失败'))
+              reject(new Error((r.data && r.data.detail) || '登录失败'))
             }
           },
           fail() { reject(new Error('网络不太好')) }

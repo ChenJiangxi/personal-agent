@@ -17,7 +17,7 @@ from sqlalchemy import select, update
 from .. import db, media
 from ..agent import runner
 from ..config import get_settings
-from ..locks import user_lock
+from ..locks import spawn, user_lock
 from ..models import Occurrence, Reminder, User
 from ..timeutil import utcnow
 from ..services import invites, records
@@ -27,13 +27,21 @@ from .schedule import next_fire
 log = logging.getLogger(__name__)
 
 STALE_AFTER = timedelta(hours=6)  # 服务停机太久，过期太久的提醒不再补发
+MAX_FAILURES = 3  # 同一次提醒处理出错几次后不再重试（记成未送达），免得每 15 秒重发一遍
+RETRY_GAP = 60.0  # 出错后至少隔这么多秒再试
+_failures: dict[int, tuple[int, float]] = {}  # occ_id → (出错次数, 上次出错的时间)，单进程，放内存里
 BATCH = 200
 
 
 CLEANUP_EVERY = 6 * 3600
 
 
+last_tick_at = 0.0  # 上一轮跑完的时间（time.time()），健康检查用它判断提醒引擎还在不在转
+
+
 async def run(stop: asyncio.Event) -> None:
+    global last_tick_at
+    last_tick_at = time.time()  # 第一轮跑完之前健康检查也算正常
     interval = get_settings().worker_interval_sec
     log.info("提醒引擎启动，间隔 %s 秒", interval)
     last_cleanup = 0.0
@@ -42,13 +50,19 @@ async def run(stop: asyncio.Event) -> None:
             await tick()
         except Exception:  # noqa: BLE001
             log.exception("提醒引擎这一轮出错")
+        last_tick_at = time.time()
         if time.time() - last_cleanup > CLEANUP_EVERY:
             last_cleanup = time.time()
             try:
-                async with db.session() as s:
-                    n = await media.cleanup(s)
-                if n:
-                    log.info("删掉了 %s 个过期的上传原文件", n)
+                total = 0
+                for _ in range(20):  # 一次删 500 个，最多连删 20 批，上传多时也追得上
+                    async with db.session() as s:
+                        n = await media.cleanup(s)
+                    total += n
+                    if n < 500:
+                        break
+                if total:
+                    log.info("删掉了 %s 个过期的上传原文件", total)
             except Exception:  # noqa: BLE001
                 log.exception("清理上传文件出错")
         try:
@@ -91,19 +105,49 @@ async def materialize_due() -> None:
         await s.commit()
 
 
+# 要先调模型才能发的提醒（盯着、到点替你查内容、跟进）放到后台跑，最多 MODEL_CONCURRENCY 个同时；
+# 普通提醒照常在这一轮里马上发，不排在它们后面等模型
+MODEL_KINDS = ("watch", "agent", "followup")
+MODEL_CONCURRENCY = 3
+_model_sem: asyncio.Semaphore | None = None
+_model_inflight: set[int] = set()
+
+
 async def deliver_pending() -> None:
     now = utcnow()
     async with db.session() as s:
-        ids = (
+        rows = (
             await s.execute(
-                select(Occurrence.id)
+                select(Occurrence.id, Reminder.kind)
+                .join(Reminder, Reminder.id == Occurrence.reminder_id)
                 .where(Occurrence.status == "pending", Occurrence.scheduled_at <= now)
                 .order_by(Occurrence.scheduled_at)
                 .limit(BATCH)
             )
-        ).scalars().all()
-    for occ_id in ids:
-        await _deliver_one(occ_id, nag=False)
+        ).all()
+    for occ_id, kind in rows:
+        if kind in MODEL_KINDS:
+            _spawn_model(occ_id)
+        else:
+            await _deliver_one(occ_id, nag=False)
+
+
+def _spawn_model(occ_id: int) -> None:
+    global _model_sem
+    if occ_id in _model_inflight:
+        return
+    if _model_sem is None:
+        _model_sem = asyncio.Semaphore(MODEL_CONCURRENCY)
+    _model_inflight.add(occ_id)
+
+    async def go():
+        try:
+            async with _model_sem:
+                await _deliver_one(occ_id, nag=False)
+        finally:
+            _model_inflight.discard(occ_id)
+
+    spawn(go(), name=f"remind-model:{occ_id}")
 
 
 async def nag_unconfirmed() -> None:
@@ -122,6 +166,9 @@ async def nag_unconfirmed() -> None:
 
 
 async def _deliver_one(occ_id: int, *, nag: bool) -> None:
+    fails, last = _failures.get(occ_id, (0, 0.0))
+    if fails and time.monotonic() - last < RETRY_GAP:
+        return
     async with db.session() as s:
         occ = await s.get(Occurrence, occ_id)
         if occ is None:
@@ -143,9 +190,22 @@ async def _deliver_one(occ_id: int, *, nag: bool) -> None:
                 else:
                     await _first(s, user, r, occ, now)
                 await s.commit()
+                _failures.pop(occ_id, None)
             except Exception:  # noqa: BLE001
                 log.exception("发送提醒 occ=%s 出错", occ_id)
                 await s.rollback()
+                fails += 1
+                _failures[occ_id] = (fails, time.monotonic())
+                if fails >= MAX_FAILURES:
+                    # 连着出错：不再重试。首次提醒记成未送达（页面上看得到），追问就停在这里
+                    _failures.pop(occ_id, None)
+                    await s.refresh(occ)
+                    if occ.status == expected:
+                        if nag:
+                            occ.next_nag_at = None
+                        else:
+                            occ.status = "undelivered"
+                        await s.commit()
 
 
 async def _first(s, user: User, r: Reminder, occ: Occurrence, now) -> None:
@@ -193,6 +253,8 @@ async def _first(s, user: User, r: Reminder, occ: Occurrence, now) -> None:
             except Exception:  # noqa: BLE001
                 log.exception("生成定时内容失败 reminder=%s", r.id)
                 occ.content = f"{r.title}（这次内容没生成出来）"
+    if r.kind in ("agent", "followup") and occ.content:
+        await s.commit()  # 生成好的内容先存下：发送出错重试时不再调一次模型
     channel = await delivery.deliver(s, user, r, occ, nag=False)
     if channel is None:
         occ.status = "undelivered"

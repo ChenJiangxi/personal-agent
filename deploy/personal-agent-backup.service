@@ -1,0 +1,19 @@
+# 每天的备份，由 personal-agent-backup.timer 触发。用 PostgreSQL 时读 /etc/personal-agent/db.env（和主服务一样）。
+#   sudo cp deploy/personal-agent-backup.service deploy/personal-agent-backup.timer /etc/systemd/system/
+#   sudo systemctl daemon-reload && sudo systemctl enable --now personal-agent-backup.timer
+#   sudo systemctl start personal-agent-backup   # 手动跑一次
+[Unit]
+Description=personal-agent 备份数据库和上传文件
+
+[Service]
+Type=oneshot
+User=agent
+Group=agent
+UMask=0027
+Environment=STATE_DIR=/var/lib/personal-agent
+EnvironmentFile=-/etc/personal-agent/db.env
+# 同步到别的机器（agent 用户要有到那台机器的 SSH 密钥）：
+# Environment=BACKUP_REMOTE=backup@backup-host:/backups/personal-agent/
+ExecStart=/srv/personal-agent/deploy/backup.sh
+Nice=10
+IOSchedulingClass=idle

@@ -56,6 +56,11 @@ async def receive(request: Request):
     q = request.query_params
     if not crypto.check_signature(st.oa_token, q.get("signature", ""), q.get("timestamp", ""), q.get("nonce", "")):
         raise HTTPException(403, "bad signature")
+    if not crypto.fresh(q.get("timestamp", "")):
+        raise HTTPException(403, "stale")
+    # 配了 EncodingAESKey（安全模式）就只收加密消息：明文的签名不覆盖消息内容，可被伪造
+    if st.oa_aes_key and q.get("encrypt_type") != "aes":
+        raise HTTPException(403, "plaintext not accepted")
     raw = await request.body()
     try:
         outer = crypto.parse_xml(raw)

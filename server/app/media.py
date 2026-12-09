@@ -3,6 +3,7 @@
 提取出的文字存在 Attachment.text 里，拼进对话给模型看；原文件过了保留期删掉。
 """
 
+import asyncio
 import hashlib
 import hmac
 import io
@@ -26,6 +27,8 @@ from .timeutil import utcnow
 log = logging.getLogger(__name__)
 
 TEXT_LIMIT = 6000
+PARSE_TIMEOUT = 30  # 解析一个文件最多多少秒
+DOCX_XML_MAX = 30 * 1024 * 1024  # docx 正文解压后最大多少字节
 IMAGE_MIMES = {"image/jpeg", "image/png", "image/webp", "image/gif", "image/heic"}
 IMAGE_EXTS = {".jpg", ".jpeg", ".png", ".webp", ".gif", ".heic"}
 
@@ -177,15 +180,18 @@ async def extract(att: Attachment) -> str:
         if att.kind == "image":
             text = await vision.describe(data, att.mime or "image/jpeg")
         elif ext == ".pdf" or att.mime == "application/pdf":
-            text = _pdf_text(data)
+            # 解析放线程里并限时：PDF 解析是纯 CPU 活，放在事件循环里会卡住提醒和所有聊天流
+            text = await asyncio.wait_for(asyncio.to_thread(_pdf_text, data), timeout=PARSE_TIMEOUT)
         elif ext == ".docx":
-            text = _docx_text(data)
+            text = await asyncio.wait_for(asyncio.to_thread(_docx_text, data), timeout=PARSE_TIMEOUT)
         elif ext in (".txt", ".md", ".csv", ".json", ".log") or att.mime.startswith("text/"):
             text = data.decode("utf-8", "replace")
         else:
             return f"（{att.name} 这种格式我还读不了）"
     except vision.VisionUnavailable:
         return "（还没配置看图模型，这张图我看不了）"
+    except TimeoutError:
+        return f"（{att.name} 太复杂，没在时间内读完）"
     except Exception as e:  # noqa: BLE001
         log.warning("提取附件 %s 失败：%s", att.id, e)
         return f"（{att.name} 没读出来）"
@@ -209,7 +215,11 @@ def _pdf_text(data: bytes) -> str:
 
 def _docx_text(data: bytes) -> str:
     with zipfile.ZipFile(io.BytesIO(data)) as z:
-        xml = z.read("word/document.xml").decode("utf-8", "replace")
+        # 先看解压后多大：20MB 的 docx 可以解压出几 GB（压缩炸弹），直接读会撑爆进程
+        if z.getinfo("word/document.xml").file_size > DOCX_XML_MAX:
+            raise ValueError("document.xml 太大")
+        with z.open("word/document.xml") as f:
+            xml = f.read(DOCX_XML_MAX + 1).decode("utf-8", "replace")
     xml = re.sub(r"</w:p>", "\n", xml)
     return re.sub(r"<[^>]+>", "", xml)
 

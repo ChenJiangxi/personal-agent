@@ -36,11 +36,21 @@ class AskIn(BaseModel):
 @router.post("/ask")
 async def ask(body: AskIn, user: User = Depends(current_user), s: AsyncSession = Depends(get_session)):
     from ..services import chat
+    from ..wechat import mp
+    from .chat import BLOCKED_INPUT, BLOCKED_OUTPUT
 
+    text = body.text.strip()
+    # 和小程序聊天一样，进出都过内容安全检查
+    if user.mp_openid and await mp.msg_sec_check(user.mp_openid, text) == "risky":
+        return {"text": BLOCKED_INPUT, "actions": [], "page": "pages/chat/index"}
     async with user_lock(user.id):
-        result, _asked, _reply = await chat.handle(s, user, body.text.strip(), "mp")
+        result, _asked, reply = await chat.handle(s, user, text, "mp")
+        final = result.text
+        if user.mp_openid and await mp.msg_sec_check(user.mp_openid, final) == "risky":
+            await chat.replace_reply(s, reply, BLOCKED_OUTPUT)
+            final = BLOCKED_OUTPUT
     kinds = [a.get("type") for a in result.actions or [] if a.get("type") != "memories_used"]
-    return {"text": result.text, "actions": kinds, "page": "pages/chat/index"}
+    return {"text": final, "actions": kinds, "page": "pages/chat/index"}
 
 
 class ReminderIn(BaseModel):

@@ -25,10 +25,19 @@ def available() -> bool:
     return bool(st.asr_base_url and st.asr_model)
 
 
+# 只允许这些「单个音频文件」格式：-f 由上传的文件名决定，若放开，hls、concat 这类播放列表格式
+# 能让 ffmpeg 去读服务器上的别的文件或网址
+FFMPEG_INPUTS = {"amr", "mp3", "wav", "aac", "m4a", "mp4", "3gp", "ogg", "flac", "caf"}
+
+
 async def to_wav(data: bytes, fmt: str) -> bytes:
     st = get_settings()
+    fmt = (fmt or "").lower()
+    if fmt not in FFMPEG_INPUTS:
+        raise RuntimeError(f"不支持的音频格式：{fmt[:10]}")
     proc = await asyncio.create_subprocess_exec(
-        st.ffmpeg_path, "-hide_banner", "-loglevel", "error", "-f", fmt, "-i", "pipe:0",
+        st.ffmpeg_path, "-hide_banner", "-loglevel", "error", "-protocol_whitelist", "pipe",
+        "-f", fmt, "-i", "pipe:0",
         "-ac", "1", "-ar", "16000", "-f", "wav", "pipe:1",
         stdin=asyncio.subprocess.PIPE, stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.PIPE,
     )

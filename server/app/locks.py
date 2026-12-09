@@ -32,5 +32,10 @@ def spawn(coro: Coroutine, name: str = "") -> asyncio.Task:
 
 
 async def drain(timeout: float = 10.0) -> None:
+    """停机时等后台协程收尾；到点还没完的取消掉，免得停机卡住、被 systemd 强杀。"""
     if _tasks:
-        await asyncio.wait(list(_tasks), timeout=timeout)
+        _done, pending = await asyncio.wait(list(_tasks), timeout=timeout)
+        for t in pending:
+            t.cancel()
+        if pending:
+            await asyncio.wait(pending, timeout=3)

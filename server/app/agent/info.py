@@ -249,7 +249,11 @@ async def read_webpage(url: str, limit: int = 6000) -> dict:
     finally:
         proxy.close()
         await proxy.wait_closed()
-    title, text = _html_to_text(raw)
+    # 网页转文字放线程里并限时：恶意构造的页面能让正则跑很久，不能卡住整个进程
+    try:
+        title, text = await asyncio.wait_for(asyncio.to_thread(_html_to_text, raw), timeout=10)
+    except TimeoutError:
+        return {"ok": False, "error": "这个网页太复杂，没读出来"}
     if len(text) > limit:
         text = text[:limit] + "……"
     return {"ok": True, "url": current, "title": title, "text": text, "site": _site_name(raw, current),
@@ -280,17 +284,55 @@ def _site_name(raw: str, url: str) -> str:
     return host.removeprefix("www.")[:100]
 
 
+def _strip_blocks(body: str, tag: str) -> str:
+    """去掉 <tag ...>…</tag> 整块。用 find 线性往后扫：正则的 .*? 遇到大量没闭合的标签会退化成平方复杂度，
+    而且正则执行期间不释放解释器锁，放线程里也照样卡住整个进程。没闭合的块连同后面的内容一起丢掉。"""
+    low = body.lower()
+    open_t, close_t = "<" + tag, "</" + tag
+    out, i = [], 0
+    while True:
+        j = low.find(open_t, i)
+        if j < 0:
+            out.append(body[i:])
+            break
+        nxt = low[j + len(open_t): j + len(open_t) + 1]
+        if nxt and (nxt.isalnum() or nxt in "-_:"):
+            out.append(body[i:j + len(open_t)])  # <scripts、<svg-icon 这类不是要去掉的标签
+            i = j + len(open_t)
+            continue
+        out.append(body[i:j])
+        out.append(" ")
+        k = low.find(close_t, j)
+        if k < 0:
+            break
+        e = low.find(">", k)
+        i = len(body) if e < 0 else e + 1
+    return "".join(out)
+
+
+def _title_of(raw: str) -> str:
+    head = raw[:200_000]  # 标题都在开头；只在这一段里找，避免长页面上的回溯
+    m = re.search(r'<meta[^>]{0,500}property="og:title"[^>]{0,500}content="([^"]*)"', head)
+    if m:
+        return html.unescape(m.group(1)).strip()
+    low = head.lower()
+    a = low.find("<title")
+    if a < 0:
+        return ""
+    b = low.find(">", a)
+    c = low.find("</title", b + 1) if b >= 0 else -1
+    return html.unescape(head[b + 1:c]).strip()[:200] if c > b >= 0 else ""
+
+
 def _html_to_text(raw: str) -> tuple[str, str]:
-    m = re.search(r'<meta[^>]+property="og:title"[^>]+content="([^"]*)"', raw) or re.search(
-        r"<title[^>]*>(.*?)</title>", raw, re.S | re.I
-    )
-    title = html.unescape(m.group(1)).strip() if m else ""
+    title = _title_of(raw)
     # 公众号文章正文在 #js_content 里
     body = raw
     m = re.search(r'id="js_content"[^>]*>(.*?)</div>\s*<script', raw, re.S)
     if m:
         body = m.group(1)
-    body = re.sub(r"(?is)<(script|style|noscript|svg|head)[^>]*>.*?</\1>", " ", body)
+    for tag in ("script", "style", "noscript", "svg", "head"):
+        body = _strip_blocks(body, tag)
     body = re.sub(r"(?i)<br\s*/?>|</(p|div|li|h[1-6]|tr|section)>", "\n", body)
     body = re.sub(r"<[^>]+>", " ", body)
     body = html.unescape(body)

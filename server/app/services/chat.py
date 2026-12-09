@@ -1,5 +1,6 @@
 """小程序和服务号共用的一轮对话：存用户消息 → 跑 agent → 存回复。"""
 
+import asyncio
 import logging
 
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -80,11 +81,12 @@ async def _run_turn(s, user, text, channel, model_text, past, asked, attachments
 
     async with tracing.trace("chat", user.id, (text or "（发来附件）")[:60]) as tr:
         try:
-            # 来自图片或文件的事，改数据前必须先出确认卡片
-            result = await runner.run(
-                s, user, model_text, channel, past=past, on_delta=on_delta, on_action=on_action, on_status=on_status,
-                gate_writes=bool(attachments), fired_intents=fired, inbox_text=inbox_text,
-            )
+            # 来自图片或文件的事，改数据前必须先出确认卡片。整轮限时，超时按出错处理
+            async with asyncio.timeout(get_settings().turn_timeout):
+                result = await runner.run(
+                    s, user, model_text, channel, past=past, on_delta=on_delta, on_action=on_action,
+                    on_status=on_status, gate_writes=bool(attachments), fired_intents=fired, inbox_text=inbox_text,
+                )
         except LLMError as e:
             log.error("模型调用失败：%s", e)
             tr.status, tr.error = "error", f"LLMError: {str(e)[:250]}"

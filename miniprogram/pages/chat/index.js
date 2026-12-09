@@ -750,6 +750,7 @@ Page({
 
   onUnload() {
     if (this.stream) this.stream.abort()
+    this.stopWaitReply()
     clearTimeout(this.flushTimer)
     clearTimeout(this.chipsTimer)
     clearInterval(this.recTimer)
@@ -896,6 +897,36 @@ Page({
     this.loadNext()
   },
 
+  // 连接断了但服务端可能还在办：每 5 秒看一次，等服务器上真的出现这条之后的回复，才整页刷新
+  // （刷新会替换掉出错提示和重试按钮）；5 分钟还没有就不等了，出错提示和重试按钮留着
+  waitForReply(sinceId) {
+    this.stopWaitReply()
+    const started = Date.now()
+    const tick = () => {
+      api.get('/api/messages', { limit: 6 }).then((res) => {
+        if (!this.waitTimer) return
+        const got = (res.items || []).some((m) => m.role === 'assistant' && m.channel !== 'push' && m.id > sinceId)
+        if (got) {
+          this.stopWaitReply()
+          if (!this.data.streaming) this.refreshLatest()
+          return
+        }
+        if (Date.now() - started > 300000) return this.stopWaitReply()
+        this.waitTimer = setTimeout(tick, 5000)
+      }).catch(() => {
+        if (!this.waitTimer) return
+        if (Date.now() - started > 300000) return this.stopWaitReply()
+        this.waitTimer = setTimeout(tick, 5000)
+      })
+    }
+    this.waitTimer = setTimeout(tick, 5000)
+  },
+
+  stopWaitReply() {
+    if (this.waitTimer) clearTimeout(this.waitTimer)
+    this.waitTimer = null
+  },
+
   refreshLatest() {
     api.get('/api/messages', { limit: PAGE_SIZE }).then((res) => {
       if (this.data.streaming) return
@@ -1016,6 +1047,9 @@ Page({
   startStream(text, atts, existingRequestId) {
     const attachments = atts || []
     const clientRequestId = existingRequestId || requestKey()
+    this.stopWaitReply()
+    // 发之前服务器上最新一条消息的编号：连接断了以后，靠「出现比它新的回复」判断服务端办完了没有
+    this.sinceId = this.data.messages.reduce((m, x) => (x.id && x.id > m ? x.id : m), 0)
     const now = Date.now()
     const userMsg = { key: localKey('u'), id: null, role: 'user', channel: 'mp', text, ts: now, occ: null, attachments, status: 'done', errorText: '', actions: [], clientRequestId }
     const botMsg = { key: localKey('a'), id: null, role: 'assistant', channel: 'mp', text: '', ts: now, occ: null, attachments: [], status: 'streaming', errorText: '', actions: [], process: null }
@@ -1131,6 +1165,8 @@ Page({
     if (payload && payload.pending) {
       wx.showToast({ title: '原请求仍在处理，没有重复发送', icon: 'none' })
       this.refreshLatest()
+    } else if (payload && payload.lost) {
+      this.waitForReply(this.sinceId || 0)
     }
     if (this.actionsChanged) {
       this.actionsChanged = false

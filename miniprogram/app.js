@@ -5,6 +5,15 @@ const TOKEN_KEY = 'pa_token'
 const CONSENT_KEY = 'pa_consent_version'
 const CONSENT_VERSION = '2026-11-30'
 
+// 线上的 JS 错误写进实时日志：小程序后台「开发管理 → 运维中心 → 实时日志」能按用户和时间查到堆栈
+const rtlog = wx.getRealtimeLogManager ? wx.getRealtimeLogManager() : null
+
+function logError(kind, detail) {
+  const text = detail && detail.stack ? detail.stack : String((detail && detail.message) || detail || '')
+  if (rtlog) rtlog.error(kind, text.slice(0, 2000))
+  console.error(kind, detail)
+}
+
 App({
   globalData: {
     token: '',
@@ -12,6 +21,14 @@ App({
     config: null,
     // 别的页面想让聊天输入框先填好一句话（如「帮我想想送妈妈什么」）：放这里再 switchTab 到聊天，聊天页 onShow 取走
     chatDraft: ''
+  },
+
+  onError(msg) {
+    logError('onError', msg)
+  },
+
+  onUnhandledRejection(res) {
+    logError('unhandledRejection', res && res.reason)
   },
 
   onLaunch(options) {

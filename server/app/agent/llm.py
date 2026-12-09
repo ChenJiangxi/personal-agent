@@ -158,11 +158,15 @@ async def _stream_one(provider: str, model: str, messages: list[dict], tools: li
     content: list[str] = []
     usage: dict = {}
     calls: dict[int, dict] = {}
+    # httpx 的超时只管「多久没收到数据」：服务商排队时一直发保活行，一次调用能挂十几分钟。这里再管总时长
+    deadline = time.monotonic() + s.llm_total_timeout
     async with client(provider).stream("POST", "/chat/completions", json=body) as resp:
         if resp.status_code != 200:
             detail = (await resp.aread()).decode("utf-8", "replace")[:500]
             raise LLMError(f"模型接口 HTTP {resp.status_code}: {detail}", resp.status_code)
         async for line in resp.aiter_lines():
+            if time.monotonic() > deadline:
+                raise LLMError(f"模型 {s.llm_total_timeout} 秒没回完")
             line = line.strip()
             if not line.startswith("data:"):
                 continue

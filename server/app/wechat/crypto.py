@@ -24,9 +24,20 @@ def _sha1_sign(*parts: str) -> str:
 
 
 def check_signature(token: str, signature: str, timestamp: str, nonce: str) -> bool:
-    if not (signature and timestamp and nonce):
+    """URL 上的签名。Token 为空时签名谁都算得出来，一律不通过。"""
+    if not (token and signature and timestamp and nonce):
         return False
     return hmac.compare_digest(_sha1_sign(token, timestamp, nonce), signature)
+
+
+def fresh(timestamp: str, window: int = 600) -> bool:
+    """推送的时间戳在 10 分钟以内：旧的签名被人从日志里拿到也不能拿来重放。"""
+    import time
+
+    try:
+        return abs(time.time() - int(timestamp)) <= window
+    except (TypeError, ValueError):
+        return False
 
 
 def decrypt(

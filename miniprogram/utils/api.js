@@ -20,19 +20,34 @@ function readableError(res) {
   return '请求没成功，请稍后再试'
 }
 
-function rawRequest(method, url, data, token) {
+function once(method, url, data, token) {
   return new Promise((resolve, reject) => {
     wx.request({
       url,
       method,
       data,
+      // 全局 networkTimeout.request 是 300 秒（给流式聊天用）；普通接口 2 分钟就算超时
+      timeout: 120000,
       header: {
         'content-type': 'application/json',
         Authorization: 'Bearer ' + token
       },
       success: resolve,
-      fail: () => reject(new Error('网络不太好，请稍后再试'))
+      fail: (err) => {
+        const e = new Error('网络不太好，请稍后再试')
+        e.network = true
+        e.timeout = !!(err && err.errMsg && err.errMsg.indexOf('timeout') >= 0)
+        reject(e)
+      }
     })
+  })
+}
+
+// GET 只读，网络断了（不是超时）隔 1 秒再试一次；改数据的请求不自动重发，免得做两遍
+function rawRequest(method, url, data, token) {
+  return once(method, url, data, token).catch((e) => {
+    if (method !== 'GET' || !e.network || e.timeout) throw e
+    return new Promise((r) => setTimeout(r, 1000)).then(() => once(method, url, data, token))
   })
 }
 

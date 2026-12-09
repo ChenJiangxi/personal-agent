@@ -133,7 +133,7 @@ function streamChat(text, handlers, attachmentIds, clientRequestId) {
       const tail = decoder.flush()
       if (tail) feed(tail)
       if (buffer.trim()) feed('\n\n')
-      if (!finished) call('error', { message: '回复中断了，请重试' })
+      if (!finished) call('error', { message: '回复中断了，请重试', lost: true })
     }
 
     const options = {
@@ -145,14 +145,13 @@ function streamChat(text, handlers, attachmentIds, clientRequestId) {
         Accept: 'text/event-stream',
         Authorization: 'Bearer ' + token
       },
-      timeout: 120000,
+      timeout: 300000, // 一轮最多 6 步模型调用加工具，和 nginx 的 300 秒对齐；服务端每 15 秒发一行心跳
       success: complete,
       fail: (err) => {
         if (aborted || finished) return
-        const msg = err && err.errMsg && err.errMsg.indexOf('timeout') >= 0
-          ? '等太久了，请重试'
-          : '网络不太好，请稍后再试'
-        call('error', { message: msg })
+        const timedOut = !!(err && err.errMsg && err.errMsg.indexOf('timeout') >= 0)
+        // 超时或断网不代表服务端没办完：聊天页收到 lost 会去拉一次最新消息
+        call('error', { message: timedOut ? '等太久了，回复可能稍后出现' : '网络不太好，请稍后再试', lost: true })
       }
     }
     if (CAN_CHUNK) {

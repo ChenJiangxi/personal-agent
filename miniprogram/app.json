@@ -81,6 +81,7 @@
     ]
   },
   "style": "v2",
+  "networkTimeout": { "request": 300000, "uploadFile": 120000, "downloadFile": 60000, "connectSocket": 60000 },
   "sitemapLocation": "sitemap.json",
   "lazyCodeLoading": "requiredComponents",
   "subPackages": [

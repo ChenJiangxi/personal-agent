@@ -277,7 +277,9 @@ async def _loop(s, user, messages, toolset, on_delta, on_action, on_status=None,
         registry.touch(user.id, [c["name"] for _, c in rest if c["name"] in allowed])
         for i, c in enumerate(calls):
             result, action = results[i]
-            log.info("工具 %s → %s", c["name"], str(result)[:300])
+            # 只记工具名和成没成：结果里有邮件、健康数据、记忆这些个人信息，不进日志
+            failed = isinstance(result, dict) and result.get("ok") is False
+            log.info("工具 %s → %s", c["name"], "失败" if failed else "ok")
             if on_tool:
                 await on_tool(c["name"], c["arguments"], result)
             if action:

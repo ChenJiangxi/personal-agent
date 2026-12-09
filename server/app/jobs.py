@@ -168,13 +168,19 @@ async def prune() -> None:
 
     from sqlalchemy import delete
 
-    from .models import AutomationRun, ChatRequest, ToolCall, Trace
+    from .models import Activity, AutomationRun, Briefing, ChatRequest, Occurrence, ToolCall, Trace
 
     if time.time() - _last_prune < 3600:
         return
     _last_prune = time.time()
     async with db.session() as s:
         await s.execute(delete(ToolCall).where(ToolCall.created_at < utcnow() - timedelta(days=30)))
+        # 只增不减的几张表：过了用得到的时间就删（回顾图表最多看一年）
+        old = utcnow() - timedelta(days=400)
+        await s.execute(delete(Occurrence).where(Occurrence.scheduled_at < old,
+                                                 Occurrence.status.in_(("done", "confirmed", "missed", "undelivered", "skipped", "cancelled"))))
+        await s.execute(delete(Activity).where(Activity.created_at < utcnow() - timedelta(days=180)))
+        await s.execute(delete(Briefing).where(Briefing.day < (utcnow() - timedelta(days=60)).strftime("%Y-%m-%d")))
         # 聊天去重记录存着整段流式回复，只用于断线重试；3 天后没用了（还在跑的不动）
         await s.execute(delete(ChatRequest).where(ChatRequest.created_at < utcnow() - timedelta(days=3),
                                                   ChatRequest.status != "running"))
@@ -315,11 +321,7 @@ async def reflections() -> None:
             sent = await journal.ask(s, user)
             log.info("用户 %s 晚间复盘%s", user.id, "已问" if sent else "跳过（写过日记或服务号窗口没开）")
 
-    for uid in due[:20]:
-        try:
-            await _with_user(uid, go, kind="reflection")
-        except Exception:  # noqa: BLE001
-            log.exception("用户 %s 晚间复盘出错", uid)
+    _dispatch(due[:20], go, "reflection")
 
 
 async def mail_digests() -> None:
@@ -342,8 +344,7 @@ async def mail_digests() -> None:
         outcome = await maildigest.run(s, user)
         log.info("用户 %s 邮箱整理：%s", user.id, outcome)
 
-    for uid in due[:5]:
-        await _with_user(uid, go, kind="maildigest")
+    _dispatch(due[:5], go, "maildigest")
 
 
 async def briefings() -> None:
@@ -379,11 +380,7 @@ async def briefings() -> None:
         await s.commit()
         log.info("用户 %s 早报已推送", user.id)
 
-    for uid in due[:10]:
-        try:
-            await _with_user(uid, go, kind="briefing")
-        except Exception:  # noqa: BLE001  一个人出错不耽误后面的人
-            log.exception("用户 %s 早报出错", uid)
+    _dispatch(due[:30], go, "briefing")
 
 
 async def bill_checks() -> None:
@@ -452,7 +449,10 @@ async def bill_checks() -> None:
                 await s.refresh(user)
 
     for uid in list(due_users)[:20]:
-        await _with_user(uid, go, kind="bills")
+        try:
+            await _with_user(uid, go, kind="bills")
+        except Exception:  # noqa: BLE001  一个人的账单出错不耽误后面的人
+            log.exception("用户 %s 固定支出检查出错", uid)
 
 
 async def holiday_refresh() -> None:
@@ -474,6 +474,42 @@ async def holiday_refresh() -> None:
                 n += 1
         await s.commit()
     log.info("节假日数据更新，重算了 %s 个工作日提醒", n)
+
+
+# 要调模型的按人作业（早报、复盘、主动检查、回顾、整理、邮箱整理）：各自放到后台跑，全局最多 JOB_CONCURRENCY 个同时，
+# 不在主循环里一个接一个地等模型（一轮能拖十几分钟，后台任务、补单都排不上）。同一个人同一种作业同时只跑一个；
+# 出错的人隔 FAIL_COOLDOWN 秒再试，不每分钟重试、也不拖住排在后面的人。
+JOB_CONCURRENCY = 4
+FAIL_COOLDOWN = 1800
+_job_sem: asyncio.Semaphore | None = None
+_inflight: set[tuple[str, int]] = set()
+_cooldown: dict[tuple[str, int], float] = {}
+
+
+def _dispatch(uids, fn, kind: str) -> None:
+    import time
+
+    global _job_sem
+    if _job_sem is None:
+        _job_sem = asyncio.Semaphore(JOB_CONCURRENCY)
+    now = time.monotonic()
+    for uid in uids:
+        key = (kind, uid)
+        if key in _inflight or _cooldown.get(key, 0) > now:
+            continue
+        _inflight.add(key)
+
+        async def go(uid=uid, key=key):
+            try:
+                async with _job_sem:
+                    await _with_user(uid, fn, kind=kind)
+            except Exception:  # noqa: BLE001
+                log.exception("后台作业 %s 用户 %s 出错", kind, uid)
+                _cooldown[key] = time.monotonic() + FAIL_COOLDOWN
+            finally:
+                _inflight.discard(key)
+
+        spawn(go(), name=f"{kind}:{uid}")
 
 
 async def _with_user(user_id: int, fn, kind: str = "job") -> None:
@@ -499,13 +535,14 @@ async def reviews() -> None:
             await s.execute(
                 select(Message.user_id, func.count(), func.max(Message.created_at))
                 .join(User, User.id == Message.user_id)
-                .where(Message.id > User.last_review_msg_id, Message.role == "user")
+                # 只看最近两天：不加时间条件每分钟都要扫一遍整张消息表
+                .where(Message.id > User.last_review_msg_id, Message.role == "user",
+                       Message.created_at >= now - timedelta(days=2))
                 .group_by(Message.user_id)
             )
         ).all()
     due = [uid for uid, n, last in rows if n >= st.review_every_msgs or (last and now - last > timedelta(minutes=30))]
-    for uid in due[:5]:
-        await _with_user(uid, review.review, kind="review")
+    _dispatch(due[:10], review.review, "review")
 
 
 async def consolidations() -> None:
@@ -530,8 +567,7 @@ async def consolidations() -> None:
         await s.commit()
         log.info("用户 %s 夜间整理：%s", user.id, done)
 
-    for uid in due[:5]:
-        await _with_user(uid, go, kind="consolidate")
+    _dispatch(due[:10], go, "consolidate")
 
 
 async def proactive_checks() -> None:
@@ -575,8 +611,7 @@ async def proactive_checks() -> None:
         if outcome != "skipped":
             log.info("用户 %s 主动检查：%s", user.id, outcome)
 
-    for uid in due[:10]:
-        await _with_user(uid, go, kind="proactive")
+    _dispatch(due[:20], go, "proactive")
 
 
 async def tasks() -> None:

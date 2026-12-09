@@ -10,6 +10,7 @@
 - 收起：过期 7 天以上的计划和事件、半年没用到的不重要的事，夜里自动收起（不删，能放回来）。
 """
 
+import asyncio
 import contextvars
 import math
 import re
@@ -216,6 +217,16 @@ async def search(s: AsyncSession, user: User, query: str, k: int = 5, kind: str 
     qv = (await embed.embed([query]) or [None])[0]
     now = utcnow()
     mentioned = await _mentioned_scopes(s, user, query) if any(m.scope_type for m in rows) else set()
+    # 逐条算关键词和向量相似度是纯 CPU 活（最多 2000 条），放线程里，不卡住事件循环上的提醒和别人的聊天
+    scored = await asyncio.to_thread(_score_all, rows, qg, qv, now, mentioned, min_score)
+    scored.sort(key=lambda x: -x[1])
+    hits = scored[:k]
+    # 没配向量模型时只有关键词分，数值整体偏低，门槛跟着降
+    note_used([m for m, sc in hits if sc >= (SHOW_USED_SCORE if qv else SHOW_USED_SCORE * 0.6)])
+    return hits
+
+
+def _score_all(rows, qg, qv, now, mentioned, min_score) -> list[tuple[Memory, float]]:
     scored = []
     for m in rows:
         kw = keyword_score(qg, m.content)
@@ -232,11 +243,7 @@ async def search(s: AsyncSession, user: User, query: str, k: int = 5, kind: str 
             score *= 1.3 if (m.scope_type, m.scope_id) in mentioned else 0.7
         if score >= min_score:
             scored.append((m, score))
-    scored.sort(key=lambda x: -x[1])
-    hits = scored[:k]
-    # 没配向量模型时只有关键词分，数值整体偏低，门槛跟着降
-    note_used([m for m, sc in hits if sc >= (SHOW_USED_SCORE if qv else SHOW_USED_SCORE * 0.6)])
-    return hits
+    return scored
 
 
 def note_used(rows: list[Memory]) -> None:

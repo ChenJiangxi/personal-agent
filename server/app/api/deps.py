@@ -36,6 +36,18 @@ def claims_from(authorization: str | None) -> tuple[int, int]:
         raise HTTPException(401, "登录已失效") from None
 
 
+async def current_user_id(authorization: str | None = Header(default=None)) -> int:
+    """只要用户编号的接口（流式聊天）：用一个短会话核对完就把连接还回去，
+    不像 current_user 那样在整个流式响应期间占着一个数据库连接。"""
+    uid, iat = claims_from(authorization)
+    async with db.session() as s:
+        user = await s.get(User, uid)
+        ok = user is not None and iat >= int(user.created_at.replace(tzinfo=UTC).timestamp()) - 5
+    if not ok:
+        raise HTTPException(401, "登录已失效")
+    return uid
+
+
 async def current_user(
     authorization: str | None = Header(default=None), s: AsyncSession = Depends(get_session)
 ) -> User:

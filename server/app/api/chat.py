@@ -25,13 +25,14 @@ from ..schemas import attachment_out, message_out, occurrence_out
 from ..services import proposals as proposal_svc
 from ..services import chat
 from ..wechat import mp
-from .deps import current_user, get_session
+from .deps import current_user, current_user_id, get_session
 
 log = logging.getLogger(__name__)
 router = APIRouter()
 
 BLOCKED_INPUT = "这条消息我没法处理，换个说法试试？"
 BLOCKED_OUTPUT = "这个问题我回答不了，换个话题吧。"
+HEARTBEAT_SEC = 15  # 流式聊天多久没有新内容就发一次心跳
 
 
 class ChatIn(BaseModel):
@@ -45,11 +46,10 @@ def _sse(event: str, data: dict) -> str:
 
 
 @router.post("/chat")
-async def post_chat(body: ChatIn, user: User = Depends(current_user)):
+async def post_chat(body: ChatIn, user_id: int = Depends(current_user_id)):
     text = body.text.strip()
     if not text and not body.attachment_ids:
         raise HTTPException(400, "消息不能为空")
-    user_id = user.id
     att_ids = list(dict.fromkeys(body.attachment_ids))
     request_id = body.client_request_id or uuid.uuid4().hex
     canonical = json.dumps({"text": text, "attachment_ids": att_ids}, ensure_ascii=False, sort_keys=True)
@@ -114,10 +114,10 @@ async def post_chat(body: ChatIn, user: User = Depends(current_user)):
             await queue.put(_sse(event, data))
 
         try:
-            async with db.session() as s:
+            # 先拿锁再开会话：同一个人连发几条时，排队等锁的那几条不占数据库连接
+            async with user_lock(user_id), db.session() as s:
                 u = await s.get(User, user_id)
-                async with user_lock(user_id):
-                    await s.refresh(u)
+                if u is not None:
                     atts = []
                     if att_ids:
                         rows = (
@@ -190,7 +190,12 @@ async def post_chat(body: ChatIn, user: User = Depends(current_user)):
 
     async def stream():
         while True:
-            item = await queue.get()
+            try:
+                item = await asyncio.wait_for(queue.get(), timeout=HEARTBEAT_SEC)
+            except TimeoutError:
+                # 模型或工具还在跑：发一行 SSE 注释当心跳，客户端和中间的代理都知道连接还活着（小程序端会忽略注释行）
+                yield ": ping\n\n"
+                continue
             if item is None:
                 break
             yield item

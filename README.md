@@ -104,6 +104,8 @@ python3 tools/mp-preview/serve.py
 
 ## 部署前的微信后台配置
 
+第一次部署按 [docs/DEPLOY.md](docs/DEPLOY.md) 一步步做；下面是微信后台要配的东西。
+
 1. **开放平台**：服务号和小程序绑到同一个开放平台账号，否则拿不到 UnionID，两边对不上人。
 2. **服务号**（需企业认证）
    - 设置与开发 → 基本配置：
@@ -114,10 +116,31 @@ python3 tools/mp-preview/serve.py
    - 服务端跑起来后，在 `server/` 下执行 `python -m scripts.create_menu` 创建底部菜单。
 3. **小程序**
    - 服务类目选「深度合成 - AI 问答」，按要求提交模型方的算法备案和合作协议。
-   - 开发管理 → 服务器域名：request 和 downloadFile 合法域名都加上服务端域名（需 ICP 备案、HTTPS；downloadFile 用于导出 Word 和大数字字体的备用地址）。
+   - 开发管理 → 服务器域名：**request、uploadFile、downloadFile** 三类合法域名都加上服务端域名（需 ICP 备案、HTTPS）。
+     上传图片、文件、语音、账单、录音都走 uploadFile，漏了这一类所有上传都会失败；downloadFile 用于导出 Word。
+   - 开发管理 → 消息推送：URL `https://你的域名/wechat/mp`，JSON，安全模式（会员付费的发货、退款通知从这里来）。
+   - 设置 → 用户隐私保护指引：把下面「隐私接口清单」里的每一项都声明，否则调用会失败（errno 112）。
    - 订阅消息：选一个带「事项、时间、备注」的提醒类模板，把模板 ID 和字段名填进 `MP_REMINDER_TEMPLATE_ID`、`MP_REMINDER_TEMPLATE_FIELDS`。
    - 最低基础库设为 2.20.2 以上，流式聊天要用。
-   - `miniprogram/config.js` 里的 `API_BASE` 改成服务端域名，`project.config.json` 的 `appid` 改成小程序的 AppID。
+   - `miniprogram/config.js` 的 `API_BASES`（开发版、体验版、正式版各一个地址）和 `miniprogram/skills/config.js` 改成服务端域名；
+     `project.config.json` 的 `appid` 改成小程序的 AppID（`touristappid` 测不了登录、支付和小微技能）。
+   - 体验版验收期间 `.env` 设 `MP_STATE=trial`，订阅消息点进去才会打开体验版；上线后改回 `formal`。
+
+### 隐私接口清单
+
+小程序用到下面这些接口，「用户隐私保护指引」里要逐项写清用途：
+
+| 接口 | 用在哪 |
+|---|---|
+| `wx.chooseMedia`（相册、相机） | 聊天发图、拍账单、体检单、收藏图片 |
+| `wx.chooseMessageFile` | 从聊天记录选文件、导入账单 |
+| 录音（`RecorderManager`，麦克风） | 按住说话、录音纪要 |
+| `wx.getWeRunData` | 微信运动步数 |
+| `wx.setClipboardData` | 复制地址、文字、服务号名称 |
+| `wx.addPhoneCalendar`、`wx.addPhoneRepeatCalendar` | 把提醒加到手机日历 |
+| `wx.addPhoneContact` | 把身边的人存进通讯录 |
+
+没有用到定位接口，不需要 `requiredPrivateInfos`。
 
 ## 运行服务端
 
@@ -141,16 +164,17 @@ uvicorn app.main:app --host 127.0.0.1 --port 8000 --workers 1
 
 排查问题：`python -m scripts.traces` 看最近 24 小时每种运行的次数、失败、耗时和 token，`list --errors` 列出出错的，`show <编号>` 看某一次的每一步。
 
-正式部署（样例在 `deploy/`）：
+正式部署（完整步骤见 [docs/DEPLOY.md](docs/DEPLOY.md)，样例在 `deploy/`）：
 
-- `deploy/personal-agent.service`：systemd 服务。启动前自动执行 `alembic upgrade head` 升级表结构，并关掉启动建表。
-- `deploy/nginx.conf`：HTTPS 和转发。`/api/chat` 是流式返回，关掉了缓冲；上传上限 25 MB。
+- `deploy/personal-agent.service`：systemd 服务。数据放 `/var/lib/personal-agent`；启动前先备份数据库，再执行 `alembic upgrade head`。
+- `deploy/nginx.conf`：HTTPS、转发、限流、安全响应头。`/api/chat` 是流式返回，关掉了缓冲；上传上限 25 MB。
+- `deploy/backup.sh` 和 `personal-agent-backup.timer`：每天备份数据库和上传文件，本机留 7 天，可同步到别的机器。
 - **只能开一个进程**（`--workers 1`）。提醒引擎、发送去重和每个用户的锁都在进程内，多个进程会重复发提醒。
-- 服务器要装 `ffmpeg` 才能识别服务号语音。
+- 配置有问题（`JWT_SECRET` 太短、开了会员却没配支付、数据库没迁移到最新）时服务直接退出，原因在 `journalctl -u personal-agent` 里。
 
 数据库：
 
-- 默认 SQLite，数据在 `server/data/agent.db`，用户上传的文件在 `server/data/uploads/`。数据库开了 WAL（最近写入先落在旁边的 `agent.db-wal` 里），服务运行时直接拷 `agent.db` 会丢最近的数据甚至拷出坏库；备份用 SQLite 自带的在线备份：`sqlite3 data/agent.db ".backup 'backup/agent-$(date +%F).db'"`，再连同 `data/uploads/` 一起存到别的机器。恢复前先停服务。用户多了换 PostgreSQL：`DATABASE_URL=postgresql+asyncpg://用户:密码@主机:5432/库名`，再执行 `alembic upgrade head`。
+- 默认 SQLite。本地开发时数据在 `server/data/agent.db`、上传在 `server/data/uploads/`；按 `deploy/` 部署时在 `/var/lib/personal-agent/`。数据库开了 WAL（最近写入先落在旁边的 `agent.db-wal` 里），服务运行时直接拷 `agent.db` 会丢最近的数据甚至拷出坏库；备份用 SQLite 自带的在线备份：`sqlite3 data/agent.db ".backup 'backup/agent-$(date +%F).db'"`，再连同 `data/uploads/` 一起存到别的机器。恢复前先停服务。用户多了换 PostgreSQL：`DATABASE_URL=postgresql+asyncpg://用户:密码@主机:5432/库名`，再执行 `alembic upgrade head`。
 - 改了 `app/models.py` 之后，在 `server/` 下执行 `alembic revision --autogenerate -m "说明"` 生成迁移文件，看一眼再提交。
 - 自动建表只会建缺的表，不会给已有的表加列。本地测试库表结构对不上时直接删掉 `data/agent.db` 重建；正式部署从第一天起就用 `alembic upgrade head`（systemd 样例已经这样做），不要混用。
 - 用户上传的原文件在 `server/data/uploads/`，超过 `UPLOAD_RETENTION_DAYS` 天自动删除，提取出的文字保留。

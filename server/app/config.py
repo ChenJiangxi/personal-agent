@@ -7,6 +7,9 @@ class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8", extra="ignore")
 
     database_url: str = "sqlite+aiosqlite:///./data/agent.db"  # PostgreSQL：postgresql+asyncpg://user:pass@host/db
+    # 数据库连接池：后台作业的并发加上同时在聊的人数要小于 pool_size + max_overflow
+    db_pool_size: int = 10
+    db_max_overflow: int = 20
     auto_create_tables: bool = True  # 本地开发启动时直接建表；正式部署用 alembic upgrade head，设为 false
     jwt_secret: str
     jwt_days: int = 30
@@ -35,7 +38,9 @@ class Settings(BaseSettings):
     llm_api_key: str
     llm_model: str
     llm_temperature: float = 0.5
-    llm_timeout: float = 60.0
+    llm_timeout: float = 60.0  # 多久没收到任何数据算超时
+    llm_total_timeout: float = 180.0  # 一次模型调用最长多久（服务商排队时会一直发保活行）
+    turn_timeout: float = 280.0  # 一轮对话（最多 6 步模型加工具）最长多久；小程序端等 300 秒
     # 备用模型服务（OpenAI 兼容）：主用出错时自动换过去；三项都填才生效
     llm_fallback_base_url: str = ""
     llm_fallback_api_key: str = ""
@@ -61,6 +66,7 @@ class Settings(BaseSettings):
     public_base_url: str = ""  # 服务端对外地址，如 https://api.example.com，用来拼图片链接
     upload_dir: str = "./data/uploads"
     upload_max_mb: int = 20
+    upload_daily_mb: int = 300  # 每人每天最多上传多少 MB
     upload_retention_days: int = 30  # 原文件保留天数；提取出的文字一直保留
 
     followup_daily_max: int = 2  # 每人每天最多主动跟进几次

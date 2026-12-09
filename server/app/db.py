@@ -29,11 +29,15 @@ _sessionmaker: async_sessionmaker[AsyncSession] | None = None
 
 def init(url: str) -> None:
     global _engine, _sessionmaker
+    from .config import get_settings
+
+    st = get_settings()
     if url.startswith("sqlite"):
         db_path = url.split("///", 1)[-1]
         if db_path and db_path != ":memory:":
             Path(db_path).parent.mkdir(parents=True, exist_ok=True)
-        _engine = create_async_engine(url, connect_args={"timeout": 30})
+        _engine = create_async_engine(url, connect_args={"timeout": 30},
+                                      pool_size=st.db_pool_size, max_overflow=st.db_max_overflow)
 
         @event.listens_for(_engine.sync_engine, "connect")
         def _sqlite_pragmas(dbapi_conn, _record):
@@ -42,7 +46,8 @@ def init(url: str) -> None:
             cur.execute("PRAGMA foreign_keys=ON")
             cur.close()
     else:
-        _engine = create_async_engine(url, pool_pre_ping=True)
+        _engine = create_async_engine(url, pool_pre_ping=True,
+                                      pool_size=st.db_pool_size, max_overflow=st.db_max_overflow)
     _sessionmaker = async_sessionmaker(_engine, expire_on_commit=False)
 
 
