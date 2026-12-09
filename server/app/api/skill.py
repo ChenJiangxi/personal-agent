@@ -5,6 +5,7 @@
 登录和小程序页面一样用 Bearer token；改数据走 tools.execute，和聊天里一样记进「做过的事」、能撤销。
 """
 
+import builtins
 import json
 
 from fastapi import APIRouter, Depends, HTTPException
@@ -93,7 +94,8 @@ async def agenda(days: int = 1, user: User = Depends(current_user), s: AsyncSess
 
 class ListIn(BaseModel):
     list: str = Field(default="待办", max_length=20)
-    items: list[str] = Field(min_length=1, max_length=20)
+    # 上一行的字段名 list 遮住了内置的 list，这里要写 builtins.list（Python 3.13 及以前，类体里的注解是立即求值的）
+    items: builtins.list[str] = Field(min_length=1, max_length=20)
 
 
 @router.post("/list")

@@ -1,0 +1,6 @@
+# 跑测试用：在 server/ 下
+#   pip install -r requirements-dev.txt
+#   pytest
+-r requirements.lock
+pytest==9.2.0
+pytest-asyncio==1.5.0
