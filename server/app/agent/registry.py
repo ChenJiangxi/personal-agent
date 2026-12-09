@@ -32,12 +32,12 @@ class Group:
 GROUPS: list[Group] = [
     Group("core", "基础", "设提醒、记清单、改设置、确认卡片、后台任务", "core", [
         "create_reminder", "update_reminder", "cancel_reminder", "confirm_occurrence", "snooze_occurrence",
-        "schedule_followup", "create_watch", "add_list_items", "check_list_items", "remove_list_items", "show_lists",
+        "schedule_followup", "create_watch", "add_list_items", "set_list_items_due", "check_list_items", "remove_list_items", "show_lists",
         "update_settings", "propose_actions", "decide_proposal", "start_task", "handoff",
     ], always=True, titles={
         "create_reminder": "设提醒", "update_reminder": "改提醒", "cancel_reminder": "取消提醒",
         "confirm_occurrence": "标记做完", "snooze_occurrence": "稍后再提醒", "schedule_followup": "约好回头问你",
-        "create_watch": "帮你盯着", "add_list_items": "记到清单", "check_list_items": "勾掉清单",
+        "create_watch": "帮你盯着", "add_list_items": "记到清单", "set_list_items_due": "改哪天做", "check_list_items": "勾掉清单",
         "remove_list_items": "删清单项", "show_lists": "看清单", "update_settings": "改设置",
         "propose_actions": "出确认卡片", "decide_proposal": "按你的决定办", "start_task": "放到后台办",
         "handoff": "交给手机办（拨号、导航）",

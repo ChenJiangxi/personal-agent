@@ -641,3 +641,12 @@ button.btn.td-steps-btn { flex: none; margin: 0 0 0 16rpx !important; }
 @media (prefers-reduced-motion: reduce) {
   .td-steps-bar { animation: none; }
 }
+
+/* ---------- 今天要做：按用户的分组列清单项 ---------- */
+.td-todo { padding: 4rpx 32rpx 12rpx; }
+.td-todo-group { padding: 24rpx 0 4rpx; font-size: 24rpx; font-weight: 500; line-height: 1.45; color: var(--ink-2); }
+.td-todo-sep { margin-top: 8rpx; border-top: 1rpx solid var(--line); }
+.td-todo-row { display: flex; align-items: center; gap: 20rpx; padding: 14rpx 0; }
+.td-todo-text { font-size: 30rpx; line-height: 1.5; transition: color 160ms var(--ease); }
+.td-todo-done { color: var(--ink-3); text-decoration: line-through; }
+.td-todo-late { flex: none; }

@@ -58,7 +58,7 @@
     <button class="btn btn-soft btn-small" hover-class="btn-pressed" bindtap="onRetry">重试</button>
   </view>
 
-  <view wx:elif="{{!proposals.length && !pending.length && !upcoming.length && !recent.length && !watches.length && !tasks.length && !goals.length && !wDate && !wMoney && !ideas.length && !wWeek}}" class="state">
+  <view wx:elif="{{!proposals.length && !pending.length && !upcoming.length && !recent.length && !watches.length && !tasks.length && !goals.length && !todo.length && !wDate && !wMoney && !ideas.length && !wWeek}}" class="state">
     <view class="state-title">今天还没有事</view>
     <view class="state-text">要提醒的、要查的、要盯着的，在聊天里说一句就行</view>
     <button class="btn btn-ink" hover-class="btn-pressed" bindtap="goChat">去聊天</button>
@@ -243,6 +243,30 @@
             <image class="icon-m" src="/assets/icons/more.svg" mode="aspectFit" />
           </view>
         </view>
+      </view>
+    </block>
+
+    <!-- 今天要做：清单里排在今天的，按用户自己的分组（工作 / 科研 / 实习），点圆圈勾掉 -->
+    <block wx:if="{{todo.length}}">
+      <view class="section-head"><text class="section-title">今天要做</text><text class="t-caption c-2 num">{{todoLeft ? '还有 ' + todoLeft + ' 件' : '都做完了'}}</text></view>
+      <view class="card td-todo">
+        <block wx:for="{{todo}}" wx:for-item="g" wx:for-index="gi" wx:key="name">
+          <view class="td-todo-group {{gi ? 'td-todo-sep' : ''}}">{{g.name}}</view>
+          <view wx:for="{{g.items}}" wx:key="id" class="td-todo-row">
+            <view
+              class="check {{item.done ? 'check-on' : ''}}"
+              hover-class="pressed-fade"
+              data-gi="{{gi}}"
+              data-ii="{{index}}"
+              bindtap="onTodoToggle"
+              aria-role="checkbox"
+              aria-checked="{{item.done}}"
+              aria-label="{{item.done ? '取消勾选' : '勾掉'}} {{item.content}}"
+            ><view class="check-ring"></view></view>
+            <text class="grow break td-todo-text {{item.done ? 'td-todo-done' : ''}}">{{item.content}}</text>
+            <text wx:if="{{item.late && !item.done}}" class="t-micro c-accent td-todo-late">{{item.late}}</text>
+          </view>
+        </block>
       </view>
     </block>
 

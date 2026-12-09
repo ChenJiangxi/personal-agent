@@ -71,6 +71,7 @@ async def system_prompt(
         f"- 做图：{'可以用 create_image' if images.available() else '还没开通，用户要图就直说'}\n"
         f"- 算一算（run_python）：{await _code_note()}\n"
         f"- 微信运动：{('已接上，每天目标 ' + str(user.step_goal) + ' 步' if user.step_goal else '已接上') if user.werun else '没接（想看步数请他在「我的」里打开同步微信运动）'}\n"
+        f"- 早报：{('每天 ' + (user.briefing_time or '07:30') + '，会按组列出当天要做的清单项') if user.briefing_enabled else '关了'}\n"
         f"- 晚间复盘：{('每晚 ' + (user.reflection_time or '21:30') + ' 问一句今天怎么样') if user.reflection_enabled else '关了'}\n"
         f"- 家庭：{fam or '还没有（想和家人共享清单，请他在小程序「资料 → 家庭」里建一个，把家人拉进来）'}"
     )
@@ -138,6 +139,9 @@ async def system_prompt(
     if groups:
         lines = [f"- {g['name']}：{len([i for i in g['items'] if not i['done']])} 项未完成" for g in groups]
         parts.append("## 用户的清单\n\n" + "\n".join(lines))
+    todo = records.render_todo(await records.todo_day(s, user))
+    if todo:
+        parts.append("## 今天要做的（清单里排在今天的，按用户的分组；做完了用 check_list_items 勾掉）\n\n" + todo)
     habits = (
         await s.execute(select(Habit).where(Habit.user_id == user.id, Habit.archived.is_(False)))
     ).scalars().all()

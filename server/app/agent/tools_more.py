@@ -29,9 +29,19 @@ TOOLS = [
     ),
     _fn(
         "add_list_items",
-        "往某个清单里加东西。清单名按用户的说法，如 购物、想看的电影、想读的书、待办。",
-        {"list": {"type": "string"}, "items": {"type": "array", "items": {"type": "string"}}},
+        "往某个清单里加东西。清单名按用户的说法，如 购物、想看的电影、想读的书、待办；用户自己分了组（工作、科研、实习）就用组名。"
+        "说了哪天做（明天、周五）就填 due，会出现在那天的「今天要做」和早报里。",
+        {"list": {"type": "string"}, "items": {"type": "array", "items": {"type": "string"}},
+         "due": {"type": "string", "description": "哪天做，YYYY-MM-DD（按当前时间换算「明天」「周五」）；不定哪天就不填"}},
         ["list", "items"],
+    ),
+    _fn(
+        "set_list_items_due",
+        "改清单项哪天做（挪到明天、改到周五、不定哪天了）。",
+        {"items": {"type": "array", "items": {"type": "string"}, "description": "清单项的原话或其中几个字"},
+         "list": {"type": "string", "description": "可空，空则在所有清单里找"},
+         "due": {"type": "string", "description": "YYYY-MM-DD；传空字符串表示不定哪天"}},
+        ["items", "due"],
     ),
     _fn(
         "check_list_items",
@@ -188,11 +198,31 @@ def _list_action(name, added=(), done=(), removed=(), added_ids=(), done_ids=())
 
 async def add_list_items(s, user, args):
     name = (args.get("list") or "待办").strip()
-    items = await records.add_items(s, user, name, args.get("items") or [])
+    try:
+        due = records.parse_due(args.get("due"), user)
+    except ValueError as e:
+        raise ToolError(str(e)) from None
+    items = await records.add_items(s, user, name, args.get("items") or [], due=due)
     if not items:
         raise ToolError("没有要加的东西")
-    return {"ok": True, "list": name, "added": [i.content for i in items]}, _list_action(
-        name, added=[i.content for i in items], added_ids=[i.id for i in items])
+    out = {"ok": True, "list": name, "added": [i.content for i in items]}
+    if due:
+        out["due"] = records.due_text(due, user.timezone)
+    return out, _list_action(name, added=[i.content for i in items], added_ids=[i.id for i in items])
+
+
+async def set_list_items_due(s, user, args):
+    try:
+        due = records.parse_due(args.get("due"), user)
+    except ValueError as e:
+        raise ToolError(str(e)) from None
+    hits = await records.find_items(s, user, args.get("list"), args.get("items") or [])
+    if not hits:
+        raise ToolError("清单里没找到这些（做完的不能改日子）")
+    for i in hits:
+        i.due = due
+    await s.flush()
+    return {"ok": True, "changed": [i.content for i in hits], "due": records.due_text(due, user.timezone) or "不定哪天"}, None
 
 
 async def check_list_items(s, user, args):
@@ -226,7 +256,8 @@ async def show_lists(s, user, args):
         groups = [g for g in groups if g["name"] == want]
     return {
         "ok": True,
-        "lists": [{"name": g["name"], "open": [i["content"] for i in g["items"] if not i["done"]],
+        "lists": [{"name": g["name"], "open": [i["content"] + (f"（{i['due_text']}）" if i["due_text"] else "")
+                                               for i in g["items"] if not i["done"]],
                    "done_recently": [i["content"] for i in g["items"] if i["done"]]} for g in groups],
     }, None
 
@@ -429,6 +460,7 @@ async def create_watch(s, user, args):
 EXECUTORS = {
     "schedule_followup": schedule_followup,
     "add_list_items": add_list_items,
+    "set_list_items_due": set_list_items_due,
     "check_list_items": check_list_items,
     "remove_list_items": remove_list_items,
     "show_lists": show_lists,

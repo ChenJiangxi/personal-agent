@@ -271,3 +271,8 @@ page { background: var(--paper); }
   -webkit-line-clamp: 2;
   overflow: hidden;
 }
+
+/* 今天要做：组名 + 一行一件 */
+.bf-todo-group { padding: 16rpx 0 4rpx; font-weight: 500; }
+.bf-todo-row { gap: 16rpx; padding: 8rpx 0; align-items: flex-start; }
+.bf-todo-dot { flex: none; width: 12rpx; height: 12rpx; margin-top: 18rpx; border-radius: 999rpx; background: var(--tone); }

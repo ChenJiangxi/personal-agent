@@ -154,6 +154,24 @@ function usageLine(usage) {
   return { usageText: '今天用了 ' + calls + '/' + usage.limit + ' 次', usageHot: calls / usage.limit > USAGE_HOT }
 }
 
+
+// 今天要做：服务端已经按用户自己的分组（工作 / 科研 / 实习）排好；之前排了日子还没做的带「已过 N 天」
+function decorateTodo(groups) {
+  return (groups || []).map((g) => ({
+    name: g.name,
+    items: (g.items || []).map((it) => ({
+      id: it.id,
+      content: it.content,
+      done: !!it.done,
+      late: it.due_text && it.due_text.indexOf('已过') === 0 ? it.due_text : ''
+    }))
+  })).filter((g) => g.items.length)
+}
+
+function todoLeftOf(todo) {
+  return todo.reduce((n, g) => n + g.items.filter((it) => !it.done).length, 0)
+}
+
 Page({
   data: {
     loading: true,
@@ -172,6 +190,8 @@ Page({
     laterCount: 0,
     recent: [],
     goals: [],
+    todo: [],
+    todoLeft: 0,
     showLater: false,
     showRecent: false,
     busyId: null,
@@ -379,6 +399,26 @@ Page({
     })
   },
 
+  // 今天要做：点圆圈勾掉或取消，先改界面，失败再改回来
+  onTodoToggle(e) {
+    const gi = e.currentTarget.dataset.gi
+    const ii = e.currentTarget.dataset.ii
+    const prev = this.data.todo
+    const g = prev[gi]
+    const item = g && g.items[ii]
+    if (!item) return
+    const done = !item.done
+    const todo = prev.map((x, i) => i !== gi ? x : Object.assign({}, x, {
+      items: x.items.map((it, j) => j !== ii ? it : Object.assign({}, it, { done }))
+    }))
+    this.setData({ todo, todoLeft: todoLeftOf(todo) })
+    if (done) this.cheer()
+    api.patch('/api/lists/items/' + item.id, { done }).catch((err) => {
+      this.setData({ todo: prev, todoLeft: todoLeftOf(prev) })
+      wx.showToast({ title: err.message, icon: 'none' })
+    })
+  },
+
   // 完成一件事：记事柴跳一下，旁边撒一小把彩屑（1 秒内结束，不挡操作）
   cheer() {
     clearTimeout(this.cheerTimer)
@@ -409,9 +449,12 @@ Page({
         tasks: visibleTasks(res.tasks, this.data.tasks)
       })
       const goals = (res.goals || []).slice(0, GOALS_SHOWN).map(decorateGoal)
+      const todo = decorateTodo(res.todo)
       this.setData(Object.assign({
         watches: (res.watches || []).map(decorateWatch),
         goals,
+        todo,
+        todoLeft: todoLeftOf(todo),
         wGoal: goals[0] || null,
         weather: decorateWeather(res.weather),
         loading: false,

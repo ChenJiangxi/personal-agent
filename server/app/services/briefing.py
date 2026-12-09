@@ -131,6 +131,12 @@ async def build(s: AsyncSession, user: User, *, refresh_topics: bool = True) -> 
                        "budget": total["amount"] if total else None, "bills_due": bills_due})
         if bills_due:
             facts.append("快到期的固定支出：" + "；".join(f"{b['name']} {b['amount']:g} 元 {b['next_due_text']}" for b in bills_due))
+    from . import records
+
+    todo = [g for g in await records.todo_day(s, user) if any(not i["done"] for i in g["items"])]
+    if todo:
+        slides.append({"type": "todo", "title": "今天要做", "groups": todo})
+        facts.append("今天要做（按用户的分组）：" + records.render_todo(todo).replace("\n", " "))
     steps = await _goal_steps(s, user)
     if steps:
         slides.append({"type": "goals", "title": "今天推进一步", "items": steps})

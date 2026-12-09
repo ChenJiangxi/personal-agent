@@ -25,11 +25,16 @@ async def get_lists(user: User = Depends(current_user), s: AsyncSession = Depend
 class ItemIn(BaseModel):
     list: str = Field(min_length=1, max_length=32)
     content: str = Field(min_length=1, max_length=200)
+    due: str | None = Field(default=None, max_length=10)  # YYYY-MM-DD
 
 
 @router.post("/lists/items")
 async def add_item(body: ItemIn, user: User = Depends(current_user), s: AsyncSession = Depends(get_session)):
-    items = await records.add_items(s, user, body.list, [body.content])
+    try:
+        due = records.parse_due(body.due, user)
+    except ValueError as e:
+        raise HTTPException(400, str(e)) from None
+    items = await records.add_items(s, user, body.list, [body.content], due=due)
     await s.commit()
     return records.list_item_out(items[0], user.timezone)
 
@@ -37,6 +42,7 @@ async def add_item(body: ItemIn, user: User = Depends(current_user), s: AsyncSes
 class ItemPatch(BaseModel):
     done: bool | None = None
     content: str | None = Field(default=None, max_length=200)
+    due: str | None = Field(default=None, max_length=10)  # YYYY-MM-DD；空字符串 = 不定哪天
 
 
 async def _item(s, user, item_id) -> ListItem:
@@ -54,6 +60,11 @@ async def patch_item(item_id: int, body: ItemPatch, user: User = Depends(current
         i.done, i.done_at = body.done, (utcnow() if body.done else None)
     if body.content:
         i.content = body.content.strip()
+    if body.due is not None:
+        try:
+            i.due = records.parse_due(body.due, user)
+        except ValueError as e:
+            raise HTTPException(400, str(e)) from None
     await s.commit()
     return records.list_item_out(i, user.timezone)
 

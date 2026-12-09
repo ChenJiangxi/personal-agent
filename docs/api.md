@@ -644,7 +644,7 @@ Reminder 的 repeat 多一种 `{"freq": "yearly", "time": "09:00", "month": 3, "
 
 ## 看板
 
-- `GET /api/board` → `{ "proposals": [Proposal], "pending": [Occurrence], "tasks": [Task], "watches": [Reminder], "upcoming": [Reminder], "recent": [Occurrence], "goals": [Goal], "usage": { "calls": 37, "limit": 400 } }`
+- `GET /api/board` → `{ "proposals": [Proposal], "pending": [Occurrence], "tasks": [Task], "watches": [Reminder], "upcoming": [Reminder], "recent": [Occurrence], "goals": [Goal], "todo": [{ "name": "工作", "items": [ListItem] }], "usage": { "calls": 37, "limit": 400 } }`（todo：清单里排在今天的，加上之前排了日子还没做完的，按用户自己的分组，组按加进来的先后排；今天做完的也在，done=true）
   - `goals`：进行中的目标（不带 steps，带 next_step），下一步有截止日期且最近的排前面，最多 5 个
   - `weather`：`{ "city": "上海", "temp": 14.2, "text": "多云", "icon": "partly", "high": 16, "low": 9, "rain_chance": 20 } | null`（icon 同 Weather）（设了城市才有；第三版视觉放在顶部问候旁边）
   - `proposals`：还在等你点头的确认卡片（status=pending），可在看板上直接「好，办吧 / 不用」
@@ -673,8 +673,9 @@ Reminder 的 repeat 多一种 `{"freq": "yearly", "time": "09:00", "month": 3, "
 ## 记录：清单、账本、习惯
 
 - `GET /api/lists` → `{ "lists": [{ "name": "购物", "items": [ListItem] }] }`，未完成的在前
-- `POST /api/lists/items` `{ "list": "购物", "content": "牛奶" }` → `ListItem`
-- `PATCH /api/lists/items/{id}` `{ "done"?: true, "content"?: "..." }` → `ListItem`
+- `POST /api/lists/items` `{ "list": "购物", "content": "牛奶", "due"?: "2026-12-10" }` → `ListItem`
+- `PATCH /api/lists/items/{id}` `{ "done"?: true, "content"?: "...", "due"?: "2026-12-10" 或 "" }` → `ListItem`（due 空字符串 = 不定哪天）
+- ListItem 带 `due`（哪天做，用户时区 YYYY-MM-DD，可空）和 `due_text`（今天 / 明天 / 后天 / 已过 2 天 / 12月20日（周六））
 - `DELETE /api/lists/items/{id}` → `{ "ok": true }`
 - `GET /api/expenses?month=2026-11` → `{ "month": "2026-11", "total": 1234.5, "by_category": [{ "category": "餐饮", "total": 560 }], "items": [Expense] }`
 - `POST /api/expenses` `{ "amount": 32.5, "category": "餐饮", "note"?: "", "spent_at"?: ISO }` → `Expense`

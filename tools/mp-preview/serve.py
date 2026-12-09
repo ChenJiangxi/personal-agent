@@ -1279,7 +1279,18 @@ class Handler(BaseHTTPRequestHandler):
                 "upcoming": upcoming, "recent": recent, "usage": USAGE,
                 "weather": {"city": "上海", "temp": 14, "text": "多云", "high": 16, "low": 9, "rain_chance": 20},
                 "goals": sorted((goal_out(g, False) for g in GOALS if g["status"] == "active"),
-                                key=lambda g: (g["next_step"] or {}).get("due") or "9999")[:5]})
+                                key=lambda g: (g["next_step"] or {}).get("due") or "9999")[:5],
+                # 今天要做：按用户自己的分组（预览用的固定数据，勾选不回写）
+                "todo": [
+                    {"name": "工作", "items": [
+                        {"id": 9001, "content": "去电信办两张电话卡 → 用备用机注册抖音、小红书 → 推广断联", "done": False, "due_text": "今天"},
+                        {"id": 9002, "content": "八段锦 AI Coach 产品迭代（为了网络文化节素拓）", "done": False, "due_text": "今天"},
+                        {"id": 9003, "content": "Personal Agent 产品迭代（为了收入）", "done": True, "due_text": "今天"}]},
+                    {"name": "科研", "items": [
+                        {"id": 9004, "content": "博士大论文第一章再读再改", "done": False, "due_text": "已过 1 天"}]},
+                    {"name": "实习", "items": [
+                        {"id": 9005, "content": "改进自我介绍 PPT", "done": False, "due_text": "今天"}]},
+                ]})
         if path == "/api/activities":
             m = re.search(r"before_id=(\d+)", query)
             items = [a for a in ACTIVITIES if not m or a["id"] < int(m.group(1))]

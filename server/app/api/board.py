@@ -46,6 +46,7 @@ async def board(user: User = Depends(current_user), s: AsyncSession = Depends(ge
     from ..models import Proposal, Task
     from ..services import proposals as proposal_svc
     from ..services import goals as goals_svc
+    from ..services import records as records_svc
     from ..services import usage
     from ..services.tasks import task_out
 
@@ -71,6 +72,7 @@ async def board(user: User = Depends(current_user), s: AsyncSession = Depends(ge
         "upcoming": [reminder_out(r) for r in active if r.kind != "watch"],
         "recent": [occurrence_out(o, r, tz) for o, r in recent],
         "goals": await goals_svc.board(s, user),
+        "todo": await records_svc.todo_day(s, user),
         "usage": await usage.today(s, user),
         "weather": await _weather(user),
     }

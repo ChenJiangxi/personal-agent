@@ -42,7 +42,10 @@ function monthLabel(month) {
 // 清单：未完成在前，已完成折叠到组尾。sharedNames：家庭共享的清单名
 function decorateLists(lists, openDone, sharedNames) {
   return (lists || []).map((l) => {
-    const items = (l.items || []).map((i) => (i.by ? Object.assign({}, i, { byText: i.by + '加的' }) : i))
+    const items = (l.items || []).map((i) => Object.assign({}, i, {
+      byText: i.by ? i.by + '加的' : '',
+      dueLate: !!(i.due_text && i.due_text.indexOf('已过') === 0)
+    }))
     return {
       name: l.name,
       shared: (sharedNames || []).indexOf(l.name) >= 0 || items.some((i) => i.shared),
@@ -105,6 +108,14 @@ function splitGoals(items) {
   const closed = all.filter((g) => g.status !== 'active')
   closed.sort((a, b) => ((b.finished_at || b.updated_at || '') > (a.finished_at || a.updated_at || '') ? 1 : -1))
   return { active, closed }
+}
+
+
+// 今天往后数 n 天的日期 YYYY-MM-DD（手机本地日期）
+function dayOffset(n) {
+  const d = new Date(Date.now() + n * 86400000)
+  const p = (x) => (x < 10 ? '0' : '') + x
+  return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate())
 }
 
 Page({
@@ -311,11 +322,14 @@ Page({
   onItemMore(e) {
     const id = e.currentTarget.dataset.id
     if (String(id).indexOf('tmp') === 0) return
+    // 前三项改哪天做（出现在那天「今天」页的「今天要做」里），最后一项删除
     wx.showActionSheet({
-      itemList: ['删除'],
-      itemColor: '#C8553D',
+      itemList: ['今天做', '明天做', '不定哪天', '删除'],
       success: (r) => {
-        if (r.tapIndex !== 0) return
+        if (r.tapIndex < 3) {
+          this.setDue(id, r.tapIndex === 2 ? '' : dayOffset(r.tapIndex))
+          return
+        }
         const prev = this.data.lists
         const lists = prev.map((l) => Object.assign({}, l, {
           open: l.open.filter((i) => i.id !== id),
@@ -328,6 +342,18 @@ Page({
         })
       }
     })
+  },
+
+  setDue(id, due) {
+    api.patch('/api/lists/items/' + id, { due }).then((item) => {
+      const lists = this.data.lists.map((l) => Object.assign({}, l, {
+        open: l.open.map((i) => i.id !== id ? i : Object.assign({}, i, {
+          due: item.due, due_text: item.due_text, dueLate: !!(item.due_text && item.due_text.indexOf('已过') === 0)
+        }))
+      }))
+      this.setData({ lists })
+      wx.showToast({ title: item.due_text ? '排到' + item.due_text : '不定哪天了', icon: 'none' })
+    }).catch((err) => wx.showToast({ title: err.message, icon: 'none' }))
   },
 
   // 清单组头部「…」：和家人共享 / 不共享了

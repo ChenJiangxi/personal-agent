@@ -14,6 +14,38 @@ CATEGORIES = ["餐饮", "交通", "购物", "日用", "住房", "娱乐", "医�
 
 # ---------- 清单 ----------
 
+def due_text(due: str | None, tz: str) -> str:
+    """哪天做，按离今天远近说：今天 / 明天 / 后天 / 已过 2 天 / 12月20日（周六）。"""
+    if not due:
+        return ""
+    try:
+        d = date.fromisoformat(due)
+    except ValueError:
+        return ""
+    n = (d - now_local(tz).date()).days
+    if n < 0:
+        return f"已过 {-n} 天"
+    if n <= 2:
+        return ("今天", "明天", "后天")[n]
+    from .goals import day_text
+
+    return day_text(due)
+
+
+def parse_due(text: str | None, user: User) -> str | None:
+    """模型和小程序传来的日期：YYYY-MM-DD；空字符串 = 不定哪天。"""
+    t = (text or "").strip()
+    if not t:
+        return None
+    try:
+        d = date.fromisoformat(t[:10])
+    except ValueError:
+        raise ValueError("日期要写成 YYYY-MM-DD") from None
+    if (d - now_local(user.timezone).date()).days > 366:
+        raise ValueError("最多排到一年以后")
+    return d.isoformat()
+
+
 def list_item_out(i: ListItem, tz: str, by: str | None = None) -> dict:
     """by：共享清单里别人加的项，写是谁加的。"""
     return {
@@ -21,6 +53,8 @@ def list_item_out(i: ListItem, tz: str, by: str | None = None) -> dict:
         "list": i.list_name,
         "content": i.content,
         "done": i.done,
+        "due": i.due,
+        "due_text": due_text(i.due, tz),
         "shared": i.shared_list_id is not None,
         "by": by,
         "created_at": iso_local(i.created_at, tz),
@@ -47,7 +81,8 @@ async def can_edit(s: AsyncSession, user: User, item: ListItem) -> bool:
     return item.shared_list_id in await family.shared_ids(s, user)
 
 
-async def add_items(s: AsyncSession, user: User, list_name: str, contents: list[str]) -> list[ListItem]:
+async def add_items(s: AsyncSession, user: User, list_name: str, contents: list[str],
+                    due: str | None = None) -> list[ListItem]:
     from . import family
 
     name = list_name.strip()[:32] or "待办"
@@ -57,7 +92,7 @@ async def add_items(s: AsyncSession, user: User, list_name: str, contents: list[
         c = (c or "").strip()[:200]
         if not c:
             continue
-        item = ListItem(user_id=user.id, list_name=name, content=c, shared_list_id=shared_id)
+        item = ListItem(user_id=user.id, list_name=name, content=c, shared_list_id=shared_id, due=due)
         s.add(item)
         out.append(item)
     await s.flush()
@@ -107,6 +142,43 @@ async def lists_overview(s: AsyncSession, user: User, *, recent_done_days: int =
     for name in shared_names:
         groups.setdefault(name, [])  # 共享了但还空着的清单也列出来
     return [{"name": k, "items": v, "shared": k in shared_names} for k, v in groups.items()]
+
+
+async def todo_day(s: AsyncSession, user: User, day: str | None = None, *, carry_over: bool = True) -> list[dict]:
+    """某天要做的清单项，按清单分组，组的先后按用户加进去的先后（他怎么分的组就怎么排）。
+    carry_over：把最近一周排了日子、还没做完的也带上（显示「已过 N 天」）；今天做完的也留着，打了勾显示。"""
+    tz = user.timezone
+    day = day or now_local(tz).date().isoformat()
+    cond, _ = await _visible(s, user)
+    start = local_to_utc(datetime.fromisoformat(day), tz)
+    oldest = (date.fromisoformat(day) - timedelta(days=7)).isoformat()  # 只往回带一周，太久的留在清单页
+    rows = (
+        await s.execute(
+            select(ListItem).where(cond, ListItem.due.is_not(None))
+            .where((ListItem.due == day) | ((ListItem.due < day) & (ListItem.due >= oldest) & ListItem.done.is_(False))
+                   if carry_over else ListItem.due == day)
+            .where(ListItem.done.is_(False) | (ListItem.done_at >= start))
+            .order_by(ListItem.created_at, ListItem.id)
+        )
+    ).scalars().all()
+    groups: dict[str, list] = {}
+    for i in rows:
+        groups.setdefault(i.list_name, []).append(list_item_out(i, tz))
+    return [{"name": k, "items": v} for k, v in groups.items()]
+
+
+def render_todo(groups: list[dict], limit: int = 12) -> str:
+    """给模型和推送看的文字：每组一行。"""
+    lines, n = [], 0
+    for g in groups:
+        items = [i for i in g["items"] if not i["done"]]
+        if not items or n >= limit:
+            continue
+        shown = items[: limit - n]
+        n += len(shown)
+        lines.append(f"- {g['name']}：" + "；".join(
+            i["content"] + (f"（{i['due_text']}）" if i["due_text"].startswith("已过") else "") for i in shown))
+    return "\n".join(lines)
 
 
 # ---------- 记账 ----------

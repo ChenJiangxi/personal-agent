@@ -87,6 +87,25 @@
           <image class="bf-art" src="{{s.clay}}" mode="aspectFit" />
         </block>
 
+        <!-- 今天要做：清单里排在今天的，按用户自己的分组 -->
+        <block wx:elif="{{s.type === 'todo'}}">
+          <view class="bf-kicker c-tone bf-in">{{s.kicker}}</view>
+          <view class="row bf-big bf-in bf-in-1"><text class="figure figure-xl">{{s.count}}</text><text class="figure-unit bf-unit">件</text></view>
+          <view class="card bf-panel bf-in bf-in-2">
+            <block wx:for="{{s.groups}}" wx:for-item="g" wx:for-index="gi" wx:key="name">
+              <view class="t-micro c-tone bf-todo-group {{gi ? 'bf-row-line' : ''}}">{{g.name}}</view>
+              <view wx:for="{{g.items}}" wx:for-item="it" wx:key="index" class="row bf-todo-row">
+                <view class="bf-todo-dot"></view>
+                <text class="grow t-body break">{{it.content}}</text>
+                <text wx:if="{{it.late}}" class="t-micro c-accent">{{it.late}}</text>
+              </view>
+            </block>
+            <view wx:if="{{s.more}}" class="t-caption c-2 bf-more">还有 {{s.more}} 件，在「今天」里</view>
+          </view>
+          <view class="bf-ask t-caption c-tone bf-in bf-in-4">做完了跟我说一声，我帮你勾掉</view>
+          <image class="bf-art" src="{{s.clay}}" mode="aspectFit" />
+        </block>
+
         <!-- 快到的日子：大数字倒计时 -->
         <block wx:elif="{{s.type === 'dates'}}">
           <view class="bf-kicker c-tone bf-in">{{s.kicker}}</view>

@@ -227,6 +227,7 @@ class ListItem(Base):
     # 共享清单里的项：user_id 是谁加的，家人都能看能改
     shared_list_id: Mapped[int | None] = mapped_column(ForeignKey("shared_lists.id", ondelete="SET NULL"), index=True)
     done: Mapped[bool] = mapped_column(Boolean, default=False)
+    due: Mapped[str | None] = mapped_column(String(10), index=True)  # 哪天做：用户时区的 YYYY-MM-DD，空 = 不定哪天
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
     done_at: Mapped[datetime | None] = mapped_column(DateTime)
 

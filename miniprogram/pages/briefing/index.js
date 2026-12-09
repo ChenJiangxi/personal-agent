@@ -13,6 +13,7 @@ const LEFT_ZONE = 0.3 // 左边 30% 是上一页
 const LOOK = {
   cover: { tone: '', kicker: '' },
   schedule: { tone: 'tone-persimmon', kicker: '今天的安排', clay: '/assets/clay/calendar.png' },
+  todo: { tone: 'tone-berry', kicker: '今天要做', clay: '/assets/clay/lists.png' },
   dates: { tone: 'tone-coral', kicker: '快到的日子', clay: '/assets/clay/people.png' },
   money: { tone: 'tone-mint', kicker: '钱', clay: '/assets/clay/money.png' },
   goals: { tone: 'tone-sage', kicker: '今天推进一步', clay: '/assets/clay/goals.png' },
@@ -66,6 +67,19 @@ function decorateSlide(s) {
       soon: b.days_left <= 1,
       auto: !!b.auto_renew
     }))
+  } else if (s.type === 'todo') {
+    // 按用户自己的分组，最多显示 7 件，多的到「今天」里看
+    let left = 7
+    let total = 0
+    base.groups = (s.groups || []).map((g) => {
+      const open = (g.items || []).filter((it) => !it.done)
+      total += open.length
+      const shown = open.slice(0, Math.max(0, left))
+      left -= shown.length
+      return { name: g.name, items: shown.map((it) => ({ content: it.content, late: it.due_text && it.due_text.indexOf('已过') === 0 ? it.due_text : '' })) }
+    }).filter((g) => g.items.length)
+    base.count = total
+    base.more = Math.max(0, total - 7)
   } else if (s.type === 'goals') {
     base.shown = (s.items || []).slice(0, 3)
   } else if (s.type === 'ideas') {
