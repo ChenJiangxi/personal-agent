@@ -19,7 +19,14 @@ def build_menu() -> dict:
 
     return {
         "button": [
-            {"type": "click", "name": "今天", "key": "TODAY"},
+            # 点一下就回一条文字，不调模型、不算条数（wechat/menu_queries.py）
+            {"name": "查一查", "sub_button": [
+                {"type": "click", "name": "今天的安排", "key": "TODAY"},
+                {"type": "click", "name": "今天要做", "key": "TODO"},
+                {"type": "click", "name": "早报", "key": "BRIEFING"},
+                {"type": "click", "name": "这个月的钱", "key": "MONEY"},
+                {"type": "click", "name": "上手教程", "key": "TUTORIAL"},
+            ]},
             mini("资料", "pages/library/index"),
             mini("聊天", "pages/chat/index"),
         ]

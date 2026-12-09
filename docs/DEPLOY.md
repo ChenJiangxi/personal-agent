@@ -90,6 +90,7 @@ sudo nginx -t && sudo systemctl reload nginx
 
 ```bash
 cd /srv/personal-agent/server && sudo -u agent .venv/bin/python -m scripts.create_menu
+# 菜单改过（scripts/create_menu.py）就再跑一次；现在是「查一查」（今天的安排、今天要做、早报、这个月的钱、上手教程）+ 资料 + 聊天
 ```
 
 ## 7. 上线后核对

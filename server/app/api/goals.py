@@ -130,3 +130,27 @@ async def delete_step(goal_id: int, step_id: int, user: User = Depends(current_u
     goals.touch(g)
     await s.commit()
     return await goals.goal_out(s, user, g)
+
+
+@router.post("/goals/{goal_id}/unstick")
+async def unstick_goal(goal_id: int, user: User = Depends(current_user), s: AsyncSession = Depends(get_session)):
+    """卡住了：后台查资料、想下一小步，结果（带确认卡片）发到聊天里。会员功能，10 分钟内只能要一次。"""
+    from datetime import timedelta
+
+    from ..agent import unstick
+    from ..locks import spawn
+    from ..models import Goal
+    from ..services import membership
+    from ..timeutil import utcnow
+
+    g = await s.get(Goal, goal_id)
+    if g is None or g.user_id != user.id or g.status != "active":
+        raise HTTPException(404, "找不到这个目标")
+    if not membership.is_member(user):
+        raise HTTPException(403, "让它查资料、想下一步是会员功能")
+    if g.last_checkin_at and utcnow() - g.last_checkin_at < timedelta(minutes=10):
+        raise HTTPException(429, "刚想过一次，去聊天里看看；过几分钟再点")
+    g.last_checkin_at = utcnow()
+    await s.commit()
+    spawn(unstick.run_and_deliver(user.id, g.id, "用户说卡住了，想要下一步"), name=f"unstick:{g.id}")
+    return {"ok": True}

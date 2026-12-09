@@ -701,6 +701,7 @@ Reminder 的 repeat 多一种 `{"freq": "yearly", "time": "09:00", "month": 3, "
 - `POST /api/goals/{id}/steps` `{ "title": "...", "due"?: "2026-12-01" }` → `Goal`（加在最后）
 - `PATCH /api/goals/{id}/steps/{step_id}` `{ "done"?: true, "title"?, "due"?: "..." | null }` → `Goal`
 - `DELETE /api/goals/{id}/steps/{step_id}` → `Goal`
+- `POST /api/goals/{id}/unstick` → `{ "ok": true }`：卡住了，后台查资料、把下一步拆成小步，结果带确认卡片发到聊天里（服务号窗口有余量也发服务号）。会员功能（不是会员 403），10 分钟内只能要一次（429）。主动检查发现会员的目标卡住时也会自己跑这一步（agent/unstick.py）
 
 ## 文档
 

@@ -96,6 +96,32 @@ async def signals(s: AsyncSession, user: User) -> list[str]:
     return out
 
 
+async def _unstick_goal(s: AsyncSession, user: User) -> str:
+    """有卡住的目标、又是会员：推进最该推的那个，返回 goal:<oa|chat|empty|error>；不需要就返回空字符串。"""
+    from ..models import Goal
+    from ..services import membership
+    from . import unstick
+
+    stale = await goals.stale(s, user)
+    if not stale or not membership.is_member(user):
+        return ""
+    gid, text = stale[0]
+    goal = await s.get(Goal, gid)
+    if goal is None:
+        return ""
+    try:
+        result = await unstick.run(s, user, goal, text.split("）：", 1)[-1])
+        ch = await unstick.deliver(s, user, goal, result)
+    except Exception:  # noqa: BLE001
+        log.exception("目标推进失败 user=%s goal=%s", user.id, gid)
+        await s.rollback()
+        ch = "error"
+    # 这几个目标这次都算看过了：checkin_days 天内不再拿来推或问
+    await goals.mark_checked_in(s, user, [g for g, _ in stale])
+    await s.commit()
+    return f"goal:{ch}"
+
+
 async def check(s: AsyncSession, user: User, *, only_people: bool = False) -> str:
     """返回结果说明，便于日志：skipped / no_reply / suppressed / sent:<channel> / inbox。
     only_people：用户 3 天没说话，只提生日纪念日和很久没联系的人，别的不打扰。"""
@@ -104,6 +130,11 @@ async def check(s: AsyncSession, user: User, *, only_people: bool = False) -> st
     sig = [text for _, _, text in await people.signals(s, user)] if only_people else await signals(s, user)
     if not sig:
         return "skipped"
+    # 会员的目标卡住了：不只问一句，自己往前推一步（查资料、拆小步、出确认卡片），这一轮就只办这件
+    if not only_people:
+        done = await _unstick_goal(s, user)
+        if done:
+            return done
     # 很久没进展的目标这次拿去起草了，不管发没发，checkin_days 天内都不再拿它起草
     if not only_people:
         await goals.mark_checked_in(s, user, [gid for gid, _ in await goals.stale(s, user)])

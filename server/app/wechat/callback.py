@@ -195,8 +195,24 @@ async def _event(s, user, msg: dict[str, str]) -> None:
             await stickers.send_now(user, "hello")
             await _send_now(user, tutorial.offer_text(user, first=True))
         return
-    if event == "click" and msg.get("EventKey") == "TODAY":
-        await _send_now(user, await _today_text(s, user))
+    if event == "click":
+        # 菜单「查一查」：点一下就回一条文字，不调模型、不算条数
+        from ..services import tutorial
+        from . import menu_queries
+
+        key = msg.get("EventKey", "")
+        if key == "TODAY":
+            await _send_now(user, await _today_text(s, user))
+        elif key == "TODO":
+            await _send_now(user, await menu_queries.todo_text(s, user))
+        elif key == "BRIEFING":
+            await _send_now(user, await menu_queries.briefing_text(s, user))
+        elif key == "MONEY":
+            await _send_now(user, await menu_queries.money_text(s, user))
+        elif key == "TUTORIAL":
+            text = tutorial.command(user, tutorial.START)
+            await s.commit()
+            await _send_now(user, text)
 
 
 async def _send_now(user, text: str) -> None:

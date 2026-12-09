@@ -81,7 +81,16 @@
       </view>
     </view>
 
-    <view wx:if="{{goal.status === 'active' && goal.checkin_days}}" class="t-caption c-2 gp-checkin">{{goal.checkin_days}} 天没进展，{{agentName}}会来问你</view>
+    <view wx:if="{{goal.status === 'active' && goal.checkin_days}}" class="t-caption c-2 gp-checkin">{{goal.checkin_days}} 天没进展，{{agentName}}会查资料、帮你想下一小步</view>
+
+    <!-- 卡住了：后台查资料、拆小步，结果带确认卡片发到聊天里 -->
+    <view wx:if="{{goal.status === 'active'}}" class="card gp-unstick" hover-class="pressed" hover-stay-time="80" bindtap="onUnstick" aria-role="button" aria-label="卡住了，让{{agentName}}想下一步">
+      <view class="grow">
+        <view class="t-title">卡住了？</view>
+        <view class="t-caption c-2">{{unsticking ? '在想了，想好发到聊天里' : '让' + agentName + '查查资料，把下一步拆成今天就能做的小事'}}</view>
+      </view>
+      <image class="cell-chevron" src="/assets/icons/chevron.svg" mode="aspectFit" />
+    </view>
 
     <view class="gp-actions">
       <block wx:if="{{goal.status === 'active'}}">

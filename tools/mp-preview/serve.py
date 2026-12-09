@@ -1515,6 +1515,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self._json({"detail": "这件事撤销不了"}, 400)
             a["undone"] = True
             return self._json({"activity": a})
+        if re.fullmatch(r"/api/goals/\d+/unstick", path):
+            return self._json({"ok": True})
         m = re.fullmatch(r"/api/goals/(\d+)/steps", path)
         if m:
             g = _goal(int(m.group(1)))

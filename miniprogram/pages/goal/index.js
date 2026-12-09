@@ -1,3 +1,4 @@
+const member = require('../../utils/member')
 const api = require('../../utils/api')
 const cal = require('../../utils/calendar')
 const { decorateGoal } = require('../../utils/format')
@@ -168,6 +169,22 @@ Page({
       if (toast) wx.showToast({ title: toast, icon: 'none' })
     }).catch((err) => {
       this.setData({ busy: false })
+      wx.showToast({ title: err.message, icon: 'none' })
+    })
+  },
+
+  // 卡住了：后台查资料、拆小步；想好了带确认卡片发到聊天里
+  onUnstick() {
+    if (this.data.unsticking) return
+    this.setData({ unsticking: true })
+    api.post('/api/goals/' + this.data.id + '/unstick', {}).then(() => {
+      wx.showToast({ title: '在想了，想好发到聊天里', icon: 'none' })
+    }).catch((err) => {
+      this.setData({ unsticking: false })
+      if (err && err.statusCode === 403 && member.enabled()) {
+        wx.showModal({ title: '会员功能', content: err.message, confirmText: '看看会员', success: (r) => { if (r.confirm) member.open() } })
+        return
+      }
       wx.showToast({ title: err.message, icon: 'none' })
     })
   },
