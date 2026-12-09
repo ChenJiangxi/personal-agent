@@ -120,6 +120,8 @@ async def refresh_ideas(user: User = Depends(current_user), s: AsyncSession = De
 @router.get("/insights/heatmap")
 async def get_heatmap(month: str | None = Query(default=None, pattern=r"^\d{4}-\d{2}$"),
                       user: User = Depends(current_user), s: AsyncSession = Depends(get_session)):
+    if month and not 1 <= int(month[5:]) <= 12:
+        raise HTTPException(400, "月份不对")
     return await insights.heatmap(s, user, month)
 
 

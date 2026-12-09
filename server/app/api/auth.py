@@ -62,7 +62,7 @@ class MePatch(BaseModel):
     agent_name: str | None = Field(default=None, min_length=1, max_length=12)
     agent_style: Literal["gentle", "crisp", "witty"] | None = None
     user_title: str | None = Field(default=None, max_length=8)  # 空字符串 = 不加称呼
-    avatar: Literal["shiba"] | None = None
+    avatar: str | None = Field(default=None, max_length=16)  # 只有记事柴一种；旧版小程序还会传柿子等，照收
     onboarded: bool | None = None
     privacy_version: str | None = Field(default=None, min_length=1, max_length=32)
     proactive: bool | None = None
@@ -112,7 +112,7 @@ async def update_me(body: MePatch, user: User = Depends(current_user), s: AsyncS
     if body.user_title is not None:
         user.user_title = body.user_title.strip() or None
     if body.avatar is not None:
-        user.avatar = body.avatar
+        user.avatar = "shiba"
     if body.onboarded is not None:
         user.onboarded = body.onboarded
         if body.onboarded:

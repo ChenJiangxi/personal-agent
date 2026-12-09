@@ -77,7 +77,6 @@
     <!-- 记住的事：先「关于你」，再按专属页面、目标、人 -->
     <view wx:if="{{!items.length}}" class="state">
       <shiba key="think" />
-      <image class="state-mascot" src="{{avatarHappy}}" mode="aspectFit" />
       <view class="state-title">还不太了解你</view>
       <view class="state-text">多聊几句，它会自己记下来，也会写明是从哪句话记的。</view>
       <button class="btn btn-ink" hover-class="btn-pressed" bindtap="goChat">去聊天</button>

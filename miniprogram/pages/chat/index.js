@@ -998,13 +998,13 @@ Page({
   onInputFocus() {
     clearTimeout(this.chipsTimer)
     this.setData({ inputFocused: true })
-    this.setBar(true)
+    tabbar.hide(this, true) // 只收页签栏，输入栏不挪：键盘按聚焦那一刻的位置推页面，输入栏再往下挪会被键盘挡住一截
   },
 
   onInputBlur() {
     clearTimeout(this.chipsTimer)
     this.chipsTimer = setTimeout(() => this.setData({ inputFocused: false }, () => this.measureBottom()), CHIPS_HIDE_DELAY)
-    this.setBar(false)
+    tabbar.hide(this, this.data.barHidden) // 回到打字前的样子（翻旧消息时收着就继续收着）
   },
 
   // ---------- 对话区尽量大：消息排到屏幕底，输入栏和页签栏浮在上面 ----------
@@ -1054,7 +1054,13 @@ Page({
     this.setData({
       canSend: !this.data.streaming && !uploading && !failed && (this.data.hasInput || ready),
       showMic: !this.data.hasInput && !pending.length
-    }, () => this.measureBottom()) // 附件条、示例出现或消失时，输入栏高度会变
+    }, () => {
+      // 附件条出现或消失时输入栏高度会变；换行由 bindlinechange 量，不必每敲一个字都量
+      if (pending.length !== this.lastPendLen) {
+        this.lastPendLen = pending.length
+        this.measureBottom()
+      }
+    })
   },
 
   onSend() {

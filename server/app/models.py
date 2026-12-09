@@ -38,8 +38,9 @@ class User(Base):
     member_until: Mapped[datetime | None] = mapped_column(DateTime)  # 会员到期时间（UTC）；None 或已过期是免费用户
     # 邀请：自己的邀请码；谁邀请的我（users.id）；我这一笔邀请奖励发过没有（双方各加天数，只发一次）
     ref_code: Mapped[str | None] = mapped_column(String(12), unique=True)
-    referred_by: Mapped[int | None] = mapped_column(Integer, index=True)
+    referred_by: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"), index=True)
     referral_rewarded: Mapped[bool] = mapped_column(Boolean, default=False)
+    referral_count: Mapped[int] = mapped_column(Integer, default=0)  # 作为邀请人已经拿过几次奖励（有上限，注销被邀请人也不回退）
     calendar_token: Mapped[str | None] = mapped_column(String(40), unique=True)  # 订阅日历链接里的密钥；None 表示没开
     briefing_enabled: Mapped[bool] = mapped_column(Boolean, default=True)  # 每天早上做早报
     briefing_time: Mapped[str] = mapped_column(String(5), default="07:30")
@@ -924,3 +925,13 @@ class FocusSession(Base):
     actual_min: Mapped[int] = mapped_column(Integer, default=0)
     status: Mapped[str] = mapped_column(String(16), default="running")  # running | done | cancelled
     reminder_id: Mapped[int | None] = mapped_column(Integer)
+
+
+class ReferralClaim(Base):
+    """领过邀请奖励的微信号（只存加了密钥的单向哈希，注销账号也不删）：同一个微信号注销重来，不能再领、也不能再让邀请人加天数。"""
+
+    __tablename__ = "referral_claims"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    wx_hash: Mapped[str] = mapped_column(String(64), unique=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)

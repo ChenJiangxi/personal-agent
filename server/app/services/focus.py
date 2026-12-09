@@ -6,7 +6,7 @@
 
 from datetime import datetime, timedelta, timezone
 
-from sqlalchemy import func, select
+from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ..models import FocusSession, ListItem, Reminder, User
@@ -36,8 +36,20 @@ def session_out(f: FocusSession, tz: str) -> dict:
     }
 
 
+async def sweep(s: AsyncSession, user: User) -> None:
+    """到点 30 分钟后还没收尾的（用户让它自己走完、没回来点），按计划的分钟数记成做完，回顾和热力图才算得上。"""
+    await s.execute(
+        update(FocusSession)
+        .where(FocusSession.user_id == user.id, FocusSession.status == "running",
+               FocusSession.ends_at <= utcnow() - timedelta(minutes=30))
+        .values(status="done", ended_at=FocusSession.ends_at, actual_min=FocusSession.planned_min)
+    )
+    await s.flush()
+
+
 async def current(s: AsyncSession, user: User) -> FocusSession | None:
     """进行中的那一次（到点后 30 分钟内还算，等用户回来回答做完没有）。"""
+    await sweep(s, user)
     return (await s.execute(
         select(FocusSession).where(FocusSession.user_id == user.id, FocusSession.status == "running",
                                    FocusSession.ends_at > utcnow() - timedelta(minutes=30))
@@ -73,6 +85,8 @@ async def start(s: AsyncSession, user: User, *, minutes: int, item_id: int | Non
 
 async def _close(s: AsyncSession, f: FocusSession, status: str) -> None:
     now = utcnow()
+    if status == "cancelled" and now >= f.ends_at:
+        status = "done"  # 已经到点了：时间是实打实专注过的，不算放弃
     f.status = status
     f.ended_at = now
     f.actual_min = max(0, round((min(now, f.ends_at) - f.started_at).total_seconds() / 60))
@@ -99,6 +113,7 @@ async def finish(s: AsyncSession, user: User, f: FocusSession, *, cancelled: boo
 
 async def minutes_between(s: AsyncSession, user: User, a, b) -> tuple[int, int]:
     """[a, b) 之间专注了几分钟、几次（只算没放弃的）。"""
+    await sweep(s, user)
     row = (await s.execute(
         select(func.coalesce(func.sum(FocusSession.actual_min), 0), func.count())
         .where(FocusSession.user_id == user.id, FocusSession.status == "done",

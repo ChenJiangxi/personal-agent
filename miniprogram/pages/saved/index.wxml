@@ -56,7 +56,6 @@
 
   <view wx:elif="{{!items.length && !q && !kind}}" class="state">
     <shiba key="search" />
-    <image class="state-mascot" src="{{avatarHappy}}" mode="aspectFit" />
     <view class="state-title">还没存东西</view>
     <view class="state-text">在服务号里转发文章给我就会存下来，以后可以问我。小程序里发链接或截图，说「存一下」也行</view>
     <button class="btn btn-ink" hover-class="btn-pressed" bindtap="goChat">去聊天</button>

@@ -163,16 +163,26 @@ async def handle(msg: dict[str, str]) -> None:
                 if a.get("type") == "item_saved":
                     out += "\n" + delivery.mp_link("看收藏", f"pages/saved/detail?id={a['item']['id']}")
             sent = await delivery.send_oa(s, user, out)
-            sticker = next((a["key"] for a in result.actions if a.get("type") == "sticker"), None)
-            if sent and sticker:
-                await stickers.send_oa(s, user, sticker)
-            # 上手教程：这一步做到了就推下一步；第一次在服务号聊天时提一次教程
-            if sent:
+            await s.commit()  # 回复已经发出：先把计数存下，后面的可选消息出错不影响它
+            if not sent:
+                return
+            try:
+                sticker = next((a["key"] for a in result.actions if a.get("type") == "sticker"), None)
+                if sticker:
+                    await stickers.send_oa(s, user, sticker)
+                    await s.commit()
+                # 上手教程：这一步做到了就推下一步；第一次在服务号聊天时提一次教程
                 before = user.oa_tutorial or 0
                 nxt = tutorial.after_turn(user, text=text or "", actions=result.actions, had_image=bool(atts))
-                if nxt and await delivery.send_oa(s, user, nxt) and before == 4 and user.oa_tutorial == tutorial.DONE:
-                    await stickers.send_oa(s, user, "party")
-            await s.commit()
+                await s.commit()
+                if nxt and await delivery.send_oa(s, user, nxt):
+                    await s.commit()
+                    if before == 4 and user.oa_tutorial == tutorial.DONE:
+                        await stickers.send_oa(s, user, "party")
+                        await s.commit()
+            except Exception:  # noqa: BLE001  表情、教程都是锦上添花
+                log.exception("服务号回复之后的表情或教程没发出去 user=%s", user.id)
+                await s.rollback()
 
 
 async def _event(s, user, msg: dict[str, str]) -> None:

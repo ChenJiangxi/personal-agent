@@ -598,4 +598,4 @@ button.btn[disabled] { opacity: 0.4; }
 .lt-bar-title { position: absolute; left: 0; right: 0; text-align: center; font-size: 32rpx; font-weight: 600; }
 
 /* 页签页：底部给悬浮页签栏留位置 */
-.tab-page { padding-bottom: var(--tabbar-space); }
+.tab-page { box-sizing: border-box; padding-bottom: var(--tabbar-space); }

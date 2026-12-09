@@ -106,6 +106,7 @@ async def _unstick_goal(s: AsyncSession, user: User) -> str:
     if not stale or not membership.is_member(user):
         return ""
     gid, text = stale[0]
+    uid = user.id
     goal = await s.get(Goal, gid)
     if goal is None:
         return ""
@@ -113,8 +114,9 @@ async def _unstick_goal(s: AsyncSession, user: User) -> str:
         result = await unstick.run(s, user, goal, text.split("）：", 1)[-1])
         ch = await unstick.deliver(s, user, goal, result)
     except Exception:  # noqa: BLE001
-        log.exception("目标推进失败 user=%s goal=%s", user.id, gid)
+        log.exception("目标推进失败 user=%s goal=%s", uid, gid)
         await s.rollback()
+        await s.refresh(user)  # 回滚后对象过期，下面还要用 user
         ch = "error"
     # 这几个目标这次都算看过了：checkin_days 天内不再拿来推或问
     await goals.mark_checked_in(s, user, [g for g, _ in stale])

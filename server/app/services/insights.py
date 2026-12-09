@@ -173,7 +173,9 @@ async def _focus(s: AsyncSession, user: User, a: datetime, b: datetime) -> dict:
 async def heatmap(s: AsyncSession, user: User, month: str | None = None) -> dict:
     """一个月里每天做完了几件：确认的提醒、勾掉的清单项、打卡、完成的专注，加在一起。"""
     from ..models import FocusSession, ListItem
+    from . import focus
 
+    await focus.sweep(s, user)
     tz = user.timezone
     today = now_local(tz).date()
     if month:

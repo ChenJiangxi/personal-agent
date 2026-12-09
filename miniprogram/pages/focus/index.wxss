@@ -11,7 +11,7 @@
 .fc-bar-fill { height: 100%; border-radius: 999rpx; background: var(--accent); transition: width 900ms linear; }
 .fc-actions { width: 100%; margin-top: auto; padding: 48rpx 0 64rpx; display: flex; flex-direction: column; gap: 20rpx; }
 .fc-opts { display: flex; justify-content: center; gap: 16rpx; margin-bottom: 16rpx; }
-.fc-opt { padding: 12rpx 28rpx; }
+.fc-opt { min-height: 88rpx; padding: 0 28rpx; display: flex; align-items: center; }
 .fc-opt-on { background: var(--ink); color: var(--card); }
 .fc-hint, .fc-ask { text-align: center; margin-bottom: 8rpx; }
 .fc-quit { color: var(--ink-2); }

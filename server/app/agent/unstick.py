@@ -101,6 +101,7 @@ async def run_and_deliver(user_id: int, goal_id: int, stuck: str) -> None:
         goal = await s.get(Goal, goal_id)
         if user is None or goal is None or goal.user_id != user_id or goal.status != "active":
             return
+        title = goal.title  # 回滚后对象会过期，出错时要用的先存下
         try:
             result = await run(s, user, goal, stuck)
             await deliver(s, user, goal, result)
@@ -108,5 +109,5 @@ async def run_and_deliver(user_id: int, goal_id: int, stuck: str) -> None:
             log.exception("目标推进失败 goal=%s", goal_id)
             await s.rollback()
             s.add(Message(user_id=user_id, role="assistant", channel="push",
-                          text=f"「{goal.title}」的下一步这次没想出来，过会儿再点一次试试。"))
+                          text=f"「{title}」的下一步这次没想出来，过会儿再点一次试试。"))
             await s.commit()

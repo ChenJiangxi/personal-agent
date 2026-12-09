@@ -27,5 +27,6 @@ async def enter_code(body: CodeIn, user: User = Depends(current_user), s: AsyncS
     why = await referral.attach(s, user, body.code)
     if why:
         raise HTTPException(400, why)
+    out = await referral.status(s, user)  # 可能顺带生成自己的邀请码，放在提交之前
     await s.commit()
-    return await referral.status(s, user)
+    return out

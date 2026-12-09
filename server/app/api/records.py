@@ -1,6 +1,6 @@
 """记录页：清单、账本、习惯。"""
 
-from datetime import datetime
+from datetime import date, datetime
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
@@ -21,6 +21,10 @@ router = APIRouter()
 async def list_day(day: str = Query(pattern=r"^\d{4}-\d{2}-\d{2}$"), user: User = Depends(current_user),
                    s: AsyncSession = Depends(get_session)):
     """某一天要做的，按用户的分组。看今天时带上最近一周没做完的。"""
+    try:
+        date.fromisoformat(day)
+    except ValueError:
+        raise HTTPException(400, "日期不对") from None
     today = records.today_str(user)
     return {"day": day, "groups": await records.todo_day(s, user, day, carry_over=day == today)}
 

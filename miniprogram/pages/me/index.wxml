@@ -246,7 +246,7 @@
           <view class="icon-tile icon-solid tone-coral"><image class="icon-m" src="/assets/icons/gift.svg" mode="aspectFit" /></view>
           <view class="grow">
             <view class="cell-title">邀请朋友</view>
-            <view class="cell-sub">朋友填你的邀请码，你们各得 {{referralDays}} 天会员</view>
+            <view class="cell-sub">复制你的邀请码，或者填朋友的</view>
           </view>
           <image class="cell-chevron" src="/assets/icons/chevron.svg" mode="aspectFit" />
         </view>

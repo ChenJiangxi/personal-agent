@@ -28,7 +28,7 @@ GAP_SEC = 180
 MEDIA_TTL = 2.5 * 86400  # 临时素材 3 天过期，提前半天重新上传
 _last: dict[int, float] = {}  # user_id → 上次发表情的时间（单进程，重启后清零无所谓）
 _media: dict[str, tuple[str, float]] = {}  # key → (media_id, 上传时间)
-_media_lock = asyncio.Lock()
+_media_locks: dict[str, asyncio.Lock] = {}
 
 _GREET = re.compile(r"^(hi|hello|hey|你好|您好|在吗|在不在|嗨|哈喽|喂)[!！。.~～?？]*$", re.I)
 _THANKS = re.compile(r"谢谢|多谢|感谢|辛苦了|你真好|爱你")
@@ -123,7 +123,7 @@ def take(user_id: int, key: str) -> bool:
 async def _media_id(key: str) -> str:
     from ..wechat import oa
 
-    async with _media_lock:
+    async with _media_locks.setdefault(key, asyncio.Lock()):
         hit = _media.get(key)
         if hit and time.time() - hit[1] < MEDIA_TTL:
             return hit[0]
@@ -146,12 +146,12 @@ async def send_now(user: User, key: str) -> None:
         _media.pop(key, None)
 
 
-async def send_oa(s: AsyncSession, user: User, key: str) -> bool:
-    """在服务号里发一张表情。窗口里少于 2 条余量、或出任何错，都只是不发。"""
+async def send_oa(s: AsyncSession, user: User, key: str, *, min_left: int = 4) -> bool:
+    """在服务号里发一张表情。窗口里少于 min_left 条余量（默认 4：发完还剩 3 条给提醒和追问）、或出任何错，都只是不发。"""
     from ..reminders import delivery
     from ..wechat import oa
 
-    if key not in KEYS or delivery.window_left(user) < 2:
+    if key not in KEYS or delivery.window_left(user) < min_left:
         return False
     try:
         await oa.send_image(user.oa_openid, await _media_id(key))

@@ -175,8 +175,7 @@ async def deliver(s: AsyncSession, user: User, r: Reminder, occ: Occurrence, *, 
         s.add(Message(user_id=user.id, role="assistant", text=_plain(oa_text), channel="push", occurrence_id=occ.id,
                       actions=acts))
         await s.flush()
-        if key and channel == "oa":
-            await stickers.send_oa(s, user, key)
+        # 到点提醒的表情只放进小程序聊天记录，不在服务号里另发一条：服务号 48 小时只能发 5 条，要留给提醒和追问
     return channel
 
 
@@ -187,7 +186,7 @@ async def send_heads_up(s: AsyncSession, user: User, r: Reminder) -> str | None:
     mins = max(1, round((r.next_fire_at - utcnow()).total_seconds() / 60))
     text = f"⏳ 还有 {mins} 分钟：{r.title}（{local:%H:%M}）" + (f"\n{r.lead_note}" if r.lead_note else "")
     channel = None
-    if await send_oa(s, user, text):
+    if window_left(user) >= 2 and await send_oa(s, user, text):  # 留至少 1 条给正点那条
         channel = "oa"
     else:
         tid = get_settings().mp_reminder_template_id

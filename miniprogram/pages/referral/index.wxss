@@ -2,7 +2,6 @@
 .rf-label { margin-top: 8rpx; }
 .rf-code { margin: 8rpx 0 16rpx; font-size: 72rpx; font-weight: 600; letter-spacing: 0.16em; color: var(--ink); }
 .rf-rule { margin-bottom: 32rpx; text-align: left; }
-.rf-btns { gap: 20rpx; }
 .rf-enter { display: flex; align-items: center; gap: 20rpx; padding: 20rpx 24rpx 20rpx 32rpx; }
 .rf-input { font-size: 32rpx; letter-spacing: 0.1em; }
 .rf-note { margin: 12rpx 8rpx 0; }

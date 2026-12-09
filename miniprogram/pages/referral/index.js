@@ -1,5 +1,5 @@
-// 邀请朋友：自己的邀请码、分享卡片（带 ref）、战绩；新用户可以填朋友的邀请码。
-// 文案只说规则，不写「分享得奖励」这类话（小程序运营规范里的诱导分享条款）。
+// 邀请朋友：自己的邀请码（复制给朋友）、进展；新用户可以填朋友的邀请码。
+// 不放分享按钮、分享卡片不带邀请码：「邀请得奖励 + 分享按钮」是审核常见的诱导分享拒绝理由。
 const api = require('../../utils/api')
 const { identity } = require('../../utils/avatar')
 
@@ -38,11 +38,8 @@ Page({
     })
   },
 
+  // 分享卡片不带邀请码、不提奖励（小程序运营规范里有「诱导分享」的条款）；邀请只靠复制邀请码、对方手动填
   onShareAppMessage() {
-    const c = this.data.st && this.data.st.code
-    return {
-      title: '我在用' + this.data.agentName + '记事、设提醒，你也试试',
-      path: '/pages/chat/index' + (c ? '?ref=' + c : '')
-    }
+    return { title: '我在用' + this.data.agentName + '记事、设提醒', path: '/pages/chat/index' }
   }
 })

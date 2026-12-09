@@ -72,7 +72,10 @@ async def run(stop: asyncio.Event) -> None:
 
 
 async def tick() -> None:
-    await send_heads_up()
+    try:
+        await send_heads_up()  # 可选功能：出错只记日志，正点提醒照常
+    except Exception:  # noqa: BLE001
+        log.exception("开始前提醒这一轮出错")
     await materialize_due()
     await deliver_pending()
     await nag_unconfirmed()

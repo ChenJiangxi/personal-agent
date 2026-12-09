@@ -503,6 +503,10 @@ Page({
         tasks: visibleTasks(res.tasks, this.data.tasks)
       })
       const goals = (res.goals || []).slice(0, GOALS_SHOWN).map(decorateGoal)
+      // 选过的日子已经不在这一周里（比如跨过了午夜），回到今天
+      if (this.data.todoDay && !(res.todo_week || []).some((d) => d.day === this.data.todoDay)) {
+        this.setData({ todoDay: '', todoDayText: '今天' })
+      }
       const week = decorateDays(res.todo_week, this.data.todoDay)
       // 看的是别的日子时，那天的单子另取，这里只更新日期条
       const onToday = !this.data.todoDay || this.data.todoDay === (week[0] && week[0].day)

@@ -14,11 +14,8 @@
       <shiba key="love" size="s" />
       <view class="t-micro c-2 rf-label">我的邀请码</view>
       <view class="rf-code num" bindtap="onCopy" aria-role="button" aria-label="邀请码 {{st.code}}，点一下复制">{{st.code}}</view>
-      <view class="t-caption c-2 rf-rule">朋友第一次用{{agentName}}时填这个码，完成首次设置后，你们各得 {{st.days}} 天会员。每人最多算 {{st.max_times}} 次。</view>
-      <view class="row rf-btns">
-        <button class="btn btn-soft grow" hover-class="btn-pressed" bindtap="onCopy">复制邀请码</button>
-        <button class="btn btn-ink grow" hover-class="btn-pressed" open-type="share">发给朋友</button>
-      </view>
+      <view class="t-caption c-2 rf-rule">朋友第一次用{{agentName}}时，在「我的 → 邀请朋友」里填这个码。完成首次设置后，双方各加 {{st.days}} 天会员，每人最多算 {{st.max_times}} 次。</view>
+      <button class="btn btn-ink btn-block" hover-class="btn-pressed" bindtap="onCopy">复制邀请码</button>
     </view>
 
     <view class="group-label">进展</view>

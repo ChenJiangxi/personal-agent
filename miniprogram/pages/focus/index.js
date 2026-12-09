@@ -43,8 +43,31 @@ Page({
   resume() {
     getApp().ensureLogin().then(() => api.get('/api/focus/current')).then((res) => {
       const f = res && res.session
-      if (f && f.status === 'running') this.run(f)
-      else this.setData({ state: 'idle' })
+      if (!f || f.status !== 'running') {
+        this.setData({ state: 'idle' })
+        return
+      }
+      const asked = this.data.itemId
+      if (!asked || asked === f.item_id) {
+        this.run(f)
+        return
+      }
+      // 上一个还没结束，这次点的是另一件：问一声，别悄悄换掉
+      const wanted = { itemId: asked, title: this.data.title }
+      wx.showModal({
+        title: '上一个专注还没结束',
+        content: '「' + f.title + '」还在计时。',
+        confirmText: '继续上一个',
+        cancelText: '换成这件',
+        success: (r) => {
+          if (r.confirm) {
+            this.run(f)
+            return
+          }
+          api.post('/api/focus/' + f.id + '/finish', { cancelled: true }).catch(() => {})
+          this.setData(Object.assign({ state: 'idle' }, wanted))
+        }
+      })
     }).catch(() => this.setData({ state: 'idle' }))
   },
 
@@ -107,7 +130,13 @@ Page({
       success: (r) => {
         if (!r.confirm) return
         this.stopTimer()
-        this.finish({ cancelled: true }).then(() => wx.navigateBack({ fail: () => wx.switchTab({ url: '/pages/board/index' }) }))
+        this.finish({ cancelled: true }).then((res) => {
+          if (!res) { // 没结束成功：留在这页，接着计时
+            this.timer = setInterval(() => this.tick(), 1000)
+            return
+          }
+          wx.navigateBack({ fail: () => wx.switchTab({ url: '/pages/board/index' }) })
+        })
       }
     })
   },

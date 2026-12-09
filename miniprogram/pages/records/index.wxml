@@ -29,7 +29,6 @@
 
     <view wx:elif="{{!goals.length && !closedGoals.length}}" class="state">
       <shiba key="cheer" />
-      <image class="state-mascot" src="{{avatarHappy}}" mode="aspectFit" />
       <view class="state-title">还没有目标</view>
       <view class="state-text">在聊天里说「我想年底前考过 N2」，我帮你拆成几步，跟着进度提醒你</view>
       <button class="btn btn-ink" hover-class="btn-pressed" bindtap="goChat">去聊天</button>
@@ -110,7 +109,6 @@
 
     <view wx:elif="{{!lists.length}}" class="state">
       <shiba key="noted" />
-      <image class="state-mascot" src="{{avatarHappy}}" mode="aspectFit" />
       <view class="state-title">还没有清单</view>
       <view class="state-text">在聊天里说「帮我记一下：要买牛奶和鸡蛋」，我就记进购物清单</view>
       <button class="btn btn-ink" hover-class="btn-pressed" bindtap="onNewList">新建清单</button>
@@ -238,7 +236,6 @@
 
     <view wx:elif="{{exp && !exp.count}}" class="state">
       <shiba key="money" />
-      <image class="state-mascot" src="{{avatarHappy}}" mode="aspectFit" />
       <view class="state-title">{{monthText}}还没记账</view>
       <view class="state-text">在聊天里说「午饭花了 32」就记上了，发票拍给我也行</view>
     </view>
@@ -295,7 +292,6 @@
 
     <view wx:elif="{{!docs.length}}" class="state">
       <shiba key="okay" />
-      <image class="state-mascot" src="{{avatarHappy}}" mode="aspectFit" />
       <view class="state-title">还没有文档</view>
       <view class="state-text">在聊天里说「帮我写个请假条」，写好的东西都存在这里，能用 Word 打开转发</view>
       <button class="btn btn-ink" hover-class="btn-pressed" bindtap="goChat">去聊天</button>
@@ -339,7 +335,6 @@
 
     <view wx:elif="{{!habits.length}}" class="state">
       <shiba key="praise" />
-      <image class="state-mascot" src="{{avatarHappy}}" mode="aspectFit" />
       <view class="state-title">还没有习惯</view>
       <view class="state-text">在聊天里说「我想每天早上 7 点跑步」，我每天提醒你打卡</view>
       <button class="btn btn-ink" hover-class="btn-pressed" bindtap="openHabitSheet">新习惯</button>
