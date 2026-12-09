@@ -7,7 +7,7 @@ const FEATURES = {
   goals: { tone: 'sage', clay: 'goals', label: '目标' },
   money: { tone: 'mint', clay: 'money', label: '钱' },
   family: { tone: 'lilac', clay: 'family', label: '家庭' },
-  remind: { tone: 'persimmon', clay: 'calendar', label: '提醒' },
+  remind: { tone: 'persimmon', clay: 'remind', label: '提醒' },
   calendar: { tone: 'persimmon', clay: 'calendar', label: '日历' },
   mail: { tone: 'sky', clay: 'mail', label: '邮箱' },
   lists: { tone: 'berry', clay: 'lists', label: '清单' },

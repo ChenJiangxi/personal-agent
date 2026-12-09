@@ -358,27 +358,26 @@ button.btn[disabled] { opacity: 0.4; }
 
 /* ---------- 软陶图标（assets/clay/*.png，透明底） ---------- */
 .clay { flex: none; display: block; }
-.clay-s { width: 48rpx; height: 48rpx; border-radius: 11rpx; }
-.clay-m { width: 72rpx; height: 72rpx; border-radius: 17rpx; }
-.clay-l { width: 104rpx; height: 104rpx; border-radius: 24rpx; }
-.clay-xl { width: 160rpx; height: 160rpx; border-radius: 38rpx; }
+.clay-s { width: 48rpx; height: 48rpx; }
+.clay-m { width: 72rpx; height: 72rpx; }
+.clay-l { width: 104rpx; height: 104rpx; }
+.clay-xl { width: 160rpx; height: 160rpx; }
 
-/* 列表行开头：一个尺寸、一个圆角，图片铺满，不再叠加旧版样式。 */
+/* 列表行开头：功能色浅底的圆角方块，软陶小物件放在中间，四周留一圈底色。 */
 .icon-tile {
   flex: none;
   width: 64rpx;
   height: 64rpx;
-  border-radius: 15rpx;
-  overflow: hidden;
+  border-radius: 19rpx;
   background: var(--tone-soft);
   display: flex;
   align-items: center;
   justify-content: center;
 }
-.icon-tile .clay { width: 100%; height: 100%; }
+.icon-tile .clay { width: 48rpx; height: 48rpx; }
 .icon-tile .icon-m { width: 36rpx; height: 36rpx; }
-.icon-tile-l { width: 96rpx; height: 96rpx; border-radius: 23rpx; }
-.icon-tile-l .clay { width: 100%; height: 100%; }
+.icon-tile-l { width: 96rpx; height: 96rpx; border-radius: 28rpx; }
+.icon-tile-l .clay { width: 72rpx; height: 72rpx; }
 
 /* 首字头像：人、家庭成员。颜色用 tone-* 按名字散开 */
 .avatar-letter {

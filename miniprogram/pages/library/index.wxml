@@ -64,7 +64,7 @@
             aria-role="link"
             aria-label="{{row.title}}{{row.value ? '，' + row.value : ''}}"
           >
-            <view class="icon-tile"><image class="clay" src="/assets/clay/{{row.icon}}.png" mode="aspectFit" /></view>
+            <view class="icon-tile {{row.tone}}"><image class="clay" src="/assets/clay/{{row.icon}}.png" mode="aspectFit" /></view>
             <text class="grow cell-title">{{row.title}}</text>
             <text wx:if="{{row.value}}" class="cell-value num ellipsis hub-value">{{row.value}}</text>
             <image class="cell-chevron" src="/assets/icons/chevron.svg" mode="aspectFit" />

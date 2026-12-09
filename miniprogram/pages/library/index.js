@@ -16,7 +16,7 @@ const GROUPS = [
     { key: 'lists', title: '清单', icon: 'lists', url: '/pages/records/index?tab=lists' },
     { key: 'goals', title: '目标', icon: 'goals', url: '/pages/records/index?tab=goals' },
     { key: 'habits', title: '习惯', icon: 'habits', url: '/pages/records/index?tab=habits' },
-    { key: 'focus', title: '专注', icon: 'tasks', url: '/pages/focus/index' }
+    { key: 'focus', title: '专注', icon: 'focus', url: '/pages/focus/index' }
   ] },
   { key: 'life', label: '生活', rows: [
     { key: 'money', title: '钱', icon: 'money', url: '/pages/money/index' },
@@ -44,6 +44,15 @@ const GROUPS = [
     { key: 'abilities', title: '它会做的事', icon: 'abilities', url: '/pages/abilities/index' }
   ] }
 ]
+
+// 每行图标的浅色底，跟软陶物件的颜色走
+const ROW_TONE = {
+  remind: 'coral', calendar: 'persimmon', recorder: 'lilac', lists: 'berry', goals: 'sage', habits: 'sage',
+  focus: 'amber', money: 'mint', health: 'coral', family: 'lilac', journal: 'persimmon', insights: 'sky',
+  saved: 'amber', docs: 'sky', people: 'coral', mail: 'sky', auto: 'amber', web: 'mint', tasks: 'sky',
+  activity: 'sage', memory: 'berry', intents: 'coral', skills: 'amber', abilities: 'persimmon'
+}
+GROUPS.forEach((g) => g.rows.forEach((r) => { r.tone = 'tone-' + (ROW_TONE[r.icon] || 'persimmon') }))
 
 function money(n) {
   return '¥' + formatMoney(n).replace(/\.00$/, '')

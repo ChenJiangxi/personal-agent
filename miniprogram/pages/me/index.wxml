@@ -181,13 +181,13 @@
       <view class="group-label">连接</view>
       <view class="card">
         <view class="cell has-icon" hover-class="pressed" hover-stay-time="80" bindtap="openMail" aria-role="link" aria-label="邮箱，{{mailText}}">
-          <view class="icon-tile"><image class="clay" src="/assets/clay/mail.png" mode="aspectFit" /></view>
+          <view class="icon-tile tone-sky"><image class="clay" src="/assets/clay/mail.png" mode="aspectFit" /></view>
           <text class="grow cell-title">邮箱</text>
           <text class="cell-value ellipsis me-value {{mailWarn ? 'c-warn' : ''}}">{{mailText}}</text>
           <image class="cell-chevron" src="/assets/icons/chevron.svg" mode="aspectFit" />
         </view>
         <view class="cell has-icon line" hover-class="pressed" hover-stay-time="80" bindtap="openCalendar" aria-role="link" aria-label="订阅日历">
-          <view class="icon-tile"><image class="clay" src="/assets/clay/calendar.png" mode="aspectFit" /></view>
+          <view class="icon-tile tone-persimmon"><image class="clay" src="/assets/clay/calendar.png" mode="aspectFit" /></view>
           <view class="grow">
             <view class="cell-title">订阅日历</view>
             <view class="cell-sub">提醒和生日同步到手机日历</view>

@@ -163,7 +163,7 @@
       <!-- 做完的事：这个月每天做完了几件（确认的提醒、勾掉的待办、打卡、专注），周一开头的月历 -->
       <view wx:if="{{heat}}" class="card ins-card tone-persimmon rise rise-1">
         <view class="ins-head">
-          <view class="icon-tile"><image class="clay" src="/assets/clay/tasks.png" mode="aspectFit" /></view>
+          <view class="icon-tile"><image class="clay" src="/assets/clay/activity.png" mode="aspectFit" /></view>
           <text class="ins-title">做完的事</text>
           <view class="grow"></view>
           <view class="icon-btn" hover-class="pressed" bindtap="onHeatPrev" aria-role="button" aria-label="上个月"><text class="hm-arrow">‹</text></view>
@@ -277,7 +277,7 @@
             <text class="figure figure-l">{{view.focus.minutes}}</text><text class="figure-unit">分钟</text>
             <view class="tile-meta">{{view.focus.count ? view.focus.count + ' 次' : '在「今天要做」里点计时开始'}}</view>
           </view>
-          <image class="tile-art ins-art" src="/assets/clay/tasks.png" mode="aspectFit" />
+          <image class="tile-art ins-art" src="/assets/clay/focus.png" mode="aspectFit" />
         </view>
 
         <view class="tile tile-tint tone-coral" hover-class="press-scale" bindtap="onPeople" aria-role="link" aria-label="身边的人">
