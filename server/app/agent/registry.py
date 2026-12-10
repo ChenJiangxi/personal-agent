@@ -152,6 +152,32 @@ def parallel_ok(name: str) -> bool:
     return risk_of(name) == "read" and name != "find_tools"
 
 
+# ---------- 外部内容之后的边界（runner.TurnGuard 用） ----------
+
+# 结果里带着外人写的文字：网页、邮件、收藏的文章、外部服务的返回。
+# 搜索摘要只有一两句，不算（不然「搜一下再帮我设提醒」也要先确认）；recall 只有翻到邮件、收藏、文件时才算
+EXTERNAL = {
+    "read_webpage", "browse", "email_search", "email_read", "email_attachment", "search_saved", "read_saved", "recall",
+}
+RECALL_EXTERNAL = {"email", "saved", "files"}
+# 读过外部内容以后仍然可以直接办的改动：只是往用户自己的数据里加东西、看得见、能撤销，
+# 而且不会变成以后每轮都带着的指令（记忆、画像、做法、约定、自动化这些不在里面）
+SAFE_AFTER_EXTERNAL = {
+    "create_reminder", "schedule_followup", "confirm_occurrence", "snooze_occurrence",
+    "add_list_items", "set_list_items_due", "check_list_items",
+    "add_expense", "bill_save", "save_item", "email_attachment",
+    "save_document", "update_document", "create_goal", "update_goal",
+    "create_habit", "checkin_habit", "journal_save", "meal_log", "health_log",
+    "space_create", "space_update", "topic_follow", "create_image",
+}
+# 会按网址出去访问的工具：读过外部内容以后，只能去用户或读到的内容里出现过的网址
+OUTBOUND = {"read_webpage", "browse"}
+
+
+def is_external(name: str) -> bool:
+    return name in EXTERNAL or name.startswith("mcp_")
+
+
 def title_of(name: str) -> str:
     g = GROUP_BY_ID.get(GROUP_OF.get(name, ""))
     if g and name in g.titles:
