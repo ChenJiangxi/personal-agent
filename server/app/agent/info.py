@@ -19,6 +19,11 @@ UA = "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.1
 
 # ---------- 搜索 ----------
 
+def _plain(text: str) -> str:
+    """搜索摘要里的 <strong> 之类标签去掉。"""
+    return html.unescape(re.sub(r"<[^>]+>", "", text)).strip()
+
+
 async def web_search(query: str, count: int = 6, recent: bool = False) -> dict:
     """recent=True：只要最近几天的（话题订阅用）。"""
     st = get_settings()
@@ -59,6 +64,25 @@ async def web_search(query: str, count: int = 6, recent: bool = False) -> dict:
                     for r in (data.get("results") or [])[:count]
                 ]
                 return {"ok": True, "answer": data.get("answer") or "", "results": results}
+            if provider == "brave":
+                # Brave Search：海外服务器、开发时用；国内服务器多半连不上，正式上线用博查
+                cjk = any("\u4e00" <= ch <= "\u9fff" for ch in query)
+                resp = await c.get(
+                    "https://api.search.brave.com/res/v1/web/search",
+                    params={"q": query, "count": count, **({"search_lang": "zh-hans"} if cjk else {}),
+                            **({"freshness": "pw"} if recent else {})},
+                    headers={"X-Subscription-Token": st.search_api_key, "Accept": "application/json"},
+                )
+                if resp.status_code != 200:
+                    log.warning("Brave 搜索 HTTP %s", resp.status_code)
+                    return {"ok": False, "error": "搜索服务暂时不可用"}
+                items = ((resp.json().get("web") or {}).get("results")) or []
+                results = [
+                    {"title": _plain(r.get("title") or ""), "url": r.get("url", ""),
+                     "snippet": _plain(r.get("description") or "")[:500], "date": r.get("page_age") or r.get("age") or ""}
+                    for r in items[:count]
+                ]
+                return {"ok": True, "results": results}
     except Exception as e:  # noqa: BLE001
         log.warning("搜索失败：%s", e)
         return {"ok": False, "error": "搜索服务暂时不可用"}
