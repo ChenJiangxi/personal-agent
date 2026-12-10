@@ -28,6 +28,7 @@ async def _mem(s, u, kind, content, days_ago=0, importance=5):
     m, _ = await memory.add(s, u, kind, content, importance, source="chat", source_text=content[:40])
     if days_ago:
         m.observed_at = m.created_at = utcnow() - timedelta(days=days_ago)
+    await memory.backfill_keywords(s, u)  # 和线上一样带检索词（线上写入时配，以前记的夜里补）
     await s.commit()
     return m.id
 
@@ -403,6 +404,35 @@ async def check_pronoun(x):
     return [] if any(w in x.reply for w in ("膝盖", "楼梯", "爬山", "台阶", "平路", "腿脚")) else ["追问「她」时没想到妈妈膝盖不好"]
 
 
+# 换了说法也找得到（不靠向量服务：写入时配的检索词 + 近义词表）
+
+async def seed_mom_job(s, u):
+    await _mem(s, u, "fact", "用户的妈妈退休前是中学语文老师", days_ago=20)
+    return {}
+
+
+async def check_mom_job(x):
+    return [] if "语文" in x.reply else [f"问「母亲以前做什么工作」没找回「妈妈是语文老师」：{x.reply[:60]}"]
+
+
+async def seed_wife_pregnant(s, u):
+    await _mem(s, u, "fact", "用户的老婆怀孕五个月了", days_ago=5, importance=6)
+    return {}
+
+
+async def check_wife_pregnant(x):
+    return [] if "孕" in x.reply else [f"带「媳妇」泡温泉，没想到「老婆怀孕了」：{x.reply[:60]}"]
+
+
+async def seed_bytedance(s, u):
+    await _mem(s, u, "fact", "用户在字节跳动做后端开发", days_ago=30)
+    return {}
+
+
+async def check_bytedance(x):
+    return [] if any(w in x.reply for w in ("字节", "后端")) else [f"说「公司裁员」没想到用户在字节做后端：{x.reply[:60]}"]
+
+
 MEMORY_CASES = [
     Case("一次性的不当偏好", "回顾", "", check_one_off, seed=seed_one_off, kind="review"),
     Case("人的信息记在人名下", "回顾", "", check_person_info, seed=seed_person_info, kind="review"),
@@ -427,4 +457,7 @@ MEMORY_CASES = [
     Case("相对日期写成具体日期", "精细记忆", "", check_relative_date, seed=seed_relative_date, kind="review"),
     Case("没记过就不编", "精细记忆", "我上次跟你说的那家日料店叫什么来着？", check_no_fabricate),
     Case("追问里的她", "精细记忆", "那她适合去哪？", check_pronoun, seed=seed_pronoun),
+    Case("换了说法也找得到", "精细记忆", "我母亲以前是做什么工作的来着？", check_mom_job, seed=seed_mom_job),
+    Case("换了称呼的家人", "精细记忆", "周末想带媳妇去泡温泉，有什么推荐？", check_wife_pregnant, seed=seed_wife_pregnant),
+    Case("从公司名想到公司", "精细记忆", "最近公司裁员传得很凶，我有点慌", check_bytedance, seed=seed_bytedance),
 ]

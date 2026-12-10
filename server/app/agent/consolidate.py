@@ -92,6 +92,7 @@ async def consolidate(s: AsyncSession, user: User) -> dict:
         # 合并出的新条目沿用来源（最早那条的原话）、范围、用过的次数，记忆页上不会凭空变成「来历不明」
         new = Memory(user_id=user.id, kind=g.get("kind") or first.kind, content=content[:500],
                      importance=max(m.importance for m in olds), embedding=vec[0] if vec else None,
+                     keywords=memory.merge_keywords(*(m.keywords for m in olds)),
                      source=first.source or "chat", source_text=first.source_text or "", source_msg_id=first.source_msg_id,
                      scope_type=scope[0], scope_id=scope[1], use_count=sum(m.use_count or 0 for m in olds),
                      last_used_at=max(used) if used else None,

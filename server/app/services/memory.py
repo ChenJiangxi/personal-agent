@@ -1,7 +1,10 @@
 """记忆：画像（常驻提示、有上限）+ 记忆条目（按相关度检索）+ 聊天记录检索。
 
-检索打分 = 0.7 × 向量相似度 + 0.3 × 关键词重合，再乘时间衰减（event 半衰期 30 天）。
-中文没有分词，关键词用「字的二元组」重合度；没配向量模型时只用关键词。
+检索打分：字面分和意思分取高，配了向量服务再按 0.7 × 向量相似度 + 0.3 × 它合起来，最后乘时间衰减（event 半衰期 30 天）。
+- 字面分：中文没有分词，用「字的二元组」重合度；
+- 意思分（不靠向量服务）：每条记忆写入时便宜模型配一组检索词（别的叫法、上一级说法、相关场合、涉及的人），
+  用户的话里出现了其中几个、和记忆共有几组近义词（synonyms.py）、提到了正文里写到的人，各算一个「对上的意思」，
+  对上 1 个 0.4、2 个 0.64、3 个 0.78。「我母亲以前做什么工作」能找到「我妈退休前是语文老师」。
 
 第十四批（记忆与个性化）：
 - 来源：每条记忆记下依据的原话（聊天哪句、哪封邮件、哪张图），「它了解的你」页能看到；
@@ -21,6 +24,7 @@ from sqlalchemy import or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ..agent import embed
+from . import synonyms
 from ..models import Memory, Message, ProfileVersion, User, UserProfile
 from ..timeutil import human_time, utcnow
 
@@ -216,8 +220,9 @@ async def _mentioned_scopes(s: AsyncSession, user: User, query: str) -> set[tupl
 
 
 async def search(s: AsyncSession, user: User, query: str, k: int = 5, kind: str | None = None,
-                 min_score: float = 0.08, past: bool = False) -> list[tuple[Memory, float]]:
-    """past=True：只找已经不再成立的旧记忆（用户问「以前」「原来」时用）。"""
+                 min_score: float = 0.08, past: bool = False, track: bool = True) -> list[tuple[Memory, float]]:
+    """past=True：只找已经不再成立的旧记忆（用户问「以前」「原来」时用）。
+    track=False：内部比对用（写入时找候选），不算「这次回答用到了」。"""
     cond = (Memory.status == "superseded") & Memory.invalid_at.is_not(None) if past else (Memory.status == "active")
     q = (
         select(Memory).where(Memory.user_id == user.id, cond)
@@ -234,11 +239,11 @@ async def search(s: AsyncSession, user: User, query: str, k: int = 5, kind: str 
     mentioned = await _mentioned_scopes(s, user, query)
     names = await _mentioned_names(s, user, query)
     # 逐条算关键词和向量相似度是纯 CPU 活（最多 2000 条），放线程里，不卡住事件循环上的提醒和别人的聊天
-    scored = await asyncio.to_thread(_score_all, rows, qg, qv, now, mentioned, min_score, names)
+    scored = await asyncio.to_thread(_score_all, rows, qg, qv, now, mentioned, min_score, names, query.lower())
     scored.sort(key=lambda x: -x[1])
     hits = scored[:k]
     # 没配向量模型时只有关键词分，数值整体偏低，门槛跟着降
-    if not past:
+    if track and not past:
         note_used([m for m, sc in hits if sc >= (SHOW_USED_SCORE if qv else SHOW_USED_SCORE * 0.6)])
     return hits
 
@@ -253,20 +258,37 @@ async def _mentioned_names(s: AsyncSession, user: User, query: str) -> list[str]
     return out
 
 
-def _score_all(rows, qg, qv, now, mentioned, min_score, names=()) -> list[tuple[Memory, float]]:
+def meaning_hits(query: str, qgroups: set[int], m: Memory, names=()) -> set:
+    """用户的话和这条记忆对上了哪些意思：检索词出现在话里、共有的近义词组、话里提到而正文写到的人。
+    检索词正好是近义词表里的词时按整组算，不和近义词组重复计。"""
+    words = (m.keywords or "").split()
+    hits: set = set()
+    for w in words:
+        if w in query:
+            g = synonyms.group_of(w)
+            hits.add(("g", g) if g is not None else ("w", w))
+    if qgroups:
+        hits |= {("g", g) for g in synonyms.groups_in(f"{m.content} {m.keywords or ''}") & qgroups}
+    if names and any(n in (m.content or "") or n in words for n in names):
+        hits.add(("person",))
+    return hits
+
+
+def _score_all(rows, qg, qv, now, mentioned, min_score, names=(), query="") -> list[tuple[Memory, float]]:
     scored = []
+    qgroups = synonyms.groups_in(query)
     for m in rows:
-        kw = keyword_score(qg, m.content)
+        lex = keyword_score(qg, m.content)
+        n = len(meaning_hits(query, qgroups, m, names)) if query else 0
+        text = max(lex, 0.4 * lex + 0.6 * (1 - 0.6 ** n))  # 字面分和意思分取高
         if qv and m.embedding:
-            score = 0.7 * embed.cosine(qv, m.embedding) + 0.3 * kw
+            score = 0.7 * embed.cosine(qv, m.embedding) + 0.3 * text
         else:
-            score = kw
+            score = text
         score *= _decay(m, now)
         if m.valid_until and m.valid_until < now:
             score *= 0.5  # 过期的计划、事件降权
         score *= 0.9 + 0.02 * (m.importance or 5)
-        if names and any(n in (m.content or "") for n in names):
-            score *= 1.25  # 正文里写到这句话提到的人
         score *= 1 + 0.03 * min(m.use_count or 0, 5)  # 常被用到的略往前
         if m.scope_type and m.scope_id:
             # 只和某件事有关的：聊到那件事加分，聊别的减分
@@ -359,12 +381,26 @@ def render_hits(hits: list[tuple[Memory, float]], tz: str) -> str:
     return "\n".join(f"- [m{m.id}] （{KINDS.get(m.kind, '事实')}，{when(m)}）{m.content}" for m, _ in hits)
 
 
-# ---------- 新旧说法：写进去时就判断重复和矛盾（参考 Graphiti 的做法） ----------
+# ---------- 写进去时：配检索词，判断和已有的重复还是矛盾（矛盾的处理参考 Graphiti 的做法） ----------
 
-RESOLVE_PROMPT = """下面是刚记下的一条关于用户的记忆，和几条已有的记忆。判断已有的里哪些和新的「说的是同一件事」、哪些和新的「矛盾」。
-只输出 JSON：{{"duplicates": [编号], "contradicts": [编号]}}
+KEYWORDS_RULE = """检索词：以后用户可能用哪些词说到这件事，你要凭这些词把它找回来。写别的叫法和同义词（老婆、爱人、媳妇），\
+上一级的说法（芒果→水果，字节→公司、工作），会用到它的场合（对海鲜过敏→日料、火锅、点菜），涉及的人的称呼和名字，\
+原文里最关键的一两个词也可以写。6 到 12 个，每个 2 到 6 个字，用空格隔开。\
+不写「用户」「喜欢」「生活」「信息」这类放在哪条记忆上都行的词。"""
 
-规则：
+KEYWORDS_ONLY_PROMPT = """下面是刚记下的一条关于用户的记忆。只输出 JSON：{{"keywords": "词 词 词"}}
+
+""" + KEYWORDS_RULE + """
+
+新记的：{new}
+"""
+
+RESOLVE_PROMPT = """下面是刚记下的一条关于用户的记忆，和几条已有的记忆。做两件事，只输出 JSON：
+{{"keywords": "词 词 词", "duplicates": [编号], "contradicts": [编号]}}
+
+一、""" + KEYWORDS_RULE + """
+
+二、判断已有的里哪些和新的「说的是同一件事」、哪些和新的「矛盾」：
 - 重复：意思相同，只是说法不同。
 - 矛盾：两条不可能现在同时成立，比如「喜欢喝美式」和「现在改喝拿铁了」、「住在杭州」和「搬到深圳了」、「在 A 公司上班」和「换到 B 公司了」。
 - 不算矛盾：一次性的事不推翻长期的事（「今天吃了日料」不推翻「爱吃火锅」）；事情有了进展不推翻原来的事实；说的是不同的人或不同的事。
@@ -377,8 +413,34 @@ RESOLVE_PROMPT = """下面是刚记下的一条关于用户的记忆，和几条
 """
 
 
+KEYWORD_STOP = {"用户", "喜欢", "生活", "信息", "记录", "记忆", "事情", "东西", "情况", "问题", "相关", "个人",
+                "日常", "自己", "偏好", "事实", "计划", "事件", "时间", "今天", "最近", "习惯", "爱好"}
+
+
+def clean_keywords(raw) -> str:
+    """模型给的检索词：拆开、去掉太泛的和太长太短的、去重，最多 12 个，空格连起来。"""
+    if isinstance(raw, list):
+        raw = " ".join(str(x) for x in raw)
+    out: list[str] = []
+    for w in re.split(r"[\s,，、;；/|]+", str(raw or "").lower()):
+        w = w.strip("「」『』\"'()（）.。:：")
+        if 2 <= len(w) <= 8 and w not in KEYWORD_STOP and w not in out:
+            out.append(w)
+    return " ".join(out[:12])
+
+
+def _json(raw: str) -> dict:
+    mt = re.search(r"\{.*\}", raw or "", re.S)
+    try:
+        v = json.loads(mt.group(0)) if mt else {}
+    except ValueError:
+        return {}
+    return v if isinstance(v, dict) else {}
+
+
 async def resolve(s: AsyncSession, user: User, m: Memory) -> dict:
-    """新记的 m 和已有记忆比：重复的不再新增（m 作废，旧的刷新时间）；矛盾的旧条标成不再成立（不删，能查以前）。
+    """新记的 m：配检索词；再和已有记忆比，重复的不再新增（m 作废，旧的刷新时间、补上检索词），
+    矛盾的旧条标成不再成立（不删，能查以前）。一次便宜模型调用做完。
     候选：同一个人 / 同一件事名下的，加上意思最接近的几条。返回 {"duplicate_of": id | None, "invalidated": [id]}。"""
     from ..agent import llm
     from . import usage
@@ -390,32 +452,30 @@ async def resolve(s: AsyncSession, user: User, m: Memory) -> dict:
                 Memory.user_id == user.id, Memory.status == "active", Memory.scope_type == m.scope_type,
                 Memory.scope_id == m.scope_id, Memory.id != m.id).limit(15))).scalars().all():
             cands[x.id] = x
-    for x, _sc in await search(s, user, m.content, k=8, min_score=0.05):
+    for x, _sc in await search(s, user, m.content, k=8, min_score=0.05, track=False):
         if x.id != m.id:
             cands.setdefault(x.id, x)
-    if not cands:
-        return out
     olds = list(cands.values())[:15]
     tz = user.timezone
     old_text = "\n".join(f"{i}. （{KINDS.get(x.kind, '事实')}，{human_time(x.observed_at, tz)}记下）{x.content}"
                          for i, x in enumerate(olds))  # 给模型看编号，不看真实 id，免得编出不存在的
+    prompt = (RESOLVE_PROMPT.format(new=m.content, old=old_text) if olds
+              else KEYWORDS_ONLY_PROMPT.format(new=m.content))
     try:
-        raw = await asyncio.wait_for(llm.complete([{"role": "user", "content": RESOLVE_PROMPT.format(
-            new=m.content, old=old_text)}], model=llm.cheap_model()), timeout=15)
+        raw = await asyncio.wait_for(llm.complete([{"role": "user", "content": prompt}], model=llm.cheap_model()),
+                                     timeout=15)
         await usage.add(s, user, 1)
-    except Exception:  # noqa: BLE001  判断不了就先留着，夜间整理再兜底
+    except Exception:  # noqa: BLE001  判断不了就先留着：检索词夜里补，重复和矛盾夜间整理兜底
         return out
-    mt = re.search(r"\{.*\}", raw or "", re.S)
-    try:
-        ops = json.loads(mt.group(0)) if mt else {}
-    except ValueError:
-        ops = {}
+    ops = _json(raw)
+    m.keywords = clean_keywords(ops.get("keywords")) or None
     pick = lambda key: [olds[i] for i in ops.get(key) or [] if isinstance(i, int) and 0 <= i < len(olds)]  # noqa: E731
     dup = pick("duplicates")
     if dup:
         keep = dup[0]
         keep.observed_at = m.observed_at or utcnow()
         keep.importance = max(keep.importance or 5, m.importance or 5)
+        keep.keywords = merge_keywords(keep.keywords, m.keywords)
         m.status, m.superseded_by = "superseded", keep.id
         out["duplicate_of"] = keep.id
         await s.flush()
@@ -426,6 +486,51 @@ async def resolve(s: AsyncSession, user: User, m: Memory) -> dict:
         out["invalidated"].append(x.id)
     await s.flush()
     return out
+
+
+def merge_keywords(*parts: str | None) -> str | None:
+    words: list[str] = []
+    for p in parts:
+        words += [w for w in (p or "").split() if w not in words]
+    return " ".join(words[:16]) or None
+
+
+BACKFILL_PROMPT = """下面是关于用户的几条记忆，给每条写检索词。只输出 JSON，键是编号：{{"0": "词 词 词", "1": "词 词 词"}}
+
+""" + KEYWORDS_RULE + """
+
+{items}
+"""
+
+
+async def backfill_keywords(s: AsyncSession, user: User, limit: int = 100) -> int:
+    """还没有检索词的记忆（加这项以前记的、当时模型没回上的）补上，夜里跑。每批 20 条一次便宜模型调用。
+    已经不成立的旧记忆也补：用户问「以前」时要找得到。"""
+    from ..agent import llm
+    from . import usage
+
+    rows = (await s.execute(select(Memory).where(
+        Memory.user_id == user.id, Memory.keywords.is_(None),
+        or_(Memory.status == "active", (Memory.status == "superseded") & Memory.invalid_at.is_not(None)))
+        .order_by(Memory.importance.desc(), Memory.id.desc()).limit(limit))).scalars().all()
+    n = 0
+    for i in range(0, len(rows), 20):
+        batch = rows[i:i + 20]
+        items = "\n".join(f"{j}. {m.content}" for j, m in enumerate(batch))
+        try:
+            raw = await asyncio.wait_for(llm.complete([{"role": "user", "content": BACKFILL_PROMPT.format(items=items)}],
+                                                      model=llm.cheap_model()), timeout=60)
+            await usage.add(s, user, 1)
+        except Exception:  # noqa: BLE001  明晚再补
+            break
+        got = _json(raw)
+        for j, m in enumerate(batch):
+            kw = clean_keywords(got.get(str(j)))
+            if kw:
+                m.keywords = kw
+                n += 1
+        await s.flush()
+    return n
 
 
 async def backfill_embeddings(s: AsyncSession, user: User, limit: int = 200) -> int:

@@ -118,6 +118,8 @@ class Memory(Base):
     superseded_by: Mapped[int | None] = mapped_column(Integer)
     source_msg_id: Mapped[int | None] = mapped_column(Integer)
     embedding: Mapped[list | None] = mapped_column(JSON)
+    # 检索词：写入时便宜模型配的别的叫法、上一级说法、相关场合（空格隔开）。没配向量服务也能按意思找回；为空的夜里补
+    keywords: Mapped[str | None] = mapped_column(Text)
     # 第十四批：来源（从哪句话、哪封邮件、哪张图记下的）、范围（只和某件事/某个人有关）、用没用过、收起原因
     source: Mapped[str] = mapped_column(String(12), default="chat")  # chat | review | page | email | saved | doc | journal | photo | import
     source_text: Mapped[str] = mapped_column(String(200), default="")

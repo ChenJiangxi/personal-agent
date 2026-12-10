@@ -1,5 +1,6 @@
 """第四批工具：分层记忆、检索、事件约定、技能、后台任务。由 tools.py 在末尾导入注册。"""
 
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ..models import Memory, StandingIntent, Task, User
@@ -54,7 +55,8 @@ TOOLS = [
     _fn("memory_forget", "删掉一条记忆。只在用户明确让你忘掉、或者它本来就记错了时用；情况变了（换口味、搬家、换工作）不要删，"
         "直接 memory_add 记新的，旧的会自动标成「不再成立」，以后还能回答「以前怎样」。",
         {"memory_id": {"type": "integer", "description": "即 [m5] 里的 5"}}, ["memory_id"]),
-    _fn("memory_search", "按意思找记忆。下面「相关记忆」里没有、但你觉得应该记过的时候用。",
+    _fn("memory_search", "按意思找记忆。下面「相关记忆」里没有、但你觉得应该记过的时候用。"
+        "query 写几种说法、用空格隔开（如「妈妈 母亲 工作 职业」）；一条都没对上时会给你最重要的几十条，自己看有没有意思相关的。",
         {"query": {"type": "string"}, "kind": {"type": "string", "enum": ["fact", "preference", "event", "plan"]},
          "past": {"type": "boolean", "description": "true：只找以前成立、现在已经不成立的（用户问「以前」「原来」「什么时候变的」）"}},
         ["query"]),
@@ -170,9 +172,20 @@ async def memory_search(s, user, args):
     past = bool(args.get("past"))
     hits = await memory.search(s, user, args.get("query") or "", k=8, kind=args.get("kind"), min_score=0.05, past=past)
     tz = user.timezone
-    return {"ok": True, "past": past, "results": [
+    out = {"ok": True, "past": past, "results": [
         {"id": m.id, "kind": m.kind, "content": m.content,
-         **({"until": human_time(m.invalid_at, tz)} if m.invalid_at else {})} for m, _ in hits]}, None
+         **({"until": human_time(m.invalid_at, tz)} if m.invalid_at else {})} for m, _ in hits]}
+    if not hits:
+        # 字面和检索词都没对上：把最重要、最近的几十条一行一条给模型，让它自己按意思判断（每条截 60 字，约一千多 token）
+        cond = (Memory.status == "superseded") & Memory.invalid_at.is_not(None) if past else (Memory.status == "active")
+        q = select(Memory).where(Memory.user_id == user.id, cond)
+        if args.get("kind"):
+            q = q.where(Memory.kind == args["kind"])
+        rows = (await s.execute(q.order_by(Memory.importance.desc(), Memory.observed_at.desc()).limit(40))).scalars().all()
+        if rows:
+            out["no_match"] = "没有直接对上的。下面是最重要的几十条，自己看有没有意思相关的；都不相关就是没记过，别编"
+            out["browse"] = [{"id": m.id, "content": m.content[:60]} for m in rows]
+    return out, None
 
 
 async def conversation_search(s, user, args):
