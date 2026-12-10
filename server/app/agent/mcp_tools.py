@@ -83,10 +83,13 @@ async def _with_session(server: Server, user_id: int | None, fn):
     http = None
     try:
         cm = connect(server.url, headers=headers)
-    except TypeError:  # 新版 SDK 不收 headers，要自己传 httpx 客户端
-        import httpx
+    except TypeError:  # 新版 SDK（2.x）不收 headers，要自己传客户端；2.x 用的是 httpx2
+        try:
+            import httpx2 as _http
+        except ImportError:
+            import httpx as _http
 
-        http = httpx.AsyncClient(headers=headers, timeout=CALL_TIMEOUT)
+        http = _http.AsyncClient(headers=headers, timeout=CALL_TIMEOUT)
         cm = connect(server.url, http_client=http)
     try:
         async with cm as streams:
@@ -97,6 +100,12 @@ async def _with_session(server: Server, user_id: int | None, fn):
     finally:
         if http is not None:
             await http.aclose()
+
+
+def _field(obj, new: str, old: str):
+    """SDK 2.x 把字段改成了下划线写法（input_schema、is_error、structured_content），1.x 是驼峰：两种都认。"""
+    v = getattr(obj, new, None)
+    return v if v is not None else getattr(obj, old, None)
 
 
 def _safe_name(server: str, tool: str) -> str:
@@ -141,7 +150,7 @@ async def refresh(force: bool = False) -> None:
                 fresh[name] = _Tool(server, t.name, {
                     "type": "function",
                     "function": {"name": name, "description": f"（外部服务 {server.name}）{desc}",
-                                 "parameters": _clean_schema(t.inputSchema)},
+                                 "parameters": _clean_schema(_field(t, "input_schema", "inputSchema"))},
                 })
             log.info("MCP 服务 %s：%s 个工具", server.name, len(listed.tools))
         _tools.clear()
@@ -189,8 +198,9 @@ def _render(result) -> str:
             parts.append(getattr(res, "text", "") or f"[资源 {getattr(res, 'uri', '')}]")
         else:
             parts.append(f"[{kind or '其它'}内容，这里显示不了]")
-    if not parts and getattr(result, "structuredContent", None):
-        parts.append(json.dumps(result.structuredContent, ensure_ascii=False))
+    structured = _field(result, "structured_content", "structuredContent")
+    if not parts and structured:
+        parts.append(json.dumps(structured, ensure_ascii=False))
     text = "\n".join(p for p in parts if p)
     return text if len(text) <= RESULT_MAX else text[:RESULT_MAX] + "…（太长，已截断）"
 
@@ -209,6 +219,6 @@ async def call(user_id: int, name: str, args: dict) -> dict:
         log.warning("MCP 调用 %s 失败：%s", name, e)
         return {"ok": False, "error": f"外部服务 {t.server.name} 出错：{e.__class__.__name__}"}
     text = _render(result)
-    if getattr(result, "isError", False):
+    if _field(result, "is_error", "isError"):
         return {"ok": False, "error": text or "外部服务返回了错误"}
     return {"ok": True, "result": text or "（没有返回内容）"}

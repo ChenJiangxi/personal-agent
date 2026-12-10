@@ -48,7 +48,8 @@ Page({
   // 复制的是去掉格式符号的纯文字，贴进微信里不会有 # 和 **
   onCopy() {
     if (!this.raw) return
-    wx.setClipboardData({ data: toPlain(this.raw.content) })
+    // 《人工智能生成合成内容标识办法》：复制出去的文字也带上 AI 生成的标识
+    wx.setClipboardData({ data: toPlain(this.raw.content) + '\n\n（本文由 AI 辅助生成）' })
   },
 
   onWord() {

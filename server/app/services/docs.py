@@ -134,6 +134,10 @@ def to_docx(d: Document) -> bytes:
             _runs(doc.add_paragraph(style="List Number"), m.group(1))
             continue
         _runs(doc.add_paragraph(), line.strip())
+    # 《人工智能生成合成内容标识办法》：导出的文字也要带 AI 生成的标识
+    mark = doc.add_paragraph()
+    run = mark.add_run("本文由 AI 辅助生成，内容请自行核对。")
+    run.font.size = Pt(9)
     buf = io.BytesIO()
     doc.save(buf)
     return buf.getvalue()

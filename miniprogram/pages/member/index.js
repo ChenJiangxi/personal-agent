@@ -18,6 +18,26 @@ function wxLogin() {
 }
 
 // 拉起虚拟支付。sign_data 是字符串，原样传，不能再 JSON.stringify 或改动
+function versionLess(a, b) {
+  const x = String(a || '0').split('.').map(Number)
+  const y = String(b).split('.').map(Number)
+  for (let i = 0; i < Math.max(x.length, y.length); i++) {
+    const d = (x[i] || 0) - (y[i] || 0)
+    if (d) return d < 0
+  }
+  return false
+}
+
+function iosWechatTooOld() {
+  try {
+    const dev = wx.getDeviceInfo ? wx.getDeviceInfo() : wx.getSystemInfoSync()
+    const app = wx.getAppBaseInfo ? wx.getAppBaseInfo() : wx.getSystemInfoSync()
+    return String(dev.platform || '').toLowerCase() === 'ios' && versionLess(app.version, '8.0.68')
+  } catch (e) {
+    return false // 拿不到版本就交给微信自己判断
+  }
+}
+
 function pay(order) {
   return new Promise((resolve, reject) => {
     wx.requestVirtualPayment({
@@ -143,6 +163,11 @@ Page({
     if (!p) return
     if (typeof wx.requestVirtualPayment !== 'function') {
       wx.showToast({ title: '这个微信版本不能购买，请更新微信后再试', icon: 'none' })
+      return
+    }
+    // iOS 走苹果支付：要微信 8.0.68 以上（还要 iOS 15 以上、中国大陆的 App Store 账户，那两条由微信自己拦）
+    if (iosWechatTooOld()) {
+      wx.showModal({ title: '请先更新微信', content: '在 iPhone 上购买需要微信 8.0.68 或更新的版本。', showCancel: false })
       return
     }
     this.before = { member: m.isMember, until: this.raw && this.raw.member_until }

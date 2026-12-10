@@ -46,6 +46,11 @@ class Settings(BaseSettings):
     llm_fallback_api_key: str = ""
     llm_fallback_model: str = ""
     llm_fallback_cheap_model: str = ""  # 后台回顾等便宜活在备用服务上用哪个模型；不填用 llm_fallback_model
+    # 原样并进每次请求的 JSON（服务商自己的开关）。DeepSeek V4 默认开思考，聊天要关掉：{"thinking":{"type":"disabled"}}
+    llm_extra_body: str = ""
+    llm_fallback_extra_body: str = ""
+    # 公示所用模型和备案（登记）编号，显示在「我的 → 关于」，如「DeepSeek-V4.1-Flash（深度求索），备案号：……」
+    ai_model_notice: str = ""
 
     # 看图（OpenAI 兼容、支持 image_url 的模型）；base/key 留空时沿用 llm_*
     vision_model: str = ""

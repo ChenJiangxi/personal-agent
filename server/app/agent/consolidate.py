@@ -59,6 +59,7 @@ async def consolidate(s: AsyncSession, user: User) -> dict:
     ).scalars().all()
     profile = await memory.get_profile(s, user)
     entries = "\n".join(f"{m.id} | {m.kind} | {m.observed_at:%Y-%m-%d} | {m.content}" for m in rows) or "（无）"
+    await s.commit()  # get_profile 可能刚建了画像：调模型前先提交，别占着写锁等模型
     raw = await llm.complete(
         [{"role": "user", "content": PROMPT.format(profile=memory.render_profile(profile), entries=entries)}],
         model=llm.cheap_model(),

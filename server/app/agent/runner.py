@@ -360,13 +360,17 @@ async def _loop(s, user, messages, toolset, on_delta, on_action, on_status=None,
     for _step in range(max_steps):
         if _step:
             _compact(messages)
-        content, calls, used = "", [], {}
+        # 模型一次可能要想几十秒：先把这个会话的事务结束掉。不然之前顺手写的东西（比如第一次建画像）
+        # 会把 SQLite 的写锁一直占着，提醒引擎等别的写入等满 30 秒就报 database is locked
+        await s.commit()
+        content, calls, used, reasoning = "", [], {}, ""
         async for ev in llm.stream(messages, toolset or None, model=model):
             if ev["type"] == "delta":
                 if on_delta:
                     await on_delta(ev["text"])
             else:
                 content, calls, used = ev["content"], ev["tool_calls"], ev.get("usage") or {}
+                reasoning = ev.get("reasoning") or ""
         await usage_svc.add(s, user, 1, used)
         await s.commit()
         if content.strip():
@@ -393,6 +397,8 @@ async def _loop(s, user, messages, toolset, on_delta, on_action, on_status=None,
                     {"id": c["id"], "type": "function", "function": {"name": c["name"], "arguments": c["arguments"]}}
                     for c in calls
                 ],
+                # 服务商开着「思考」时，同一轮里带工具的那几步要把思考过程原样带回去
+                **({"reasoning_content": reasoning} if reasoning else {}),
             }
         )
         allowed = {t["function"]["name"] for t in toolset}

@@ -45,6 +45,7 @@ Page({
     lt: largetitle.metrics(),
     user: null,
     config: null,
+    aiNotice: '',
     error: '',
     saving: '',
     intervalLabels: INTERVALS.map((n) => n + ' 分钟'),
@@ -89,6 +90,8 @@ Page({
   // 会员那一行：会员到哪天，或免费版今天还剩几条（条数要另取 /api/member）
   loadMember() {
     return getApp().ensureLogin().then((g) => {
+      const notice = (g.config && g.config.ai_notice) || ''
+      if (notice !== this.data.aiNotice) this.setData({ aiNotice: notice })
       if (!(g.config && g.config.membership)) {
         this.setData({ showMember: false })
         return null

@@ -55,6 +55,7 @@ def config_out() -> dict:
         "reminder_template_id": s.mp_reminder_template_id,
         "membership": s.membership_enabled,
         "referral_days": s.referral_days if s.membership_enabled else 0,  # 0 = 不开邀请
+        "ai_notice": s.ai_model_notice,  # 所用模型和备案编号，「我的 → 关于」公示
     }
 
 

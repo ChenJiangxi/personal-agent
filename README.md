@@ -217,12 +217,12 @@ pytest
 
 ```bash
 cd server
-LLM_BASE_URL=https://api.deepseek.com LLM_API_KEY=... python evals/run.py        # 全部
+LLM_BASE_URL=https://api.deepseek.com LLM_API_KEY=... python evals/run.py        # 全部（默认 deepseek-flash、关掉思考）
 LLM_BASE_URL=... LLM_API_KEY=... python evals/run.py 安全                          # 只跑一组或某几个场景
 ```
 
 改了提示词、工具说明、换了模型以后跑一遍。模型每次回答会有出入，看结果时以连跑几次为准。
-2026-12-10 在 deepseek-chat 上连跑三次 39/39。
+2026-12-10：deepseek-flash 关掉思考连跑两次 39/39，每个场景平均约 2 秒；开着思考 38/39、约 6 秒；deepseek-v4-pro 38/39、约 25 秒。
 
 ## 还没做的
 

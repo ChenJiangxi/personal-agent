@@ -259,6 +259,7 @@
           <view class="grow">
             <view class="cell-title">{{agentName}}的回复由 AI 生成</view>
             <view class="cell-sub">仅供参考，要紧的事请自己再确认一下</view>
+            <view wx:if="{{aiNotice}}" class="cell-sub">所用模型：{{aiNotice}}</view>
           </view>
         </view>
       </view>

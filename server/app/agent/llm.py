@@ -79,6 +79,23 @@ def _order() -> list[str]:
     return ["primary", "fallback"]
 
 
+_extra_cache: dict[str, dict] = {}
+
+
+def _extra(provider: str) -> dict:
+    """LLM_EXTRA_BODY / LLM_FALLBACK_EXTRA_BODY：原样并进请求的 JSON。写错了就当没写，记一条日志。"""
+    if provider not in _extra_cache:
+        s = get_settings()
+        raw = (s.llm_fallback_extra_body if provider == "fallback" else s.llm_extra_body).strip()
+        try:
+            val = json.loads(raw) if raw else {}
+        except ValueError:
+            log.error("%s 不是合法的 JSON，先不加", "LLM_FALLBACK_EXTRA_BODY" if provider == "fallback" else "LLM_EXTRA_BODY")
+            val = {}
+        _extra_cache[provider] = val if isinstance(val, dict) else {}
+    return _extra_cache[provider]
+
+
 def _model_for(provider: str, model: str | None) -> str:
     """调用方给的是主用服务的模型名；换到备用时换成备用的模型（便宜模型对应备用的便宜模型）。"""
     s = get_settings()
@@ -144,6 +161,7 @@ async def stream(messages: list[dict], tools: list[dict] | None = None, model: s
 async def _stream_one(provider: str, model: str, messages: list[dict], tools: list[dict] | None) -> AsyncIterator[dict]:
     s = get_settings()
     body: dict = {
+        **_extra(provider),
         "model": model,
         "messages": messages,
         "temperature": s.llm_temperature,
@@ -156,6 +174,7 @@ async def _stream_one(provider: str, model: str, messages: list[dict], tools: li
         body["stream_options"] = {"include_usage": True}
 
     content: list[str] = []
+    reasoning: list[str] = []  # 开着「思考」时的思考过程：不给用户看，但同一轮带工具时要原样传回去（DeepSeek 不传回报 400）
     usage: dict = {}
     calls: dict[int, dict] = {}
     # httpx 的超时只管「多久没收到数据」：服务商排队时一直发保活行，一次调用能挂十几分钟。这里再管总时长
@@ -183,6 +202,8 @@ async def _stream_one(provider: str, model: str, messages: list[dict], tools: li
                 usage = chunk["usage"]
             for choice in chunk.get("choices") or []:
                 delta = choice.get("delta") or {}
+                if delta.get("reasoning_content"):
+                    reasoning.append(delta["reasoning_content"])
                 text = delta.get("content")
                 if text:
                     content.append(text)
@@ -199,7 +220,8 @@ async def _stream_one(provider: str, model: str, messages: list[dict], tools: li
     tool_calls = [c for _, c in sorted(calls.items()) if c["name"]]
     for i, c in enumerate(tool_calls):
         c["id"] = c["id"] or f"call_{i}"
-    yield {"type": "final", "content": "".join(content), "tool_calls": tool_calls, "usage": usage}
+    yield {"type": "final", "content": "".join(content), "tool_calls": tool_calls, "usage": usage,
+           "reasoning": "".join(reasoning)}
 
 
 def cheap_model() -> str:
