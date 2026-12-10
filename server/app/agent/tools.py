@@ -426,9 +426,15 @@ async def _execute(s: AsyncSession, user: User, name: str, raw_args: str, *, con
         if action:
             from ..services import activities
 
-            await activities.record(s, user, action)
+            act = await activities.record(s, user, action)
             # 以下划线开头的字段只给「做过的事」记撤销用（如改文档前的全文），不发给前端
             action = {k: v for k, v in action.items() if not k.startswith("_")}
+            if act is not None and act.kind in activities.UNDOABLE:
+                action["activity_id"] = act.id  # 聊天卡片上「撤销」用
+            if isinstance(action.get("reminder"), dict):
+                from ..services import deliverability
+
+                await deliverability.annotate(s, user, [action["reminder"]])  # 到点能不能送到
         await s.commit()
         return result, action
     except ToolError as e:

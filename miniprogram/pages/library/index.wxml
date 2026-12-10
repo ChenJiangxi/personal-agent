@@ -6,6 +6,10 @@
 
   <view class="page hub-page" style="padding-top: {{lt.top}}px">
     <view class="page-head"><view class="t-large">功能</view></view>
+    <view class="hub-search row" hover-class="pressed" hover-stay-time="80" bindtap="onSearch" aria-role="search" aria-label="搜索提醒、清单、收藏和聊过的话">
+      <image class="icon-s hub-search-icon" src="/assets/icons/search.svg" mode="aspectFit" />
+      <text class="t-caption c-3">找提醒、清单、收藏、聊过的话</text>
+    </view>
 
     <view wx:if="{{loading}}">
       <view class="skeleton hub-sk-label"></view>

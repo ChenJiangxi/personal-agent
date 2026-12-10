@@ -158,13 +158,16 @@ def describe(action: dict) -> tuple[str, str, dict | None] | None:
     return None
 
 
-async def record(s: AsyncSession, user: User, action: dict) -> None:
+async def record(s: AsyncSession, user: User, action: dict) -> Activity | None:
+    """记一条「做过的事」，返回它（聊天卡片上的「撤销」要用它的编号）；不记录的返回 None。"""
     d = describe(action)
     if d is None:
-        return
+        return None
     kind, label, ref = d
-    s.add(Activity(user_id=user.id, kind=kind, label=label[:300], ref=ref))
+    a = Activity(user_id=user.id, kind=kind, label=label[:300], ref=ref)
+    s.add(a)
     await s.flush()
+    return a
 
 
 UNDOABLE = {

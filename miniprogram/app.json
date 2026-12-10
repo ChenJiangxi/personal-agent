@@ -8,6 +8,7 @@
     "pages/library/index",
     "pages/records/index",
     "pages/me/index",
+    "pages/search/index",
     "pages/occurrence/index",
     "pages/invite/index",
     "pages/onboarding/index",

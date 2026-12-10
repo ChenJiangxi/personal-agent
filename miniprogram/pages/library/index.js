@@ -98,6 +98,10 @@ function values(r) {
 }
 
 Page({
+  onSearch() {
+    wx.navigateTo({ url: '/pages/search/index' })
+  },
+
   data: {
     lt: largetitle.metrics(),
     loading: true,

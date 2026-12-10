@@ -12,6 +12,7 @@ const { decorateIdea, acceptIdea, dismissIdea } = require('../../utils/ideas')
 const { identity, currentAgentName } = require('../../utils/avatar')
 const recorderUtil = require('../../utils/recorder')
 const member = require('../../utils/member')
+const retime = require('../../utils/retime')
 
 const PAGE_SIZE = 30
 const LOW_CREDITS = 3 // 额度少于这个数时，在新设的提醒下面露出「到点通知我」
@@ -512,7 +513,22 @@ function actionChip(a) {
   return withLook(buildAction(a))
 }
 
+// 小条上的「改时间」「撤销」「可能收不到」：所有小条通用的部分
 function buildAction(a) {
+  const card = buildActionBase(a)
+  if (!card || card.kind !== 'chip') return card
+  const extra = { activityId: a.activity_id || 0, undone: false, atRisk: false, retime: '' }
+  extra.canUndo = !!extra.activityId
+  const r = a.reminder
+  if (r && r.id && (a.type === 'reminder_created' || a.type === 'reminder_updated') && r.status !== 'cancelled') {
+    extra.rid = r.id
+    extra.atRisk = r.delivery === 'none' // 到点时服务号窗口关了、订阅额度也不够
+    Object.assign(extra, retime.fields(r))
+  }
+  return Object.assign(card, extra)
+}
+
+function buildActionBase(a) {
   if (!a || !a.type) return null
   const r = a.reminder
   const o = a.occurrence
@@ -696,6 +712,7 @@ function buildAction(a) {
 Page({
   data: {
     messages: [],
+    retimeRange: retime.range().range,
     loading: true,
     loadError: '',
     hasMore: false,
@@ -1245,9 +1262,41 @@ Page({
       const credits = getApp().globalData.user ? getApp().globalData.user.credits : 0
       this.setData({
         ['messages[' + msg + '].actions[' + act + '].notified']: true,
+        ['messages[' + msg + '].actions[' + act + '].atRisk']: false,
         lowCredits: (credits || 0) < LOW_CREDITS
       })
     })
+  },
+
+  noop() {},
+
+  // 小条上直接改提醒时间：选择器选完就改，不用再打字
+  onChipRetime(e) {
+    const { msg, act } = e.currentTarget.dataset
+    const m = this.data.messages[msg]
+    const a = m && (m.actions || [])[act]
+    if (!a || !a.rid || a.undone) return
+    api.patch('/api/reminders/' + a.rid, retime.body(a.retime, e.detail.value)).then((res) => {
+      const next = buildAction({ type: 'reminder_updated', reminder: res.reminder })
+      if (!next) return
+      next.activityId = a.activityId // 撤销仍然撤的是最初那一步（设提醒）
+      next.canUndo = a.canUndo
+      next.notified = a.notified
+      this.setData({ ['messages[' + msg + '].actions[' + act + ']']: next })
+      wx.showToast({ title: '改好了' + (res.next ? '：' + res.next : ''), icon: 'none' })
+    }).catch((err) => wx.showToast({ title: (err && err.message) || '没改成', icon: 'none' }))
+  },
+
+  // 小条上的「撤销」：和「做过的事」里的撤销是同一个
+  onChipUndo(e) {
+    const { msg, act } = e.currentTarget.dataset
+    const m = this.data.messages[msg]
+    const a = m && (m.actions || [])[act]
+    if (!a || !a.activityId || a.undone) return
+    api.post('/api/activities/' + a.activityId + '/undo').then(() => {
+      this.setData({ ['messages[' + msg + '].actions[' + act + '].undone']: true })
+      wx.showToast({ title: '撤销了', icon: 'none' })
+    }).catch((err) => wx.showToast({ title: (err && err.message) || '没撤销成', icon: 'none' }))
   },
 
   // 小条点了去哪：后台任务 → 今天；目标、文档、人、收藏 → 详情页；记忆、约定、技能 → 各自的页面；清单、账本、习惯 → 「记录」对应的那一段

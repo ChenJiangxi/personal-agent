@@ -185,6 +185,22 @@
   flex: none;
   margin-left: 16rpx;
 }
+.chip-pick {
+  flex: none;
+}
+.chip-btn-quiet {
+  color: var(--ink-2);
+  font-weight: 500;
+}
+.chip-risk-line {
+  margin: 8rpx 8rpx 0;
+  color: var(--warn);
+  line-height: 1.5;
+}
+.chip-undone {
+  text-decoration: line-through;
+  color: var(--ink-3);
+}
 .chip-link {
   transition: background-color 160ms var(--ease);
 }

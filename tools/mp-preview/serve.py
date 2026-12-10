@@ -1144,7 +1144,12 @@ ACTIONS.update({
     61: [_code_action()],
     63: [BROWSE_ACTION],
     65: [{"type": "automation_created", "automation": AUTO_BILL}],
-    66: [AUTO_RAN],
+    66: [AUTO_RAN,
+         # 设好的提醒：小条上有「改时间」「撤销」；这条到点时服务号窗口已关、额度也不够，标「可能收不到」
+         {"type": "reminder_created", "activity_id": 59, "reminder": {
+             "id": 41, "title": "家长会出门", "note": "三楼礼堂", "kind": "notify", "at": at(5, 18, 30), "repeat": None,
+             "repeat_text": "", "next_fire_at": at(5, 18, 30), "require_confirm": True, "status": "active",
+             "from_label": None, "watch": None, "delivery": "none"}}],
 })
 MESSAGES.extend([
     (60, "user", "帮我算一下：房贷 120 万、30 年、利率 3.1%，月供多少？画个还款构成图", "mp", 0, 22, 20, None),
@@ -1294,11 +1299,25 @@ class Handler(BaseHTTPRequestHandler):
                                "earned_days": 7, "max_times": 20, "can_enter_code": True})
         if path == "/api/focus/current":
             return self._json({"session": None})
+        if path == "/api/search":
+            q = (parse_qs(query).get("q") or [""])[0]
+            return self._json({"query": q, "groups": [
+                {"source": "reminders", "label": "提醒", "items": [
+                    {"title": "交房租", "snippet": "每月 5 日 10:00", "when": "12月5日 10:00", "ref": {"reminder_id": 12}}]},
+                {"source": "memory", "label": "记忆", "items": [
+                    {"title": "房租每月 3800，押一付三", "snippet": "房租每月 3800，押一付三，房东姓王", "when": "11月20日", "ref": {"memory_id": 3}}]},
+                {"source": "docs", "label": "文档", "items": [
+                    {"title": "租房合同要点", "snippet": "租期一年，到期前一个月说续不续；房租每月 5 日前转账……", "when": "11月18日", "ref": {"doc_id": 501}}]},
+                {"source": "chat", "label": "聊天", "items": [
+                    {"title": "你说", "snippet": "下个月房租要涨到 4000 了，帮我记一下", "when": "12月2日 21:14", "ref": {"message_id": 88}}]},
+            ]})
         if path == "/api/board":
             pending = [o for o in OCCURRENCES.values() if o["status"] in ("sent", "pending")]
             recent = sorted((o for o in OCCURRENCES.values() if o["status"] not in ("sent", "pending")),
                             key=lambda o: o["scheduled_at"], reverse=True)
             upcoming = sorted((r for r in REMINDERS if r["status"] == "active"), key=lambda r: r["next_fire_at"])
+            # 到点能不能送到（示例）：最后两条落在服务号窗口外、订阅额度也不够
+            upcoming = [dict(r, delivery="none" if i >= len(upcoming) - 2 else "oa") for i, r in enumerate(upcoming)]
             return self._json({
                 "proposals": [p for p in PROPOSALS.values() if p["status"] == "pending"],
                 "pending": pending,

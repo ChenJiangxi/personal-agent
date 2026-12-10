@@ -664,3 +664,29 @@ button.btn.td-steps-btn { flex: none; margin: 0 0 0 16rpx !important; }
 .td-day-on .td-day-count { color: var(--accent); }
 .td-todo-empty { padding: 28rpx 32rpx; }
 .td-todo-focus { flex: none; margin-right: -12rpx; }
+
+/* 点时间直接改：时间下面一条点状下划线，提示能点 */
+.td-tl-time-wrap,
+.up-clock-wrap {
+  flex: none;
+}
+.td-tl-time-wrap .td-tl-time {
+  display: block;
+}
+.up-clock-edit {
+  text-decoration: underline;
+  text-decoration-style: dotted;
+  text-decoration-color: var(--ink-3);
+  text-underline-offset: 8rpx;
+}
+/* 到点可能收不到：点一下补上订阅额度 */
+.up-risk {
+  margin-top: 8rpx;
+  color: var(--warn);
+  font-weight: 500;
+}
+
+.up-risk-count {
+  color: var(--warn);
+  font-weight: 500;
+}

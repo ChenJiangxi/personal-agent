@@ -222,7 +222,15 @@
       <view class="section-head"><text class="section-title">今天接下来</text><text class="t-caption c-2 num">{{todayRest.length}} 件</text></view>
       <view class="card td-tl">
         <view wx:for="{{todayRest}}" wx:key="id" class="td-tl-row {{index === todayRest.length - 1 ? 'td-tl-last' : ''}}">
-          <text class="figure figure-s td-tl-time">{{item.clockText}}</text>
+          <view class="td-tl-time-wrap" catchtap="noop">
+            <picker wx:if="{{item.retime === 'time'}}" mode="time" value="{{item.timeValue}}" data-id="{{item.id}}" bindchange="onRowRetime">
+              <text class="figure figure-s td-tl-time up-clock-edit" aria-role="button" aria-label="改时间，现在是 {{item.clockText}}">{{item.clockText}}</text>
+            </picker>
+            <picker wx:elif="{{item.retime === 'at'}}" mode="multiSelector" range="{{retimeRange}}" value="{{item.atValue}}" data-id="{{item.id}}" bindchange="onRowRetime">
+              <text class="figure figure-s td-tl-time up-clock-edit" aria-role="button" aria-label="改时间，现在是 {{item.clockText}}">{{item.clockText}}</text>
+            </picker>
+            <text wx:else class="figure figure-s td-tl-time">{{item.clockText}}</text>
+          </view>
           <view class="td-tl-rail {{item.dotTone}}"><view class="td-tl-dot"></view></view>
           <view class="grow td-tl-body">
             <view class="up-title break">{{item.title}}</view>
@@ -231,6 +239,7 @@
               <text class="t-caption c-2 ellipsis">{{item.metaText}}</text>
             </view>
             <view wx:if="{{item.noteBelow}}" class="t-caption c-2 up-note">{{item.noteBelow}}</view>
+            <view wx:if="{{item.delivery === 'none'}}" class="up-risk t-caption" hover-class="pressed-fade" catchtap="onRiskTap" aria-role="button" aria-label="到点可能收不到，点一下允许小程序通知">可能收不到 · 点一下允许通知</view>
           </view>
           <view
             class="icon-btn td-tl-more"
@@ -566,6 +575,7 @@
         >
           <view class="icon-tile tone-persimmon fold-tile"><image class="clay" src="/assets/clay/calendar.png" mode="aspectFit" /></view>
           <text class="grow fold-head">之后</text>
+          <text wx:if="{{laterRisk && !showLater}}" class="t-caption num up-risk-count">{{laterRisk}} 条可能收不到 · </text>
           <text class="t-caption c-2 num">{{laterCount}} 条</text>
           <image class="icon-m chevron {{showLater ? 'chevron-open' : ''}}" src="/assets/icons/chevron.svg" mode="aspectFit" />
         </view>
@@ -573,7 +583,15 @@
           <block wx:for="{{laterGroups}}" wx:for-item="group" wx:key="key">
             <view class="fold-day t-micro c-3">{{group.label}}</view>
             <view wx:for="{{group.items}}" wx:key="id" class="cell up {{index ? 'line' : ''}}">
-              <view class="up-clock t-title num">{{item.clockText}}</view>
+              <view class="up-clock-wrap" catchtap="noop">
+                <picker wx:if="{{item.retime === 'time'}}" mode="time" value="{{item.timeValue}}" data-id="{{item.id}}" bindchange="onRowRetime">
+                  <view class="up-clock t-title num up-clock-edit" aria-role="button" aria-label="改时间，现在是 {{item.clockText}}">{{item.clockText}}</view>
+                </picker>
+                <picker wx:elif="{{item.retime === 'at'}}" mode="multiSelector" range="{{retimeRange}}" value="{{item.atValue}}" data-id="{{item.id}}" bindchange="onRowRetime">
+                  <view class="up-clock t-title num up-clock-edit" aria-role="button" aria-label="改时间，现在是 {{item.clockText}}">{{item.clockText}}</view>
+                </picker>
+                <view wx:else class="up-clock t-title num">{{item.clockText}}</view>
+              </view>
               <view class="grow">
                 <view class="up-title break">{{item.title}}</view>
                 <view wx:if="{{item.metaText}}" class="up-meta row">
@@ -581,6 +599,7 @@
                   <text class="t-caption c-2 ellipsis">{{item.metaText}}</text>
                 </view>
                 <view wx:if="{{item.noteBelow}}" class="t-caption c-2 up-note">{{item.noteBelow}}</view>
+                <view wx:if="{{item.delivery === 'none'}}" class="up-risk t-caption" hover-class="pressed-fade" catchtap="onRiskTap" aria-role="button" aria-label="到点可能收不到，点一下允许小程序通知">可能收不到 · 点一下允许通知</view>
               </view>
               <view
                 class="icon-btn"

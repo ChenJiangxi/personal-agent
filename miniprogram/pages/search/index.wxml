@@ -1,0 +1,58 @@
+<view class="page sr-page">
+  <view class="sr-box row">
+    <image class="icon-m sr-icon" src="/assets/icons/search.svg" mode="aspectFit" />
+    <input
+      class="grow sr-input"
+      value="{{q}}"
+      focus
+      confirm-type="search"
+      placeholder="找提醒、清单、收藏、聊过的话"
+      placeholder-class="sr-ph"
+      bindinput="onInput"
+      bindconfirm="onConfirm"
+      aria-label="搜索"
+    />
+    <view wx:if="{{q}}" class="sr-clear" hover-class="pressed-fade" bindtap="onClear" aria-role="button" aria-label="清空">
+      <image class="icon-s" src="/assets/icons/close.svg" mode="aspectFit" />
+    </view>
+  </view>
+
+  <view wx:if="{{searching && !groups.length}}" class="sr-hint t-caption c-3">正在找…</view>
+
+  <view wx:elif="{{error}}" class="state">
+    <view class="state-text">{{error}}</view>
+  </view>
+
+  <view wx:elif="{{searched && !groups.length}}" class="state">
+    <view class="state-title">没找到「{{searched}}」</view>
+    <button class="btn btn-soft btn-small sr-ask" hover-class="btn-pressed" bindtap="onAsk">在聊天里让它找找</button>
+  </view>
+
+  <block wx:for="{{groups}}" wx:for-item="g" wx:for-index="gi" wx:key="source">
+    <view class="group-label">{{g.label}}</view>
+    <view class="card">
+      <view
+        wx:for="{{g.items}}"
+        wx:for-item="it"
+        wx:for-index="ii"
+        wx:key="key"
+        class="cell sr-cell {{ii ? 'line' : ''}}"
+        hover-class="pressed"
+        hover-stay-time="80"
+        data-gi="{{gi}}"
+        data-ii="{{ii}}"
+        bindtap="onOpen"
+        aria-role="link"
+        aria-label="{{g.label}}：{{it.title}}"
+      >
+        <view class="grow sr-body">
+          <view class="row sr-head">
+            <text class="grow cell-title ellipsis">{{it.title}}</text>
+            <text wx:if="{{it.when}}" class="t-micro c-3 num sr-when">{{it.when}}</text>
+          </view>
+          <view wx:if="{{it.snippet && it.snippet !== it.title}}" class="cell-sub sr-snippet">{{it.snippet}}</view>
+        </view>
+      </view>
+    </view>
+  </block>
+</view>

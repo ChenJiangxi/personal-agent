@@ -35,3 +35,17 @@
 /* ---------- 加载 ---------- */
 .hub-sk-label { width: 120rpx; height: 32rpx; margin: 48rpx 8rpx 16rpx; border-radius: 8rpx; }
 .hub-sk-card { height: 312rpx; }
+
+/* 大标题下的搜索入口：点了进搜索页 */
+.hub-search {
+  align-items: center;
+  height: 76rpx;
+  margin: 8rpx 0 8rpx;
+  padding: 0 24rpx;
+  background: var(--sunk);
+  border-radius: 20rpx;
+}
+.hub-search-icon {
+  margin-right: 12rpx;
+  opacity: 0.5;
+}

@@ -652,12 +652,20 @@ Reminder 的 repeat 多一种 `{"freq": "yearly", "time": "09:00", "month": 3, "
   - `usage`：今天已经用了多少次模型调用、每天上限多少（超了会提示明天再来）
   - `watches`：kind=watch 且还在盯的，`upcoming` 里不再包含它们
   - `pending`：已发出等确认的（status=sent），以及稍后再提醒、还没到点的（status=pending）
-  - `upcoming`：active 的提醒，按 next_fire_at 升序
+  - `upcoming`：active 的提醒，按 next_fire_at 升序。每条带 `delivery`：`oa`（到点时服务号窗口还开着）/ `mp`（用订阅消息额度）/ `none`（可能收不到：窗口已关、额度不够），算法见 `services/deliverability.py`
   - `recent`：最近 7 天已确认 / 错过 / 未送达的，按时间倒序，最多 30 条
 - `GET /api/occurrences/{id}` → `Occurrence`
 - `POST /api/occurrences/{id}/confirm` → `Occurrence`
 - `POST /api/occurrences/{id}/snooze` `{ "minutes": 10 }` → `Occurrence`（重新进入 pending，到点再发）
+- `PATCH /api/reminders/{id}` `{ "at": "2026-12-12 09:30" }`（一次性的）或 `{ "time": "08:00" }`（重复的，改每次几点）→ `{ "reminder": Reminder, "next": "12月12日（周六）09:30" }`；走 update_reminder，记进「做过的事」
 - `DELETE /api/reminders/{id}` → `{ "ok": true }`（状态改为 cancelled）
+
+## 搜索
+
+- `GET /api/search?q=房租` → `{ "query": "房租", "groups": [{ "source": "reminders", "label": "提醒", "items": [{ "title", "snippet", "when", "ref" }] }] }`
+  - 组的顺序：reminders、lists、memory、people、saved、docs、journal、files、chat；没结果的组不返回，每组最多 5 条
+  - 提醒和清单按字面找；其余用聊天里「回想」那一套（services/recall）；不翻邮件
+  - `ref` 按来源：`reminder_id`、`list_name`+`item_id`、`memory_id`、`person_id`、`item_id`（收藏）、`doc_id`、`day`（日记）、`attachment_id`、`message_id`
 
 ## 确认卡片
 
@@ -669,6 +677,7 @@ Reminder 的 repeat 多一种 `{"freq": "yearly", "time": "09:00", "month": 3, "
 
 - `GET /api/activities?before_id=&limit=30` → `{ "items": [Activity], "has_more": false }`，新的在前
 - `POST /api/activities/{id}/undo` → `{ "activity": Activity }`（取消提醒、删账、删清单项、忘掉记忆、停止盯着、撤回邀请……）
+- 聊天里的 action 事件带 `activity_id`（能撤销的才有），聊天小条上的「撤销」直接调上面这个接口；带 `reminder` 的 action 里 reminder 也有 `delivery`
 
 ## 记录：清单、账本、习惯
 

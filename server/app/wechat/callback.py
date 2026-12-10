@@ -162,6 +162,10 @@ async def handle(msg: dict[str, str]) -> None:
                     out += "\n" + delivery.mp_link("点这里看图，长按可以转发", "pages/chat/index")
                 if a.get("type") == "item_saved":
                     out += "\n" + delivery.mp_link("看收藏", f"pages/saved/detail?id={a['item']['id']}")
+            # 到点时服务号窗口已经关了、也没有订阅额度：现在就说，别让用户以为设好了就一定会收到
+            if any((a.get("reminder") or {}).get("delivery") == "none" for a in result.actions):
+                out += ("\n\n⚠️ 这条到点时我可能发不到你这里：微信只让服务号在你发消息后 48 小时内回你。"
+                        "到点前随便跟我说句话就行，或者" + delivery.mp_link("在小程序里点「到点通知我」", "pages/board/index"))
             sent = await delivery.send_oa(s, user, out)
             await s.commit()  # 回复已经发出：先把计数存下，后面的可选消息出错不影响它
             if not sent:

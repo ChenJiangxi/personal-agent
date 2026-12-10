@@ -885,9 +885,9 @@
                 bindtap="onChipTap"
               >
                 <image class="icon-s" src="/assets/icons/{{act.icon}}.svg" mode="aspectFit" />
-                <text class="chip-label t-caption c-2 num">{{act.label}}</text>
+                <text class="chip-label t-caption c-2 num {{act.undone ? 'chip-undone' : ''}}">{{act.label}}</text>
                 <text
-                  wx:if="{{act.canNotify && lowCredits && !act.notified}}"
+                  wx:if="{{act.canNotify && lowCredits && !act.atRisk && !act.notified && !act.undone}}"
                   class="chip-btn t-caption"
                   hover-class="pressed-fade"
                   data-msg="{{index}}"
@@ -896,9 +896,38 @@
                   aria-role="button"
                   aria-label="到点用小程序通知我"
                 >到点通知我</text>
-                <text wx:if="{{act.notified}}" class="chip-done t-caption c-3">到点会通知你</text>
+                <text wx:if="{{act.notified && !act.undone}}" class="chip-done t-caption c-3">到点会通知你</text>
+                <view wx:if="{{act.retime && !act.undone}}" class="chip-pick" catchtap="noop">
+                  <picker wx:if="{{act.retime === 'time'}}" mode="time" value="{{act.timeValue}}" data-msg="{{index}}" data-act="{{ai}}" bindchange="onChipRetime">
+                    <text class="chip-btn t-caption" aria-role="button" aria-label="改时间">改时间</text>
+                  </picker>
+                  <picker wx:else mode="multiSelector" range="{{retimeRange}}" value="{{act.atValue}}" data-msg="{{index}}" data-act="{{ai}}" bindchange="onChipRetime">
+                    <text class="chip-btn t-caption" aria-role="button" aria-label="改时间">改时间</text>
+                  </picker>
+                </view>
+                <text
+                  wx:if="{{act.canUndo && !act.undone}}"
+                  class="chip-btn chip-btn-quiet t-caption"
+                  hover-class="pressed-fade"
+                  data-msg="{{index}}"
+                  data-act="{{ai}}"
+                  catchtap="onChipUndo"
+                  aria-role="button"
+                  aria-label="撤销这一步"
+                >撤销</text>
+                <text wx:if="{{act.undone}}" class="chip-done t-caption c-3">已撤销</text>
                 <image wx:if="{{act.link}}" class="icon-s chip-go" src="/assets/icons/chevron.svg" mode="aspectFit" />
               </view>
+              <view
+                wx:if="{{act.kind === 'chip' && act.atRisk && !act.notified && !act.undone}}"
+                class="chip-risk-line t-caption"
+                hover-class="pressed-fade"
+                data-msg="{{index}}"
+                data-act="{{ai}}"
+                catchtap="onNotifyMe"
+                aria-role="button"
+                aria-label="到点可能收不到，点一下允许小程序通知"
+              >到点可能收不到（微信只让服务号在你发消息后 48 小时内发），点这里允许通知</view>
               </block>
 
               <view wx:if="{{item.status === 'error'}}" class="msg-error t-caption">

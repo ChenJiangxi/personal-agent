@@ -6,6 +6,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ..agent import tools
+from ..services import deliverability
 from ..models import Occurrence, Reminder, User
 from ..schemas import occurrence_out, reminder_out
 from ..timeutil import utcnow
@@ -69,7 +70,8 @@ async def board(user: User = Depends(current_user), s: AsyncSession = Depends(ge
         "pending": [occurrence_out(o, r, tz) for o, r in pending],
         "tasks": [task_out(t, tz) for t in tasks if t.status != "cancelled"],
         "watches": [reminder_out(r) for r in active if r.kind == "watch"],
-        "upcoming": [reminder_out(r) for r in active if r.kind != "watch"],
+        # 每条带 delivery：oa / mp / none（到点可能收不到，页面上标出来让用户补上通知）
+        "upcoming": await deliverability.annotate(s, user, [reminder_out(r) for r in active if r.kind != "watch"]),
         "recent": [occurrence_out(o, r, tz) for o, r in recent],
         "goals": await goals_svc.board(s, user),
         "todo": await records_svc.todo_day(s, user),
@@ -146,6 +148,35 @@ async def snooze_occurrence(
     await tools.snooze(s, user, occ, body.minutes)
     await s.commit()
     return occurrence_out(occ, r, user.timezone)
+
+
+class ReminderTime(BaseModel):
+    at: str | None = Field(default=None, pattern=r"^\d{4}-\d{2}-\d{2} \d{2}:\d{2}$")  # 一次性的：改到哪天几点
+    time: str | None = Field(default=None, pattern=r"^\d{2}:\d{2}$")  # 重复的：改成每次几点
+
+
+@router.patch("/reminders/{reminder_id}")
+async def change_reminder_time(
+    reminder_id: int, body: ReminderTime, user: User = Depends(current_user), s: AsyncSession = Depends(get_session)
+):
+    """卡片和「今天」页上直接改时间，不用打字。走和模型同一个 update_reminder，记进「做过的事」。"""
+    import json
+
+    r = await s.get(Reminder, reminder_id)
+    if r is None or r.user_id != user.id or r.status != "active":
+        raise HTTPException(404, "找不到这个提醒")
+    if r.repeat:
+        if not body.time:
+            raise HTTPException(400, "重复的提醒只能改每次几点")
+        args = {"reminder_id": r.id, "repeat": {**r.repeat, "time": body.time}}
+    else:
+        if not body.at:
+            raise HTTPException(400, "要给新的日期和时间")
+        args = {"reminder_id": r.id, "at": body.at}
+    result, action = await tools.execute(s, user, "update_reminder", json.dumps(args, ensure_ascii=False), confirmed=True)
+    if not result.get("ok"):
+        raise HTTPException(400, result.get("error") or "没改成")
+    return {"reminder": (action or {}).get("reminder"), "next": result.get("next")}
 
 
 @router.delete("/reminders/{reminder_id}")

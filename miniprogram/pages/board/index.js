@@ -12,6 +12,7 @@ const { todayText, offsetOf, toEpoch } = require('../../utils/time')
 const { updateBoardBadge } = require('../../utils/badge')
 const { decorateIdea, acceptIdea, dismissIdea } = require('../../utils/ideas')
 const werun = require('../../utils/werun')
+const retime = require('../../utils/retime')
 
 const STEPS_INVITE_KEY = 'werunInviteHiddenUntil'
 const { burst } = require('../../utils/confetti')
@@ -193,6 +194,7 @@ function todoLeftOf(todo) {
 
 Page({
   data: {
+    retimeRange: retime.range().range,
     loading: true,
     loaded: false,
     error: '',
@@ -207,6 +209,7 @@ Page({
     todayItems: [],
     laterGroups: [],
     laterCount: 0,
+    laterRisk: 0, // 「之后」收起时也要让人看见有几条可能收不到
     recent: [],
     goals: [],
     todo: [],
@@ -498,7 +501,7 @@ Page({
       this.applyLists({
         proposals,
         pending: (res.pending || []).map(decorateOccurrence),
-        upcoming: (res.upcoming || []).map(decorateReminder),
+        upcoming: (res.upcoming || []).map((r) => Object.assign(decorateReminder(r), retime.fields(r))),
         recent: (res.recent || []).map(decorateOccurrence),
         tasks: visibleTasks(res.tasks, this.data.tasks)
       })
@@ -558,6 +561,7 @@ Page({
       todayRest: hero && hero.kind === 'next' ? todayItems.slice(1) : todayItems,
       laterGroups: groupByDay(later),
       laterCount: later.length,
+      laterRisk: later.filter((r) => r.delivery === 'none').length,
       summary: summarize(next.proposals, next.pending, next.tasks),
       needsYou: !!(asks || next.pending.length)
     }))
@@ -766,6 +770,32 @@ Page({
           wx.showToast({ title: err.message, icon: 'none' })
         })
       }
+    })
+  },
+
+  noop() {},
+
+  // 点提醒的时间直接改：一次性的选哪天几点，重复的只改每次几点
+  onRowRetime(e) {
+    const id = Number(e.currentTarget.dataset.id)
+    const r = (this.data.upcoming || []).find((u) => u.id === id)
+    if (!r || !r.retime) return
+    api.patch('/api/reminders/' + id, retime.body(r.retime, e.detail.value)).then((res) => {
+      wx.showToast({ title: '改好了' + (res.next ? '：' + res.next : ''), icon: 'none' })
+      this.load()
+    }).catch((err) => wx.showToast({ title: (err && err.message) || '没改成', icon: 'none' }))
+  },
+
+  // 「可能收不到」：点一下申请一次订阅额度。askBank 必须是点击处理里的第一步同步调用
+  onRiskTap() {
+    const tid = (getApp().globalData.config || {}).reminder_template_id
+    if (!tid) {
+      wx.showToast({ title: '提醒模板还没配置', icon: 'none' })
+      return
+    }
+    subscribe.askBank(tid).then((r) => {
+      if (r.accepted) this.load()
+      else wx.showToast({ title: '没允许通知：到点前在服务号随便发句话，也能收到', icon: 'none' })
     })
   },
 

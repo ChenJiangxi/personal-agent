@@ -1,0 +1,54 @@
+.sr-page {
+  padding-bottom: 80rpx;
+}
+.sr-box {
+  align-items: center;
+  height: 84rpx;
+  margin-top: 16rpx;
+  padding: 0 20rpx 0 24rpx;
+  background: var(--card);
+  border: 1rpx solid var(--line);
+  border-radius: 22rpx;
+}
+.sr-icon {
+  flex: none;
+  opacity: 0.55;
+}
+.sr-input {
+  margin-left: 16rpx;
+  font-size: 30rpx;
+  height: 84rpx;
+}
+.sr-ph {
+  color: var(--ink-3);
+}
+.sr-clear {
+  flex: none;
+  width: 56rpx;
+  height: 56rpx;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.sr-hint {
+  margin: 40rpx 8rpx;
+}
+.sr-ask {
+  margin-top: 24rpx;
+}
+.sr-body {
+  min-width: 0;
+}
+.sr-head {
+  align-items: baseline;
+}
+.sr-when {
+  flex: none;
+  margin-left: 16rpx;
+}
+.sr-snippet {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
