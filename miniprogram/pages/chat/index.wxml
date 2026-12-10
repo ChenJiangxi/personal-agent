@@ -18,6 +18,16 @@
         <view class="head-status t-micro num {{statusTone}} {{statusLive ? 'head-live' : ''}}" aria-live="polite">{{statusText}}</view>
       </view>
     </view>
+    <!-- 聊天页不显示页签栏：去「今天」「功能」从这里进；「我的」在那两页的页签栏里 -->
+    <view class="head-actions">
+      <view class="head-btn" hover-class="pressed-fade" hover-stay-time="80" bindtap="openBoard" aria-role="button" aria-label="今天{{boardBadge ? '，' + boardBadge + ' 件待处理' : ''}}">
+        <image class="head-btn-icon" src="/assets/tab/today.png" mode="aspectFit" />
+        <text wx:if="{{boardBadge}}" class="head-badge num">{{boardBadge}}</text>
+      </view>
+      <view class="head-btn" hover-class="pressed-fade" hover-stay-time="80" bindtap="openLibrary" aria-role="button" aria-label="功能">
+        <image class="head-btn-icon" src="/assets/tab/apps.png" mode="aspectFit" />
+      </view>
+    </view>
   </view>
 
   <scroll-view

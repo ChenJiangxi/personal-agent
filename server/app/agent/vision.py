@@ -38,7 +38,11 @@ async def ask(data: bytes, mime: str, prompt: str, timeout: float = 90.0) -> str
     base = (st.vision_base_url or st.llm_base_url).rstrip("/")
     key = st.vision_api_key or st.llm_api_key
     url = f"data:{mime};base64,{base64.b64encode(data).decode()}"
+    from . import llm
+
     body = {
+        # 识图和聊天用同一家服务（没单独配 VISION_BASE_URL）时，带上同样的开关（如 DeepSeek 关掉「思考」）
+        **({} if st.vision_base_url else llm._extra("primary")),
         "model": st.vision_model,
         "messages": [
             {

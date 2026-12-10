@@ -1522,3 +1522,41 @@ button.btn.mbc-btn { flex: none; margin-left: 16rpx !important; }
 @media (prefers-reduced-motion: reduce) {
   .composer-wrap { transition: none; }
 }
+
+/* 顶栏右边：「今天」（带待处理数字）和「功能」，聊天页不显示页签栏时从这里去别的页 */
+.head-actions {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  flex: none;
+}
+.head-btn {
+  position: relative;
+  width: 72rpx;
+  height: 72rpx;
+  margin-left: 4rpx;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 999rpx;
+}
+.head-btn-icon {
+  width: 52rpx;
+  height: 52rpx;
+}
+.head-badge {
+  position: absolute;
+  top: 2rpx;
+  right: 0;
+  min-width: 30rpx;
+  height: 30rpx;
+  padding: 0 7rpx;
+  box-sizing: border-box;
+  border-radius: 999rpx;
+  background: #E5533D;
+  color: #FFFFFF;
+  font-size: 19rpx;
+  font-weight: 600;
+  line-height: 30rpx;
+  text-align: center;
+}

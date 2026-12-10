@@ -743,7 +743,8 @@ Page({
     showMic: true,
     // 录音：phase = recording | recognizing
     rec: { active: false, phase: '', seconds: 0, cancel: false },
-    barHidden: false,
+    barHidden: true, // 聊天页不显示页签栏：去别的页从顶栏右边的「今天」「功能」进
+    boardBadge: '',
     endPad: 0
   },
 
@@ -763,7 +764,8 @@ Page({
 
   onShow() {
     tabbar.select(this, 0)
-    if (this.data.barHidden) this.setData({ barHidden: false }, () => this.measureBottom())
+    tabbar.hide(this, true)
+    this.setData({ boardBadge: getApp().globalData.boardBadge || '' })
     getApp().guardOnboarding()
     subscribe.refresh()
     this.syncConfig()
@@ -866,6 +868,7 @@ Page({
       }
       this.renderStatus()
       updateBoardBadge(pending)
+      this.setData({ boardBadge: getApp().globalData.boardBadge || '' })
     }).catch(() => {})
   },
 
@@ -889,6 +892,10 @@ Page({
 
   openBoard() {
     wx.switchTab({ url: '/pages/board/index' })
+  },
+
+  openLibrary() {
+    wx.switchTab({ url: '/pages/library/index' })
   },
 
   // ---------- 历史 ----------
@@ -1021,28 +1028,14 @@ Page({
   onInputBlur() {
     clearTimeout(this.chipsTimer)
     this.chipsTimer = setTimeout(() => this.setData({ inputFocused: false }, () => this.measureBottom()), CHIPS_HIDE_DELAY)
-    tabbar.hide(this, this.data.barHidden) // 回到打字前的样子（翻旧消息时收着就继续收着）
+    tabbar.hide(this, true) // 聊天页一直不显示页签栏
   },
 
-  // ---------- 对话区尽量大：消息排到屏幕底，输入栏和页签栏浮在上面 ----------
-  // 往上翻旧消息时收起页签栏（输入栏落到底部），往下翻或回到底部再放出来
+  // ---------- 对话区尽量大：消息排到屏幕底，输入栏浮在上面；聊天页不显示页签栏 ----------
   onListScroll(e) {
     const top = e.detail.scrollTop
-    const last = this.lastTop == null ? top : this.lastTop
     this.lastTop = top
-    const nearBottom = e.detail.scrollHeight - top - (this.listH || 600) < 120
-    this.atBottom = nearBottom
-    if (this.data.inputFocused) return
-    if (!nearBottom && top < last - 6) this.setBar(true)
-    else if (nearBottom || top > last + 6) this.setBar(false)
-  },
-
-  setBar(hidden) {
-    tabbar.hide(this, hidden)
-    if (this.data.barHidden === hidden) return
-    this.setData({ barHidden: hidden })
-    clearTimeout(this.barTimer)
-    this.barTimer = setTimeout(() => this.measureBottom(), 260) // 等输入栏挪完再量
+    this.atBottom = e.detail.scrollHeight - top - (this.listH || 600) < 120
   },
 
   // 量输入栏上沿到列表底的距离，作为列表最后的空白；最新一条正好停在输入栏上面
