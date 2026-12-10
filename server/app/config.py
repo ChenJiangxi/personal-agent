@@ -58,6 +58,7 @@ class Settings(BaseSettings):
     vision_api_key: str = ""
 
     # 语音转文字（OpenAI 兼容 /audio/transcriptions）；服务号语音是 AMR，要用 ffmpeg 先转成 wav
+    asr_provider: str = ""  # 空 = OpenAI 兼容的 /audio/transcriptions；deepseek = DeepSeek 自己的 /v1/tools/asr
     asr_base_url: str = ""
     asr_api_key: str = ""
     asr_model: str = ""
