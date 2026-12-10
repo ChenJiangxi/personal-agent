@@ -1,7 +1,7 @@
 from typing import Literal
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -25,15 +25,21 @@ class LoginIn(BaseModel):
 
 
 @router.post("/auth/login")
-async def login(body: LoginIn, s: AsyncSession = Depends(get_session)):
+async def login(body: LoginIn, request: Request, s: AsyncSession = Depends(get_session)):
     try:
         info = await mp.code2session(body.code)
     except WeChatAPIError as e:
         raise HTTPException(400, f"微信登录失败：{e.errmsg}") from None
+    t0 = utcnow()
     try:
         user = await users.get_or_create_mp(s, info["openid"], info.get("unionid"), body.privacy_version)
     except PermissionError as e:
         raise HTTPException(403, str(e)) from None
+    from ..models import LoginEvent
+
+    # 注册和登录记录（网络安全法：网络日志留存不少于六个月）。只记时间、方式、IP、设备，夜里删 190 天以前的
+    s.add(LoginEvent(user_id=user.id, kind="register" if user.created_at and user.created_at >= t0 else "login",
+                     channel="mp", ip=_client_ip(request), user_agent=(request.headers.get("user-agent") or "")[:300]))
     if body.ref:
         from ..services import referral
 
@@ -45,6 +51,14 @@ async def login(body: LoginIn, s: AsyncSession = Depends(get_session)):
         "user": user_out(user, await users.credits(s, user.id)),
         "config": config_out(),
     }
+
+
+def _client_ip(request: Request) -> str:
+    """nginx 转过来的真实 IP（deploy/nginx.conf 设了 X-Real-IP）；只有请求来自本机的 nginx 时才信这个头。"""
+    peer = request.client.host if request.client else ""
+    if peer in ("127.0.0.1", "::1"):
+        return (request.headers.get("x-real-ip") or peer)[:64]
+    return peer[:64]
 
 
 @router.get("/me")

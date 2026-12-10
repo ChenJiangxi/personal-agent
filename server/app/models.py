@@ -464,6 +464,42 @@ class PayOrder(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
 
 
+class OrderArchive(Base):
+    """注销账号时留下的交易记录：电子商务法要求自交易完成起保存不少于三年。
+    只有订单本身（买了什么、多少钱、微信单号、什么时候付的），不连到任何用户，三年后夜里删掉。"""
+
+    __tablename__ = "order_archive"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    order_id: Mapped[int] = mapped_column(Integer)  # 原来 pay_orders 里的编号
+    out_trade_no: Mapped[str] = mapped_column(String(32), index=True)
+    product_id: Mapped[str] = mapped_column(String(64))
+    days: Mapped[int] = mapped_column(Integer)
+    price: Mapped[int] = mapped_column(Integer)  # 分
+    env: Mapped[int] = mapped_column(Integer, default=0)
+    status: Mapped[str] = mapped_column(String(16))  # paid | refunded
+    wx_order_id: Mapped[str] = mapped_column(String(64), default="")
+    paid_at: Mapped[datetime | None] = mapped_column(DateTime)
+    refunded_at: Mapped[datetime | None] = mapped_column(DateTime)
+    created_at: Mapped[datetime] = mapped_column(DateTime)
+    archived_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+
+
+class LoginEvent(Base):
+    """注册和登录记录（网络安全法：网络日志留存不少于六个月）。不设外键：注销以后也按期留存（编号改成负数，
+    不会和复用这个编号的新用户混在一起），满 190 天夜里删。"""
+
+    __tablename__ = "login_events"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(Integer, index=True)
+    kind: Mapped[str] = mapped_column(String(12))  # register | login
+    channel: Mapped[str] = mapped_column(String(8), default="mp")
+    ip: Mapped[str] = mapped_column(String(64), default="")
+    user_agent: Mapped[str] = mapped_column(String(300), default="")
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow, index=True)
+
+
 class Goal(Base):
     """用户想达成的事，拆成几步跟踪进度。很久没进展时主动检查会来问一次。"""
 

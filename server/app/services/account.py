@@ -156,8 +156,17 @@ async def delete_user(s: AsyncSession, user: User) -> list[str]:
         else:
             await family.leave(s, user)  # 没别人了：解散，共享清单里的东西各自变回加的人自己的
     paths = [a.path for a in (await s.execute(select(Attachment).where(Attachment.user_id == user.id))).scalars() if a.path]
-    from ..models import Trace
+    from ..models import LoginEvent, OrderArchive, PayOrder, Trace
 
+    # 付过钱的订单另存一份（不连到任何人）：电子商务法要求交易记录自交易完成起保存不少于三年，随后订单随账号删掉
+    for o in (await s.execute(select(PayOrder).where(PayOrder.user_id == user.id,
+                                                      PayOrder.status.in_(("paid", "refunded"))))).scalars():
+        s.add(OrderArchive(order_id=o.id, out_trade_no=o.out_trade_no, product_id=o.product_id, days=o.days, price=o.price,
+                           env=o.env, status=o.status, wx_order_id=o.wx_order_id or "", paid_at=o.paid_at,
+                           refunded_at=o.refunded_at, created_at=o.created_at))
+
+    # 登录记录按法定期限留着，编号改成负数：注销后编号可能被新用户复用，不能记到新用户名下
+    await s.execute(update(LoginEvent).where(LoginEvent.user_id == user.id).values(user_id=-user.id))
     await s.execute(delete(Trace).where(Trace.user_id == user.id))
     await s.delete(user)
     await s.flush()

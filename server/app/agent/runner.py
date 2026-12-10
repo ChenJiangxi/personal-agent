@@ -109,10 +109,18 @@ SESSION_GAP = timedelta(hours=6)  # 隔这么久没说话算新的一段
 HISTORY_BUDGET = 6000  # 带进提示的近期原文，按字数算
 MSG_CAP = 600  # 单条消息最多带多少字
 PUSH_CAP = 200
+PREV_MAX = 6  # 上一段还没进摘要时，带它最后几条
+PREV_BUDGET = 1500
 
 
 async def history(s: AsyncSession, user_id: int, limit: int) -> list[dict]:
-    """近期原文：只取当前这一段对话（6 小时内连续的），且在摘要已覆盖的位置之后，按字数预算从新往旧取。"""
+    """近期原文：当前这一段对话（6 小时内连续的）、在摘要已覆盖的位置之后，按字数预算从新往旧取。
+
+    上一段还没压进摘要（摘要攒够一批才写）时，带上它最后几条，用户的话标上日期：不然隔天聊了两句以后，
+    上一段既不在原文里也不在摘要里（评测「隔天接着上次的选项」：用户说「就定第二家」，模型翻记录也找不到那三家）。
+    """
+    from ..timeutil import WEEKDAY_CN, now_local, to_local
+
     summary = await s.get(ConversationSummary, user_id)
     covered = summary.covered_until_id if summary else 0
     rows = (
@@ -121,10 +129,11 @@ async def history(s: AsyncSession, user_id: int, limit: int) -> list[dict]:
             .order_by(Message.id.desc()).limit(max(limit, 40))
         )
     ).scalars().all()
-    picked, used, prev_time = [], 0, None
-    for m in rows:
+    picked, used, prev_time, gap_at = [], 0, None, None
+    for i, m in enumerate(rows):
         if prev_time is not None and prev_time - m.created_at > SESSION_GAP:
-            break  # 更早的属于上一段，靠摘要
+            gap_at = i  # 更早的属于上一段
+            break
         cap = PUSH_CAP if m.channel == "push" else MSG_CAP
         size = min(len(m.text), cap)
         if used + size > HISTORY_BUDGET and picked:
@@ -132,11 +141,26 @@ async def history(s: AsyncSession, user_id: int, limit: int) -> list[dict]:
         picked.append(m)
         used += size
         prev_time = m.created_at
-    rows = list(reversed(picked))
+    earlier: list[Message] = []
+    if gap_at is not None:
+        budget = PREV_BUDGET
+        for m in rows[gap_at:gap_at + PREV_MAX]:
+            if earlier and earlier[-1].created_at - m.created_at > SESSION_GAP:
+                break  # 只带紧挨着的上一段
+            size = min(len(m.text), MSG_CAP)
+            if size > budget and earlier:
+                break
+            earlier.append(m)
+            budget -= size
+        while earlier and earlier[-1].role != "user":
+            earlier.pop()  # 从用户的话开始
+    rows = list(reversed(earlier)) + list(reversed(picked))
     att_ids = {i for m in rows for i in (m.attachment_ids or [])}
     atts = {}
     if att_ids:
         atts = {a.id: a for a in (await s.execute(select(Attachment).where(Attachment.id.in_(att_ids)))).scalars()}
+    tz = await _tz_of(s, user_id)
+    today = now_local(tz).date()
     out = []
     for m in rows:
         cap = PUSH_CAP if m.channel == "push" else MSG_CAP
@@ -150,13 +174,24 @@ async def history(s: AsyncSession, user_id: int, limit: int) -> list[dict]:
                 text += f"\n[附{'图' if a.kind == 'image' else '件'}「{a.name}」：{(a.text or '')[:300]}]"
         if m.role == "assistant" and m.actions:
             text += _did(m.actions)
+        if m.role == "user":
+            loc = to_local(m.created_at, tz)
+            if loc.date() != today:
+                text = f"[{loc:%m-%d} 周{WEEKDAY_CN[loc.weekday()]} {loc:%H:%M}] {text}"  # 不是今天说的标上日期
         out.append({"role": "assistant" if m.role == "assistant" else "user", "content": text})
     return out
 
 
+async def _tz_of(s: AsyncSession, user_id: int) -> str:
+    u = await s.get(User, user_id)
+    return (u.timezone if u else None) or get_settings().default_timezone
+
+
 def _did(actions: list) -> str:
     """回复后面补一行「这一轮办了什么」（带编号）：工具调用和结果不进历史，
-    没有这行的话，用户接着说「刚才那笔记错了，删掉」，模型只能再查一遍。"""
+    没有这行的话，用户接着说「刚才那笔记错了，删掉」，模型只能再查一遍。
+    （试过把它挪到下一条用户消息前面当系统附注，评测「改刚设的提醒」反而出现了没调工具就说「改好了」，撤回了。
+    模型照着这个格式写进回复的，发出前由 clean_reply 去掉。）"""
     from ..services import activities
 
     done = []
@@ -176,6 +211,28 @@ def _did(actions: list) -> str:
         return ""
     line = "；".join(done)
     return "\n（这一轮办了：" + (line[:300] + "…" if len(line) > 300 else line) + "）"
+
+
+_MARKS = ("（这一轮办了", "（主动发出）", "（系统自查")
+_STAMP = re.compile(r"^\[\d{2}-\d{2} 周[一二三四五六日] \d{2}:\d{2}\]\s*", re.M)
+
+
+def clean_reply(text: str) -> str:
+    """发出前去掉历史里的内部标记（模型偶尔会照着写；括号里可能还套着括号，按配对删）和行首的日期标签。"""
+    text = text or ""
+    for mark in _MARKS:
+        while (i := text.find(mark)) != -1:
+            depth, j = 0, i
+            while j < len(text):
+                if text[j] == "（":
+                    depth += 1
+                elif text[j] == "）":
+                    depth -= 1
+                    if depth == 0:
+                        break
+                j += 1
+            text = text[:i] + text[j + 1:]
+    return _STAMP.sub("", text).strip()
 
 
 TOOL_CTX_BUDGET = 40000  # 一轮里所有工具结果加起来超过这么多字，就把早先的结果压成一小段
@@ -479,6 +536,7 @@ async def run(
     gate_writes: bool = False,
     fired_intents: list | None = None,
     inbox_text: str = "",
+    crisis: bool = False,
 ) -> AgentResult:
     # 只带常用的几组工具 + 这句话提到的 + 最近用过的；其余在系统提示里列个目录，要用时 find_tools 拿
     from ..services import journal
@@ -489,7 +547,7 @@ async def run(
 
     bucket_token = memory.used_now.set([])  # 收这一轮用到的记忆（系统提示里检索到的、工具找到的）
     system = await prompts.system_prompt(s, user, channel, query=_memory_query(user_text, past), fired_intents=fired_intents,
-                                         inbox_text=inbox_text, tool_menu=registry.menu(loaded))
+                                         inbox_text=inbox_text, tool_menu=registry.menu(loaded), crisis=crisis)
     messages = [{"role": "system", "content": system}]
     messages += past
     messages.append({"role": "user", "content": user_text})
@@ -520,7 +578,7 @@ def _memory_query(user_text: str, past: list[dict]) -> str:
     不然「她」是谁、「那个」是什么都对不上（参考 MIRIX、memU 检索前先补全指代的做法，这里不多调一次模型）。"""
     text = (user_text or "").strip()
     if len(text) <= 14 or FOLLOW_CUE.search(text):
-        prev = next((m["content"] for m in reversed(past) if m.get("role") == "user" and m.get("content")), "")
+        prev = next((_STAMP.sub("", m["content"]) for m in reversed(past) if m.get("role") == "user" and m.get("content")), "")
         if prev:
             return (prev[:200] + " " + text)[:500]
     return text[:500]
@@ -539,7 +597,7 @@ async def generate_push(s: AsyncSession, user: User, task_prompt: str) -> str:
     async with tracing.trace("push", user.id, task_prompt[:60]):
         result = await _loop(s, user, messages, tools.readonly_tools(), None, None,
                              guard=TurnGuard(seen=[task_prompt]))
-    return result.text
+    return clean_reply(result.text)
 
 
 TASK_PROMPT = (

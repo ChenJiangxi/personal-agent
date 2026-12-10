@@ -35,6 +35,7 @@
       <view class="row ac-li"><view class="ac-dot ac-dot-warn"></view><text class="grow t-body">你发过的图片和文件一起删掉</text></view>
       <view class="row ac-li"><view class="ac-dot ac-dot-warn"></view><text class="grow t-body">退出家庭。你建的家庭交给最早加入的人，没有其他人就解散</text></view>
       <view class="row ac-li"><view class="ac-dot ac-dot-warn"></view><text class="grow t-body">服务号和小程序都不会再给你发提醒</text></view>
+      <view class="row ac-li"><view class="ac-dot"></view><text class="grow t-body">按法律要求另外保存：买会员的付款记录 3 年，登录时间和 IP 6 个月，到期删除</text></view>
     </view>
     <view class="ac-warn t-caption">删了不能恢复。之后再打开，就是一个全新的账号。</view>
     <view class="row ac-tip" hover-class="pressed-fade" bindtap="scrollToExport" aria-role="button">

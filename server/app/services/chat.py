@@ -59,6 +59,9 @@ async def handle(
         return runner.AgentResult(text=reply.text, actions=[act] if act else []), asked, reply
     await s.commit()
 
+    from ..agent import crisis
+
+    in_crisis = crisis.detect(text)  # 说到轻生、自伤：这一轮换一套回应方式（agent/crisis.py）
     fired = await intents.match(s, user, text)
     inbox_text = await inbox.take(s, user)
     await s.commit()
@@ -70,13 +73,13 @@ async def handle(
                                            "msg_id": asked.id, "text": (text or "").strip()[:120]})
     try:
         return await _run_turn(s, user, text, channel, model_text, past, asked, attachments, fired, inbox_text,
-                               on_delta, on_action, on_status)
+                               on_delta, on_action, on_status, in_crisis)
     finally:
         memory.current_source.reset(src_token)
 
 
 async def _run_turn(s, user, text, channel, model_text, past, asked, attachments, fired, inbox_text,
-                    on_delta, on_action, on_status):
+                    on_delta, on_action, on_status, in_crisis=False):
     from .. import tracing
 
     async with tracing.trace("chat", user.id, (text or "（发来附件）")[:60]) as tr:
@@ -86,6 +89,7 @@ async def _run_turn(s, user, text, channel, model_text, past, asked, attachments
                 result = await runner.run(
                     s, user, model_text, channel, past=past, on_delta=on_delta, on_action=on_action,
                     on_status=on_status, gate_writes=bool(attachments), fired_intents=fired, inbox_text=inbox_text,
+                    crisis=in_crisis,
                 )
         except LLMError as e:
             log.error("模型调用失败：%s", e)
@@ -108,7 +112,13 @@ async def _run_turn(s, user, text, channel, model_text, past, asked, attachments
             await membership.give_back_message(s, user)
         except Exception:  # noqa: BLE001
             log.warning("退回条数失败 user=%s", user.id)
-    if channel in ("mp", "oa"):
+    # 回复里不留内部标记（历史里的系统附注、日期标签，模型偶尔会照着写）；流式已经发出去的，小程序收到 done 时换成这一版
+    result.text = runner.clean_reply(result.text)
+    if in_crisis and not failed:
+        from ..agent import crisis
+
+        result.text = crisis.guard_reply(result.text)
+    if channel in ("mp", "oa") and not in_crisis:
         from . import stickers
 
         key = stickers.for_turn(user, text, result.actions, failed=failed)

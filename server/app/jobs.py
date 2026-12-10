@@ -168,7 +168,7 @@ async def prune() -> None:
 
     from sqlalchemy import delete
 
-    from .models import Activity, AutomationRun, Briefing, ChatRequest, Occurrence, ToolCall, Trace
+    from .models import Activity, AutomationRun, Briefing, ChatRequest, LoginEvent, Occurrence, OrderArchive, ToolCall, Trace
 
     if time.time() - _last_prune < 3600:
         return
@@ -194,6 +194,9 @@ async def prune() -> None:
         await s.execute(delete(Trace).where(Trace.started_at < utcnow() - timedelta(days=get_settings().trace_retention_days)))
         await s.execute(delete(AutomationRun).where(AutomationRun.created_at < utcnow() - timedelta(days=60),
                                                     AutomationRun.status.in_(("done", "failed", "skipped"))))
+        # 登录记录法定留存不少于六个月；注销用户留下的交易记录自交易完成起不少于三年（多留一个月余量）
+        await s.execute(delete(LoginEvent).where(LoginEvent.created_at < utcnow() - timedelta(days=190)))
+        await s.execute(delete(OrderArchive).where(OrderArchive.created_at < utcnow() - timedelta(days=3 * 365 + 30)))
         await s.commit()
 
 

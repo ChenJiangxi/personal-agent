@@ -318,6 +318,13 @@ async def on_refund_notify(s: AsyncSession, msg: dict) -> bool:
     no = str(msg.get("MchOrderId") or "")
     order = (await s.execute(select(PayOrder).where(PayOrder.out_trade_no == no))).scalar_one_or_none()
     if order is None:
+        from ..models import OrderArchive
+
+        kept = (await s.execute(select(OrderArchive).where(OrderArchive.out_trade_no == no))).scalars().first()
+        if kept is not None:  # 用户已注销：会员天数随账号没了，留存的交易记录标成已退款
+            kept.status, kept.refunded_at = "refunded", utcnow()
+            await s.commit()
+            return True
         log.error("退款通知找不到订单 %s", no)
         return True  # 不是我们的单，重推也没用
     try:

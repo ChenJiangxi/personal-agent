@@ -10,6 +10,7 @@ stream() 逐个产出：
 tool_calls 形如 [{"id", "name", "arguments"(原始 JSON 字符串)}]
 """
 
+import asyncio
 import json
 import logging
 import time
@@ -177,15 +178,26 @@ async def _stream_one(provider: str, model: str, messages: list[dict], tools: li
     reasoning: list[str] = []  # 开着「思考」时的思考过程：不给用户看，但同一轮带工具时要原样传回去（DeepSeek 不传回报 400）
     usage: dict = {}
     calls: dict[int, dict] = {}
-    # httpx 的超时只管「多久没收到数据」：服务商排队时一直发保活行，一次调用能挂十几分钟。这里再管总时长
-    deadline = time.monotonic() + s.llm_total_timeout
+    # httpx 的超时只管「多久没收到数据」：服务商排队或故障时一直发保活行，一次调用能挂十几分钟。
+    # 这里再管两样：多久没出第一个字（AuraMate 遇到过 DeepSeek 返回 200 后只发保活行，用户干等了 73 秒）、总时长
+    t0 = time.monotonic()
+    first_by, deadline = t0 + s.llm_first_token_timeout, t0 + s.llm_total_timeout
+    got = False
     async with client(provider).stream("POST", "/chat/completions", json=body) as resp:
         if resp.status_code != 200:
             detail = (await resp.aread()).decode("utf-8", "replace")[:500]
             raise LLMError(f"模型接口 HTTP {resp.status_code}: {detail}", resp.status_code)
-        async for line in resp.aiter_lines():
-            if time.monotonic() > deadline:
-                raise LLMError(f"模型 {s.llm_total_timeout} 秒没回完")
+        lines = resp.aiter_lines().__aiter__()
+        while True:
+            limit = (deadline if got else min(first_by, deadline)) - time.monotonic()
+            try:
+                line = await asyncio.wait_for(lines.__anext__(), timeout=max(limit, 0.01))
+            except StopAsyncIteration:
+                break
+            except TimeoutError:
+                if got:
+                    raise LLMError(f"模型 {s.llm_total_timeout:g} 秒没回完") from None
+                raise LLMError(f"模型 {s.llm_first_token_timeout} 秒没出第一个字") from None
             line = line.strip()
             if not line.startswith("data:"):
                 continue
@@ -202,6 +214,8 @@ async def _stream_one(provider: str, model: str, messages: list[dict], tools: li
                 usage = chunk["usage"]
             for choice in chunk.get("choices") or []:
                 delta = choice.get("delta") or {}
+                if delta.get("content") or delta.get("reasoning_content") or delta.get("tool_calls"):
+                    got = True
                 if delta.get("reasoning_content"):
                     reasoning.append(delta["reasoning_content"])
                 text = delta.get("content")

@@ -40,6 +40,7 @@ async def system_prompt(
     fired_intents: list | None = None,
     inbox_text: str = "",
     tool_menu: str = "",
+    crisis: bool = False,
 ) -> str:
     """query：用户这句话，用来检索相关记忆；fired_intents：本轮命中的事件约定；inbox_text：你不在时没发出去的。
 
@@ -205,6 +206,10 @@ async def system_prompt(
     if tool_menu:
         parts.append("## 还没拿出来的能力\n\n" + tool_menu)
     parts.append(f"## 现在\n\n当前时间：{describe_now(tz)}")
+    if crisis:
+        from . import crisis as crisis_mod
+
+        parts.append(crisis_mod.NOTE)  # 放在最后，离用户这句话最近
     return "\n\n".join(parts)
 
 

@@ -39,6 +39,7 @@ class Settings(BaseSettings):
     llm_model: str
     llm_temperature: float = 0.5
     llm_timeout: float = 60.0  # 多久没收到任何数据算超时
+    llm_first_token_timeout: int = 30  # 多少秒没出第一个字（文字、思考或工具调用）就算这次失败，有备用就换备用
     llm_total_timeout: float = 180.0  # 一次模型调用最长多久（服务商排队时会一直发保活行）
     turn_timeout: float = 280.0  # 一轮对话（最多 6 步模型加工具）最长多久；小程序端等 300 秒
     # 备用模型服务（OpenAI 兼容）：主用出错时自动换过去；三项都填才生效
