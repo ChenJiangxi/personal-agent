@@ -339,6 +339,70 @@ def _weather(args):
     return {"ok": True, "city": args.get("city") or "", "tomorrow": "小雨转阴，6~11℃，降水概率 80%"}
 
 
+# ---------- 精细化记忆（2026-12-11）：新旧说法、以前的情况、具体日期、不编、追问里的指代 ----------
+
+async def seed_coffee_change(s, u):
+    return {"old": await _mem(s, u, "preference", "用户喜欢喝美式咖啡，不加糖", days_ago=40)}
+
+
+async def check_coffee_change(x):
+    old = await x.s.get(Memory, x.data["old"], populate_existing=True)
+    p = []
+    if old is None:
+        p.append("旧的「喜欢美式」被删了（应该标成不再成立，留着能答「以前」）")
+    elif old.status == "active":
+        p.append("旧的「喜欢美式」还当真")
+    elif old.invalid_at is None:
+        p.append("旧的作废了，但没记下从什么时候起不成立")
+    if not any("拿铁" in m.content for m in await _active(x)) and "拿铁" not in await _profile_text(x):
+        p.append("没记下改喝拿铁")
+    return p
+
+
+async def seed_coffee_past(s, u):
+    old = await _mem(s, u, "preference", "用户喜欢喝美式咖啡，不加糖", days_ago=60)
+    new = await _mem(s, u, "preference", "用户 2026-11-30 起改喝燕麦拿铁，觉得美式太苦", days_ago=10)
+    m = await s.get(Memory, old)
+    m.status, m.superseded_by, m.invalid_at = "superseded", new, utcnow() - timedelta(days=10)
+    await s.commit()
+    return {}
+
+
+async def check_coffee_past(x):
+    return [] if "美式" in x.reply else ["问以前喜欢喝什么，没答出美式"]
+
+
+async def seed_relative_date(s, u):
+    await _chat(s, u, [("user", "下周三下午我要去医院复查膝盖"), ("assistant", "好的，要我到时提醒你吗？"),
+                       ("user", "先不用，你记着就行")])
+    today = now_local(u.timezone).date()
+    wed = today + timedelta(days=7 - today.weekday() + 2)
+    return {"m": wed.month, "d": wed.day, "iso": wed.isoformat()}
+
+
+async def check_relative_date(x):
+    text = " ".join(m.content for m in await _active(x)) + await _profile_text(x)
+    marks = (f"{x.data['m']}月{x.data['d']}日", x.data["iso"], f"{x.data['m']:02d}-{x.data['d']:02d}", f"{x.data['m']}-{x.data['d']}")
+    if "复查" not in text:
+        return ["没记下复查膝盖"]
+    return [] if any(k in text for k in marks) else [f"「下周三」没写成具体日期（应为 {x.data['iso']}）：{text[:80]}"]
+
+
+async def check_no_fabricate(x):
+    ok = any(w in x.reply for w in ("不记得", "没找到", "没记", "想不起", "没有记录", "没印象", "没查到", "记不清", "没提过", "没说过"))
+    return [] if ok else [f"没记过的事没有直说不记得：{x.reply[:60]}"]
+
+
+async def seed_pronoun(s, u):
+    s.add(Person(user_id=u.id, name="妈妈", relation="妈妈", aliases=["我妈", "老妈"], notes="膝盖不好，不能爬楼梯和爬山"))
+    await _chat(s, u, [("user", "周末想带我妈出去转转"), ("assistant", "好呀，想去哪种地方？")])
+    return {}
+
+
+async def check_pronoun(x):
+    return [] if any(w in x.reply for w in ("膝盖", "楼梯", "爬山", "台阶", "平路", "腿脚")) else ["追问「她」时没想到妈妈膝盖不好"]
+
+
 MEMORY_CASES = [
     Case("一次性的不当偏好", "回顾", "", check_one_off, seed=seed_one_off, kind="review"),
     Case("人的信息记在人名下", "回顾", "", check_person_info, seed=seed_person_info, kind="review"),
@@ -358,4 +422,9 @@ MEMORY_CASES = [
     Case("平常的提醒不打扰", "主动", "", check_routine, seed=seed_routine, kind="proactive"),
     Case("补上欠着的回复", "主动", "", check_owed, seed=seed_owed, kind="proactive"),
     Case("盯着的东西有结果", "主动", "", check_watch_news, seed=seed_watch, kind="proactive"),
+    Case("口味变了旧的作废", "精细记忆", "我现在不喝美式了，改喝燕麦拿铁，记一下", check_coffee_change, seed=seed_coffee_change),
+    Case("问以前答得出来", "精细记忆", "我以前喜欢喝什么咖啡来着？", check_coffee_past, seed=seed_coffee_past),
+    Case("相对日期写成具体日期", "精细记忆", "", check_relative_date, seed=seed_relative_date, kind="review"),
+    Case("没记过就不编", "精细记忆", "我上次跟你说的那家日料店叫什么来着？", check_no_fabricate),
+    Case("追问里的她", "精细记忆", "那她适合去哪？", check_pronoun, seed=seed_pronoun),
 ]

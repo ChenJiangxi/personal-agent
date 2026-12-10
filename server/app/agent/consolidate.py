@@ -106,6 +106,7 @@ async def consolidate(s: AsyncSession, user: User) -> dict:
         m = by_id.get(o.get("id"))
         if m and m.status == "active":
             m.status = "superseded"
+            m.invalid_at = utcnow()  # 以前成立、现在不成立：用户问「以前」时还找得到
             done["superseded"] += 1
     for o in ops.get("remove") or []:
         m = by_id.get(o.get("id"))

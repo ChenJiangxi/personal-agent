@@ -562,7 +562,11 @@ async def consolidations() -> None:
             due.append(u.id)
 
     async def go(s, user):
+        filled = await memory.backfill_embeddings(s, user)  # 配上向量服务以前记的，补算向量
+        await s.commit()
         done = await consolidate.consolidate(s, user)
+        if filled:
+            done["embedded"] = filled
         user.last_consolidated_on = to_local(utcnow(), user.timezone).strftime("%Y-%m-%d")
         await s.commit()
         log.info("用户 %s 夜间整理：%s", user.id, done)

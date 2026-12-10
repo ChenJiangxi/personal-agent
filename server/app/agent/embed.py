@@ -23,7 +23,8 @@ async def embed(texts: list[str]) -> list[list[float]] | None:
         async with httpx.AsyncClient(timeout=httpx.Timeout(20.0, connect=5.0)) as c:
             resp = await c.post(
                 f"{base}/embeddings",
-                json={"model": st.embedding_model, "input": [t[:2000] for t in texts]},
+                json={"model": st.embedding_model, "input": [t[:2000] for t in texts],
+                      **({"dimensions": st.embedding_dimensions} if st.embedding_dimensions else {})},
                 headers={"Authorization": f"Bearer {key}"},
             )
         data = resp.json()["data"]

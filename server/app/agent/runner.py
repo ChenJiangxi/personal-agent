@@ -295,11 +295,13 @@ async def _call_isolated(user_id: int, c, allowed: set[str], gate_writes: bool, 
 
 
 # 回复里说「已经办好」的话。这一轮一件都没办成却这么说，就是「嘴上办了」：收回这句，让模型再看一遍
-CLAIM = re.compile(r"(记好|记下了|记上了|设好|办好|改好|删好|删掉了|加好|存好|排好|安排好|建好|"
-                   r"已(经)?(帮你)?(记|设|改|删|加|存|排|安排|建))")
-SELF_CHECK = ("（系统自查：你刚才说已经办好了，但这一轮没有调用任何会改数据的工具，什么都还没记下、设上。"
-              "要办就现在调用工具去办；办不了就照实告诉用户没办成。如果你说的是之前已经办好的事（不是这一轮办的），"
-              "就照原样再说一遍。不要提这条自查。）")
+# 回复里说「已经记下/设好」的话。这一轮一件都没办成却这么说，就是「嘴上办了」：收回这句，让模型再看一遍。
+# 只认记、设、存、加这类明确的动作，「安排好」「办好」在推荐、建议里也常出现，会误伤，不算
+CLAIM = re.compile(r"(记好了|记下了|记上了|设好了|存好了|加好了|提醒设上了|"
+                   r"已(经)?(帮你)?(记|设|存|加|删)(好|上|下|进|掉)|已(经)?(帮你)?(设|定)了.{0,6}提醒|记进(清单|日记|账)|加进(清单|日程))")
+SELF_CHECK = ("（系统自查：你刚才的回答里说已经记下或设好了什么，但这一轮没有调用任何会改数据的工具。"
+              "要办就现在调用工具去办；办不了就照实告诉用户没办成。如果你刚才说的是之前已经办好的事，"
+              "或者只是给建议、推荐，并没有说替用户记了设了什么，就把刚才的回答原样再写一遍，一个字都不用改。不要提这条自查。）")
 
 WRAP_UP = ("（系统：这一轮能用的步数用完了，不能再调用工具。根据上面已经办到的，用两三句话告诉用户："
            "办好了什么、还差什么、要他接着说什么。不要假装没办的已经办了。）")
@@ -486,7 +488,7 @@ async def run(
     from ..services import memory
 
     bucket_token = memory.used_now.set([])  # 收这一轮用到的记忆（系统提示里检索到的、工具找到的）
-    system = await prompts.system_prompt(s, user, channel, query=user_text[:500], fired_intents=fired_intents,
+    system = await prompts.system_prompt(s, user, channel, query=_memory_query(user_text, past), fired_intents=fired_intents,
                                          inbox_text=inbox_text, tool_menu=registry.menu(loaded))
     messages = [{"role": "system", "content": system}]
     messages += past
@@ -508,6 +510,20 @@ async def run(
         await memory.flush_used(s, user, used[:5])
         await s.commit()
     return result
+
+
+FOLLOW_CUE = re.compile(r"[她他它]|那个|这个|那家|那件|那边|^那|呢[？?]?$")
+
+
+def _memory_query(user_text: str, past: list[dict]) -> str:
+    """找记忆用的查询：「那她适合去哪？」「改成 9 点吧」这种短的、带指代的追问，接上用户上一句话一起找，
+    不然「她」是谁、「那个」是什么都对不上（参考 MIRIX、memU 检索前先补全指代的做法，这里不多调一次模型）。"""
+    text = (user_text or "").strip()
+    if len(text) <= 14 or FOLLOW_CUE.search(text):
+        prev = next((m["content"] for m in reversed(past) if m.get("role") == "user" and m.get("content")), "")
+        if prev:
+            return (prev[:200] + " " + text)[:500]
+    return text[:500]
 
 
 async def generate_push(s: AsyncSession, user: User, task_prompt: str) -> str:

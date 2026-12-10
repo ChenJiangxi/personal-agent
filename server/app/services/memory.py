@@ -12,6 +12,7 @@
 
 import asyncio
 import contextvars
+import json
 import math
 import re
 from datetime import datetime, timedelta
@@ -138,12 +139,14 @@ def memory_out(m: Memory, tz: str, scopes: dict | None = None) -> dict:
         "use_count": m.use_count or 0, "last_used_text": human_time(m.last_used_at, tz) if m.last_used_at else "",
         "status": "archived" if m.status == "archived" else "active", "archived_reason": m.archived_reason or "",
         "created_at": iso_local(m.created_at, tz), "valid_until": iso_local(m.valid_until, tz),
+        "valid_from": iso_local(m.valid_from, tz), "invalid_at": iso_local(m.invalid_at, tz),
     }
 
 
 async def add(s: AsyncSession, user: User, kind: str, content: str, importance: int = 5,
               valid_until: datetime | None = None, source_msg_id: int | None = None, *, source: str | None = None,
-              source_text: str | None = None, scope: tuple[str, int] | None = None) -> tuple[Memory, bool]:
+              source_text: str | None = None, scope: tuple[str, int] | None = None,
+              valid_from: datetime | None = None) -> tuple[Memory, bool]:
     """返回 (条目, 是否新建)。内容完全相同的不重复记，只刷新时间。
     来源没给就取这一轮对话的（current_source）：用户刚说的那句话。"""
     ctx = current_source.get() or {}
@@ -166,7 +169,7 @@ async def add(s: AsyncSession, user: User, kind: str, content: str, importance: 
     vecs = await embed.embed([content])
     m = Memory(
         user_id=user.id, kind=kind, content=content, importance=max(1, min(10, int(importance or 5))),
-        valid_until=valid_until, source_msg_id=source_msg_id, embedding=vecs[0] if vecs else None,
+        valid_until=valid_until, valid_from=valid_from, source_msg_id=source_msg_id, embedding=vecs[0] if vecs else None,
         source=source if source in SOURCES else "chat", source_text=(source_text or "").strip()[:120],
         scope_type=scope[0] if scope else "", scope_id=scope[1] if scope else None,
     )
@@ -213,9 +216,11 @@ async def _mentioned_scopes(s: AsyncSession, user: User, query: str) -> set[tupl
 
 
 async def search(s: AsyncSession, user: User, query: str, k: int = 5, kind: str | None = None,
-                 min_score: float = 0.08) -> list[tuple[Memory, float]]:
+                 min_score: float = 0.08, past: bool = False) -> list[tuple[Memory, float]]:
+    """past=True：只找已经不再成立的旧记忆（用户问「以前」「原来」时用）。"""
+    cond = (Memory.status == "superseded") & Memory.invalid_at.is_not(None) if past else (Memory.status == "active")
     q = (
-        select(Memory).where(Memory.user_id == user.id, Memory.status == "active")
+        select(Memory).where(Memory.user_id == user.id, cond)
         .order_by(Memory.observed_at.desc()).limit(2000)
     )
     if kind:
@@ -226,17 +231,29 @@ async def search(s: AsyncSession, user: User, query: str, k: int = 5, kind: str 
     qg = _grams(query)
     qv = (await embed.embed([query]) or [None])[0]
     now = utcnow()
-    mentioned = await _mentioned_scopes(s, user, query) if any(m.scope_type for m in rows) else set()
+    mentioned = await _mentioned_scopes(s, user, query)
+    names = await _mentioned_names(s, user, query)
     # 逐条算关键词和向量相似度是纯 CPU 活（最多 2000 条），放线程里，不卡住事件循环上的提醒和别人的聊天
-    scored = await asyncio.to_thread(_score_all, rows, qg, qv, now, mentioned, min_score)
+    scored = await asyncio.to_thread(_score_all, rows, qg, qv, now, mentioned, min_score, names)
     scored.sort(key=lambda x: -x[1])
     hits = scored[:k]
     # 没配向量模型时只有关键词分，数值整体偏低，门槛跟着降
-    note_used([m for m, sc in hits if sc >= (SHOW_USED_SCORE if qv else SHOW_USED_SCORE * 0.6)])
+    if not past:
+        note_used([m for m, sc in hits if sc >= (SHOW_USED_SCORE if qv else SHOW_USED_SCORE * 0.6)])
     return hits
 
 
-def _score_all(rows, qg, qv, now, mentioned, min_score) -> list[tuple[Memory, float]]:
+async def _mentioned_names(s: AsyncSession, user: User, query: str) -> list[str]:
+    """这句话提到的身边人（按名字、关系、别名找，和提示里「提到的人」同一套）的各种叫法：正文里写到这个人的记忆加分。"""
+    from . import people
+
+    out = []
+    for p in await people.mentioned(s, user, query or ""):
+        out += [n for n in [p.name or "", p.relation or ""] + list(p.aliases or []) if len(n) >= 2]
+    return out
+
+
+def _score_all(rows, qg, qv, now, mentioned, min_score, names=()) -> list[tuple[Memory, float]]:
     scored = []
     for m in rows:
         kw = keyword_score(qg, m.content)
@@ -248,6 +265,9 @@ def _score_all(rows, qg, qv, now, mentioned, min_score) -> list[tuple[Memory, fl
         if m.valid_until and m.valid_until < now:
             score *= 0.5  # 过期的计划、事件降权
         score *= 0.9 + 0.02 * (m.importance or 5)
+        if names and any(n in (m.content or "") for n in names):
+            score *= 1.25  # 正文里写到这句话提到的人
+        score *= 1 + 0.03 * min(m.use_count or 0, 5)  # 常被用到的略往前
         if m.scope_type and m.scope_id:
             # 只和某件事有关的：聊到那件事加分，聊别的减分
             score *= 1.3 if (m.scope_type, m.scope_id) in mentioned else 0.7
@@ -328,9 +348,103 @@ async def resolve_scope(s: AsyncSession, user: User, about: dict | None) -> tupl
 
 
 def render_hits(hits: list[tuple[Memory, float]], tz: str) -> str:
-    return "\n".join(
-        f"- [m{m.id}] （{KINDS.get(m.kind, '事实')}，{human_time(m.observed_at, tz)}记下）{m.content}" for m, _ in hits
-    )
+    def when(m: Memory) -> str:
+        t = f"{human_time(m.observed_at, tz)}记下"
+        if m.valid_from:
+            t += f"，{human_time(m.valid_from, tz)}起"
+        if m.invalid_at:
+            t += f"，{human_time(m.invalid_at, tz)}起不再成立"
+        return t
+
+    return "\n".join(f"- [m{m.id}] （{KINDS.get(m.kind, '事实')}，{when(m)}）{m.content}" for m, _ in hits)
+
+
+# ---------- 新旧说法：写进去时就判断重复和矛盾（参考 Graphiti 的做法） ----------
+
+RESOLVE_PROMPT = """下面是刚记下的一条关于用户的记忆，和几条已有的记忆。判断已有的里哪些和新的「说的是同一件事」、哪些和新的「矛盾」。
+只输出 JSON：{{"duplicates": [编号], "contradicts": [编号]}}
+
+规则：
+- 重复：意思相同，只是说法不同。
+- 矛盾：两条不可能现在同时成立，比如「喜欢喝美式」和「现在改喝拿铁了」、「住在杭州」和「搬到深圳了」、「在 A 公司上班」和「换到 B 公司了」。
+- 不算矛盾：一次性的事不推翻长期的事（「今天吃了日料」不推翻「爱吃火锅」）；事情有了进展不推翻原来的事实；说的是不同的人或不同的事。
+- 拿不准就不算。
+
+新记的：{new}
+
+已有的：
+{old}
+"""
+
+
+async def resolve(s: AsyncSession, user: User, m: Memory) -> dict:
+    """新记的 m 和已有记忆比：重复的不再新增（m 作废，旧的刷新时间）；矛盾的旧条标成不再成立（不删，能查以前）。
+    候选：同一个人 / 同一件事名下的，加上意思最接近的几条。返回 {"duplicate_of": id | None, "invalidated": [id]}。"""
+    from ..agent import llm
+    from . import usage
+
+    out = {"duplicate_of": None, "invalidated": []}
+    cands: dict[int, Memory] = {}
+    if m.scope_type and m.scope_id:
+        for x in (await s.execute(select(Memory).where(
+                Memory.user_id == user.id, Memory.status == "active", Memory.scope_type == m.scope_type,
+                Memory.scope_id == m.scope_id, Memory.id != m.id).limit(15))).scalars().all():
+            cands[x.id] = x
+    for x, _sc in await search(s, user, m.content, k=8, min_score=0.05):
+        if x.id != m.id:
+            cands.setdefault(x.id, x)
+    if not cands:
+        return out
+    olds = list(cands.values())[:15]
+    tz = user.timezone
+    old_text = "\n".join(f"{i}. （{KINDS.get(x.kind, '事实')}，{human_time(x.observed_at, tz)}记下）{x.content}"
+                         for i, x in enumerate(olds))  # 给模型看编号，不看真实 id，免得编出不存在的
+    try:
+        raw = await asyncio.wait_for(llm.complete([{"role": "user", "content": RESOLVE_PROMPT.format(
+            new=m.content, old=old_text)}], model=llm.cheap_model()), timeout=15)
+        await usage.add(s, user, 1)
+    except Exception:  # noqa: BLE001  判断不了就先留着，夜间整理再兜底
+        return out
+    mt = re.search(r"\{.*\}", raw or "", re.S)
+    try:
+        ops = json.loads(mt.group(0)) if mt else {}
+    except ValueError:
+        ops = {}
+    pick = lambda key: [olds[i] for i in ops.get(key) or [] if isinstance(i, int) and 0 <= i < len(olds)]  # noqa: E731
+    dup = pick("duplicates")
+    if dup:
+        keep = dup[0]
+        keep.observed_at = m.observed_at or utcnow()
+        keep.importance = max(keep.importance or 5, m.importance or 5)
+        m.status, m.superseded_by = "superseded", keep.id
+        out["duplicate_of"] = keep.id
+        await s.flush()
+        return out
+    since = m.valid_from or m.observed_at or utcnow()
+    for x in pick("contradicts"):
+        x.status, x.superseded_by, x.invalid_at = "superseded", m.id, since
+        out["invalidated"].append(x.id)
+    await s.flush()
+    return out
+
+
+async def backfill_embeddings(s: AsyncSession, user: User, limit: int = 200) -> int:
+    """配上向量服务以前记的、或当时向量化失败的记忆，补算向量（夜里跑）。一次最多 limit 条，每批 10 条。"""
+    if not embed.available():
+        return 0
+    rows = (await s.execute(select(Memory).where(
+        Memory.user_id == user.id, Memory.status == "active", Memory.embedding.is_(None)).limit(limit))).scalars().all()
+    n = 0
+    for i in range(0, len(rows), 10):
+        batch = rows[i:i + 10]
+        vecs = await embed.embed([m.content for m in batch])
+        if not vecs:
+            break
+        for m, v in zip(batch, vecs):
+            m.embedding = v
+            n += 1
+        await s.flush()
+    return n
 
 
 async def search_messages(s: AsyncSession, user: User, query: str, k: int = 8) -> list[dict]:

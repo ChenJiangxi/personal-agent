@@ -79,6 +79,7 @@ class Settings(BaseSettings):
 
     # 向量检索：OpenAI 兼容 /embeddings；不填就只用关键词检索
     embedding_model: str = ""
+    embedding_dimensions: int = 0  # 支持自选维度的模型（百炼 text-embedding-v4 等）填 1024；0 = 用模型默认
     embedding_base_url: str = ""
     embedding_api_key: str = ""
     # 后台回顾、夜间整理、主动检查用的便宜模型；不填用 llm_model

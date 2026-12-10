@@ -1,3 +1,4 @@
+import re
 from pathlib import Path
 
 from sqlalchemy import select
@@ -11,6 +12,10 @@ from ..timeutil import describe_now, human_time
 from . import mcp_tools
 
 _PERSONA = (Path(__file__).parent / "persona.md").read_text(encoding="utf-8")
+
+# 用户问「以前」时把已经不成立的旧记忆也带上；问「我说过的那个」却没找到记忆时，提醒模型别编
+PAST_CUE = re.compile(r"以前|之前|原来|过去|当初|什么时候(开始|变|换)|还是.*吗")
+ASK_MEMORY_CUE = re.compile(r"我(之前|上次|以前|那天)?(说|讲|提|告诉)过|上次(说|讲|提)|你还记得|记不记得|叫什么来着|是哪(家|个|天)来着|我(喜欢|爱|讨厌|不吃)什么")
 
 STYLES = {
     "gentle": "你的性格：温柔体贴。多一点关心和鼓励，语气软一些，但不啰嗦、不肉麻。",
@@ -171,6 +176,13 @@ async def system_prompt(
         hits = await memory.search(s, user, query, k=5)
         if hits:
             parts.append("## 和这句话相关的记忆\n\n" + memory.render_hits(hits, tz))
+        if PAST_CUE.search(query):
+            olds = await memory.search(s, user, query, k=3, past=True)
+            if olds:
+                parts.append("## 以前成立、现在已经不成立的（用户问以前怎样、什么时候变的）\n\n" + memory.render_hits(olds, tz))
+        if not hits and ASK_MEMORY_CUE.search(query):
+            parts.append("## 和这句话相关的记忆\n\n（没找到。用户在问以前说过的事：先用 recall 再翻一遍；还是没有就直说不记得了，"
+                         "请他再说一次，不要编。）")
         who = await people.mentioned(s, user, query)
         if who:
             parts.append("## 这句话里提到的人（关于 TA 的新信息用 person_save 记下）\n\n"

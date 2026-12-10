@@ -4,7 +4,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from ..models import Memory, StandingIntent, Task, User
 from ..services import intents, memory, skills, tasks
-from ..timeutil import local_to_utc, parse_local
+from ..timeutil import human_time, local_to_utc, parse_local
 from .tools import ToolError, _fn
 
 TOOLS = [
@@ -31,10 +31,13 @@ TOOLS = [
     ),
     _fn(
         "memory_add",
-        "记一条记忆（不常驻提示，需要时按相关度找回来）。偏好、计划、发生过的事、零碎事实放这里；最核心、天天用得上的放画像。",
+        "记一条记忆（不常驻提示，需要时按相关度找回来）。偏好、计划、发生过的事、零碎事实放这里；最核心、天天用得上的放画像。"
+        "情况变了（换了口味、搬了家、换了工作）就直接记新的，旧的会自动标成「不再成立」，不用删。",
         {
             "kind": {"type": "string", "enum": ["fact", "preference", "event", "plan"]},
-            "content": {"type": "string", "description": "一句完整的话，带上时间和人名，如「2026-11-30 和王总吃饭，他不喝酒」"},
+            "content": {"type": "string", "description": "一句完整的话，带上人名；说到时间一律写成具体日期（「下周三」按现在换算成 2026-12-16），"
+                                                         "如「2026-11-30 和王总吃饭，他不喝酒」"},
+            "since": {"type": "string", "description": "这件事从哪天开始成立，YYYY-MM-DD（「上周搬到深圳」「这个月起改喝拿铁」）；不知道就不填"},
             "importance": {"type": "integer", "minimum": 1, "maximum": 10,
                            "description": "过敏、忌口、慢性病、在吃的药、安全相关的给 9–10（8 以上每轮都带着，不靠检索）；一般的事 5"},
             "valid_until": {"type": "string", "description": "计划、临时状况什么时候过期，YYYY-MM-DD HH:MM，可空"},
@@ -48,10 +51,12 @@ TOOLS = [
         },
         ["kind", "content"],
     ),
-    _fn("memory_forget", "删掉一条记忆（用户让你忘掉，或者它已经不对了）。",
+    _fn("memory_forget", "删掉一条记忆。只在用户明确让你忘掉、或者它本来就记错了时用；情况变了（换口味、搬家、换工作）不要删，"
+        "直接 memory_add 记新的，旧的会自动标成「不再成立」，以后还能回答「以前怎样」。",
         {"memory_id": {"type": "integer", "description": "即 [m5] 里的 5"}}, ["memory_id"]),
     _fn("memory_search", "按意思找记忆。下面「相关记忆」里没有、但你觉得应该记过的时候用。",
-        {"query": {"type": "string"}, "kind": {"type": "string", "enum": ["fact", "preference", "event", "plan"]}},
+        {"query": {"type": "string"}, "kind": {"type": "string", "enum": ["fact", "preference", "event", "plan"]},
+         "past": {"type": "boolean", "description": "true：只找以前成立、现在已经不成立的（用户问「以前」「原来」「什么时候变的」）"}},
         ["query"]),
     _fn("conversation_search", "翻以前的聊天记录（用户问「上次说的那个」「我之前跟你说过」时用）。",
         {"query": {"type": "string"}}, ["query"]),
@@ -127,15 +132,28 @@ async def memory_add(s, user, args):
             valid_until = local_to_utc(parse_local(args["valid_until"]), user.timezone)
         except ValueError as e:
             raise ToolError(str(e)) from None
+    valid_from = None
+    if args.get("since"):
+        try:
+            valid_from = local_to_utc(parse_local(str(args["since"])[:10] + " 00:00"), user.timezone)
+        except ValueError:
+            valid_from = None  # 日期写坏了不影响记下来
     scope = await memory.resolve_scope(s, user, args.get("about"))
     try:
         m, created = await memory.add(s, user, args.get("kind") or "fact", args.get("content") or "",
                                       args.get("importance") or 5, valid_until,
-                                      source_text=(str(args["quote"])[:120] if args.get("quote") else None), scope=scope)
+                                      source_text=(str(args["quote"])[:120] if args.get("quote") else None), scope=scope,
+                                      valid_from=valid_from)
     except ValueError as e:
         raise ToolError(str(e)) from None
+    res = await memory.resolve(s, user, m) if created else {"duplicate_of": None, "invalidated": []}
+    if res["duplicate_of"]:
+        return {"ok": True, "memory_id": res["duplicate_of"], "already_known": True}, None
     action = {"type": "memory_saved", "memory": memory.memory_out(m, user.timezone)} if created else None
-    return {"ok": True, "memory_id": m.id, "already_known": not created}, action
+    out = {"ok": True, "memory_id": m.id, "already_known": not created}
+    if res["invalidated"]:
+        out["replaced"] = res["invalidated"]  # 旧说法已标成不再成立
+    return out, action
 
 
 async def memory_forget(s, user, args):
@@ -149,8 +167,12 @@ async def memory_forget(s, user, args):
 
 
 async def memory_search(s, user, args):
-    hits = await memory.search(s, user, args.get("query") or "", k=8, kind=args.get("kind"), min_score=0.05)
-    return {"ok": True, "results": [{"id": m.id, "kind": m.kind, "content": m.content} for m, _ in hits]}, None
+    past = bool(args.get("past"))
+    hits = await memory.search(s, user, args.get("query") or "", k=8, kind=args.get("kind"), min_score=0.05, past=past)
+    tz = user.timezone
+    return {"ok": True, "past": past, "results": [
+        {"id": m.id, "kind": m.kind, "content": m.content,
+         **({"until": human_time(m.invalid_at, tz)} if m.invalid_at else {})} for m, _ in hits]}, None
 
 
 async def conversation_search(s, user, args):

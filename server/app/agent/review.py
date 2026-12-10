@@ -11,19 +11,21 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from ..models import ConversationSummary, Memory, Message, User
 from ..services import memory, skills
-from ..timeutil import human_time, utcnow
+from ..timeutil import WEEKDAY_CN, describe_now, to_local, utcnow
 from . import llm, tools
 from .runner import _loop
 
 log = logging.getLogger(__name__)
 
 REVIEW_SYSTEM = """你在后台帮一个私人助理整理它对用户的记忆。用户看不到你，你不用回复任何人，只用工具。
+现在是 {now}。对话里每句话前面标了说这句话的日期和星期，「明天」「下周三」按那句话的日期换算。
 
 规则（照做）：
 1. 只记这段对话里能指出来源的事。不要推断性格、情绪倾向或「用户是个怎样的人」。
 2. 一次性的请求不是长期偏好：「这次帮我订靠窗」不等于「一直喜欢靠窗」，除非用户说了「以后都」。
 3. 天天用得上、长期不变的（住哪、工作、作息、明确说过的做事偏好，以及过敏、忌口、慢性病、在吃的药这类健康和安全的限制）→ profile_update；关于某个具体的人（家人朋友同事的生日、喜好、忌口、近况）→ person_save；其它 → memory_add，写成带时间和人名的完整句子。
-4. 和已有内容重复的不再记；已有内容变了，用 replace 改那一行，或 memory_forget 旧的再记新的。
+4. 和已有内容重复的不再记。记忆条目变了（换了口味、搬了家、换了工作）就 memory_add 记新的，since 填开始的日期，旧的会自动标成「不再成立」，不要 memory_forget；画像里的行变了用 replace 改那一行。
+4.1 说到时间一律写成具体日期：按那句话前面标的时间换算（那天说「下周三」就写成那个周三的日期），不要写「明天」「下周」。
 5. 同样的多步流程在对话里出现了第二次（或用户说「以后都这样」），用 skill_save 存成技能，步骤写清用哪些工具。
 6. 用户说过「别记」「忘掉」的，照做。
 7. 没什么值得记的就什么都不做，直接结束。
@@ -55,12 +57,18 @@ SUMMARY_PROMPT = """把下面这段较早的对话压缩成摘要，给助理以
 """
 
 
+def _stamp(dt, tz: str) -> str:
+    """完整的日期、星期和时间：只写「今天 23:41」的话，模型换算不出「下周三」是哪天。"""
+    loc = to_local(dt, tz)
+    return f"{loc:%Y-%m-%d} 周{WEEKDAY_CN[loc.weekday()]} {loc:%H:%M}"
+
+
 def _transcript(rows: list[Message], tz: str, cap: int = 500) -> str:
     out = []
     for m in rows:
         who = "用户" if m.role == "user" else ("助理（主动发出）" if m.channel == "push" else "助理")
         text = m.text if len(m.text) <= cap else m.text[:cap] + "…"
-        out.append(f"[{human_time(m.created_at, tz)}] {who}：{text}")
+        out.append(f"[{_stamp(m.created_at, tz)}] {who}：{text}")
     return "\n".join(out)
 
 
@@ -81,6 +89,7 @@ async def review(s: AsyncSession, user: User) -> None:
         )
     ).scalars().all()
     system = REVIEW_SYSTEM.format(
+        now=describe_now(user.timezone),
         profile=memory.render_profile(profile),
         memories="\n".join(f"- [m{m.id}] （{m.kind}）{m.content}" for m in mems) or "（无）",
         skills=await skills.render_for_prompt(s, user) or "（无）",

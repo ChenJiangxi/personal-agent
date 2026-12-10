@@ -111,6 +111,9 @@ class Memory(Base):
     importance: Mapped[int] = mapped_column(Integer, default=5)  # 1–10
     observed_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
     valid_until: Mapped[datetime | None] = mapped_column(DateTime)  # 计划、事件过了这个时间就不再优先
+    # 现实中什么时候开始成立、什么时候不再成立（新说法和它矛盾时由 memory.resolve 填上，不删）
+    valid_from: Mapped[datetime | None] = mapped_column(DateTime)
+    invalid_at: Mapped[datetime | None] = mapped_column(DateTime)
     status: Mapped[str] = mapped_column(String(16), default="active", index=True)  # active | superseded | archived
     superseded_by: Mapped[int | None] = mapped_column(Integer)
     source_msg_id: Mapped[int | None] = mapped_column(Integer)
