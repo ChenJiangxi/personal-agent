@@ -311,68 +311,92 @@
       </view>
     </block>
 
-    <!-- 后台在办：查资料、比价、整理这类多步的事 -->
-    <block wx:if="{{tasks.length}}">
-      <view class="section-head"><text class="section-title">后台在办</text></view>
-      <!-- 点卡片看办事过程（pages/task）；取消、展开用 catchtap，不触发跳转 -->
-      <view
-        wx:for="{{tasks}}"
-        wx:key="id"
-        class="card tcard"
-        hover-class="pressed"
-        hover-stay-time="80"
-        data-id="{{item.id}}"
-        bindtap="onOpenTask"
-        aria-role="link"
-        aria-label="看办事过程：{{item.goal}}"
-      >
-        <view class="tcard-head">
-          <view class="grow t-title break">{{item.goal}}</view>
-          <button
-            wx:if="{{item.live}}"
-            class="btn btn-text btn-small tcard-cancel"
-            hover-class="btn-pressed"
-            disabled="{{item.busy}}"
-            data-id="{{item.id}}"
-            catchtap="onCancelTask"
-            aria-label="取消：{{item.goal}}"
-          >取消</button>
-        </view>
-        <view class="row tcard-status">
-          <view wx:if="{{item.status === 'running'}}" class="live-dot" aria-hidden="true"></view>
-          <text class="grow t-caption num ellipsis {{item.tone}}">{{item.statusLine}}</text>
-          <text class="t-caption c-2">看过程</text>
-          <image class="icon-s" src="/assets/icons/chevron.svg" mode="aspectFit" />
-        </view>
-        <block wx:if="{{item.result && !item.live}}">
-          <!-- 截断放在里层：放在带内边距的外框上，第 4 行会露在底部内边距里 -->
-          <view class="tcard-result">
-            <view class="t-caption c-2 {{item.longPreview && !item.expanded ? 'clamp-3' : ''}}">
-              <text user-select="{{true}}" space="nbsp">{{item.result}}</text>
+    <!-- 接下来：明天往后的提醒直接摊开，按天分，一条一行；超过 6 条才折起「还有 N 条」 -->
+    <block wx:if="{{laterCount}}">
+      <view class="section-head">
+        <text class="section-title">接下来</text>
+        <text class="t-caption num {{laterRisk ? 'up-risk-count' : 'c-2'}}">{{laterRisk ? laterRisk + ' 条可能收不到 · ' : ''}}{{laterCount}} 条</text>
+      </view>
+      <view class="card up-list">
+        <block wx:for="{{showLater ? laterGroups : laterTop}}" wx:for-item="group" wx:key="key">
+          <view class="fold-day t-micro c-3">{{group.label}}</view>
+          <view wx:for="{{group.items}}" wx:key="id" class="cell up up-row">
+            <view class="up-clock-wrap" catchtap="noop">
+              <picker wx:if="{{item.retime === 'time'}}" mode="time" value="{{item.timeValue}}" data-id="{{item.id}}" bindchange="onRowRetime">
+                <view class="up-clock-s num up-clock-edit" aria-role="button" aria-label="改时间，现在是 {{item.clockText}}">{{item.clockText}}</view>
+              </picker>
+              <picker wx:elif="{{item.retime === 'at'}}" mode="multiSelector" range="{{retimeRange}}" value="{{item.atValue}}" data-id="{{item.id}}" bindchange="onRowRetime">
+                <view class="up-clock-s num up-clock-edit" aria-role="button" aria-label="改时间，现在是 {{item.clockText}}">{{item.clockText}}</view>
+              </picker>
+              <view wx:else class="up-clock-s num">{{item.clockText}}</view>
+            </view>
+            <view class="grow up-main">
+              <view class="row up-line">
+                <text class="up-title-s ellipsis">{{item.title}}</text>
+                <text wx:if="{{item.metaText}}" class="t-caption c-3 up-meta-s ellipsis">{{item.metaText}}</text>
+              </view>
+              <view wx:if="{{item.delivery === 'none'}}" class="up-risk t-caption" hover-class="pressed-fade" catchtap="onRiskTap" aria-role="button" aria-label="到点可能收不到，点一下允许小程序通知">可能收不到 · 点一下允许通知</view>
+            </view>
+            <view
+              class="icon-btn up-more-btn"
+              hover-class="pressed"
+              hover-stay-time="80"
+              data-id="{{item.id}}"
+              data-kind="{{item.kind}}"
+              bindtap="onMore"
+              aria-role="button"
+              aria-label="更多操作：{{item.title}}"
+            >
+              <image class="icon-m" src="/assets/icons/more.svg" mode="aspectFit" />
             </view>
           </view>
-          <text
-            wx:if="{{item.longPreview}}"
-            class="tcard-more t-caption"
-            hover-class="pressed-fade"
-            data-id="{{item.id}}"
-            catchtap="onExpandTask"
-            aria-role="button"
-          >{{item.expanded ? '收起' : '展开'}}</text>
         </block>
+        <view wx:if="{{laterHidden}}" class="cell line up-fold" hover-class="pressed" hover-stay-time="80" bindtap="toggleLater" aria-role="button">
+          <text class="grow t-caption c-2">{{showLater ? '收起' : '还有 ' + laterHidden + ' 条'}}</text>
+          <image class="icon-s chevron {{showLater ? 'chevron-open' : ''}}" src="/assets/icons/chevron.svg" mode="aspectFit" />
+        </view>
       </view>
     </block>
 
-    <!-- 在盯着：有变化才通知 -->
-    <block wx:if="{{watches.length}}">
-      <view class="section-head"><text class="section-title">在盯着</text><text class="t-caption c-2 num">{{watches.length}} 件</text></view>
+    <!-- 它在办：后台任务和盯着的事合成一张卡，一件一行（标题 + 最新进展）。点任务看办事过程 -->
+    <block wx:if="{{tasks.length || watches.length}}">
+      <view class="section-head"><text class="section-title">它在办</text><text class="t-caption c-2 num">{{tasks.length + watches.length}} 件</text></view>
       <view class="card">
-        <view wx:for="{{watches}}" wx:key="id" class="cell watch {{index ? 'line' : ''}}">
-          <view class="icon-tile icon-solid tone-lilac watch-tile"><image class="icon-m" src="/assets/icons/sparkle.svg" mode="aspectFit" /></view>
-          <view class="grow">
-            <view class="up-title break">{{item.title}}</view>
-            <view class="t-caption {{item.hasStatus ? 'c-2' : 'c-3'}} break watch-status">{{item.lastStatus}}</view>
-            <view wx:if="{{item.ruleText}}" class="t-micro c-3 num watch-rule">{{item.ruleText}}</view>
+        <view
+          wx:for="{{tasks}}"
+          wx:key="id"
+          class="cell busy-row {{index ? 'line' : ''}}"
+          hover-class="pressed"
+          hover-stay-time="80"
+          data-id="{{item.id}}"
+          bindtap="onOpenTask"
+          aria-role="link"
+          aria-label="看办事过程：{{item.goal}}"
+        >
+          <view class="busy-lead">
+            <view wx:if="{{item.status === 'running'}}" class="live-dot" aria-hidden="true"></view>
+            <image wx:else class="icon-s" src="/assets/icons/{{item.live ? 'timer' : (item.status === 'failed' ? 'miss' : 'check')}}.svg" mode="aspectFit" />
+          </view>
+          <view class="grow busy-body">
+            <view class="busy-title ellipsis">{{item.goal}}</view>
+            <view class="t-caption num ellipsis {{item.tone}}">{{item.statusLine}}</view>
+          </view>
+          <text
+            wx:if="{{item.live}}"
+            class="busy-act t-caption"
+            hover-class="pressed-fade"
+            data-id="{{item.id}}"
+            catchtap="onCancelTask"
+            aria-role="button"
+            aria-label="取消：{{item.goal}}"
+          >{{item.busy ? '取消中' : '取消'}}</text>
+          <image wx:else class="cell-chevron" src="/assets/icons/chevron.svg" mode="aspectFit" />
+        </view>
+        <view wx:for="{{watches}}" wx:key="id" class="cell busy-row {{(tasks.length || index) ? 'line' : ''}}">
+          <view class="busy-lead"><image class="icon-s" src="/assets/icons/sparkle.svg" mode="aspectFit" /></view>
+          <view class="grow busy-body">
+            <view class="busy-title ellipsis">{{item.title}}</view>
+            <view class="t-caption ellipsis {{item.hasStatus ? 'c-2' : 'c-3'}}">{{item.lastStatus}}</view>
           </view>
           <view
             class="icon-btn"
@@ -388,6 +412,54 @@
         </view>
       </view>
     </block>
+
+    <!-- 一眼看：快到的日子、这个月的钱、目标、步数、本周回顾。一样一行，数字放右边，点了进各自的页面 -->
+    <view wx:if="{{wDate || wMoney || wGoal || wSteps || stepsInvite || wWeek}}" class="card td-glance">
+      <view wx:if="{{wDate}}" class="cell has-icon tone-coral" hover-class="pressed" hover-stay-time="80" data-id="{{wDate.personId}}" bindtap="openPerson" aria-role="link" aria-label="{{wDate.who}}，{{wDate.leftText}}">
+        <view class="icon-tile"><image class="clay" src="/assets/clay/people.png" mode="aspectFit" /></view>
+        <view class="grow min0"><view class="cell-title ellipsis">{{wDate.who}}</view></view>
+        <text class="cell-value num">{{wDate.leftText}}</text>
+        <image class="cell-chevron" src="/assets/icons/chevron.svg" mode="aspectFit" />
+      </view>
+      <view wx:if="{{wMoney}}" class="cell has-icon tone-mint {{wDate ? 'line' : ''}}" hover-class="pressed" hover-stay-time="80" bindtap="openMoney" aria-role="link" aria-label="这个月花了 {{wMoney.figure}}，{{wMoney.meta}}">
+        <view class="icon-tile"><image class="clay" src="/assets/clay/money.png" mode="aspectFit" /></view>
+        <view class="grow min0"><view class="cell-title">这个月花了</view></view>
+        <text class="cell-value num {{wMoney.over ? 'c-warn' : ''}}">{{wMoney.figure}}{{wMoney.hasBudget ? ' · 预算 ' + wMoney.pct + '%' : ''}}</text>
+        <image class="cell-chevron" src="/assets/icons/chevron.svg" mode="aspectFit" />
+      </view>
+      <view wx:if="{{wGoal}}" class="cell has-icon tone-sage {{(wDate || wMoney) ? 'line' : ''}}" hover-class="pressed" hover-stay-time="80" data-id="{{wGoal.id}}" bindtap="openGoal" aria-role="link" aria-label="目标：{{wGoal.title}}，完成 {{wGoal.progressText}}">
+        <view class="icon-tile"><image class="clay" src="/assets/clay/goals.png" mode="aspectFit" /></view>
+        <view class="grow min0">
+          <view class="cell-title ellipsis">{{wGoal.title}}</view>
+          <view wx:if="{{wGoal.nextText}}" class="cell-sub ellipsis {{wGoal.nextOverdue ? 'c-accent' : ''}}">下一步：{{wGoal.nextText}}{{wGoal.nextOverdue ? '（已过期）' : ''}}</view>
+        </view>
+        <text class="cell-value num">{{wGoal.progressText}}</text>
+        <image class="cell-chevron" src="/assets/icons/chevron.svg" mode="aspectFit" />
+      </view>
+      <view wx:if="{{wSteps}}" class="cell has-icon tone-sky {{(wDate || wMoney || wGoal) ? 'line' : ''}}" hover-class="pressed" hover-stay-time="80" bindtap="openInsights" aria-role="link" aria-label="今天走了 {{wSteps.todayText}} 步，{{wSteps.meta}}">
+        <view class="icon-tile"><image class="clay" src="/assets/clay/insights.png" mode="aspectFit" /></view>
+        <view class="grow min0"><view class="cell-title">今天走了</view></view>
+        <text class="cell-value num {{wSteps.hit ? 'c-ok' : ''}}">{{wSteps.todayText}} 步{{wSteps.goal ? ' · ' + wSteps.pct + '%' : ''}}</text>
+        <image class="cell-chevron" src="/assets/icons/chevron.svg" mode="aspectFit" />
+      </view>
+      <view wx:elif="{{stepsInvite}}" class="cell has-icon tone-sky {{(wDate || wMoney || wGoal) ? 'line' : ''}}">
+        <view class="icon-tile"><image class="clay" src="/assets/clay/insights.png" mode="aspectFit" /></view>
+        <view class="grow min0"><view class="cell-title">接上微信运动</view><view class="cell-sub">步数自动进习惯和回顾</view></view>
+        <text class="glance-act t-caption" hover-class="pressed-fade" bindtap="onEnableWerun" aria-role="button">接上</text>
+        <view class="glance-x" hover-class="pressed-fade" bindtap="onHideStepsInvite" aria-role="button" aria-label="先不用">
+          <image class="icon-s" src="/assets/icons/close.svg" mode="aspectFit" />
+        </view>
+      </view>
+      <view wx:if="{{wWeek}}" class="cell has-icon tone-lilac {{(wDate || wMoney || wGoal || wSteps || stepsInvite) ? 'line' : ''}}" hover-class="pressed" hover-stay-time="80" bindtap="openInsights" aria-role="link" aria-label="本周回顾：花了 {{wWeek.spent}}，{{wWeek.delta}}">
+        <view class="icon-tile"><image class="clay" src="/assets/clay/activity.png" mode="aspectFit" /></view>
+        <view class="grow min0">
+          <view class="cell-title">本周回顾</view>
+          <view class="cell-sub ellipsis">花了 {{wWeek.spent}}{{wWeek.delta ? '，' + wWeek.delta : ''}} · 替你做了 {{wWeek.agent}} 件事</view>
+        </view>
+        <text wx:if="{{wWeek.rate !== null}}" class="cell-value num">按时 {{wWeek.rate}}%</text>
+        <image class="cell-chevron" src="/assets/icons/chevron.svg" mode="aspectFit" />
+      </view>
+    </view>
 
     <!-- 它想到的：根据记着的事主动想到、可以替你办的点子，点一下它就开始做 -->
     <block wx:if="{{ideas.length}}">
@@ -422,201 +494,6 @@
           </view>
         </view>
       </scroll-view>
-    </block>
-
-    <!-- 小组件：快到的日子、这个月的钱、目标。没数据的块不出现；只剩一个半宽块时它占满一行 -->
-    <view wx:if="{{wDate || wMoney || wGoal || wWeek || wSteps || stepsInvite}}" class="bento td-widgets">
-      <view
-        wx:if="{{wDate}}"
-        class="tile tile-tint tone-coral {{halfCount === 1 ? 'span-2' : ''}}"
-        hover-class="press-scale"
-        hover-stay-time="80"
-        data-id="{{wDate.personId}}"
-        bindtap="openPerson"
-        aria-role="link"
-        aria-label="{{wDate.who}}，{{wDate.leftText}}"
-      >
-        <view class="tile-head">
-          <text class="tile-label">快到的日子</text>
-          <image class="clay clay-s" src="/assets/clay/people.png" mode="aspectFit" />
-        </view>
-        <view class="tile-body">
-          <view class="row td-w-fig"><text class="figure figure-l">{{wDate.figure}}</text><text wx:if="{{wDate.unit}}" class="figure-unit">{{wDate.unit}}</text></view>
-          <view class="td-w-name ellipsis">{{wDate.who}}</view>
-          <view class="tile-meta num ellipsis">{{wDate.when}}</view>
-        </view>
-      </view>
-      <view
-        wx:if="{{wMoney}}"
-        class="tile tile-tint tone-mint {{halfCount === 1 ? 'span-2' : ''}}"
-        hover-class="press-scale"
-        hover-stay-time="80"
-        bindtap="openMoney"
-        aria-role="link"
-        aria-label="这个月花了 {{wMoney.figure}}，{{wMoney.meta}}"
-      >
-        <view class="tile-head">
-          <text class="tile-label">这个月</text>
-          <image class="clay clay-s" src="/assets/clay/money.png" mode="aspectFit" />
-        </view>
-        <view class="tile-body">
-          <text class="figure figure-m {{wMoney.over ? 'c-warn' : ''}}">{{wMoney.figure}}</text>
-          <view wx:if="{{wMoney.hasBudget}}" class="td-w-bar"><view class="td-w-bar-fill {{wMoney.over ? 'td-w-bar-over' : ''}}" style="width: {{wMoney.pct}}%"></view></view>
-          <view class="tile-meta num ellipsis">{{wMoney.meta}}</view>
-        </view>
-      </view>
-      <!-- 微信运动：今天走了多少、离目标还差多少、最近 7 天。点开回顾 -->
-      <view
-        wx:if="{{wSteps}}"
-        class="tile tile-tint tone-sky span-2 td-steps"
-        hover-class="press-scale"
-        hover-stay-time="80"
-        bindtap="openInsights"
-        aria-role="link"
-        aria-label="今天走了 {{wSteps.todayText}} 步，{{wSteps.meta}}"
-      >
-        <view class="row td-steps-top">
-          <view class="grow">
-            <view class="tile-label">今天走了</view>
-            <view class="row td-w-fig"><text class="figure figure-l">{{wSteps.todayText}}</text><text class="figure-unit">步</text></view>
-            <view class="tile-meta num {{wSteps.hit ? 'c-ok' : ''}}">{{wSteps.meta}}</view>
-          </view>
-          <view wx:if="{{wSteps.goal}}" class="ring td-w-ring" style="--p: {{wSteps.pct}}; --ring-bg: var(--card)">
-            <view class="ring-center td-steps-center">
-              <text class="figure figure-s">{{wSteps.pct}}%</text>
-              <text class="t-micro c-2">{{wSteps.streak > 1 ? '连续 ' + wSteps.streak + ' 天' : '目标'}}</text>
-            </view>
-          </view>
-        </view>
-        <view class="td-steps-plot" aria-hidden="true">
-          <view wx:if="{{wSteps.goalLine}}" class="td-steps-goal" style="bottom: {{wSteps.goalLine}}%"></view>
-          <view wx:for="{{wSteps.bars}}" wx:key="key" class="td-steps-track">
-            <view class="td-steps-bar {{item.hit ? 'td-steps-hit' : ''}} {{item.last ? 'td-steps-now' : ''}}" style="height: {{item.h}}%"></view>
-          </view>
-        </view>
-        <view class="td-steps-labels" aria-hidden="true">
-          <text wx:for="{{wSteps.bars}}" wx:key="key" class="td-steps-label {{item.last ? 'td-steps-label-now' : ''}}">{{item.last ? '今天' : item.label}}</text>
-        </view>
-      </view>
-      <view wx:elif="{{stepsInvite}}" class="tile tile-tint tone-sky span-2 td-steps-invite">
-        <view class="icon-tile icon-solid tone-sky td-steps-icon"><image class="icon-m" src="/assets/icons/health.svg" mode="aspectFit" /></view>
-        <view class="grow td-steps-invite-text">
-          <view class="td-w-name">接上微信运动</view>
-          <view class="tile-meta">每天的步数自动进习惯和回顾</view>
-        </view>
-        <button class="btn btn-ink btn-small td-steps-btn" hover-class="btn-pressed" bindtap="onEnableWerun">接上</button>
-        <view class="td-steps-x" hover-class="pressed-fade" bindtap="onHideStepsInvite" aria-role="button" aria-label="先不用">
-          <image class="icon-s" src="/assets/icons/close.svg" mode="aspectFit" />
-        </view>
-      </view>
-      <view
-        wx:if="{{wGoal}}"
-        class="tile tile-tint tone-sage span-2 td-w-goal"
-        hover-class="press-scale"
-        hover-stay-time="80"
-        data-id="{{wGoal.id}}"
-        bindtap="openGoal"
-        aria-role="link"
-        aria-label="目标：{{wGoal.title}}，完成 {{wGoal.progressText}}"
-      >
-        <view class="grow td-w-goal-text">
-          <view class="tile-head"><text class="tile-label">目标{{goals.length > 1 ? ' · 共 ' + goals.length + ' 个' : ''}}</text></view>
-          <view class="td-w-name td-w-goal-title">{{wGoal.title}}</view>
-          <view wx:if="{{wGoal.nextText}}" class="tile-meta ellipsis {{wGoal.nextOverdue ? 'c-accent' : ''}}">下一步：{{wGoal.nextText}}</view>
-          <view wx:if="{{wGoal.nextDue}}" class="tile-meta num {{wGoal.nextOverdue ? 'c-accent' : ''}}">{{wGoal.nextOverdue ? '已过 ' : ''}}{{wGoal.nextDue}}</view>
-        </view>
-        <view class="ring td-w-ring" style="--p: {{wGoal.pct}}; --ring-bg: var(--card)">
-          <view class="ring-center"><text class="figure figure-s">{{wGoal.progressText}}</text></view>
-        </view>
-      </view>
-      <!-- 本周回顾：花了多少、和上周比、提醒按时完成率、它替你做了多少件事 -->
-      <view
-        wx:if="{{wWeek}}"
-        class="tile tile-tint tone-lilac span-2 td-w-week"
-        hover-class="press-scale"
-        hover-stay-time="80"
-        bindtap="openInsights"
-        aria-role="link"
-        aria-label="本周回顾：花了 {{wWeek.spent}}，{{wWeek.delta}}"
-      >
-        <view class="row">
-          <view class="grow">
-            <view class="tile-label">本周回顾</view>
-            <view class="row td-week-fig">
-              <text class="figure figure-m">{{wWeek.spent}}</text>
-              <text wx:if="{{wWeek.delta}}" class="t-caption td-week-delta {{wWeek.down ? 'c-ok' : 'c-accent'}}">{{wWeek.delta}}</text>
-            </view>
-            <view class="tile-meta">它这周替你做了 {{wWeek.agent}} 件事</view>
-          </view>
-          <view wx:if="{{wWeek.rate !== null}}" class="ring td-w-ring" style="--p: {{wWeek.rate}}; --ring-bg: var(--card)">
-            <view class="ring-center td-week-rate">
-              <text class="figure figure-s">{{wWeek.rate}}%</text>
-              <text class="t-micro c-2">按时完成</text>
-            </view>
-          </view>
-        </view>
-        <view class="row td-week-go">
-          <text class="t-caption c-tone">看回顾</text>
-          <image class="icon-s" src="/assets/icons/chevron.svg" mode="aspectFit" />
-        </view>
-      </view>
-    </view>
-
-    <!-- 之后：明天及以后，默认收起，展开后按天分 -->
-    <block wx:if="{{laterCount}}">
-      <view class="card fold">
-        <view
-          class="cell fold-cell"
-          hover-class="pressed"
-          hover-stay-time="80"
-          bindtap="toggleLater"
-          aria-role="button"
-          aria-label="{{showLater ? '收起之后的提醒' : '展开之后的提醒'}}"
-        >
-          <view class="icon-tile tone-persimmon fold-tile"><image class="clay" src="/assets/clay/calendar.png" mode="aspectFit" /></view>
-          <text class="grow fold-head">之后</text>
-          <text wx:if="{{laterRisk && !showLater}}" class="t-caption num up-risk-count">{{laterRisk}} 条可能收不到 · </text>
-          <text class="t-caption c-2 num">{{laterCount}} 条</text>
-          <image class="icon-m chevron {{showLater ? 'chevron-open' : ''}}" src="/assets/icons/chevron.svg" mode="aspectFit" />
-        </view>
-        <block wx:if="{{showLater}}">
-          <block wx:for="{{laterGroups}}" wx:for-item="group" wx:key="key">
-            <view class="fold-day t-micro c-3">{{group.label}}</view>
-            <view wx:for="{{group.items}}" wx:key="id" class="cell up {{index ? 'line' : ''}}">
-              <view class="up-clock-wrap" catchtap="noop">
-                <picker wx:if="{{item.retime === 'time'}}" mode="time" value="{{item.timeValue}}" data-id="{{item.id}}" bindchange="onRowRetime">
-                  <view class="up-clock t-title num up-clock-edit" aria-role="button" aria-label="改时间，现在是 {{item.clockText}}">{{item.clockText}}</view>
-                </picker>
-                <picker wx:elif="{{item.retime === 'at'}}" mode="multiSelector" range="{{retimeRange}}" value="{{item.atValue}}" data-id="{{item.id}}" bindchange="onRowRetime">
-                  <view class="up-clock t-title num up-clock-edit" aria-role="button" aria-label="改时间，现在是 {{item.clockText}}">{{item.clockText}}</view>
-                </picker>
-                <view wx:else class="up-clock t-title num">{{item.clockText}}</view>
-              </view>
-              <view class="grow">
-                <view class="up-title break">{{item.title}}</view>
-                <view wx:if="{{item.metaText}}" class="up-meta row">
-                  <image wx:if="{{item.metaIcon}}" class="icon-s up-meta-icon" src="/assets/icons/{{item.metaIcon}}.svg" mode="aspectFit" />
-                  <text class="t-caption c-2 ellipsis">{{item.metaText}}</text>
-                </view>
-                <view wx:if="{{item.noteBelow}}" class="t-caption c-2 up-note">{{item.noteBelow}}</view>
-                <view wx:if="{{item.delivery === 'none'}}" class="up-risk t-caption" hover-class="pressed-fade" catchtap="onRiskTap" aria-role="button" aria-label="到点可能收不到，点一下允许小程序通知">可能收不到 · 点一下允许通知</view>
-              </view>
-              <view
-                class="icon-btn"
-                hover-class="pressed"
-                hover-stay-time="80"
-                data-id="{{item.id}}"
-                data-kind="{{item.kind}}"
-                bindtap="onMore"
-                aria-role="button"
-                aria-label="更多操作：{{item.title}}"
-              >
-                <image class="icon-m" src="/assets/icons/more.svg" mode="aspectFit" />
-              </view>
-            </view>
-          </block>
-        </block>
-      </view>
     </block>
 
     <!-- 最近 7 天：默认收起 -->
@@ -659,6 +536,5 @@
     </block>
   </block>
 
-  <view wx:if="{{loaded && usageText}}" class="usage t-micro num {{usageHot ? 'c-accent' : 'c-3'}}">{{usageText}}</view>
   </view>
 </view>

@@ -14,6 +14,8 @@ const { decorateIdea, acceptIdea, dismissIdea } = require('../../utils/ideas')
 const werun = require('../../utils/werun')
 const retime = require('../../utils/retime')
 
+const LATER_SHOWN = 6 // 「接下来」直接摊开的条数，再多才折起「还有 N 条」
+
 const STEPS_INVITE_KEY = 'werunInviteHiddenUntil'
 const { burst } = require('../../utils/confetti')
 
@@ -208,6 +210,8 @@ Page({
     upcoming: [],
     todayItems: [],
     laterGroups: [],
+    laterTop: [],
+    laterHidden: 0,
     laterCount: 0,
     laterRisk: 0, // 「之后」收起时也要让人看见有几条可能收不到
     recent: [],
@@ -560,6 +564,9 @@ Page({
       pendingRest: hero && hero.kind === 'pending' ? next.pending.slice(1) : next.pending,
       todayRest: hero && hero.kind === 'next' ? todayItems.slice(1) : todayItems,
       laterGroups: groupByDay(later),
+      // 摊开前 6 条；可能收不到的不管排在第几都摊开，不能藏在「还有 N 条」里
+      laterTop: groupByDay(later.filter((r, i) => i < LATER_SHOWN || r.delivery === 'none')),
+      laterHidden: later.filter((r, i) => i >= LATER_SHOWN && r.delivery !== 'none').length,
       laterCount: later.length,
       laterRisk: later.filter((r) => r.delivery === 'none').length,
       summary: summarize(next.proposals, next.pending, next.tasks),

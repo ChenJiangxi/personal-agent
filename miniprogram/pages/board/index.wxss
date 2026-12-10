@@ -690,3 +690,78 @@ button.btn.td-steps-btn { flex: none; margin: 0 0 0 16rpx !important; }
   color: var(--warn);
   font-weight: 500;
 }
+
+/* ---------- 改版（2026-12-10）：接下来摊开、它在办、一眼看 ---------- */
+.min0 { min-width: 0; }
+
+/* 接下来：一条一行 */
+.up-list { padding-bottom: 8rpx; }
+.up-row {
+  align-items: flex-start;
+  padding-top: 18rpx;
+  padding-bottom: 18rpx;
+}
+.up-clock-s {
+  width: 104rpx;
+  font-size: 30rpx;
+  font-weight: 600;
+  line-height: 1.45;
+  letter-spacing: -0.01em;
+}
+.up-main { min-width: 0; }
+.up-line { align-items: baseline; }
+.up-title-s {
+  flex: 1;
+  min-width: 0;
+  font-size: 30rpx;
+  line-height: 1.45;
+}
+.up-meta-s {
+  flex: none;
+  max-width: 40%;
+  margin-left: 12rpx;
+}
+.up-more-btn { margin-top: -14rpx; margin-bottom: -14rpx; }
+.up-fold { align-items: center; padding-top: 22rpx; padding-bottom: 22rpx; }
+
+/* 它在办：一件一行 */
+.busy-row { align-items: center; }
+.busy-lead {
+  flex: none;
+  width: 40rpx;
+  display: flex;
+  justify-content: center;
+  margin-right: 20rpx;
+}
+.busy-lead .icon-s { opacity: 0.55; }
+.busy-body { min-width: 0; }
+.busy-title {
+  font-size: 30rpx;
+  font-weight: 500;
+  line-height: 1.45;
+}
+.busy-act {
+  flex: none;
+  margin-left: 16rpx;
+  padding: 8rpx 0;
+  color: var(--accent-ink);
+  font-weight: 600;
+}
+
+/* 一眼看 */
+.glance-act {
+  flex: none;
+  margin-left: 16rpx;
+  color: var(--accent-ink);
+  font-weight: 600;
+}
+.glance-x {
+  flex: none;
+  width: 56rpx;
+  height: 56rpx;
+  margin-right: -12rpx;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  opacity: 0.6;
+}
