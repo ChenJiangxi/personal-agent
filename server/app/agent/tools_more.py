@@ -147,7 +147,7 @@ TOOLS += [
         "帮用户盯着一件事：定时去查（搜索、读网页、查天气），有变化或满足条件才通知。如机票降价、公告更新、快递到了、明天要下雨。",
         {
             "what": {"type": "string", "description": "盯什么，10 字左右，如「上海到东京机票」"},
-            "check": {"type": "string", "description": "怎么查、什么情况算值得告诉用户，如「搜 12/20 上海到东京最低价，低于 1500 元就通知」"},
+            "check": {"type": "string", "description": "怎么查、什么情况算值得告诉用户，如「搜 12/20 上海到东京最低价，低于 1500 元就通知」。用户给了链接就把网址原样写进来（「读 https://item.jd.com/… 的京东价，低于 2000 就通知」），到时候才知道去哪查"},
             "every_hours": {"type": "integer", "minimum": 3, "maximum": 24, "description": "多久查一次，默认 6"},
             "days": {"type": "integer", "minimum": 1, "maximum": 30, "description": "盯几天，默认 7"},
             "stop_after_notify": {"type": "boolean", "description": "通知一次就停（默认 true）；持续关注的设 false"},

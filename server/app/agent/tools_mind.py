@@ -35,7 +35,8 @@ TOOLS = [
         {
             "kind": {"type": "string", "enum": ["fact", "preference", "event", "plan"]},
             "content": {"type": "string", "description": "一句完整的话，带上时间和人名，如「2026-11-30 和王总吃饭，他不喝酒」"},
-            "importance": {"type": "integer", "minimum": 1, "maximum": 10},
+            "importance": {"type": "integer", "minimum": 1, "maximum": 10,
+                           "description": "过敏、忌口、慢性病、在吃的药、安全相关的给 9–10（8 以上每轮都带着，不靠检索）；一般的事 5"},
             "valid_until": {"type": "string", "description": "计划、临时状况什么时候过期，YYYY-MM-DD HH:MM，可空"},
             "quote": {"type": "string", "description": "依据的原话，从用户说的话里摘一句（40 字以内），用户能看到这条记忆是从哪来的"},
             "about": {

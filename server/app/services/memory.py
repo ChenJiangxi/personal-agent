@@ -114,6 +114,16 @@ async def update_profile(s: AsyncSession, user: User, section: str, operations: 
 
 # ---------- 记忆条目 ----------
 
+PIN_IMPORTANCE = 8  # 这么重要的（过敏、忌口、慢性病、在吃的药……）每轮都带进提示，不靠检索碰运气
+PIN_MAX = 8
+
+
+async def pinned(s: AsyncSession, user: User) -> list[Memory]:
+    return list((await s.execute(
+        select(Memory).where(Memory.user_id == user.id, Memory.status == "active", Memory.importance >= PIN_IMPORTANCE)
+        .order_by(Memory.importance.desc(), Memory.observed_at.desc()).limit(PIN_MAX)
+    )).scalars())
+
 def memory_out(m: Memory, tz: str, scopes: dict | None = None) -> dict:
     """scopes：{(type, id): 标题}，列表页一次查好传进来；不传就只给类型和编号。"""
     from ..timeutil import iso_local

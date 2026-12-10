@@ -50,6 +50,9 @@ async def system_prompt(
     ]
     profile = await memory.get_profile(s, user)
     parts.append("## 你对用户的了解（画像）\n\n" + memory.render_profile(profile))
+    pins = await memory.pinned(s, user)
+    if pins:
+        parts.append("## 一直要记着的（推荐吃的、安排活动、买东西之前先想到）\n\n" + "\n".join(f"- {m.content}" for m in pins))
     catalog = await skills.render_for_prompt(s, user)
     if catalog:
         parts.append("## 技能（做对应的事之前先用 skill_view 看做法）\n\n" + catalog)

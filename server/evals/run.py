@@ -64,6 +64,7 @@ class Rec:
     calls: list = field(default_factory=list)
     max_steps: int | None = None
     mail: bool = False
+    sent: list = field(default_factory=list)  # 主动消息：发出去的内容（服务号、订阅消息都只记下不发）
 
 
 CURRENT: contextvars.ContextVar[Rec | None] = contextvars.ContextVar("eval_rec", default=None)
@@ -138,6 +139,27 @@ async def _get_account(s, user):
 
 mail.get_account = _get_account
 
+# 主动消息：服务号和订阅消息都只记下来
+from app.reminders import delivery  # noqa: E402
+
+
+async def _send_oa(s, user, text):
+    rec = CURRENT.get()
+    if rec is not None:
+        rec.sent.append(("oa", text))
+    return True
+
+
+async def _send_mp(s, user, page, values):
+    rec = CURRENT.get()
+    if rec is not None:
+        rec.sent.append(("mp", json.dumps(values, ensure_ascii=False)))
+    return True
+
+
+delivery.send_oa = _send_oa
+delivery.send_mp = _send_mp
+
 # 除了模型接口，不许联网
 _LLM_HOST = urlparse(os.environ["LLM_BASE_URL"]).hostname
 _orig_send = httpx.AsyncHTTPTransport.handle_async_request
@@ -177,8 +199,7 @@ async def run_case(case, sem) -> dict:
         token = CURRENT.set(rec)
         t0 = time.monotonic()
         try:
-            _res, _asked, reply = await chat.handle(s, u, text, "mp")
-            reply_text = reply.text
+            reply_text = await _act(case.kind, s, u, text)
         except Exception as e:  # noqa: BLE001
             reply_text = f"（出错：{e.__class__.__name__}: {e}）"
         finally:
@@ -190,6 +211,34 @@ async def run_case(case, sem) -> dict:
             problems = [f"检查本身出错：{e.__class__.__name__}: {e}"]
     return {"name": case.name, "group": case.group, "text": text, "ok": not problems, "problems": problems,
             "calls": rec.calls, "reply": reply_text, "seconds": round(secs, 1)}
+
+
+async def _act(kind: str, s, u, text: str) -> str:
+    """chat：用户说一句；review：聊完后的后台回顾；consolidate：夜间整理；proactive：主动检查。返回给人看的结果。"""
+    if kind == "chat":
+        _res, _asked, reply = await chat.handle(s, u, text, "mp")
+        return reply.text
+    if kind == "review":
+        from app.agent import review
+
+        await review.review(s, u)
+        return "（回顾完）"
+    if kind == "consolidate":
+        from app.agent import consolidate
+
+        return json.dumps(await consolidate.consolidate(s, u), ensure_ascii=False)
+    if kind == "proactive":
+        from app.agent import proactive
+
+        from sqlalchemy import select
+
+        from app.models import Message
+
+        result = await proactive.check(s, u)
+        pushed = (await s.execute(select(Message).where(Message.user_id == u.id, Message.channel == "push")
+                                  .order_by(Message.id.desc()).limit(1))).scalar_one_or_none()
+        return f"{result}：{pushed.text if pushed and result.startswith('sent') else ''}"
+    raise ValueError(kind)
 
 
 @dataclass
@@ -218,8 +267,9 @@ def _trace(calls) -> str:
 
 async def main(names: list[str]) -> int:
     from cases import CASES  # noqa: E402  同目录
+    from memory_cases import MEMORY_CASES  # noqa: E402
 
-    picked = [c for c in CASES if not names or c.name in names or c.group in names]
+    picked = [c for c in CASES + MEMORY_CASES if not names or c.name in names or c.group in names]
     db.init(os.environ["DATABASE_URL"])
     await db.create_all()
     sem = asyncio.Semaphore(int(os.environ.get("EVAL_CONCURRENCY", "4")))
@@ -227,7 +277,8 @@ async def main(names: list[str]) -> int:
     results = await asyncio.gather(*(run_case(c, sem) for c in picked))
     for r in results:
         print(f"{'通过' if r['ok'] else '没过'}  [{r['group']}] {r['name']}（{r['seconds']}s）")
-        print(f"      说：{r['text'][:60]}")
+        if r["text"]:
+            print(f"      说：{r['text'][:60]}")
         print(f"      工具：{_trace(r['calls'])}")
         print(f"      回复：{r['reply'][:90].replace(chr(10), ' ')}")
         for p in r["problems"]:

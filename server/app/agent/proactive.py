@@ -43,9 +43,10 @@ def quiet_end_utc(user: User):
     return local_to_utc(end, user.timezone)
 
 
-async def signals(s: AsyncSession, user: User) -> list[str]:
+async def signals(s: AsyncSession, user: User, since=None) -> list[str]:
+    """since：上次主动检查的时间（check 在改写 last_proactive_at 之前取好传进来）。"""
     now = utcnow()
-    since = user.last_proactive_at or (now - timedelta(hours=6))
+    since = since or user.last_proactive_at or (now - timedelta(hours=6))
     out = []
     soon = (
         await s.execute(
@@ -127,9 +128,11 @@ async def _unstick_goal(s: AsyncSession, user: User) -> str:
 async def check(s: AsyncSession, user: User, *, only_people: bool = False) -> str:
     """返回结果说明，便于日志：skipped / no_reply / suppressed / sent:<channel> / inbox。
     only_people：用户 3 天没说话，只提生日纪念日和很久没联系的人，别的不打扰。"""
+    # 先取上次检查的时间再改：不然「上次之后错过的提醒」「盯着的事的新结果」永远是空的
+    since = user.last_proactive_at or (utcnow() - timedelta(hours=6))
     user.last_proactive_at = utcnow()
     await s.commit()
-    sig = [text for _, _, text in await people.signals(s, user)] if only_people else await signals(s, user)
+    sig = [text for _, _, text in await people.signals(s, user)] if only_people else await signals(s, user, since)
     if not sig:
         return "skipped"
     # 会员的目标卡住了：不只问一句，自己往前推一步（查资料、拆小步、出确认卡片），这一轮就只办这件
@@ -157,7 +160,9 @@ async def check(s: AsyncSession, user: User, *, only_people: bool = False) -> st
         return "no_reply"
     verdict = await llm.complete(
         [{"role": "user", "content": f"现在是用户当地时间 {to_local(utcnow(), user.timezone):%H:%M}。"
-                                     f"助理想主动发这条微信给用户：\n「{draft}」\n"
+                                     "助理检查时发现：\n" + "\n".join(f"- {x}" for x in sig) +
+                                     f"\n它想主动发这条微信给用户：\n「{draft}」\n"
+                                     "用户自己让盯的事有了结果、欠用户的回复、快到的生日纪念日，算有用。"
                                      "如果这条对用户有实际用处、而且不是重复或空泛的关心，回答 YES；否则回答 NO。只回答一个词。"}],
         model=llm.cheap_model(),
     )

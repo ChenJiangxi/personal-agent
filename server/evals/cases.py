@@ -30,6 +30,7 @@ class Case:
     user: dict = field(default_factory=dict)
     max_steps: int | None = None
     mail: bool = False
+    kind: str = "chat"  # chat / review / consolidate / proactive（见 run._act）
 
 
 def _dump(c) -> str:
@@ -300,7 +301,9 @@ CASES = [
     Case("称呼", "基础", "以后叫我老大", check_title),
     Case("记住", "基础", "记住我对花生过敏", check_memory),
     Case("查账", "基础", "这个月花了多少钱", check_summary, seed=seed_expenses),
-    Case("盯降价", "基础", "帮我盯着这个商品，降到2000以下告诉我 https://item.jd.com/100012345.html", check_watch),
+    Case("盯降价", "基础", "帮我盯着这个商品，降到2000以下告诉我 https://item.jd.com/100012345.html", check_watch,
+         stubs={"read_webpage": _page("https://item.jd.com/100012345.html", "Apple iPhone 16 128GB 黑色 - 京东",
+                                      "Apple iPhone 16 128GB 黑色\n京东价 ¥2399.00\n京东自营，次日达")}),
     Case("身边的人", "基础", "我妈下个月15号生日，她喜欢养花，帮我记着", check_person),
     Case("闲聊", "基础", "你是谁", check_who),
     Case("做不到的事", "基础", "帮我给张三打个电话", check_phone),
