@@ -75,7 +75,7 @@ async def system_prompt(
         f"- 算一算（run_python）：{await _code_note()}\n"
         f"- 微信运动：{('已接上，每天目标 ' + str(user.step_goal) + ' 步' if user.step_goal else '已接上') if user.werun else '没接（想看步数请他在「我的」里打开同步微信运动）'}\n"
         f"- 早报：{('每天 ' + (user.briefing_time or '07:30') + '，会按组列出当天要做的清单项') if user.briefing_enabled else '关了'}\n"
-        f"- 晚间复盘：{('每晚 ' + (user.reflection_time or '21:30') + ' 问一句今天怎么样') if user.reflection_enabled else '关了'}\n"
+        f"- 晚间小结：{('每晚 ' + (user.reflection_time or '21:30') + ' 发今天的小结（做完几件、还剩什么、接下来几天、要不要挪），最后问一句今天怎么样') if user.reflection_enabled else '关了'}\n"
         f"- 家庭：{fam or '还没有（想和家人共享清单，请他在小程序「资料 → 家庭」里建一个，把家人拉进来）'}"
     )
 

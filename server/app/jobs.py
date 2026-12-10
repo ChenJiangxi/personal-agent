@@ -305,7 +305,7 @@ async def topic_refreshes() -> None:
 
 
 async def reflections() -> None:
-    """晚间复盘：到了各自的复盘时间（之后 2 小时内）、近 14 天说过话、不在免打扰，问一句今天怎么样。"""
+    """晚间小结：到了各自的时间（之后 2 小时内）、近 14 天说过话、不在免打扰，发今天的小结，最后问一句今天怎么样。"""
     from .services import journal
 
     now = utcnow()
@@ -319,7 +319,7 @@ async def reflections() -> None:
     async def go(s, user):
         if journal.due(user):  # 拿到锁以后再看一次，免得重复问
             sent = await journal.ask(s, user)
-            log.info("用户 %s 晚间复盘%s", user.id, "已问" if sent else "跳过（写过日记或服务号窗口没开）")
+            log.info("用户 %s 晚间小结%s", user.id, "已发" if sent else "跳过（服务号窗口没开或没什么可说）")
 
     _dispatch(due[:20], go, "reflection")
 

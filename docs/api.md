@@ -897,7 +897,9 @@ Reminder 的 repeat 多一种 `{"freq": "yearly", "time": "09:00", "month": 3, "
 - `PUT /api/journal/{day}` `{ "mood"?: 1-5 | null, "text"?: "…" }` → `JournalEntry`（日记页手写；day 只能是今天或过去 7 天）
 - `DELETE /api/journal/{day}` → `{ "ok": true }`
 - `PATCH /api/me` 增加 `reflection`、`reflection_time`
-  到复盘时间（不在免打扰里、服务号窗口开着）推一句因人而异的问话，用户在聊天里回答，它记进当天的日记。
+  到时间（不在免打扰里、服务号窗口开着）推「晚间小结」（services/evening）：今天要做的完成几件、按用户的分组列还剩什么、
+  接下来 7 天最近三个提醒、14 天内快到的截止；今天剩得多或明天很满时给一句建议，并带一张「挪到哪天」的确认卡片（action
+  `proposal_created`，回「好」就办）；最后问一句今天过得怎么样，用户在聊天里回答，它记进当天的日记（已写过日记就不问）。
 
 ## 话题订阅
 

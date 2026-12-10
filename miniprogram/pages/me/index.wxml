@@ -110,11 +110,11 @@
         <view class="cell has-icon line">
           <view class="icon-tile icon-solid tone-lilac"><image class="icon-m" src="/assets/icons/moon.svg" mode="aspectFit" /></view>
           <view class="grow">
-            <view class="cell-title">晚间复盘</view>
-            <view class="cell-sub">问一句今天怎么样，记进日记</view>
+            <view class="cell-title">晚间小结</view>
+            <view class="cell-sub">今天做完几件、还剩什么、明天怎么排，再问一句今天怎么样</view>
           </view>
           <picker wx:if="{{user.reflection}}" mode="time" value="{{user.reflection_time}}" disabled="{{!!saving}}" bindchange="onReflectionTime">
-            <view class="quiet-time num me-time" hover-class="pressed-fade" hover-stay-time="80" aria-role="button" aria-label="复盘时间 {{user.reflection_time}}">{{user.reflection_time}}</view>
+            <view class="quiet-time num me-time" hover-class="pressed-fade" hover-stay-time="80" aria-role="button" aria-label="小结时间 {{user.reflection_time}}">{{user.reflection_time}}</view>
           </picker>
           <switch class="cell-switch" checked="{{user.reflection}}" color="#34765A" disabled="{{saving === 'reflection'}}" bindchange="onReflection" aria-label="晚间复盘" />
         </view>

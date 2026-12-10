@@ -21,13 +21,6 @@ MOODS = {1: "很差", 2: "不太好", 3: "一般", 4: "不错", 5: "很好"}
 MAX_TEXT = 4000
 WINDOW = timedelta(hours=2)
 
-ASK_PROMPT = """你是用户的私人助理「{name}」。现在是晚上，问用户一句今天过得怎么样，像熟人发微信：一句话、30 字以内，
-挑下面今天的一件具体的事带上（比如办完的事、走的步数、花的钱），别罗列，别说教，不加表情；什么都没有就简单问一句。
-
-今天的情况：
-{facts}
-"""
-
 
 def day_text(day: str) -> str:
     d = date.fromisoformat(day)
@@ -168,36 +161,33 @@ async def _facts(s: AsyncSession, user: User) -> list[str]:
 
 
 async def ask(s: AsyncSession, user: User) -> bool:
-    """推一句复盘问话。发出去了返回 True。无论发没发，今天都不再问。"""
-    from ..agent import llm
+    """晚间小结：今天做完几件、还剩什么、接下来几天、快到的截止、要不要挪，最后问一句今天过得怎么样（见 services/evening）。
+    今天已经写过日记就不问心情，只发小结；什么事都没有就只问心情。发出去了返回 True。无论发没发，今天都不再发。"""
     from ..reminders import delivery
     from ..schemas import agent_name_of
-    from . import usage
+    from . import evening
 
     user.last_reflection_on = today_str(user)
     await s.commit()
-    e = await get_day(s, user, today_str(user))
-    if e is not None and (e.text or e.mood):
-        return False  # 今天已经写过了
     if delivery.window_left(user) < 2:
         return False  # 服务号窗口快关了，不占小程序额度
-    facts = await _facts(s, user)
-    text = "今天过得怎么样？随便说两句，我帮你记进日记。"
-    if not await usage.over_limit(s, user, 0.9):
-        try:
-            got = (await llm.complete([{"role": "user", "content": ASK_PROMPT.format(
-                name=agent_name_of(user), facts="\n".join(f"- {f}" for f in facts) or "- （没什么记录）")}],
-                model=llm.cheap_model()) or "").strip()
-            await usage.add(s, user, 1)
-            if 4 <= len(got) <= 80:
-                text = got
-        except Exception as ex:  # noqa: BLE001  模型出错就用默认的问法
-            log.warning("用户 %s 复盘问话没写成：%s", user.id, ex.__class__.__name__)
-    # 问话很短，fit_oa 只在超长时才附链接，所以直接接上
-    ok = await delivery.send_oa(s, user, text + "\n" + delivery.mp_link("写日记", "pages/journal/index"))
+    e = await get_day(s, user, today_str(user))
+    wrote = e is not None and bool(e.text or e.mood)
+    text, actions = await evening.compose(s, user, ask=not wrote, facts=await _facts(s, user), name=agent_name_of(user))
+    if not text:
+        return False
+    out = delivery.fit_oa(text, delivery.mp_link("在小程序里看", "pages/board/index"))
+    if not wrote:
+        out += "\n" + delivery.mp_link("写日记", "pages/journal/index")
+    ok = await delivery.send_oa(s, user, out)
     if ok:
-        user.reflection_sent_on = today_str(user)
-        s.add(Message(user_id=user.id, role="assistant", text=text, channel="push"))
+        if not wrote:
+            user.reflection_sent_on = today_str(user)  # 接下来用户说的今天的事记进日记
+        s.add(Message(user_id=user.id, role="assistant", text=text, channel="push", actions=actions or None))
+    else:
+        await s.rollback()  # 没发出去：刚建的挪日程卡片也不要
+        await s.refresh(user)
+        user.last_reflection_on = today_str(user)
     await s.commit()
     return ok
 
