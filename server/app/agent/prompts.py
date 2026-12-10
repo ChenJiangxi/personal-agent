@@ -41,6 +41,7 @@ async def system_prompt(
     inbox_text: str = "",
     tool_menu: str = "",
     crisis: bool = False,
+    recent_done: str = "",
 ) -> str:
     """query：用户这句话，用来检索相关记忆；fired_intents：本轮命中的事件约定；inbox_text：你不在时没发出去的。
 
@@ -205,6 +206,9 @@ async def system_prompt(
                      "用 journal_save 记进今天的日记（看得出心情就填 mood），再简短回应一两句，别追问太多。")
     if tool_menu:
         parts.append("## 还没拿出来的能力\n\n" + tool_menu)
+    if recent_done:
+        parts.append("## 这段对话里已经办成的事（以这里为准；用户说「刚才那个」「改成……」时用这些编号。"
+                     "只有调用工具才算办，回答里不要写这种清单）\n\n" + recent_done)
     parts.append(f"## 现在\n\n当前时间：{describe_now(tz)}")
     if crisis:
         from . import crisis as crisis_mod

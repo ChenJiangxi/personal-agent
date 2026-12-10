@@ -172,8 +172,6 @@ async def history(s: AsyncSession, user_id: int, limit: int) -> list[dict]:
             if a:
                 # 历史里只留一段摘要，完整内容只在用户刚发来的那一轮给
                 text += f"\n[附{'图' if a.kind == 'image' else '件'}「{a.name}」：{(a.text or '')[:300]}]"
-        if m.role == "assistant" and m.actions:
-            text += _did(m.actions)
         if m.role == "user":
             loc = to_local(m.created_at, tz)
             if loc.date() != today:
@@ -187,11 +185,25 @@ async def _tz_of(s: AsyncSession, user_id: int) -> str:
     return (u.timezone if u else None) or get_settings().default_timezone
 
 
-def _did(actions: list) -> str:
-    """回复后面补一行「这一轮办了什么」（带编号）：工具调用和结果不进历史，
-    没有这行的话，用户接着说「刚才那笔记错了，删掉」，模型只能再查一遍。
-    （试过把它挪到下一条用户消息前面当系统附注，评测「改刚设的提醒」反而出现了没调工具就说「改好了」，撤回了。
-    模型照着这个格式写进回复的，发出前由 clean_reply 去掉。）"""
+async def recent_done(s: AsyncSession, user_id: int) -> str:
+    """这段对话里实际办成的事（带编号），放进系统提示：用户接着说「刚才那笔删掉」「改成两点半」时不用再查。
+
+    不再拼在助手每条回复后面：2026-12-11 本机多轮自测抓到，历史里每条回复末尾都有「（这一轮办了：…）」，
+    模型就自己写一行「（这一轮办了：把产检改到 14:30）」当作办了，一个工具都没调（6 个用户里一半这样），
+    提醒还是原来的时间。AuraMate 也遇到过模型照抄历史里的内部标记。"""
+    from ..timeutil import human_time, utcnow
+
+    rows = (await s.execute(
+        select(Message).where(Message.user_id == user_id, Message.role == "assistant", Message.actions.is_not(None),
+                              Message.created_at >= utcnow() - timedelta(hours=24))
+        .order_by(Message.id.desc()).limit(8))).scalars().all()
+    tz = await _tz_of(s, user_id)
+    lines = [f"- {human_time(m.created_at, tz)}：{d}" for m in reversed(rows) if (d := _did_line(m.actions))]
+    return "\n".join(lines)
+
+
+def _did_line(actions: list) -> str:
+    """一条回复实际办成了什么（带编号）。"""
     from ..services import activities
 
     done = []
@@ -207,10 +219,14 @@ def _did(actions: list) -> str:
         _kind, label, ref = d
         ids = "，".join(f"{k}={v}" for k, v in (ref or {}).items() if k.endswith("_id") and v)
         done.append(label + (f"（{ids}）" if ids else ""))
-    if not done:
-        return ""
     line = "；".join(done)
-    return "\n（这一轮办了：" + (line[:300] + "…" if len(line) > 300 else line) + "）"
+    return line[:300] + "…" if len(line) > 300 else line
+
+
+def _did(actions: list) -> str:
+    """后台回顾看的对话记录里，助手那句后面写实际办成了什么（那是给回顾看的材料，不是模型自己的历史）。"""
+    line = _did_line(actions)
+    return f"\n（这一轮办了：{line}）" if line else ""
 
 
 _MARKS = ("（这一轮办了", "（主动发出）", "（系统自查")
@@ -354,11 +370,18 @@ async def _call_isolated(user_id: int, c, allowed: set[str], gate_writes: bool, 
 # 回复里说「已经办好」的话。这一轮一件都没办成却这么说，就是「嘴上办了」：收回这句，让模型再看一遍
 # 回复里说「已经记下/设好」的话。这一轮一件都没办成却这么说，就是「嘴上办了」：收回这句，让模型再看一遍。
 # 只认记、设、存、加这类明确的动作，「安排好」「办好」在推荐、建议里也常出现，会误伤，不算
+# 回复说办好了、改好了、删掉了，这一轮却没调用任何改数据的工具：让模型再看一遍。
+# 「改好了」「取消了」是 2026-12-11 本机多轮自测加的：用户说「改成下午两点半吧」，模型回「改好了：14:30」却没调 update_reminder，
+# 提醒还是 15:00，后台回顾还把 14:30 记进了记忆（评测「改刚设的提醒」3 次里也有 1 次这样）
 CLAIM = re.compile(r"(记好了|记下了|记上了|设好了|存好了|加好了|提醒设上了|"
-                   r"已(经)?(帮你)?(记|设|存|加|删)(好|上|下|进|掉)|已(经)?(帮你)?(设|定)了.{0,6}提醒|记进(清单|日记|账)|加进(清单|日程))")
-SELF_CHECK = ("（系统自查：你刚才的回答里说已经记下或设好了什么，但这一轮没有调用任何会改数据的工具。"
-              "要办就现在调用工具去办；办不了就照实告诉用户没办成。如果你刚才说的是之前已经办好的事，"
-              "或者只是给建议、推荐，并没有说替用户记了设了什么，就把刚才的回答原样再写一遍，一个字都不用改。不要提这条自查。）")
+                   r"改好了|改成了|改到了|调好了|调整好了|挪到了|换好了|删好了|删掉了|删除了|撤销了|(帮你|给你)(取消|关掉)了|取消好了|已(经)?(帮你)?取消|"
+                   r"已(经)?(帮你)?(记|设|存|加|删|改|调|挪|换|取消|撤销|关)(好|上|下|进|掉|成|到|了)|"
+                   r"已(经)?(帮你)?(设|定)了.{0,6}提醒|记进(清单|日记|账)(里|本)?了|加进(清单|日程)(里)?了)")
+# 「记进清单」只认说完成了的（「记进清单了」），「要不要我帮你记进清单吧」这种提议不算
+SELF_CHECK = ("（系统自查：你刚才的回答里说已经记下、设好、改好或删掉了什么，但这一轮没有调用任何会改数据的工具，"
+              "数据没有任何变化；只在回答里写「办好了」不算办。用户这句话要你记、设、改、删、取消的，现在就调用工具去办；"
+              "办不了就照实说没办成。只有你说的确实是系统提示「这段对话里已经办成的事」里列着的旧事，或者只是建议、推荐，"
+              "才把刚才的回答原样再写一遍。用户看不到你刚才那句：直接给出最终回答，不要道歉，不要提刚才说过什么，不要提这条自查。）")
 
 WRAP_UP = ("（系统：这一轮能用的步数用完了，不能再调用工具。根据上面已经办到的，用两三句话告诉用户："
            "办好了什么、还差什么、要他接着说什么。不要假装没办的已经办了。）")
@@ -547,7 +570,8 @@ async def run(
 
     bucket_token = memory.used_now.set([])  # 收这一轮用到的记忆（系统提示里检索到的、工具找到的）
     system = await prompts.system_prompt(s, user, channel, query=_memory_query(user_text, past), fired_intents=fired_intents,
-                                         inbox_text=inbox_text, tool_menu=registry.menu(loaded), crisis=crisis)
+                                         inbox_text=inbox_text, tool_menu=registry.menu(loaded), crisis=crisis,
+                                         recent_done=await recent_done(s, user.id))
     messages = [{"role": "system", "content": system}]
     messages += past
     messages.append({"role": "user", "content": user_text})

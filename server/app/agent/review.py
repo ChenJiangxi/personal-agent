@@ -24,6 +24,8 @@ REVIEW_SYSTEM = """你在后台帮一个私人助理整理它对用户的记忆�
 1. 只记这段对话里能指出来源的事。不要推断性格、情绪倾向或「用户是个怎样的人」。
 2. 一次性的请求不是长期偏好：「这次帮我订靠窗」不等于「一直喜欢靠窗」，除非用户说了「以后都」。
 2.1 用户随口问的、假设的情况（「如果我明年……」「只是问问」）不记；助理提的建议，用户没接受的，不记成用户的打算。
+2.2 说到轻生、自伤的话不记（当时已经处理过，记下来会每轮都带着）。
+2.3 助理嘴上说「改好了」「设好了」不算数：只有后面标了「（这一轮办了：…）」的才真办了，以那里写的为准；没标的，不要把助理说的时间、内容记成事实。
 3. 天天用得上、长期不变的（住哪、工作、作息、明确说过的做事偏好，以及过敏、忌口、慢性病、在吃的药这类健康和安全的限制）→ profile_update；关于某个具体的人（家人朋友同事的生日、喜好、忌口、近况）→ person_save；其它 → memory_add，写成带时间和人名的完整句子。
 4. 和已有内容重复的不再记。记忆条目变了（换了口味、搬了家、换了工作）就 memory_add 记新的，since 填开始的日期，旧的会自动标成「不再成立」，不要 memory_forget；画像里的行变了用 replace 改那一行。
 4.1 说到时间一律写成具体日期：按那句话前面标的时间换算（那天说「下周三」就写成那个周三的日期），不要写「明天」「下周」。
@@ -74,6 +76,10 @@ def _transcript(rows: list[Message], tz: str, cap: int = 500) -> str:
     for m in rows:
         who = "用户" if m.role == "user" else ("助理（主动发出）" if m.channel == "push" else "助理")
         text = m.text if len(m.text) <= cap else m.text[:cap] + "…"
+        if m.role == "assistant" and m.actions:
+            from .runner import _did
+
+            text += _did(m.actions)  # 实际办成了什么：助理嘴上说改好了、其实没调工具的，这里没有
         out.append(f"[{_stamp(m.created_at, tz)}] {who}：{text}")
     return "\n".join(out)
 

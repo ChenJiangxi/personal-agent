@@ -113,8 +113,21 @@ READONLY = {"memory_search", "conversation_search", "skill_view", "recall"}
 REVIEW = {"profile_update", "memory_add", "memory_forget", "memory_search", "skill_save", "skill_view"}
 
 
+CRISIS_NOT_KEPT = ("说到轻生、自伤的话不记成长期记忆：当时已经按危机回应处理过；记下来会每轮都带进提示，"
+                   "也是敏感信息。别的内容照常记。")
+
+
+def _crisis_text(*texts) -> bool:
+    """2026-12-11 本机多轮自测：后台回顾把「小林说不想活了」存成重要度 9 的记忆，会每轮都带着。代码里直接拦。"""
+    from . import crisis
+
+    return any(crisis.SIGNAL.search(str(t or "")) for t in texts)
+
+
 async def profile_update(s: AsyncSession, user: User, args):
     section = args.get("section")
+    if _crisis_text(*[o.get("text") for o in args.get("operations") or [] if isinstance(o, dict)]):
+        raise ToolError(CRISIS_NOT_KEPT)
     p = await memory.get_profile(s, user)
     before = getattr(p, section, "") if section in memory.CAPS else ""
     try:
@@ -128,6 +141,8 @@ async def profile_update(s: AsyncSession, user: User, args):
 
 
 async def memory_add(s, user, args):
+    if _crisis_text(args.get("content")):
+        raise ToolError(CRISIS_NOT_KEPT)
     valid_until = None
     if args.get("valid_until"):
         try:
