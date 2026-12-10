@@ -2,7 +2,7 @@
 
 - 今天要做的完成了几件、还剩哪些，按用户自己的分组列（不压成 1、2、3）；
 - 接下来 7 天还有几件，最近的三件和明天第一件；
-- 14 天内快到的截止，写还有几天；
+- 14 天内快到的截止，写还有几天；7 天内身边人的生日纪念日；3 天内到期的固定支出；今天和这个月花了多少；
 - 一两句判断：今天剩得多、明天又满，就建议把几件挪到空一点的日子，并出一张确认卡片，回「好」就挪；
 - 最后问一句今天过得怎么样（用户说了就记进日记，见 journal.asked_tonight）。
 
@@ -19,7 +19,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from ..models import ListItem, Proposal, Reminder, User
 from ..timeutil import WEEKDAY_CN, human_time, local_to_utc, now_local
-from . import records
+from . import money, people, records
 
 log = logging.getLogger(__name__)
 
@@ -34,7 +34,8 @@ PROMPT = """你是用户的私人助理「{name}」，现在是晚上，要给�
 
 规则：
 - 只在今天没做完的还有 4 件以上，或者明天已经有 3 件以上时才建议挪；挪的只能是下面「今天还没做」里的，最多 {max_moves} 件，挪到之后 7 天里事少的日子（看每天件数），不挪到今天。
-- 不忙就 move 为空数组、advice 为空。不说教，不加表情，像熟人发微信。
+- 有快到的生日纪念日，advice 里可以顺口问一句要不要帮着想礼物、写祝福；花销超预算了提一句。
+- 不忙、也没有这些就 move 为空数组、advice 为空。不说教，不加表情，像熟人发微信。
 
 今天要做（✓ 已做，· 没做，按用户自己的分组）：
 {today}
@@ -46,6 +47,9 @@ PROMPT = """你是用户的私人助理「{name}」，现在是晚上，要给�
 
 快到的截止：
 {deadlines}
+
+快到的日子（生日纪念日）和要付的钱：
+{dates}
 
 今天别的情况：
 {facts}
@@ -104,7 +108,19 @@ async def compose(s: AsyncSession, user: User, *, ask: bool, facts: list[str], n
         .order_by(ListItem.due).limit(2)
     )).scalars().all()
 
-    if not total and not rems and not soon:
+    # 7 天内身边人的生日纪念日、3 天内到期的固定支出、今天和这个月的花销
+    dates = await people.upcoming(s, user, within_days=7, limit=2)
+    bills_due = [o for o in (money.bill_out(b, user) for b in await money.bills(s, user)) if 0 <= o["days_left"] <= 3][:2]
+    spent = await money.month_spent(s, user)
+    month_total = spent.get(money.TOTAL, 0) / 100
+    today_spent = 0.0
+    for f in facts:
+        m = re.match(r"今天记的花销一共 ([\d.]+) 元", f)
+        if m:
+            today_spent = float(m.group(1))
+    budget = next((money.budget_out(b, spent) for b in await money.budgets(s, user) if b.category == money.TOTAL), None)
+
+    if not total and not rems and not soon and not dates and not bills_due:
         return (ASK_DEFAULT if ask else ""), []
 
     # ---------- 程序列的部分 ----------
@@ -131,18 +147,31 @@ async def compose(s: AsyncSession, user: User, *, ask: bool, facts: list[str], n
     for it in soon:
         d = date.fromisoformat(it.due)
         lines.append(f"还有 {(d - today).days} 天：{it.content}（{d.month}月{d.day}日）")
+    date_lines = []
+    for p, o in dates:
+        when = "就是今天" if o["days_left"] == 0 else ("就是明天" if o["days_left"] == 1 else f"还有 {o['days_left']} 天")
+        date_lines.append(f"{p.name}的{o['label']}{when}（{o['next_text']}{' · 农历' if o.get('lunar') else ''}）")
+    for b in bills_due:
+        date_lines.append(f"{b['name']} {b['amount']:g} 元，{b['next_due_text']}要付" + ("（自动续费）" if b["auto_renew"] else ""))
+    lines += date_lines
+    if month_total:
+        line = (f"今天记了 {today_spent:g} 元，" if today_spent else "") + f"这个月 {month_total:g} 元"
+        if budget:
+            line += f"（总预算用了 {budget['pct']}%）"
+        lines.append(line)
 
     # ---------- 模型写的部分 ----------
     today_text = "\n".join(f"【{g['name']}】" + "；".join(("✓ " if i["done"] else "· ") + i["content"] for i in g["items"])
                            for g in groups) or "（今天没排事）"
     upcoming_text = "\n".join(f"- {human_time(r.next_fire_at, tz)} {r.title}" for r in rems[:8]) or "（没有）"
     deadline_text = "\n".join(f"- {it.content}：{it.due}" for it in soon) or "（没有）"
+    dates_text = "\n".join(f"- {x}" for x in date_lines) or "（没有）"
     out: dict = {}
     if not await usage.over_limit(s, user, 0.9):
         try:
             raw = await llm.complete([{"role": "user", "content": PROMPT.format(
                 name=name, max_moves=MAX_MOVES, today=today_text, week=week_line, upcoming=upcoming_text,
-                deadlines=deadline_text, facts="\n".join(f"- {f}" for f in facts) or "（没什么）")}],
+                deadlines=deadline_text, dates=dates_text, facts="\n".join(f"- {f}" for f in facts) or "（没什么）")}],
                 model=llm.cheap_model())
             await usage.add(s, user, 1)
             out = _parse(raw)
