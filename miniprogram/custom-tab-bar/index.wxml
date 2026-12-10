@@ -1,3 +1,5 @@
+<!-- 页签栏后面垫一层从透明渐变到页面底色的遮罩：内容滑到底部时慢慢淡出，不和胶囊叠在一起 -->
+<view class="tb-fade {{hidden ? 'tb-fade-hide' : ''}}" aria-hidden="true"></view>
 <view class="tb {{hidden ? 'tb-hide' : ''}}" aria-role="tablist" aria-hidden="{{hidden}}">
   <view
     wx:for="{{tabs}}"

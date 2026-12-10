@@ -24,9 +24,9 @@ page {
   --shadow-2: 0 2rpx 6rpx rgba(31, 36, 51, 0.04), 0 16rpx 40rpx rgba(31, 36, 51, 0.09);
   --radius-xl: 32rpx;
   /* 底部悬浮页签栏：高 104rpx，离安全区 8rpx。--tabbar-top 是它上沿到屏幕底的距离；
-     页签页底部留出 --tabbar-space（上沿再加 32rpx 间距） */
+     页签页底部留出 --tabbar-space（页签栏后面那层渐隐的高度） */
   --tabbar-top: calc(112rpx + env(safe-area-inset-bottom));
-  --tabbar-space: calc(144rpx + env(safe-area-inset-bottom));
+  --tabbar-space: calc(184rpx + env(safe-area-inset-bottom)); /* 和页签栏后面的渐隐一样高：滑到底时最后一条完整露出来 */
 
   /* 功能色只负责辨认类别；降低饱和度，避免整页像彩色图标墙。 */
   --amber: #C18B35;     --amber-soft: #F7F1E5;  --amber-ink: #805A18;

@@ -406,7 +406,7 @@ button.btn.invite-btn {
   left: 0;
   right: 0;
   bottom: calc(var(--tabbar-top) + 12rpx);
-  z-index: 10;
+  z-index: 1001; /* 压在页签栏后面那层渐隐（999）上面，不然输入栏下半截会被洗白 */
   padding: 0 24rpx;
   transition: bottom 240ms var(--ease);
 }
