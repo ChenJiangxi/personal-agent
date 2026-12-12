@@ -487,6 +487,19 @@ class OrderArchive(Base):
     archived_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
 
 
+class ProductEvent(Base):
+    """产品指标用的事件：只记谁、哪一类、什么时候，不存内容（app/stats.py 汇总）。400 天后夜里删。
+    kind：self_check_fixed / self_check_unfixed（说办好了却没调工具，自查后补办成 / 仍没办）、
+    memory_deleted（用户在记忆页删的）、memory_forgotten（在聊天里让它忘掉的）。"""
+
+    __tablename__ = "product_events"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(Integer, index=True)
+    kind: Mapped[str] = mapped_column(String(32), index=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow, index=True)
+
+
 class LoginEvent(Base):
     """注册和登录记录（网络安全法：网络日志留存不少于六个月）。不设外键：注销以后也按期留存（编号改成负数，
     不会和复用这个编号的新用户混在一起），满 190 天夜里删。"""

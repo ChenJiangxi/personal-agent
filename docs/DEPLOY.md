@@ -120,6 +120,16 @@ sudo systemctl start personal-agent-backup && ls /var/lib/personal-agent/backups
 - 日志里的 `access_token` 获取失败、`ERROR` 突然变多，说明微信配置或模型服务出了问题。
 - 排查某一轮对话或后台作业：`cd /srv/personal-agent/server && sudo -u agent .venv/bin/python -m scripts.traces list --errors`。
 
+### 产品体验的五个数
+
+```bash
+cd server && .venv/bin/python -m app.stats            # 最近 30 天；--days 7 看最近一周
+```
+
+只读数据库，打印：提醒送达（送出比例、2 分钟内送出比例、没送达次数）；说办好其实没办（自查触发、补办成、仍没调工具）；
+新用户第一周记下 3 件以上的比例；第 7、30 天以后还在用的比例；新记的记忆和用户删掉、让它忘掉的条数。
+「说办好」和「删记忆」来自 `product_events`（只记谁、哪类、什么时候，不存内容，400 天后删，注销时一起删）。
+
 ## 9. 发版和回滚
 
 ```bash

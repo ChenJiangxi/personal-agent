@@ -54,7 +54,7 @@
     <view wx:elif="{{!messages.length}}" class="welcome">
       <image class="welcome-mascot rise" src="{{avatar}}" mode="aspectFit" aria-label="{{agentName}}" />
       <view class="welcome-title rise rise-1">我是{{agentName}}</view>
-      <view class="t-body c-2 welcome-text rise rise-2">存东西、记人、写东西、办事，直接跟我说。</view>
+      <view class="t-body c-2 welcome-text rise rise-2">设提醒、加清单、记账、记住家人，直接跟我说。</view>
       <view wx:if="{{emptyIdeas.length}}" class="welcome-thought rise rise-3">
         <view class="t-micro c-2 welcome-thought-head">我想到可以先帮你做这些</view>
         <view

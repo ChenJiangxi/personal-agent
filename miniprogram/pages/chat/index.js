@@ -23,11 +23,12 @@ const SEPARATOR_GAP = 15 * 60 * 1000 // 隔 15 分钟以上显示一行时间
 const { FEATURES, feature, spaceTone } = require('../../utils/tones')
 
 // 示例：f 决定拼块和小图标的颜色、软陶图标（utils/tones.js）
+// 最常用的四件：提醒、清单、记账、记人（2026-12-13）。其余能力在「功能」页，用到时它也会主动拿出来
 const SUGGESTIONS = [
-  { text: '这张截图帮我存下来，以后问你', attach: true, f: 'saved', label: '存一下' },
-  { text: '妈妈生日是农历十月初八，她膝盖不好，记一下', f: 'people', label: '记住家人' },
-  { text: '帮我做张生日贺卡，下周发给妈妈', f: 'memory', label: '写点、做点什么' },
-  { text: '查一下邮箱里有没有这个月的账单', f: 'mail', label: '看看邮箱' }
+  { text: '2 分钟后提醒我喝口水', f: 'remind', label: '设个提醒' },
+  { text: '把买牛奶、交水费加到清单', f: 'lists', label: '加进清单' },
+  { text: '午饭花了 38', f: 'money', label: '记一笔' },
+  { text: '妈妈生日是农历十月初八，她膝盖不好，记一下', f: 'people', label: '记住家人' }
 ].map((x) => {
   const f = feature(x.f)
   return Object.assign(x, { tone: f.tone, clay: f.clay })

@@ -76,6 +76,7 @@ button.btn.ob-policy-toggle { display: flex !important; margin: 0 auto !importan
 .ob-samples { margin-top: 32rpx; text-align: left; }
 .ob-sample { display: flex; align-items: center; min-height: 96rpx; margin-bottom: 16rpx; padding: 24rpx 28rpx; box-sizing: border-box; font-size: 30rpx; line-height: 1.5; }
 .ob-sample .icon-s { margin-left: 16rpx; opacity: 0.45; }
+.ob-sample-tip { margin-top: 4rpx; text-align: left; line-height: 1.6; }
 .ob-can { margin-top: 32rpx; padding: 8rpx 28rpx; text-align: left; }
 .ob-can-row { align-items: center; padding: 20rpx 0; }
 .ob-can-row + .ob-can-row { border-top: 1rpx solid var(--line); }

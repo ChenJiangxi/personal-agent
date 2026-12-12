@@ -155,6 +155,7 @@
             <text class="grow">{{item}}</text><image class="icon-s" src="/assets/icons/chevron.svg" mode="aspectFit" />
           </view>
         </view>
+        <view class="t-caption c-2 ob-sample-tip">第一句可以试试：2 分钟后提醒会出现在微信里，你就知道它怎么找到你。</view>
         <view class="card ob-can">
           <view wx:for="{{abilities}}" wx:key="title" class="row ob-can-row">
             <view class="icon-tile ob-can-icon {{item.tone}}"><image class="clay" src="/assets/clay/{{item.clay}}.png" mode="aspectFit" /></view>

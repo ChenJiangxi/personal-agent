@@ -58,12 +58,15 @@ Page({
     saveError: '',
     done: false,
     savedName: '',
+    // 先只说最常用的四件：提醒、清单、记账、记人（其余在「功能」页，用到时它也会主动拿出来）
     abilities: [
-      { clay: 'saved', tone: 'tone-amber', title: '存资料', text: '截图、文章和文件，整理好以后能找回来' },
-      { clay: 'money', tone: 'tone-mint', title: '记账和回顾', text: '多笔账单逐笔确认，金额和方向不清楚会先问' },
-      { clay: 'calendar', tone: 'tone-persimmon', title: '安排和提醒', text: '聊天里设提醒，在今天页完成、改期或删除' }
+      { clay: 'remind', tone: 'tone-persimmon', title: '提醒', text: '说一句就设好，到点在微信里叫你' },
+      { clay: 'lists', tone: 'tone-berry', title: '清单', text: '要做的、要买的随口加进去，做完勾掉' },
+      { clay: 'money', tone: 'tone-mint', title: '记账', text: '一句话记一笔，月底看钱花在哪' },
+      { clay: 'people', tone: 'tone-coral', title: '记人', text: '家人的生日和喜好，到日子提前告诉你' }
     ],
-    samples: ['明天早上 8 点提醒我带伞', '帮我查一下今天的天气', '把这张截图整理成备忘']
+    // 第一句是 2 分钟后的提醒：当场就能看到提醒怎么到你手上，送不到它会直接说
+    samples: ['2 分钟后提醒我喝口水', '把买牛奶、交水费加到清单', '午饭花了 38', '妈妈生日是农历十月初八，记一下']
   },
 
   onLoad(query) {

@@ -91,7 +91,10 @@ async def delete_memory(memory_id: int, user: User = Depends(current_user), s: A
     m = await s.get(Memory, memory_id)
     if m is None or m.user_id != user.id:
         raise HTTPException(404, "找不到这条记忆")
+    from ..models import ProductEvent
+
     await s.delete(m)
+    s.add(ProductEvent(user_id=user.id, kind="memory_deleted"))  # 只记删了一条，不记内容（看记错的多不多）
     await s.commit()
     return {"ok": True}
 

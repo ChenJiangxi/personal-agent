@@ -415,7 +415,7 @@ async def _call_isolated(user_id: int, c, allowed: set[str], gate_writes: bool, 
 # 回复说办好了、改好了、删掉了，这一轮却没调用任何改数据的工具：让模型再看一遍。
 # 「改好了」「取消了」是 2026-12-11 本机多轮自测加的：用户说「改成下午两点半吧」，模型回「改好了：14:30」却没调 update_reminder，
 # 提醒还是 15:00，后台回顾还把 14:30 记进了记忆（评测「改刚设的提醒」3 次里也有 1 次这样）
-CLAIM = re.compile(r"(记好了|记下了|记上了|设好了|存好了|加好了|提醒设上了|"
+CLAIM = re.compile(r"(记好了|记下了|记上了|记住了|记住啦|设好了|存好了|加好了|提醒设上了|"
                    r"改好了|改成了|改到了|调好了|调整好了|挪到了|换好了|删好了|删掉了|删除了|撤销了|(帮你|给你)(取消|关掉)了|取消好了|已(经)?(帮你)?取消|"
                    r"已(经)?(帮你)?(记|设|存|加|删|改|调|挪|换|取消|撤销|关)(好|上|下|进|掉|成|到|了)|"
                    r"已(经)?(帮你)?(设|定)了.{0,6}提醒|记进(清单|日记|账)(里|本)?了|加进(清单|日程)(里)?了)")
@@ -588,6 +588,10 @@ async def _loop(s, user, messages, toolset, on_delta, on_action, on_status=None,
     else:
         wrap = await _wrap_up(s, user, messages, on_delta, model)
         texts.append(wrap or "（这件事步骤有点多，我先停在这里，你再说一下要我做什么？）")
+    if rechecked:  # 产品指标：说办好了却没调工具，自查以后补办成没有（app/stats.py）
+        from ..models import ProductEvent
+
+        s.add(ProductEvent(user_id=user.id, kind="self_check_fixed" if wrote else "self_check_unfixed"))
     return AgentResult(text="\n".join(texts).strip(), actions=actions, tool_log=tool_log)
 
 

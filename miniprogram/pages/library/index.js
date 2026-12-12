@@ -1,4 +1,5 @@
 // 「功能」（第四版，底栏第三个）：它能帮你做的所有事，按用途分组，像系统设置。
+// 最上面「常用」是最常用的四件：提醒、清单、钱、身边的人（2026-12-13），其余照用途分组，一个都不少。
 // 每行：功能图标 + 名字 + 右边一句当前状态（几条、开着几个）。状态拿不到就不写，不影响点进去。
 const tabbar = require('../../utils/tabbar')
 const api = require('../../utils/api')
@@ -9,17 +10,20 @@ const largetitle = require('../../utils/largetitle')
 
 // tab：底栏页（提醒、后台任务都在「今天」里）；url：普通页面
 const GROUPS = [
-  { key: 'plan', label: '安排', rows: [
+  { key: 'common', label: '常用', rows: [
     { key: 'remind', title: '提醒', icon: 'remind', tab: '/pages/board/index' },
+    { key: 'lists', title: '清单', icon: 'lists', url: '/pages/records/index?tab=lists' },
+    { key: 'money', title: '钱', icon: 'money', url: '/pages/money/index' },
+    { key: 'people', title: '身边的人', icon: 'people', url: '/pages/people/index' }
+  ] },
+  { key: 'plan', label: '安排', rows: [
     { key: 'calendar', title: '日历', icon: 'calendar', url: '/pages/calendar/index' },
     { key: 'recorder', title: '录音纪要', icon: 'recorder', url: '/pages/recorder/index' },
-    { key: 'lists', title: '清单', icon: 'lists', url: '/pages/records/index?tab=lists' },
     { key: 'goals', title: '目标', icon: 'goals', url: '/pages/records/index?tab=goals' },
     { key: 'habits', title: '习惯', icon: 'habits', url: '/pages/records/index?tab=habits' },
     { key: 'focus', title: '专注', icon: 'focus', url: '/pages/focus/index' }
   ] },
   { key: 'life', label: '生活', rows: [
-    { key: 'money', title: '钱', icon: 'money', url: '/pages/money/index' },
     { key: 'health', title: '健康', icon: 'health', url: '/pages/health/index' },
     { key: 'family', title: '家庭', icon: 'family', url: '/pages/family/index' },
     { key: 'journal', title: '日记', icon: 'journal', url: '/pages/journal/index' },
@@ -28,7 +32,6 @@ const GROUPS = [
   { key: 'files', label: '资料', spaces: true, rows: [
     { key: 'saved', title: '收藏', icon: 'saved', url: '/pages/saved/index' },
     { key: 'docs', title: '文档', icon: 'docs', url: '/pages/records/index?tab=docs' },
-    { key: 'people', title: '身边的人', icon: 'people', url: '/pages/people/index' },
     { key: 'mail', title: '邮箱', icon: 'mail', url: '/pages/mail/index' }
   ] },
   { key: 'agent', label: '替你办', rows: [

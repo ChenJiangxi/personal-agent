@@ -167,6 +167,9 @@ async def delete_user(s: AsyncSession, user: User) -> list[str]:
 
     # 登录记录按法定期限留着，编号改成负数：注销后编号可能被新用户复用，不能记到新用户名下
     await s.execute(update(LoginEvent).where(LoginEvent.user_id == user.id).values(user_id=-user.id))
+    from ..models import ProductEvent
+
+    await s.execute(delete(ProductEvent).where(ProductEvent.user_id == user.id))  # 指标事件不是法定留存，随账号删
     await s.execute(delete(Trace).where(Trace.user_id == user.id))
     await s.delete(user)
     await s.flush()

@@ -178,7 +178,10 @@ async def memory_forget(s, user, args):
     if m is None or m.user_id != user.id:
         raise ToolError("找不到这条记忆")
     out = memory.memory_out(m, user.timezone)
+    from ..models import ProductEvent
+
     await s.delete(m)
+    s.add(ProductEvent(user_id=user.id, kind="memory_forgotten"))  # 只记忘了一条，不记内容
     await s.flush()
     return {"ok": True}, {"type": "memory_forgotten", "memory": out}
 
