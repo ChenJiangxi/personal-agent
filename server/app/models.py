@@ -96,6 +96,8 @@ class Message(Base):
     occurrence_id: Mapped[int | None] = mapped_column(ForeignKey("occurrences.id", ondelete="SET NULL"))
     attachment_ids: Mapped[list | None] = mapped_column(JSON)
     actions: Mapped[list | None] = mapped_column(JSON)  # 这条回复里执行过的工具结果，重新加载聊天时还原小条和卡片
+    # 这条回复前调过的工具（名字、参数、结果，都截短）：带历史时按原来的格式还原，模型看得到「先调工具、再说办好了」
+    tool_log: Mapped[list | None] = mapped_column(JSON)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow, index=True)
 
 
@@ -848,6 +850,7 @@ class Trace(Base):
     tool_calls: Mapped[int] = mapped_column(Integer, default=0)
     tokens_in: Mapped[int] = mapped_column(Integer, default=0)
     tokens_out: Mapped[int] = mapped_column(Integer, default=0)
+    tokens_cached: Mapped[int] = mapped_column(Integer, default=0)  # 输入里命中服务商缓存的
     fallback_used: Mapped[bool] = mapped_column(Boolean, default=False)
 
 

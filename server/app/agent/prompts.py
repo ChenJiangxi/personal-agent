@@ -42,7 +42,8 @@ async def system_prompt(
     tool_menu: str = "",
     crisis: bool = False,
     recent_done: str = "",
-) -> str:
+    split: bool = False,
+) -> str | tuple[str, str]:
     """query：用户这句话，用来检索相关记忆；fired_intents：本轮命中的事件约定；inbox_text：你不在时没发出去的。
 
     顺序有讲究：前半段（人设、性格、渠道、画像、技能、设置）很少变，连续几轮完全相同，
@@ -86,10 +87,13 @@ async def system_prompt(
         f"- 家庭：{fam or '还没有（想和家人共享清单，请他在小程序「资料 → 家庭」里建一个，把家人拉进来）'}"
     )
 
-    # ---------- 每轮会变的后半段 ----------
+    # 更早对话的摘要只在压缩时变：放在稳定的这一段末尾，紧挨着历史
     summary = await s.get(ConversationSummary, user.id)
     if summary and summary.summary:
         parts.append("## 更早对话的摘要\n\n" + summary.summary)
+    stable_n = len(parts)
+
+    # ---------- 每轮会变的后半段 ----------
 
     pending = (
         await s.execute(
@@ -214,6 +218,8 @@ async def system_prompt(
         from . import crisis as crisis_mod
 
         parts.append(crisis_mod.NOTE)  # 放在最后，离用户这句话最近
+    if split:
+        return "\n\n".join(parts[:stable_n]), "\n\n".join(parts[stable_n:])
     return "\n\n".join(parts)
 
 

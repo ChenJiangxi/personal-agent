@@ -141,8 +141,11 @@ async def stream(messages: list[dict], tools: list[dict] | None = None, model: s
                     started = True
                 elif ev["type"] == "final":
                     u = ev.get("usage") or {}
+                    # 命中缓存的输入：DeepSeek 给 prompt_cache_hit_tokens，OpenAI 格式给 prompt_tokens_details.cached_tokens
+                    cached = u.get("prompt_cache_hit_tokens") or (u.get("prompt_tokens_details") or {}).get("cached_tokens") or 0
                     tracing.add_llm(name, provider, True, int((time.monotonic() - t0) * 1000),
-                                    int(u.get("prompt_tokens") or 0), int(u.get("completion_tokens") or 0))
+                                    int(u.get("prompt_tokens") or 0), int(u.get("completion_tokens") or 0),
+                                    tokens_cached=int(cached))
                     ev["provider"] = provider
                 yield ev
             _mark(provider, True)

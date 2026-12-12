@@ -103,6 +103,36 @@ def _status_for(name: str, raw_args: str) -> str:
 class AgentResult:
     text: str
     actions: list[dict] = field(default_factory=list)
+    tool_log: list[dict] = field(default_factory=list)  # 存进回复消息，下一轮带历史时还原成工具调用
+
+
+LOG_ARGS_CAP = 400  # 历史里还原的工具参数、结果各最多多少字
+LOG_RESULT_CAP = 240
+LOG_MAX = 4  # 一条回复最多还原几次调用（只还原改数据的）
+LOG_RECENT = 4  # 只还原最近几条回复的工具调用，更早的只留原话，免得历史越聊越长
+
+
+def _short_json(raw, cap: int) -> str:
+    """截短但保持是合法 JSON：长字符串字段截成 60 字，整体还超就只留编号和标题类的字段，解析不了就给 {}。"""
+    try:
+        val = json.loads(raw) if isinstance(raw, str) else raw
+    except ValueError:
+        return "{}"
+
+    def cut(v):
+        if isinstance(v, str):
+            return v if len(v) <= 60 else v[:60] + "…"
+        if isinstance(v, dict):
+            return {k: cut(x) for k, x in v.items()}
+        if isinstance(v, list):
+            return [cut(x) for x in v[:5]]
+        return v
+
+    out = json.dumps(cut(val), ensure_ascii=False, default=str)
+    if len(out) > cap and isinstance(val, dict):
+        keep = {k: cut(v) for k, v in val.items() if k in ("ok", "title", "at", "name", "amount") or k.endswith("_id")}
+        out = json.dumps(keep, ensure_ascii=False, default=str)
+    return out if len(out) <= cap else "{}"
 
 
 SESSION_GAP = timedelta(hours=6)  # 隔这么久没说话算新的一段
@@ -161,6 +191,7 @@ async def history(s: AsyncSession, user_id: int, limit: int) -> list[dict]:
         atts = {a.id: a for a in (await s.execute(select(Attachment).where(Attachment.id.in_(att_ids)))).scalars()}
     tz = await _tz_of(s, user_id)
     today = now_local(tz).date()
+    replay = {m.id for m in [m for m in rows if m.role == "assistant" and m.tool_log][-LOG_RECENT:]}
     out = []
     for m in rows:
         cap = PUSH_CAP if m.channel == "push" else MSG_CAP
@@ -172,6 +203,17 @@ async def history(s: AsyncSession, user_id: int, limit: int) -> list[dict]:
             if a:
                 # 历史里只留一段摘要，完整内容只在用户刚发来的那一轮给
                 text += f"\n[附{'图' if a.kind == 'image' else '件'}「{a.name}」：{(a.text or '')[:300]}]"
+        if m.id in replay:
+            # 按原来的格式还原这条回复前调过的工具：历史里只看得到「记下了」「改好了」的话，模型就学着只说不做
+            #（2026-12-12 量过：同样 8 句话 6 个用户，48 轮里 25 轮第一次回答只说不做）
+            calls = [c for c in m.tool_log[:LOG_MAX] if isinstance(c, dict) and c.get("name")]
+            if calls:
+                out.append({"role": "assistant", "content": "", "tool_calls": [
+                    {"id": f"h{m.id}_{k}", "type": "function",
+                     "function": {"name": c["name"], "arguments": c.get("arguments") or "{}"}}
+                    for k, c in enumerate(calls)]})
+                out += [{"role": "tool", "tool_call_id": f"h{m.id}_{k}", "content": c.get("result") or "{}"}
+                        for k, c in enumerate(calls)]
         if m.role == "user":
             loc = to_local(m.created_at, tz)
             if loc.date() != today:
@@ -434,6 +476,7 @@ async def _loop(s, user, messages, toolset, on_delta, on_action, on_status=None,
     """
     texts: list[str] = []
     actions: list[dict] = []
+    tool_log: list[dict] = []
     toolset = list(toolset or [])
     wrote = False  # 这一轮有没有办成任何改动（含出确认卡片）
     rechecked = False
@@ -533,6 +576,8 @@ async def _loop(s, user, messages, toolset, on_delta, on_action, on_status=None,
             if (c["name"] != "find_tools" and registry.risk_of(c["name"]) != "read"
                     and not (isinstance(result, dict) and result.get("ok") is False)):
                 wrote = True
+                tool_log.append({"name": c["name"], "arguments": _short_json(c["arguments"] or "{}", LOG_ARGS_CAP),
+                                 "result": _short_json(result, LOG_RESULT_CAP)})
             if _external_result(c["name"], result):
                 result = {"_note": EXTERNAL_NOTE, **result}
             messages.append({"role": "tool", "tool_call_id": c["id"],
@@ -543,7 +588,7 @@ async def _loop(s, user, messages, toolset, on_delta, on_action, on_status=None,
     else:
         wrap = await _wrap_up(s, user, messages, on_delta, model)
         texts.append(wrap or "（这件事步骤有点多，我先停在这里，你再说一下要我做什么？）")
-    return AgentResult(text="\n".join(texts).strip(), actions=actions)
+    return AgentResult(text="\n".join(texts).strip(), actions=actions, tool_log=tool_log)
 
 
 async def run(
@@ -569,11 +614,14 @@ async def run(
     from ..services import memory
 
     bucket_token = memory.used_now.set([])  # 收这一轮用到的记忆（系统提示里检索到的、工具找到的）
-    system = await prompts.system_prompt(s, user, channel, query=_memory_query(user_text, past), fired_intents=fired_intents,
-                                         inbox_text=inbox_text, tool_menu=registry.menu(loaded), crisis=crisis,
-                                         recent_done=await recent_done(s, user.id))
-    messages = [{"role": "system", "content": system}]
+    stable, now_part = await prompts.system_prompt(
+        s, user, channel, query=_memory_query(user_text, past), fired_intents=fired_intents, inbox_text=inbox_text,
+        tool_menu=registry.menu(loaded), crisis=crisis, recent_done=await recent_done(s, user.id), split=True)
+    # 稳定的系统提示在最前、每轮会变的（检索到的记忆、提醒、时间……）单独一条放在用户这句话前面：
+    # 这样系统提示、工具和之前的历史每轮都和上一轮一样，服务商的缓存命中（命中的部分便宜 50 倍）
+    messages = [{"role": "system", "content": stable}]
     messages += past
+    messages.append({"role": "system", "content": now_part})
     messages.append({"role": "user", "content": user_text})
     # 用户这句话和近期聊天里出现过的网址、文字，读过外部内容以后也还能用
     guard = TurnGuard(seen=[user_text] + [m["content"] for m in past if m.get("role") == "user"], user_text=user_text)

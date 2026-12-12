@@ -131,7 +131,7 @@ async def _run_turn(s, user, text, channel, model_text, past, asked, attachments
                 except Exception:  # noqa: BLE001  推给小程序失败不影响存回复，刷新后能看到
                     log.info("表情没推到小程序 user=%s", user.id)
     reply = Message(user_id=user.id, role="assistant", text=result.text or "嗯。", channel=channel,
-                    actions=result.actions or None)
+                    actions=result.actions or None, tool_log=result.tool_log or None)
     s.add(reply)
     await s.commit()
     return result, asked, reply

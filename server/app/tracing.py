@@ -37,6 +37,7 @@ class Run:
     tool_calls: int = 0
     tokens_in: int = 0
     tokens_out: int = 0
+    tokens_cached: int = 0  # 输入里命中服务商缓存的部分（便宜约 50 倍）
     fallback_used: bool = False
     status: str = "ok"
     error: str = ""
@@ -69,8 +70,9 @@ async def trace(kind: str, user_id: int | None, title: str = ""):
         _cur.reset(token)
         ms = int((time.monotonic() - run.t0) * 1000)
         if run.llm_calls or run.tool_calls or run.status == "error":
-            log.info("运行 %s %s 用户 %s：%s，%s ms，模型 %s 次（%s→%s token）%s，工具 %s 次", run.id[:8], run.kind,
-                     run.user_id, run.status, ms, run.llm_calls, run.tokens_in, run.tokens_out,
+            log.info("运行 %s %s 用户 %s：%s，%s ms，模型 %s 次（%s→%s token，输入命中缓存 %s%%）%s，工具 %s 次",
+                     run.id[:8], run.kind, run.user_id, run.status, ms, run.llm_calls, run.tokens_in, run.tokens_out,
+                     round(run.tokens_cached * 100 / run.tokens_in) if run.tokens_in else 0,
                      "，用了备用模型" if run.fallback_used else "", run.tool_calls)
             task = asyncio.create_task(_save(run, ms))
             _pending.add(task)
@@ -82,13 +84,14 @@ def _offset(run: Run) -> int:
 
 
 def add_llm(model: str, provider: str, ok: bool, ms: int, tokens_in: int = 0, tokens_out: int = 0,
-            detail: str = "") -> None:
+            detail: str = "", tokens_cached: int = 0) -> None:
     run = _cur.get()
     if run is None:
         return
     run.llm_calls += 1
     run.tokens_in += tokens_in
     run.tokens_out += tokens_out
+    run.tokens_cached += tokens_cached
     if provider == "fallback":
         run.fallback_used = True
     if len(run.spans) < MAX_SPANS:
@@ -115,7 +118,7 @@ async def _save(run: Run, ms: int) -> None:
         async with db.session() as s:
             s.add(Trace(id=run.id, user_id=run.user_id, kind=run.kind, title=run.title, status=run.status,
                         error=run.error[:300], started_at=run.started_at, ms=ms, llm_calls=run.llm_calls,
-                        tool_calls=run.tool_calls, tokens_in=run.tokens_in, tokens_out=run.tokens_out,
+                        tool_calls=run.tool_calls, tokens_in=run.tokens_in, tokens_out=run.tokens_out, tokens_cached=run.tokens_cached,
                         fallback_used=run.fallback_used))
             await s.flush()
             for sp in run.spans:

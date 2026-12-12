@@ -134,6 +134,8 @@ def dump_state(uid, title):
         print(f"[人] {name}（{rel}）：{notes}")
     for title_, nf, st in q("select title, next_fire_at, status from reminders where user_id=? and kind='notify'", uid):
         print(f"[提醒/{st}] {title_} 下次 {nf} (UTC)")
+    for list_name, content in q("select list_name, content from list_items where user_id=?", uid):
+        print(f"[清单·{list_name}] {content}")
     for (summ,) in q("select summary from conversation_summaries where user_id=?", uid):
         print(f"[摘要] {summ[:400]}")
 
@@ -252,6 +254,10 @@ async def main():
         srv2.wait(10)
         stub.terminate()
         stub.wait(10)
+    import re as _re
+    hits = [int(x) for x in _re.findall(r"chat 用户 \d+：ok.*?输入命中缓存 (\d+)%", (TMP / "server.log").read_text())]
+    if hits:
+        print(f"聊天每轮输入命中缓存：平均 {sum(hits) // len(hits)}%（{len(hits)} 轮）")
     print("服务端日志里的报错：")
     for logf in ("server.log", "server2.log"):
         for line in (TMP / logf).read_text().splitlines():
