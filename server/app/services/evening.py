@@ -6,6 +6,8 @@
 - 一两句判断：今天剩得多、明天又满，就建议把几件挪到空一点的日子，并出一张确认卡片，回「好」就挪；
 - 最后问一句今天过得怎么样（用户说了就记进日记，见 journal.asked_tonight）。
 
+每行前面一个图标（ICON），一眼分得清做完的、没做的、日程、截止、日子、钱；模型写的开场和建议不加表情。
+
 数字和列表由代码直接从数据里取，模型只写开场、判断和挪到哪天，免得编出没有的事。
 """
 
@@ -24,6 +26,8 @@ from . import money, people, records
 log = logging.getLogger(__name__)
 
 ASK_DEFAULT = "今天过得怎么样？随便说两句，我帮你记进日记。"
+ICON = {"done": "✅", "todo": "⬜", "remind": "⏰", "due": "📅", "birthday": "🎂", "anniversary": "💝", "bill": "💳",
+        "spent": "💰"}
 MAX_MOVES = 4
 
 PROMPT = """你是用户的私人助理「{name}」，现在是晚上，要给用户发今天的小结。下面的清单和日程已经由程序列好了，你只写三样，输出一个 JSON：
@@ -135,7 +139,7 @@ async def compose(s: AsyncSession, user: User, *, ask: bool, facts: list[str], n
             lines.append(f"【{g['name']}】")
             for i in items:
                 late = f"（{i['due_text']}）" if (not i["done"] and i.get("due_text", "").startswith("已过")) else ""
-                lines.append(f"{'✓' if i['done'] else '·'} {i['content']}{late}")
+                lines.append(f"{ICON['done'] if i['done'] else ICON['todo']} {i['content']}{late}")
             shown += len(items)
         if total > shown:
             lines.append(f"……还有 {total - shown} 件")
@@ -143,19 +147,21 @@ async def compose(s: AsyncSession, user: User, *, ask: bool, facts: list[str], n
         lines.append("")
         lines.append(f"接下来 7 天有 {len(rems)} 个提醒，最近的：")
         for r in rems[:3]:
-            lines.append(f"· {human_time(r.next_fire_at, tz)} {r.title}")
+            lines.append(f"{ICON['remind']} {human_time(r.next_fire_at, tz)} {r.title}")
     for it in soon:
         d = date.fromisoformat(it.due)
-        lines.append(f"还有 {(d - today).days} 天：{it.content}（{d.month}月{d.day}日）")
+        lines.append(f"{ICON['due']} 还有 {(d - today).days} 天：{it.content}（{d.month}月{d.day}日）")
     date_lines = []
     for p, o in dates:
         when = "就是今天" if o["days_left"] == 0 else ("就是明天" if o["days_left"] == 1 else f"还有 {o['days_left']} 天")
-        date_lines.append(f"{p.name}的{o['label']}{when}（{o['next_text']}{' · 农历' if o.get('lunar') else ''}）")
+        icon = ICON["birthday"] if "生日" in o["label"] else ICON["anniversary"]
+        date_lines.append(f"{icon} {p.name}的{o['label']}{when}（{o['next_text']}{' · 农历' if o.get('lunar') else ''}）")
     for b in bills_due:
-        date_lines.append(f"{b['name']} {b['amount']:g} 元，{b['next_due_text']}要付" + ("（自动续费）" if b["auto_renew"] else ""))
+        date_lines.append(f"{ICON['bill']} {b['name']} {b['amount']:g} 元，{b['next_due_text']}要付"
+                          + ("（自动续费）" if b["auto_renew"] else ""))
     lines += date_lines
     if month_total:
-        line = (f"今天记了 {today_spent:g} 元，" if today_spent else "") + f"这个月 {month_total:g} 元"
+        line = ICON["spent"] + " " + (f"今天记了 {today_spent:g} 元，" if today_spent else "") + f"这个月 {month_total:g} 元"
         if budget:
             line += f"（总预算用了 {budget['pct']}%）"
         lines.append(line)
@@ -165,7 +171,7 @@ async def compose(s: AsyncSession, user: User, *, ask: bool, facts: list[str], n
                            for g in groups) or "（今天没排事）"
     upcoming_text = "\n".join(f"- {human_time(r.next_fire_at, tz)} {r.title}" for r in rems[:8]) or "（没有）"
     deadline_text = "\n".join(f"- {it.content}：{it.due}" for it in soon) or "（没有）"
-    dates_text = "\n".join(f"- {x}" for x in date_lines) or "（没有）"
+    dates_text = "\n".join(f"- {x.split(' ', 1)[-1]}" for x in date_lines) or "（没有）"  # 给模型的不带图标
     out: dict = {}
     if not await usage.over_limit(s, user, 0.9):
         try:
