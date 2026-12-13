@@ -443,7 +443,7 @@ async def bill_checks() -> None:
                     "pages/money/index",
                     {"title": f"{b.name} {o['amount']:g} 元"[:20], "time": f"{due:%Y年%m月%d日} 09:00",
                      "note": "固定支出"},
-                    record_always=True,
+                    record_always=True, kind="digest",
                 )
                 if channel is None:
                     await inbox.put(s, user, text)
@@ -690,6 +690,7 @@ async def _run_task(task_id: int) -> None:
                 page,
                 {"title": "后台任务办完了", "time": f"{to_local(utcnow(), user.timezone):%Y年%m月%d日 %H:%M}",
                  "note": t.goal[:20]},
+                kind="digest",
                 actions=[{"type": "task_done", "task": out}], record_always=True,
             )
             if channel is None:

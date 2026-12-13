@@ -172,7 +172,7 @@ async def check(s: AsyncSession, user: User, *, only_people: bool = False) -> st
     await s.commit()
     if "YES" not in (verdict or "").upper():
         return "suppressed"
-    if delivery.window_left(user) >= 2 and await delivery.send_oa(s, user, draft):
+    if await delivery.oa_allowed(s, user, "extra") and await delivery.send_oa(s, user, draft):
         s.add(Message(user_id=user.id, role="assistant", text=draft, channel="push"))
         await s.commit()
         return "sent:oa"

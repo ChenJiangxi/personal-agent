@@ -4,6 +4,11 @@
 1. 服务号客服消息：用户最近一次发消息后 48 小时内、且这段时间里发出不到 5 条
 2. 小程序订阅消息：用户在小程序里攒下的一次性订阅额度
 都不行就返回 None，由调用方记为未送达，用户下次打开看板时能看到。
+
+名额怎么分（oa_allowed / mp_allowed，2026-12-13）：到点提醒最要紧，有名额就发；提前提醒、追问、早报、晚间小结、
+后台任务结果这些，只在「发完这条，剩下的还够这段时间里每个到点提醒」时才发。原来各发各的：模拟忙碌的一天
+（四件有时间的事、早报、晚间小结），用户不回话时 9 点那件的两次追问就把 5 个名额用光，5 个到点提醒只送到 1 个。
+最后一个名额发出去、后面还有提醒时，消息末尾请用户回一句（用户回话后窗口和名额重新算）。
 """
 
 import contextvars
@@ -11,6 +16,7 @@ import logging
 import re
 from datetime import timedelta
 
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ..config import get_settings
@@ -41,6 +47,57 @@ def window_left(user: User) -> int:
     if utcnow() - user.oa_window_opened_at > WINDOW:
         return 0
     return max(0, WINDOW_MAX - user.oa_window_sent)
+
+
+ONTIME_KINDS = ("notify", "agent", "habit")  # 「到点提醒」：用户自己设的；跟进（followup）是它自己想问的，排在后面
+
+
+async def _ontime_ahead(s: AsyncSession, user: User, until, exclude_id: int | None = None) -> int:
+    """从现在到 until 之间，还有几个到点提醒要发。"""
+    q = select(func.count()).select_from(Reminder).where(
+        Reminder.user_id == user.id, Reminder.status == "active", Reminder.kind.in_(ONTIME_KINDS),
+        Reminder.next_fire_at > utcnow(), Reminder.next_fire_at <= until)
+    if exclude_id:
+        q = q.where(Reminder.id != exclude_id)
+    return (await s.execute(q)).scalar_one()
+
+
+async def _mp_credits(s: AsyncSession, user: User) -> int:
+    tid = get_settings().mp_reminder_template_id
+    if not (user.mp_openid and tid):
+        return 0
+    return (await credit_row(s, user.id, tid)).credits
+
+
+async def oa_allowed(s: AsyncSession, user: User, kind: str, exclude_id: int | None = None) -> bool:
+    """服务号窗口里能不能为这一类消息花一个名额。kind：ontime（到点提醒，有名额就发）、
+    heads_up / nag / digest / extra（发完还要够这段时间里每个到点提醒）。"""
+    left = window_left(user)
+    if left <= 0:
+        return False
+    if kind == "ontime":
+        return True
+    # 不拿订阅额度来抵：到点提醒走服务号能直接回「好了」，订阅消息不能
+    return left - 1 >= await _ontime_ahead(s, user, user.oa_window_opened_at + WINDOW, exclude_id)
+
+
+async def mp_allowed(s: AsyncSession, user: User, kind: str, exclude_id: int | None = None) -> bool:
+    """小程序订阅额度能不能花在这一类上：到点提醒有就用；别的要给接下来 48 小时里的到点提醒留够。"""
+    credits = await _mp_credits(s, user)
+    if credits <= 0:
+        return False
+    if kind == "ontime":
+        return True
+    ahead = await _ontime_ahead(s, user, utcnow() + timedelta(hours=48), exclude_id)
+    return credits - 1 >= ahead
+
+
+async def _keep_alive(s: AsyncSession, user: User, text: str, exclude_id: int | None) -> str:
+    """这是窗口里最后一个名额、后面一周里还有提醒：请用户回一句，不然后面的到不了服务号（用户回话后名额重新算）。"""
+    if window_left(user) != 1 or "回我一句" in text:
+        return text
+    n = await _ontime_ahead(s, user, utcnow() + timedelta(days=7), exclude_id)
+    return text + (f"\n（后面还有 {n} 个提醒，回我一句随便什么，我才能接着在这里叫你）" if n else "")
 
 
 def open_window(user: User) -> None:
@@ -155,12 +212,15 @@ def compose_mp(r: Reminder, occ: Occurrence, nag: bool, user: User) -> dict[str,
 async def deliver(s: AsyncSession, user: User, r: Reminder, occ: Occurrence, *, nag: bool) -> str | None:
     """发出提醒或追问，返回用的通道（oa / mp）或 None。发出去的内容记进聊天记录。"""
     oa_text = compose_oa(r, occ, nag)
+    kind = "nag" if nag else ("extra" if r.kind == "followup" else "ontime")
     channel = None
     token = _net_error.set(False)
     try:
-        if await send_oa(s, user, oa_text):
+        if await oa_allowed(s, user, kind, exclude_id=r.id) and await send_oa(
+                s, user, await _keep_alive(s, user, oa_text, r.id) if kind == "ontime" else oa_text):
             channel = "oa"
-        elif await send_mp(s, user, _occ_page(occ), compose_mp(r, occ, nag, user)):
+        elif await mp_allowed(s, user, kind, exclude_id=r.id) and await send_mp(
+                s, user, _occ_page(occ), compose_mp(r, occ, nag, user)):
             channel = "mp"
         if channel is None and _net_error.get():
             # 两个通道都没发成，且有网络错误：抛出去，提醒引擎隔一分钟重试（最多 3 次），不直接记成未送达
@@ -180,18 +240,16 @@ async def deliver(s: AsyncSession, user: User, r: Reminder, occ: Occurrence, *, 
 
 
 async def send_heads_up(s: AsyncSession, user: User, r: Reminder) -> str | None:
-    """有开始时间的事，开始前先叫一次。服务号窗口里有余量就发服务号；否则只有订阅额度还剩 2 次以上才用，
-    留一次给正点那条（正点那条更要紧）。"""
+    """有开始时间的事，开始前先叫一次。名额要先留够正点那条和这段时间里别的到点提醒（见 oa_allowed / mp_allowed）。"""
     local = to_local(r.next_fire_at, user.timezone)
     mins = max(1, round((r.next_fire_at - utcnow()).total_seconds() / 60))
     text = f"⏳ 还有 {mins} 分钟：{r.title}（{local:%H:%M}）" + (f"\n{r.lead_note}" if r.lead_note else "")
     channel = None
-    if window_left(user) >= 2 and await send_oa(s, user, text):  # 留至少 1 条给正点那条
+    # 正点那条也算在「后面的到点提醒」里，会给它留名额
+    if await oa_allowed(s, user, "heads_up") and await send_oa(s, user, text):
         channel = "oa"
     else:
-        tid = get_settings().mp_reminder_template_id
-        row = await credit_row(s, user.id, tid) if (user.mp_openid and tid) else None
-        if row is not None and row.credits >= 2 and await send_mp(
+        if await mp_allowed(s, user, "heads_up") and await send_mp(
             s, user, "pages/board/index",
             {"title": f"{mins} 分钟后：{r.title}", "time": f"{local:%Y年%m月%d日 %H:%M}", "note": r.lead_note or "提前叫你一声"},
         ):
@@ -203,13 +261,13 @@ async def send_heads_up(s: AsyncSession, user: User, r: Reminder) -> str | None:
 
 
 async def send_free(s: AsyncSession, user: User, oa_text: str, page: str, mp_values: dict[str, str],
-                    actions: list[dict] | None = None, record_always: bool = False) -> str | None:
+                    actions: list[dict] | None = None, record_always: bool = False, kind: str = "extra") -> str | None:
     """发一条不属于某次提醒的主动消息（家人状态通知、后台任务结果等），同样先服务号后订阅消息。
     record_always：发不出去也记进聊天记录（小程序里能看到结果卡片）。"""
     channel = None
-    if await send_oa(s, user, oa_text):
+    if await oa_allowed(s, user, kind) and await send_oa(s, user, oa_text):
         channel = "oa"
-    elif await send_mp(s, user, page, mp_values):
+    elif await mp_allowed(s, user, kind) and await send_mp(s, user, page, mp_values):
         channel = "mp"
     if channel or record_always:
         s.add(Message(user_id=user.id, role="assistant", text=_plain(oa_text), channel="push", actions=actions or None))

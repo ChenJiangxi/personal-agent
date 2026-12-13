@@ -165,7 +165,8 @@ async def process(s: AsyncSession, user: User, r: Recording) -> None:
     s.add(Message(user_id=user.id, role="assistant", text=text, channel="push", actions=actions))
     await s.commit()
     try:  # 推送失败不影响纪要本身（已经存好了）
-        await delivery.send_oa(s, user, text + "\n" + delivery.mp_link("看纪要", f"pages/doc/index?id={d.id}"))
+        if await delivery.oa_allowed(s, user, "digest"):
+            await delivery.send_oa(s, user, text + "\n" + delivery.mp_link("看纪要", f"pages/doc/index?id={d.id}"))
         await s.commit()
     except Exception as e:  # noqa: BLE001
         log.warning("录音 %s 纪要好了但没推出去：%s", r.id, e.__class__.__name__)

@@ -169,8 +169,8 @@ async def ask(s: AsyncSession, user: User) -> bool:
 
     user.last_reflection_on = today_str(user)
     await s.commit()
-    if delivery.window_left(user) < 2:
-        return False  # 服务号窗口快关了，不占小程序额度
+    if not await delivery.oa_allowed(s, user, "digest"):
+        return False  # 服务号名额要留给后面的到点提醒；也不占小程序额度
     e = await get_day(s, user, today_str(user))
     wrote = e is not None and bool(e.text or e.mood)
     text, actions = await evening.compose(s, user, ask=not wrote, facts=await _facts(s, user), name=agent_name_of(user))

@@ -267,7 +267,7 @@ async def push(s: AsyncSession, user: User, b: Briefing) -> None:
     发不了就算了，用户打开「今天」页会看到早报入口。已经看过的不推。"""
     from ..reminders import delivery
 
-    if b.read_at is None and delivery.window_left(user) >= 2:
+    if b.read_at is None and await delivery.oa_allowed(s, user, "digest"):
         from ..models import Message
 
         text = push_text(b)
