@@ -154,7 +154,7 @@ async def compose(s: AsyncSession, user: User, *, ask: bool, facts: list[str], n
     date_lines = []
     for p, o in dates:
         when = "就是今天" if o["days_left"] == 0 else ("就是明天" if o["days_left"] == 1 else f"还有 {o['days_left']} 天")
-        date_lines.append(f"{p.name}的{o['label']}{when}（{o['next_text']}{' · 农历' if o.get('lunar') else ''}）")
+        date_lines.append(f"{p.name}的{o['label']}{when}，{o['next_text']}" + ("（农历）" if o.get("lunar") else ""))
     for b in bills_due:
         date_lines.append(f"{b['name']} {b['amount']:g} 元，{b['next_due_text']}要付" + ("（自动续费）" if b["auto_renew"] else ""))
     lines += date_lines

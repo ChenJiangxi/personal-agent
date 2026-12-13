@@ -1,6 +1,11 @@
 """早报：每天早上把今天要知道的事做成几页卡片（天气、安排、快到的日子、钱、目标、它想到的），配一句开场白。
 
 数据由代码取好存进 Briefing.slides（当天不变，翻看时不再算）；开场白用便宜模型写一句。
+
+推到微信的那条（push_text，2026-12-13 参考 CATO 改）：清单直接写在消息里，不用点进小程序才看到——
+开场白（有空档、有拖了几天的事时，建议在空档里先做哪一件；要下雨提一句带伞）、「今天要做：完成 0/N」、
+⏰ 有时间的安排、⬜ 待办（拖了几天的写「已过 N 天」），最多 5 件；三天内的生日纪念日、明天要付的钱各一句。
+没有的就不写（不写「习惯 0/0」这种）。发出去的同时存进聊天记录。
 """
 
 import logging
@@ -14,8 +19,11 @@ from ..timeutil import WEEKDAY_CN, iso_local, local_to_utc, now_local, to_local,
 
 log = logging.getLogger(__name__)
 
-INTRO_PROMPT = """你是用户的私人助理「{name}」，现在是早上，给用户写早报的开场白：1-2 句、50 字以内，像熟人发微信。
+INTRO_PROMPT = """你是用户的私人助理「{name}」，现在是早上，给用户写早报的开场白：1-2 句、60 字以内，像熟人发微信。
 挑今天最要紧的一两件说具体（时间、人名、天气），别罗列；没什么事就轻松一点。不用问候语开头（页面上已经有「早上好」），不加表情。
+- 有「空着的时间」又有「拖了几天的事」：建议在空着的那段先做其中一件，点名是哪件；
+- 降雨概率 50% 以上，提一句带伞；
+- 清单会列在开场白下面，不要再把每件事念一遍。
 
 今天的情况：
 {facts}
@@ -137,6 +145,13 @@ async def build(s: AsyncSession, user: User, *, refresh_topics: bool = True) -> 
     if todo:
         slides.append({"type": "todo", "title": "今天要做", "groups": todo})
         facts.append("今天要做（按用户的分组）：" + records.render_todo(todo).replace("\n", " "))
+        stale = [f"{i['content']}（{i['due_text']}）" for g in todo for i in g["items"]
+                 if not i["done"] and _late_days(i) >= STALE_DAYS]
+        if stale:
+            facts.append("拖了几天的：" + "；".join(stale[:3]))
+    gap = _free_gap(sched, local)
+    if gap:
+        facts.append("空着的时间：" + gap)
     steps = await _goal_steps(s, user)
     if steps:
         slides.append({"type": "goals", "title": "今天推进一步", "items": steps})
@@ -183,6 +198,59 @@ async def build(s: AsyncSession, user: User, *, refresh_topics: bool = True) -> 
     return b
 
 
+STALE_DAYS = 2  # 「已过」几天以上算拖着
+LIST_MAX = 5  # 推送里最多列几件
+
+
+def _late_days(item: dict) -> int:
+    t = item.get("due_text") or ""
+    if t.startswith("已过"):
+        try:
+            return int(t.replace("已过", "").replace("天", "").strip())
+        except ValueError:
+            return 0
+    return 0
+
+
+def _free_gap(sched: list[dict], local: datetime) -> str:
+    """今天接下来第一件定了时间的事之前，空着 2 小时以上就说出来（模型据此建议先做哪件）。"""
+    now_hm = local.strftime("%H:%M")
+    later = [x for x in sched if x["kind"] != "followup" and x["time"] > now_hm]
+    if not later:
+        return "今天接下来没有定了时间的事"
+    hh, mm = (int(v) for v in later[0]["time"].split(":"))
+    gap = (hh * 60 + mm) - (local.hour * 60 + local.minute)
+    return f"现在到 {later[0]['time']}（{later[0]['title']}）之前" if gap >= 120 else ""
+
+
+def push_text(b: Briefing) -> str:
+    """推到微信的早报正文：开场白 + 今天要做（⏰ 安排、⬜ 待办）+ 快到的日子和要付的钱。没有的不写。"""
+    slides = {x.get("type"): x for x in (b.slides or [])}
+    hello = (slides.get("cover") or {}).get("hello") or "早上好"
+    lines = [f"{hello}。{b.intro}".strip()]
+    sched = [x for x in (slides.get("schedule") or {}).get("items", []) if x.get("kind") != "followup"]
+    items = [i for g in (slides.get("todo") or {}).get("groups", []) for i in g.get("items", [])]
+    total = len(sched) + len(items)
+    if total:
+        done = sum(1 for i in items if i.get("done"))
+        rows = [f"⏰ {x['time']} {x['title']}" for x in sched]
+        rows += [f"⬜ {i['content']}" + (f"（{i['due_text']}）" if _late_days(i) else "") for i in items if not i.get("done")]
+        lines += ["", f"今天要做：完成 {done}/{total}", *rows[:LIST_MAX]]
+        if len(rows) > LIST_MAX:
+            lines.append(f"……还有 {len(rows) - LIST_MAX} 件")
+    extra = []
+    for d in (slides.get("dates") or {}).get("items", []):
+        if d.get("days_left", 99) <= 3:
+            when = "就是今天" if d["days_left"] == 0 else ("就是明天" if d["days_left"] == 1 else f"还有 {d['days_left']} 天")
+            extra.append(f"{d['name']}的{d['label']}{when}，{d['next_text']}" + ("（农历）" if d.get("lunar") else ""))
+    for bill in (slides.get("money") or {}).get("bills_due", []):
+        if bill.get("days_left", 99) <= 1:
+            extra.append(f"{bill['name']} {bill['amount']:g} 元，{bill['next_due_text']}要付")
+    if extra:
+        lines += [""] + extra
+    return "\n".join(lines)
+
+
 def briefing_out(b: Briefing, tz: str) -> dict:
     return {"day": b.day, "intro": b.intro, "slides": b.slides or [], "read": b.read_at is not None,
             "created_at": iso_local(b.created_at, tz)}
@@ -200,8 +268,15 @@ async def push(s: AsyncSession, user: User, b: Briefing) -> None:
     from ..reminders import delivery
 
     if b.read_at is None and delivery.window_left(user) >= 2:
-        text = f"早报：{b.intro}"
-        await delivery.send_oa(s, user, delivery.fit_oa(text, delivery.mp_link("翻翻今天的早报", "pages/briefing/index")))
+        from ..models import Message
+
+        text = push_text(b)
+        link = delivery.mp_link("翻翻今天的早报", "pages/briefing/index")
+        body = delivery.fit_oa(text, link)
+        if body == text:
+            body = text + "\n" + link
+        if await delivery.send_oa(s, user, body):
+            s.add(Message(user_id=user.id, role="assistant", text=text, channel="push"))  # 小程序聊天里也翻得到
     b.pushed = True
     await s.flush()
 
