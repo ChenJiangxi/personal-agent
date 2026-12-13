@@ -154,8 +154,12 @@ async def post_chat(body: ChatIn, user_id: int = Depends(current_user_id)):
                     async def on_status(t: str):
                         await emit("status", {"text": t})
 
+                    async def on_reset(t: str):
+                        await emit("reset", {"text": t})
+
                     _result, asked, reply = await chat.handle(
-                        s, u, text, "mp", on_delta=on_delta, on_action=on_action, attachments=atts, on_status=on_status
+                        s, u, text, "mp", on_delta=on_delta, on_action=on_action, attachments=atts, on_status=on_status,
+                        on_reset=on_reset,
                     )
                     asked_id, reply_id = asked.id, reply.id
                     final = reply.text

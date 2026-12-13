@@ -1148,6 +1148,11 @@ Page({
         this.botText += (d && d.text) || ''
         this.scheduleFlush()
       },
+      // 它说了「记下了」却没真记，服务端收回重来：已经显示的那句换成之前几步真正的话，免得先闪一遍再重复
+      reset: (d) => {
+        this.botText = (d && d.text) ? d.text + '\n' : ''
+        this.flushNow()
+      },
       action: (a) => this.addAction(a),
       blocked: (b) => {
         this.blockedText = (b && b.text) || '这条回复不便显示'

@@ -43,7 +43,8 @@ function toArrayBuffer(data) {
 }
 
 /**
- * handlers: { delta, action, status, blocked, done, error }，done / error 只会调用其中一个、只调一次。
+ * handlers: { delta, action, status, reset, blocked, done, error }，done / error 只会调用其中一个、只调一次。
+ * reset：{ text } 收回已经流式显示的文字，换成这一段（它说办好了却没真办、重来时）。
  * status：{ text } 模型在查天气、看图时发来的进度，显示在聊天顶部名字下面。
  * 返回 { abort() }，abort 后不再回调。
  */

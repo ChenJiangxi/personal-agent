@@ -41,6 +41,11 @@ PROMPT = """你在夜里帮一个私人助理整理它对用户的记忆。只�
 """
 
 
+RECENT_N = 200
+OLDER_N = 100
+ROTATE_DAYS = 7
+
+
 def _parse(text: str) -> dict:
     m = re.search(r"\{.*\}", text or "", re.S)
     if not m:
@@ -52,11 +57,15 @@ def _parse(text: str) -> dict:
 
 
 async def consolidate(s: AsyncSession, user: User) -> dict:
-    rows = (
-        await s.execute(
-            select(Memory).where(Memory.user_id == user.id, Memory.status == "active").order_by(Memory.id).limit(300)
-        )
-    ).scalars().all()
+    # 最近的 200 条，加上更早的一份：更早的按编号分成 7 份，每晚轮一份（最多 100 条），一周轮完。
+    # 原来固定取编号最小的 300 条：记忆一多，最近记的永远轮不到整理
+    active = (Memory.user_id == user.id) & (Memory.status == "active")
+    recent = (await s.execute(select(Memory).where(active).order_by(Memory.observed_at.desc()).limit(RECENT_N))).scalars().all()
+    turn = utcnow().date().toordinal() % ROTATE_DAYS
+    older = (await s.execute(select(Memory).where(active, Memory.id.not_in([m.id for m in recent] or [0]),
+                                                  Memory.id % ROTATE_DAYS == turn)
+                             .order_by(Memory.importance.desc(), Memory.id).limit(OLDER_N))).scalars().all()
+    rows = sorted([*recent, *older], key=lambda m: m.id)
     profile = await memory.get_profile(s, user)
     entries = "\n".join(f"{m.id} | {m.kind} | {m.observed_at:%Y-%m-%d} | {m.content}" for m in rows) or "（无）"
     await s.commit()  # get_profile 可能刚建了画像：调模型前先提交，别占着写锁等模型

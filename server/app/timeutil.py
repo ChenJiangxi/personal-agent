@@ -74,5 +74,26 @@ def describe_now(tz: str) -> str:
     return f"{n:%Y-%m-%d} 周{WEEKDAY_CN[n.weekday()]} {n:%H:%M}"
 
 
+
+_WEEK_PHRASE = __import__("re").compile(r"(这|本|下下|下)(个)?(周|星期|礼拜)([一二三四五六日天1-7])")
+_DAY_NUM = {"一": 0, "二": 1, "三": 2, "四": 3, "五": 4, "六": 5, "日": 6, "天": 6,
+            "1": 0, "2": 1, "3": 2, "4": 3, "5": 4, "6": 5, "7": 6}
+
+
+def week_phrases(text: str, tz: str) -> list[str]:
+    """用户这句话里「这周日」「下周三」「下下周一」算成具体日期（周一算一周的开始），给模型直接用。
+    2026-12-13（周日）量过：模型自己算「下下周一」12 次错 5 次（算成周二）；给一整张日期表更糟（「这周日」12 次错 11 次）。"""
+    today = now_local(tz).date()
+    monday = today - timedelta(days=today.weekday())
+    out = []
+    for m in _WEEK_PHRASE.finditer(text or ""):
+        weeks = {"这": 0, "本": 0, "下": 1, "下下": 2}[m.group(1)]
+        d = monday + timedelta(weeks=weeks, days=_DAY_NUM[m.group(4)])
+        line = f"「{m.group(0)}」是 {d.isoformat()}（周{WEEKDAY_CN[d.weekday()]}）" + ("，就是今天" if d == today else "")
+        if line not in out:
+            out.append(line)
+    return out
+
+
 def add_minutes(dt: datetime, minutes: int) -> datetime:
     return dt + timedelta(minutes=minutes)

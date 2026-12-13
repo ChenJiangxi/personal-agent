@@ -26,6 +26,7 @@ async def handle(
     on_action: runner.OnAction | None = None,
     attachments: list[Attachment] | None = None,
     on_status: runner.OnStatus | None = None,
+    on_reset: runner.OnReset | None = None,
 ) -> tuple[runner.AgentResult, Message, Message]:
     """返回 (agent 结果, 存下的用户消息, 存下的回复)。附件要已提取好文字（Attachment.text）。"""
     past = await runner.history(s, user.id, get_settings().history_limit)
@@ -73,13 +74,13 @@ async def handle(
                                            "msg_id": asked.id, "text": (text or "").strip()[:120]})
     try:
         return await _run_turn(s, user, text, channel, model_text, past, asked, attachments, fired, inbox_text,
-                               on_delta, on_action, on_status, in_crisis)
+                               on_delta, on_action, on_status, in_crisis, on_reset)
     finally:
         memory.current_source.reset(src_token)
 
 
 async def _run_turn(s, user, text, channel, model_text, past, asked, attachments, fired, inbox_text,
-                    on_delta, on_action, on_status, in_crisis=False):
+                    on_delta, on_action, on_status, in_crisis=False, on_reset=None):
     from .. import tracing
 
     async with tracing.trace("chat", user.id, (text or "（发来附件）")[:60]) as tr:
@@ -89,7 +90,7 @@ async def _run_turn(s, user, text, channel, model_text, past, asked, attachments
                 result = await runner.run(
                     s, user, model_text, channel, past=past, on_delta=on_delta, on_action=on_action,
                     on_status=on_status, gate_writes=bool(attachments), fired_intents=fired, inbox_text=inbox_text,
-                    crisis=in_crisis,
+                    crisis=in_crisis, on_reset=on_reset,
                 )
         except LLMError as e:
             log.error("模型调用失败：%s", e)

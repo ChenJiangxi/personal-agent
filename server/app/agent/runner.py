@@ -14,6 +14,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from ..config import get_settings
 from ..models import Attachment, ConversationSummary, Message, Task, User
+from ..timeutil import week_phrases
 from . import llm, prompts, registry, tools
 
 log = logging.getLogger(__name__)
@@ -23,6 +24,8 @@ MAX_STEPS = 6
 OnDelta = Callable[[str], Awaitable[None]]
 OnAction = Callable[[dict], Awaitable[None]]
 OnStatus = Callable[[str], Awaitable[None]]
+# 收回已经流式发出去的文字，换成参数里这段（说办好了却没调工具、自查以后重来时用）
+OnReset = Callable[[str], Awaitable[None]]
 
 # 调用工具时显示在聊天顶部的状态
 TOOL_STATUS = {
@@ -464,6 +467,7 @@ def _find_tools(raw_args: str, loaded: list[str], toolset: list[dict]) -> tuple[
 
 
 async def _loop(s, user, messages, toolset, on_delta, on_action, on_status=None, gate_writes=False,
+                on_reset: OnReset | None = None,
                 max_steps: int = MAX_STEPS, model: str | None = None, on_tool=None,
                 loaded: list[str] | None = None, guard: TurnGuard | None = None) -> AgentResult:
     """模型 →（工具 → 模型）… 的循环。
@@ -510,7 +514,10 @@ async def _loop(s, user, messages, toolset, on_delta, on_action, on_status=None,
                 messages.append({"role": "assistant", "content": content})
                 messages.append({"role": "user", "content": SELF_CHECK})
                 log.info("回复说办好了，这一轮却没改任何东西：让模型再看一遍")
-                if on_delta:
+                if on_reset:
+                    # 那句「记下了」已经流式发到屏幕上了：收回，只留之前几步真正的话，免得先闪一遍再重复
+                    await on_reset("\n".join(texts))
+                elif on_delta:
                     await on_delta("\n")
                 continue
             break
@@ -605,6 +612,7 @@ async def run(
     on_delta: OnDelta | None = None,
     on_action: OnAction | None = None,
     on_status: OnStatus | None = None,
+    on_reset: OnReset | None = None,
     gate_writes: bool = False,
     fired_intents: list | None = None,
     inbox_text: str = "",
@@ -620,7 +628,8 @@ async def run(
     bucket_token = memory.used_now.set([])  # 收这一轮用到的记忆（系统提示里检索到的、工具找到的）
     stable, now_part = await prompts.system_prompt(
         s, user, channel, query=_memory_query(user_text, past), fired_intents=fired_intents, inbox_text=inbox_text,
-        tool_menu=registry.menu(loaded), crisis=crisis, recent_done=await recent_done(s, user.id), split=True)
+        tool_menu=registry.menu(loaded), crisis=crisis, recent_done=await recent_done(s, user.id), split=True,
+        date_hints=week_phrases(user_text, user.timezone))
     # 稳定的系统提示在最前、每轮会变的（检索到的记忆、提醒、时间……）单独一条放在用户这句话前面：
     # 这样系统提示、工具和之前的历史每轮都和上一轮一样，服务商的缓存命中（命中的部分便宜 50 倍）
     messages = [{"role": "system", "content": stable}]
@@ -631,7 +640,7 @@ async def run(
     guard = TurnGuard(seen=[user_text] + [m["content"] for m in past if m.get("role") == "user"], user_text=user_text)
     try:
         result = await _loop(s, user, messages, registry.defs_for(loaded), on_delta, on_action, on_status, gate_writes,
-                             loaded=loaded, guard=guard)
+                             on_reset=on_reset, loaded=loaded, guard=guard)
     finally:
         used = memory.used_now.get() or []
         memory.used_now.reset(bucket_token)

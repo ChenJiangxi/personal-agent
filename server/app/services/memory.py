@@ -119,6 +119,10 @@ async def update_profile(s: AsyncSession, user: User, section: str, operations: 
 
 # ---------- 记忆条目 ----------
 
+STATE_SCAN_MAX = 6000  # 检索时最多比对多少条事实、偏好、计划
+EVENT_SCAN_MAX = 2000  # 经历最多比对多少条
+EVENT_SCAN_AGE = timedelta(days=180)  # 经历只看最近半年
+
 PIN_IMPORTANCE = 8  # 这么重要的（过敏、忌口、慢性病、在吃的药……）每轮都带进提示，不靠检索碰运气
 PIN_MAX = 8
 
@@ -224,13 +228,16 @@ async def search(s: AsyncSession, user: User, query: str, k: int = 5, kind: str 
     """past=True：只找已经不再成立的旧记忆（用户问「以前」「原来」时用）。
     track=False：内部比对用（写入时找候选），不算「这次回答用到了」。"""
     cond = (Memory.status == "superseded") & Memory.invalid_at.is_not(None) if past else (Memory.status == "active")
-    q = (
-        select(Memory).where(Memory.user_id == user.id, cond)
-        .order_by(Memory.observed_at.desc()).limit(2000)
-    )
+    # 事实、偏好、计划记的是「现在的状态」，旧的会作废，条数有限：全部参与比对（原来只看最近 2000 条，
+    # 用久了的人最早记的「妈妈对青霉素过敏」就再也找不到）。经历（event）只增不减，只看最近半年；更早的走以前的对话和日记
+    base = select(Memory).where(Memory.user_id == user.id, cond)
     if kind:
-        q = q.where(Memory.kind == kind)
-    rows = (await s.execute(q)).scalars().all()
+        base = base.where(Memory.kind == kind)
+    rows = list((await s.execute(base.where(Memory.kind != "event")
+                                 .order_by(Memory.observed_at.desc()).limit(STATE_SCAN_MAX))).scalars().all())
+    if kind in (None, "event"):
+        rows += (await s.execute(base.where(Memory.kind == "event", Memory.observed_at >= utcnow() - EVENT_SCAN_AGE)
+                                 .order_by(Memory.observed_at.desc()).limit(EVENT_SCAN_MAX))).scalars().all()
     if not rows or not (query or "").strip():
         return []
     qg = _grams(query)
