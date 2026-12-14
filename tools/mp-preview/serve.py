@@ -62,11 +62,12 @@ CONFIG = {"agent_name": "记事柴", "oa_name": "Foldie记事柴", "oa_username"
 
 # 会员（GET /api/member）：免费用户，今天用了 3/5 条，月卡、年卡能买。会员页 ?page=pages/member/index
 MEMBER = {"enabled": True, "is_member": False, "member_until": None,
-          "messages_today": 3, "messages_limit": 5, "messages_left": 2,
+          "messages_today": 2, "messages_limit": 5, "messages_left": 3,
           "free_daily_messages": 5, "member_daily_messages": 200,
           "member_features": ["早报", "自动化", "后台任务", "帮你盯着", "邮箱", "做图", "录音纪要", "关注的话题", "主动提醒你"],
-          "products": [{"id": "vip_month", "name": "月卡", "days": 31, "price": 1500},
-                       {"id": "vip_year", "name": "年卡", "days": 365, "price": 12800}],
+          "products": [{"id": "month_vip", "name": "月卡", "days": 31, "price": 2800},
+                       {"id": "quater_vip", "name": "季卡", "days": 93, "price": 6800},
+                       {"id": "year_vip", "name": "年卡", "days": 365, "price": 19800}],
           "can_buy": True}
 
 OCCURRENCES = {

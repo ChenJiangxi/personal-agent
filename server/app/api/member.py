@@ -1,5 +1,7 @@
 """会员：看自己的会员和今天的条数、买会员卡、付完款后马上查一次单。"""
 
+import logging
+
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 from sqlalchemy import select
@@ -11,12 +13,21 @@ from ..wechat import mp
 from ..wechat.client import WeChatAPIError
 from .deps import current_user, get_session
 
+log = logging.getLogger(__name__)
 router = APIRouter()
 
 
 class OrderIn(BaseModel):
     product_id: str = Field(min_length=1, max_length=64)
     code: str = Field(min_length=1, max_length=128)  # 下单前刚调的 wx.login，用来换 session_key 签名
+
+
+class PayFailIn(BaseModel):
+    err_code: str = Field(default="", max_length=64)
+    err_msg: str = Field(default="", max_length=400)
+    platform: str = Field(default="", max_length=32)
+    wx_version: str = Field(default="", max_length=32)
+    sdk_version: str = Field(default="", max_length=32)
 
 
 @router.get("/member")
@@ -62,3 +73,23 @@ async def check_order(out_trade_no: str, user: User = Depends(current_user), s: 
     out = await membership.status_out(s, user)
     out["order_status"] = status
     return out
+
+
+@router.post("/member/orders/{out_trade_no}/fail")
+async def report_pay_fail(
+    out_trade_no: str,
+    body: PayFailIn,
+    user: User = Depends(current_user),
+    s: AsyncSession = Depends(get_session),
+):
+    """记录小程序 wx.requestVirtualPayment 失败详情（errCode / errMsg / 机型），便于定位 iOS/安卓拉起失败。"""
+    order = (await s.execute(select(PayOrder).where(PayOrder.out_trade_no == out_trade_no,
+                                                    PayOrder.user_id == user.id))).scalar_one_or_none()
+    if order is None:
+        raise HTTPException(404, "没有这笔订单")
+    log.warning(
+        "虚拟支付拉起失败 user=%s order=%s product=%s price=%s env=%s platform=%s wx=%s sdk=%s code=%s msg=%s",
+        user.id, order.out_trade_no, order.product_id, order.price, order.env,
+        body.platform, body.wx_version, body.sdk_version, body.err_code, body.err_msg,
+    )
+    return {"ok": True}

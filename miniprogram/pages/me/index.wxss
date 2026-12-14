@@ -1,59 +1,202 @@
-/* 「我的」（第四版）：只放设置和账号。大标题 + 分组卡片，规则见 docs/DESIGN.md「第四版视觉」 */
+/* 「我的」：顶部融合身份与会员卡 + 轻柔色块图标分组设置 */
 .me { min-height: 100vh; background: var(--paper); }
-.me-page { padding-bottom: 96rpx; }
+.me-page { padding-bottom: 128rpx; }
 
-/* ---------- 它是谁 ---------- */
-.me-profile {
+/* ---------- 融合身份 + 会员卡 ---------- */
+.me-hero {
+  margin-top: 20rpx;
+  padding: 26rpx 26rpx 24rpx;
+  border-radius: var(--radius-xl);
+}
+.me-hero-top {
   display: flex;
   align-items: center;
-  margin-top: 24rpx;
-  padding: 24rpx 28rpx;
+  gap: 20rpx;
 }
-.me-mascot {
+.me-avatar-wrap {
   flex: none;
   width: 96rpx;
   height: 96rpx;
-  margin: -8rpx 24rpx -8rpx -8rpx;
+  border-radius: 26rpx;
+  background: var(--accent-soft);
+  box-shadow: 0 0 0 1rpx rgba(224, 122, 47, 0.16);
+  display: flex;
+  align-items: center;
+  justify-content: center;
 }
-.me-name { font-size: 36rpx; font-weight: 600; line-height: 1.3; letter-spacing: 0; }
-.me-style { margin-top: 4rpx; }
-button.btn.me-edit { flex: none; margin-left: 16rpx !important; }
-.me-member { margin-top: 24rpx; }
+.me-mascot {
+  width: 78rpx;
+  height: 78rpx;
+}
+.me-name-row {
+  gap: 12rpx;
+  flex-wrap: nowrap;
+}
+.me-name {
+  font-size: 36rpx;
+  font-weight: 600;
+  line-height: 1.25;
+  color: var(--ink);
+}
+.me-style-pill {
+  flex: none;
+  padding: 4rpx 14rpx;
+  border-radius: 999rpx;
+  background: var(--sunk);
+  color: var(--ink-2);
+  font-size: 22rpx;
+  font-weight: 500;
+  line-height: 1.3;
+}
+.me-meta-sub {
+  margin-top: 6rpx;
+  font-size: 24rpx;
+  line-height: 1.4;
+  color: var(--ink-3);
+}
+.me-edit-btn {
+  flex: none;
+  padding: 12rpx 22rpx;
+  border-radius: 999rpx;
+  background: var(--sunk);
+  color: var(--ink);
+  font-size: 24rpx;
+  font-weight: 500;
+  line-height: 1.2;
+}
 
-/* ---------- 行 ---------- */
+/* 嵌入式会员深色横条 */
+.me-vip {
+  margin-top: 22rpx;
+  padding: 20rpx 22rpx;
+  border-radius: 22rpx;
+  background: linear-gradient(135deg, #272E42 0%, #171C29 100%);
+  box-shadow: 0 8rpx 20rpx rgba(23, 28, 41, 0.14);
+  display: flex;
+  align-items: center;
+  gap: 16rpx;
+}
+.me-vip-warn {
+  background: linear-gradient(135deg, #3C281E 0%, #241916 100%);
+  box-shadow: 0 0 0 1rpx rgba(232, 132, 58, 0.45), 0 8rpx 20rpx rgba(36, 25, 22, 0.16);
+}
+.me-vip-ico {
+  flex: none;
+  width: 56rpx;
+  height: 56rpx;
+  border-radius: 16rpx;
+  background: rgba(245, 199, 96, 0.16);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.me-vip-star {
+  width: 32rpx;
+  height: 32rpx;
+  filter: brightness(0) saturate(100%) invert(86%) sepia(32%) saturate(750%) hue-rotate(355deg) brightness(102%);
+}
+.me-vip-title {
+  font-size: 28rpx;
+  font-weight: 600;
+  line-height: 1.3;
+  color: #FFFDF8;
+}
+.me-vip-sub {
+  margin-top: 4rpx;
+  font-size: 22rpx;
+  line-height: 1.35;
+  color: rgba(255, 253, 248, 0.68);
+}
+.me-vip-cta {
+  flex: none;
+  padding: 10rpx 24rpx;
+  border-radius: 999rpx;
+  background: linear-gradient(135deg, #F6CC6B 0%, #E89B42 100%);
+  color: #1F1710;
+  font-size: 24rpx;
+  font-weight: 600;
+  line-height: 1.25;
+}
+
+/* ---------- 分组与行：轻柔低饱和图标块，告别沉重纯色方块 ---------- */
+.me-group-label {
+  margin: 36rpx 10rpx 12rpx;
+  font-size: 24rpx;
+  font-weight: 500;
+  color: var(--ink-2);
+}
+.me-card {
+  border-radius: var(--radius-l);
+}
+.cell.me-cell {
+  min-height: 98rpx;
+  padding: 20rpx 28rpx;
+}
+.cell.line.me-line::before {
+  left: 112rpx;
+}
+.me-ico {
+  flex: none;
+  width: 60rpx;
+  height: 60rpx;
+  border-radius: 16rpx;
+  background: var(--tone-soft);
+  margin-right: 22rpx;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.me-ico-gray { background: var(--sunk); }
+.me-ico-warn { background: var(--warn-soft); }
+.me-ico-svg {
+  width: 32rpx;
+  height: 32rpx;
+  opacity: 0.82;
+}
+.me-ico-clay {
+  width: 44rpx;
+  height: 44rpx;
+}
+
+/* ---------- 控件微调 ---------- */
 .cell-switch {
   flex: none;
-  margin-left: 16rpx;
-  transform: scale(0.85);
+  margin-left: 14rpx;
+  transform: scale(0.82);
   transform-origin: right center;
 }
-button.btn.me-credit { flex: none; margin-right: -16rpx !important; }
-.me-value { max-width: 320rpx; }
-/* 时间：可点的小块 */
+.me-pill-act {
+  flex: none;
+  padding: 10rpx 20rpx;
+  border-radius: 999rpx;
+  background: var(--accent-soft);
+  color: var(--accent-ink);
+  font-size: 24rpx;
+  font-weight: 600;
+  line-height: 1.25;
+}
+.me-value { max-width: 300rpx; }
 .quiet-time {
-  min-width: 104rpx;
-  height: 80rpx;
+  min-width: 92rpx;
+  height: 58rpx;
   margin-left: 8rpx;
   padding: 0 16rpx;
   display: flex;
   align-items: center;
   justify-content: center;
-  border-radius: var(--radius-m);
+  border-radius: 14rpx;
   background: var(--sunk);
-  font-size: 28rpx;
+  font-size: 26rpx;
+  font-weight: 500;
+  color: var(--ink);
   box-sizing: border-box;
   transition: background-color 160ms var(--ease);
 }
-.quiet-dash { margin-left: 8rpx; }
-.me-time { margin-right: 8rpx; }
+.quiet-dash { margin-left: 6rpx; margin-right: 0; }
+.me-time { margin-right: 6rpx; }
+.me-new { margin-right: 8rpx; background: var(--accent-soft); color: var(--accent-ink); }
 
 /* ---------- 加载骨架 ---------- */
-.me-sk-profile { height: 168rpx; margin-top: 32rpx; }
-.me-sk-label { width: 160rpx; height: 32rpx; margin: 48rpx 8rpx 16rpx; border-radius: 8rpx; }
-.me-sk-card { height: 420rpx; }
-
-/* 会员剩余天数：大数字 + 右边一只记事柴 */
-.me-mem-big { display: flex; align-items: center; gap: 24rpx; padding: 28rpx 32rpx; }
-.me-mem-num { align-items: baseline; margin: 4rpx 0; }
-.me-mem-unit { margin-left: 8rpx; }
-.me-new { margin-right: 8rpx; background: var(--accent-soft); color: var(--accent-ink); }
+.me-sk-profile { height: 240rpx; margin-top: 20rpx; border-radius: var(--radius-xl); }
+.me-sk-label { width: 160rpx; height: 32rpx; margin: 40rpx 10rpx 14rpx; border-radius: 8rpx; }
+.me-sk-card { height: 420rpx; border-radius: var(--radius-l); }

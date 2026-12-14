@@ -430,7 +430,7 @@ button.btn.invite-btn {
 
 /* 列表最后一段留白：固定高度，为聚焦时浮起的示例条留出空间且不引发聚焦重排 */
 .list-end {
-  height: 96rpx;
+  height: 48rpx;
 }
 
 /* ---------- 输入栏 ---------- */
@@ -439,58 +439,58 @@ button.btn.invite-btn {
   flex: none;
   position: relative;
   z-index: 20;
-  padding: 12rpx 24rpx calc(env(safe-area-inset-bottom) + 16rpx);
+  padding: 6rpx 20rpx max(14rpx, calc(env(safe-area-inset-bottom) - 10rpx));
   background: var(--paper);
 }
 .cw-kb {
-  padding-top: 10rpx;
+  padding-top: 6rpx;
 }
 .composer {
   display: flex;
   align-items: flex-end;
-  min-height: 96rpx;
-  padding: 8rpx 10rpx;
-  border-radius: 48rpx;
+  min-height: 76rpx;
+  padding: 6rpx 8rpx;
+  border-radius: 40rpx;
   background: var(--card);
-  box-shadow: 0 0 0 1rpx rgba(31, 36, 51, 0.08), 0 6rpx 24rpx rgba(31, 36, 51, 0.07);
+  box-shadow: 0 0 0 1rpx rgba(31, 36, 51, 0.08), 0 6rpx 20rpx rgba(31, 36, 51, 0.06);
   box-sizing: border-box;
 }
 .plus {
-  width: 80rpx;
-  height: 80rpx;
+  width: 64rpx;
+  height: 64rpx;
   flex: none;
   display: flex;
   align-items: center;
   justify-content: center;
   border-radius: 999rpx;
   background: var(--sunk);
-  margin-right: 12rpx;
+  margin-right: 10rpx;
   transition: background-color 160ms var(--ease);
 }
 .plus-off {
   opacity: 0.4;
 }
 .plus-icon {
-  width: 38rpx;
-  height: 38rpx;
+  width: 32rpx;
+  height: 32rpx;
 }
 .composer-field {
   flex: 1;
   min-width: 0;
-  min-height: 80rpx;
+  min-height: 64rpx;
   display: flex;
   align-items: center;
-  padding: 18rpx 8rpx;
+  padding: 11rpx 8rpx;
   box-sizing: border-box;
 }
 .composer-input {
   width: 100%;
-  min-height: 44rpx;
-  max-height: 200rpx;
+  min-height: 42rpx;
+  max-height: 196rpx;
   padding: 0;
   margin: 0;
-  font-size: 30rpx;
-  line-height: 44rpx;
+  font-size: 29rpx;
+  line-height: 42rpx;
   color: var(--ink);
   box-sizing: border-box;
 }
@@ -498,10 +498,10 @@ button.btn.invite-btn {
   color: var(--ink-3);
 }
 .send {
-  width: 80rpx;
-  height: 80rpx;
+  width: 64rpx;
+  height: 64rpx;
   flex: none;
-  margin-left: 10rpx;
+  margin-left: 8rpx;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -514,8 +514,8 @@ button.btn.invite-btn {
   background: var(--ink-3);
 }
 .send-icon {
-  width: 40rpx;
-  height: 40rpx;
+  width: 32rpx;
+  height: 32rpx;
 }
 /* 按住说话时按钮放大一点，告诉用户正在录 */
 .mic-on {
