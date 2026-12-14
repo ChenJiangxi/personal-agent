@@ -5,7 +5,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ..models import User
-from ..services import account, journal, topics, werun
+from ..services import account, journal, safety, topics, werun
 from .deps import current_user, get_session
 
 router = APIRouter()
@@ -58,6 +58,8 @@ class JournalIn(BaseModel):
 @router.put("/journal/{day}")
 async def put_journal(day: str, body: JournalIn, user: User = Depends(current_user), s: AsyncSession = Depends(get_session)):
     fields = body.model_fields_set
+    if "text" in fields and body.text:
+        await safety.enforce_user_text(user, body.text, scene=2)
     try:
         e = await journal.save_from_page(s, user, day, text=body.text if "text" in fields else None,
                                          mood=body.mood if "mood" in fields else "__keep__")
@@ -109,6 +111,7 @@ async def create_topic(body: TopicIn, user: User = Depends(current_user), s: Asy
 
     if not membership.is_member(user):
         raise HTTPException(403, "关注的话题是会员功能，开通会员后每天早上替你查一遍")
+    await safety.enforce_user_text(user, body.title, body.query, scene=2)
     try:
         t = await topics.create(s, user, body.title, body.query or "")
     except ValueError as e:
@@ -120,6 +123,7 @@ async def create_topic(body: TopicIn, user: User = Depends(current_user), s: Asy
 @router.patch("/topics/{tid}")
 async def patch_topic(tid: int, body: TopicPatch, user: User = Depends(current_user), s: AsyncSession = Depends(get_session)):
     t = await _topic(s, user, tid)
+    await safety.enforce_user_text(user, body.title, body.query, scene=2)
     if body.title is not None:
         t.title = body.title.strip()[:40] or t.title
     if body.query is not None:

@@ -15,6 +15,8 @@ ERR_NO_SUBSCRIPTION = 43101  # 用户没有可用的订阅额度（拒绝或用�
 async def code2session(code: str) -> dict:
     """返回 openid、session_key，小程序绑定了开放平台时还有 unionid。"""
     s = get_settings()
+    if not s.mp_appid or not s.mp_secret:
+        raise WeChatAPIError(-1, "小程序密钥尚未配置", "jscode2session")
     resp = await http().get(
         "/sns/jscode2session",
         params={"appid": s.mp_appid, "secret": s.mp_secret, "js_code": code, "grant_type": "authorization_code"},
@@ -83,6 +85,9 @@ async def img_sec_check(data: bytes, mime: str = "image/jpeg") -> str:
     st = get_settings()
     if not st.mp_img_sec_check:
         return "pass"
+    if not st.mp_appid or not st.mp_secret:
+        log.warning("img_sec_check 跳过：MP_APPID/MP_SECRET 尚未配置")
+        return "unavailable"
     data = await asyncio.to_thread(_for_sec_check, data)
     if data is None:
         return "unavailable"
@@ -111,28 +116,67 @@ async def img_sec_check(data: bytes, mime: str = "image/jpeg") -> str:
 
 
 SEC_CHUNK = 2500  # msg_sec_check 一次最多送这么多字
-SEC_MAX_CHUNKS = 4
+SEC_MAX_CHUNKS = 20  # 最多覆盖 50,000 字，避免长笔记/文档漏检
 _SEC_RANK = {"pass": 0, "review": 1, "risky": 2}
 
 
-async def msg_sec_check(openid: str, content: str) -> str:
-    """返回 pass / review / risky。长文本分段送检（最多 4 段），取最严的结果。接口出错时放行并记日志，不挡住聊天。"""
-    if not get_settings().mp_sec_check or not content.strip():
+async def msg_sec_check(openid: str, content: str, *, scene: int = 2) -> str:
+    """微信文本内容安全 v2：返回 pass / review / risky / unavailable。
+    scene: 1 资料（昵称/称呼等），2 评论/对话/待办/笔记，3 论坛，4 社交日志。"""
+    st = get_settings()
+    if not st.mp_sec_check or not (content or "").strip():
         return "pass"
+    if not (st.mp_appid and st.mp_secret):
+        log.warning("msg_sec_check 跳过：MP_APPID/MP_SECRET 尚未配置")
+        return "unavailable"
     worst = "pass"
+    had_error = False
     for i in range(0, min(len(content), SEC_CHUNK * SEC_MAX_CHUNKS), SEC_CHUNK):
+        chunk = content[i:i + SEC_CHUNK].strip()
+        if not chunk:
+            continue
         try:
             data = await mp_app().call(
                 "POST",
                 "/wxa/msg_sec_check",
-                body={"content": content[i:i + SEC_CHUNK], "version": 2, "scene": 2, "openid": openid},
+                body={"content": chunk, "version": 2, "scene": scene, "openid": openid},
             )
         except Exception as e:  # noqa: BLE001
-            log.warning("msg_sec_check 调用失败，放行：%s", e)
+            log.warning("msg_sec_check 调用失败：%s", e)
+            had_error = True
             continue
-        suggest = (data.get("result") or {}).get("suggest", "pass")
+        suggest = ((data.get("result") or {}).get("suggest") or "pass").lower()
         if _SEC_RANK.get(suggest, 0) > _SEC_RANK[worst]:
             worst = suggest
         if worst == "risky":
             break
+    if worst == "pass" and had_error:
+        return "unavailable"
     return worst
+
+
+async def media_check_async(openid: str, media_url: str, *, media_type: int = 2, scene: int = 2) -> str | None:
+    """微信多媒体内容安全异步接口 v2（/wxa/media_check_async）。
+    media_type: 1 音频，2 图片。返回 trace_id（用于 /wechat/mp wxa_media_check 回调关联）；未启用或失败返回 None。"""
+    st = get_settings()
+    if not st.mp_img_sec_check or not st.mp_media_check_async:
+        return None
+    if not (st.mp_appid and st.mp_secret and openid and media_url):
+        return None
+    try:
+        data = await mp_app().call(
+            "POST",
+            "/wxa/media_check_async",
+            body={
+                "media_url": media_url,
+                "media_type": media_type,
+                "version": 2,
+                "scene": scene,
+                "openid": openid,
+            },
+        )
+        trace_id = str(data.get("trace_id") or "").strip()
+        return trace_id or None
+    except Exception as e:  # noqa: BLE001
+        log.warning("media_check_async 调用失败：%s", e)
+        return None

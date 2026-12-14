@@ -5,8 +5,8 @@ page {
   --paper: #F2F4F6;
   --card: #FFFFFF;
   --sunk: #E9EDF1;
-  /* 用户气泡比页面略深，但不抢正文和主按钮的视觉重量。 */
-  --bubble: #E5EBF1;
+  /* 用户气泡用品牌藏青配白字，在浅灰画布上保持清晰对比。 */
+  --bubble: #1F2433;
   --ink: #1F2433;
   /* 正文之外的弱化文字只有两级；第三级只用于时间戳等非关键内容。 */
   --ink-2: #626B76;
@@ -174,6 +174,12 @@ button.btn-soft { background: var(--sunk) !important; color: var(--ink) !importa
 button.btn-text {
   background: transparent !important;
   color: var(--accent-ink) !important;
+  padding: 0 16rpx !important;
+}
+button.btn-muted {
+  background: transparent !important;
+  color: var(--ink-2) !important;
+  font-weight: 500 !important;
   padding: 0 16rpx !important;
 }
 button.btn-small { height: 80rpx; padding: 0 28rpx !important; font-size: 26rpx !important; }
@@ -598,3 +604,48 @@ button.btn[disabled] { opacity: 0.4; }
 
 /* 页签页：底部给悬浮页签栏留位置 */
 .tab-page { box-sizing: border-box; padding-bottom: var(--tabbar-space); }
+
+/* 会员到期前 1 天轻量顶部横幅（聊天页顶栏下、今天页正文顶共用） */
+.mem-banner {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 16rpx;
+  margin: 16rpx 32rpx 0;
+  padding: 16rpx 16rpx 16rpx 24rpx;
+  border-radius: var(--radius-m);
+  background: var(--accent-soft);
+  box-shadow: 0 0 0 1rpx rgba(224, 122, 47, 0.22);
+}
+.mem-banner-board { margin: 0 0 24rpx; }
+.mem-banner-dot {
+  flex: none;
+  width: 12rpx;
+  height: 12rpx;
+  border-radius: 50%;
+  background: var(--accent);
+}
+.mem-banner-text {
+  font-size: 24rpx;
+  line-height: 1.45;
+  color: var(--accent-ink);
+}
+.mem-banner-cta {
+  flex: none;
+  padding: 8rpx 20rpx;
+  border-radius: 999rpx;
+  background: var(--accent);
+  color: #FFFFFF;
+  font-size: 24rpx;
+  font-weight: 500;
+  line-height: 1.25;
+}
+.mem-banner-x {
+  flex: none;
+  width: 48rpx;
+  height: 48rpx;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  opacity: 0.55;
+}

@@ -11,8 +11,9 @@ WEEKDAY = "一二三四五六日"
 
 def _with_link(body: str, link: str) -> str:
     """正文太长时截断，链接始终完整地放在最后（不能把链接的标签截断）。"""
-    if len(body) + len(link) + 1 <= delivery.OA_TEXT_LIMIT:
-        return f"{body}\n{link}"
+    joined = f"{body}\n{link}"
+    if len(joined) <= delivery.OA_TEXT_LIMIT and len(joined.encode("utf-8")) <= delivery.OA_BYTE_LIMIT:
+        return joined
     return delivery.fit_oa(body, link)
 
 

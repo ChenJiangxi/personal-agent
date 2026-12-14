@@ -8,7 +8,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ..models import User
-from ..services import docs
+from ..services import docs, safety
 from .deps import current_user, get_session
 
 router = APIRouter()
@@ -40,6 +40,7 @@ class DocPatch(BaseModel):
 async def patch_doc(doc_id: int, body: DocPatch, user: User = Depends(current_user),
                     s: AsyncSession = Depends(get_session)):
     d = await _doc(s, user, doc_id)
+    await safety.enforce_user_text(user, body.title, body.content, scene=2)
     try:
         docs.update(d, title=body.title, content=body.content)
     except ValueError as e:

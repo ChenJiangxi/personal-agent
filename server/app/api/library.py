@@ -6,7 +6,7 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ..models import Document, Expense, Goal, Habit, ListItem, Memory, Person, SavedItem, User
-from ..services import mail, people, saved
+from ..services import mail, people, safety, saved
 from ..timeutil import iso_local, local_to_utc, now_local
 from .deps import current_user, get_session
 
@@ -90,6 +90,7 @@ class SavedPatch(BaseModel):
 async def patch_saved(item_id: int, body: SavedPatch, user: User = Depends(current_user),
                       s: AsyncSession = Depends(get_session)):
     it = await _item(s, user, item_id)
+    await safety.enforce_user_text(user, body.title, body.note, *(body.tags or []), scene=2)
     if body.title is not None and body.title.strip():
         it.title = body.title.strip()
     if body.note is not None:
@@ -173,6 +174,9 @@ async def list_people(user: User = Depends(current_user), s: AsyncSession = Depe
 async def create_person(body: PersonIn, user: User = Depends(current_user), s: AsyncSession = Depends(get_session)):
     if not (body.name or "").strip():
         raise HTTPException(400, "要有称呼")
+    await safety.enforce_user_text(
+        user, body.name, body.relation, body.address, *(body.aliases or []), *(body.notes or []), scene=2
+    )
     if await people.find_by_name(s, user, body.name):
         raise HTTPException(400, f"已经记过{body.name.strip()}了")
     p = Person(user_id=user.id, name=body.name.strip(), aliases=[], dates=[], notes="")
@@ -195,6 +199,9 @@ async def get_person(person_id: int, user: User = Depends(current_user), s: Asyn
 async def patch_person(person_id: int, body: PersonIn, user: User = Depends(current_user),
                        s: AsyncSession = Depends(get_session)):
     p = await _person(s, user, person_id)
+    await safety.enforce_user_text(
+        user, body.name, body.relation, body.address, *(body.aliases or []), *(body.notes or []), scene=2
+    )
     try:
         _apply(p, body)
         await _contact(p, body, user)

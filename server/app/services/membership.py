@@ -41,6 +41,7 @@ UPGRADE_HINT = "这是会员功能。告诉用户开通会员后才能用，可�
 PAID_STATUSES = {2, 3, 4}  # query_order：已支付待发货 / 发货中 / 已发货
 REFUNDED_STATUSES = {5, 8}
 CLOSED_STATUSES = {6}
+EXPIRY_REMIND_DAYS = 1  # 会员到期前 1 天内提示续费（小程序横幅 + 服务号窗口内最多 1 次）
 
 
 class PayError(Exception):
@@ -150,6 +151,60 @@ def days_left(user: User) -> int:
     return max(0, int((secs + 86399) // 86400))
 
 
+def expiring_soon(user: User, *, now=None) -> bool:
+    """会员已生效且剩余时间在到期前 1 天内（0 < 剩余 <= 24 小时）。"""
+    if not enabled() or not user.member_until:
+        return False
+    now = now or utcnow()
+    secs = (user.member_until - now).total_seconds()
+    return 0 < secs <= EXPIRY_REMIND_DAYS * 86400
+
+
+def expiry_reminder_text(user: User) -> str:
+    """服务号到期前 1 天温和提醒文案：仅走已打开的 48h 客服窗口，不走订阅消息，不引导小程序外付款。"""
+    from ..reminders import delivery
+    from ..timeutil import to_local
+
+    now_l = to_local(utcnow(), user.timezone)
+    end_l = to_local(user.member_until, user.timezone)
+    delta_days = (end_l.date() - now_l.date()).days
+    if delta_days <= 0:
+        when = f"今天 {end_l:%H:%M}"
+    elif delta_days == 1:
+        when = f"明天 {end_l:%H:%M}"
+    else:
+        when = f"{end_l.month}月{end_l.day}日 {end_l:%H:%M}"
+    link = delivery.mp_link("在小程序里查看或续费", "pages/member/index")
+    return (
+        f"你的会员将在 {when} 到期。到期后已设好的普通提醒和记录都会照常保留，"
+        f"早报、自动化和后台任务等会员功能会先暂停、规则保留，续费后自动恢复。\n{link}"
+    )
+
+
+async def remind_expiring_user(s: AsyncSession, user: User) -> bool:
+    """会员到期前 1 天在服务号 48h 窗口内最多发 1 次温和提示；不占到点提醒名额、不用小程序订阅额度。"""
+    from ..agent.proactive import in_quiet
+    from ..reminders import delivery
+
+    now = utcnow()
+    if not expiring_soon(user, now=now):
+        return False
+    if user.member_expiry_reminded_until is not None and user.member_expiry_reminded_until >= user.member_until:
+        return False
+    if in_quiet(user):
+        return False
+    if not await delivery.oa_allowed(s, user, "extra"):
+        return False
+    sent = await delivery.send_oa(s, user, expiry_reminder_text(user), ai=False)
+    if not sent:
+        await s.commit()
+        return False
+    user.member_expiry_reminded_until = user.member_until
+    await s.commit()
+    log.info("已发会员到期前提醒 user=%s until=%s", user.id, user.member_until.isoformat())
+    return True
+
+
 async def status_out(s: AsyncSession, user: User) -> dict:
     used = await messages_today(s, user)
     limit = daily_limit(user)
@@ -158,6 +213,8 @@ async def status_out(s: AsyncSession, user: User) -> dict:
         "is_member": is_member(user),
         "member_until": iso_local(user.member_until, user.timezone) if user.member_until else None,
         "days_left": days_left(user),
+        "expiring_soon": expiring_soon(user),
+        "expiry_remind_days": EXPIRY_REMIND_DAYS,
         "messages_today": used,
         "messages_limit": limit,
         "messages_left": max(0, limit - used),

@@ -599,7 +599,10 @@ async def execute(s: AsyncSession, user: User, run: AutomationRun) -> None:
     if text.upper().startswith("SKIP"):
         run.status, run.summary = "skipped", text[4:].lstrip(" :：")[:300] or "这次不用办"
     else:
-        run.status, run.summary = "done", text[:500]
+        from . import safety
+
+        safe_text, _ = await safety.sanitize_ai_output(user, text, fallback="任务已完成，具体内容因安全策略已省略。", scene=2)
+        run.status, run.summary = "done", safe_text[:500]
     from .. import media
 
     run.actions = media.strip_urls([x for x in actions if x.get("type") not in ("searched", "read")][:12])
@@ -615,8 +618,10 @@ async def execute(s: AsyncSession, user: User, run: AutomationRun) -> None:
 
     from ..agent.proactive import in_quiet
 
+    from ..wechat import menu_queries
+
     link = delivery.mp_link("看看", f"pages/automation/index?id={a.id}")
-    if in_quiet(user) or not await delivery.oa_allowed(s, user, "digest") or not await delivery.send_oa(s, user, delivery.fit_oa(msg, link) if len(msg) > delivery.OA_TEXT_LIMIT - 60 else msg + "\n" + link):
+    if in_quiet(user) or not await delivery.oa_allowed(s, user, "digest") or not await delivery.send_oa(s, user, menu_queries._with_link(msg, link)):
         log.info("用户 %s 免打扰或服务号窗口没开，自动化结果只记进聊天记录", user.id)
     s.add(Message(user_id=user.id, role="assistant", text=msg, channel="push",
                   actions=[{"type": "automation_ran", **out}]))

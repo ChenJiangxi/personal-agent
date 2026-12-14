@@ -1,6 +1,6 @@
 """数据库对象 → 接口 JSON。字段含义见 docs/api.md。"""
 
-from .config import get_settings
+from .config import effective_oa_username, get_settings
 from .models import Attachment, Memory, Message, Occurrence, Reminder, User
 from .reminders.schedule import repeat_text
 from .timeutil import iso_local
@@ -34,6 +34,7 @@ def user_out(u: User, credits: int) -> dict:
         "reflection_time": u.reflection_time or "21:30",
         "is_member": _is_member(u),
         "member_until": iso_local(u.member_until, u.timezone) if u.member_until else None,
+        "member_expiring": _member_expiring(u),
     }
 
 
@@ -41,6 +42,12 @@ def _is_member(u: User) -> bool:
     from .services import membership
 
     return membership.is_member(u)
+
+
+def _member_expiring(u: User) -> bool:
+    from .services import membership
+
+    return membership.expiring_soon(u)
 
 
 def agent_name_of(u: User) -> str:
@@ -52,6 +59,7 @@ def config_out() -> dict:
     return {
         "agent_name": s.agent_name,
         "oa_name": s.oa_name,
+        "oa_username": effective_oa_username(),
         "reminder_template_id": s.mp_reminder_template_id,
         "membership": s.membership_enabled,
         "referral_days": s.referral_days if s.membership_enabled else 0,  # 0 = 不开邀请

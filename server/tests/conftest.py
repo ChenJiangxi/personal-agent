@@ -20,6 +20,7 @@ TEST_ENV = {
     "JWT_SECRET": "test-only-jwt-secret-0123456789-abcdefghijklmnop",
     "OA_APPID": "wx_oa_test", "OA_SECRET": "dummy", "OA_TOKEN": "dummy", "OA_AES_KEY": "",
     "MP_APPID": "wx_mp_test", "MP_SECRET": "dummy",
+    "MP_SEC_CHECK": "false", "MP_IMG_SEC_CHECK": "false", "MP_MEDIA_CHECK_ASYNC": "false",
     "MP_REMINDER_TEMPLATE_ID": "tpl_test",
     "LLM_BASE_URL": "http://llm.test/v1", "LLM_API_KEY": "dummy", "LLM_MODEL": "test-model",
     "LLM_FALLBACK_BASE_URL": "", "LLM_FALLBACK_API_KEY": "", "LLM_FALLBACK_MODEL": "",

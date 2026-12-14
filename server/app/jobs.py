@@ -55,8 +55,8 @@ async def run(stop: asyncio.Event) -> None:
         log.exception("整理上次中断的自动化出错")
     while not stop.is_set():
         for step in (reviews, consolidations, tasks, automation_jobs, web_checks, recording_jobs, proactive_checks,
-                     topic_refreshes, briefings, reflections, mail_digests, bill_checks, mcp_tools.refresh,
-                     holiday_refresh, pay_checks, prune):
+                     topic_refreshes, briefings, reflections, mail_digests, bill_checks, member_expiry_checks,
+                     mcp_tools.refresh, holiday_refresh, pay_checks, prune):
             try:
                 await step()
             except Exception:  # noqa: BLE001
@@ -160,6 +160,38 @@ async def pay_checks() -> None:
         n = await membership.reconcile(s)
     if n:
         log.info("查了 %s 笔没到账的会员订单", n)
+
+
+async def member_expiry_checks() -> None:
+    """会员到期前 1 天提醒：仅在服务号 48h 客服窗口已打开时温和提示最多 1 次。"""
+    if not membership.enabled():
+        return
+    now = utcnow()
+    horizon = now + timedelta(days=membership.EXPIRY_REMIND_DAYS)
+    async with db.session() as s:
+        uids = (
+            await s.execute(
+                select(User.id).where(
+                    User.member_until.is_not(None),
+                    User.member_until > now,
+                    User.member_until <= horizon,
+                    User.oa_openid.is_not(None),
+                    User.oa_subscribed.is_(True),
+                    User.oa_window_opened_at.is_not(None),
+                    User.oa_window_opened_at >= now - delivery.WINDOW,
+                    User.oa_window_sent < delivery.WINDOW_MAX,
+                    or_(
+                        User.member_expiry_reminded_until.is_(None),
+                        User.member_expiry_reminded_until < User.member_until,
+                    ),
+                ).limit(30)
+            )
+        ).scalars().all()
+    for uid in uids:
+        try:
+            await _with_user(uid, membership.remind_expiring_user, kind="member_expiry")
+        except Exception:  # noqa: BLE001
+            log.exception("用户 %s 会员到期前提醒出错", uid)
 
 
 async def prune() -> None:
@@ -443,7 +475,7 @@ async def bill_checks() -> None:
                     "pages/money/index",
                     {"title": f"{b.name} {o['amount']:g} 元"[:20], "time": f"{due:%Y年%m月%d日} 09:00",
                      "note": "固定支出"},
-                    record_always=True, kind="digest",
+                    record_always=True, kind="digest", ai=False,
                 )
                 if channel is None:
                     await inbox.put(s, user, text)
@@ -674,6 +706,9 @@ async def _run_task(task_id: int) -> None:
             await s.refresh(t)
             if t.status == "cancelled":
                 return
+            from .services import safety
+
+            result, _ = await safety.sanitize_ai_output(user, result, fallback=safety.BLOCKED_OUTPUT, scene=2)
             t.status, t.result, t.finished_at, t.progress = "done", result[:6000], utcnow(), "办完了"
             # 结果存成一份文档：能在「记录 → 文档」里找回、导出 Word，之后也能接着改
             from .services import docs

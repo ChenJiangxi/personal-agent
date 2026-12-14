@@ -22,8 +22,13 @@ def check_settings(st: Settings) -> tuple[list[str], list[str]]:
     if len(st.jwt_secret or "") < 32:
         errors.append("JWT_SECRET 至少 32 个字符（登录凭证、文件链接签名、邮箱授权码加密都从它派生）。"
                       "可以用 `python3 -c 'import secrets; print(secrets.token_urlsafe(48))'` 生成")
-    if not st.mp_appid or not st.mp_secret:
-        errors.append("MP_APPID、MP_SECRET 没填：小程序登录用不了")
+    has_mp = bool(st.mp_appid and st.mp_secret)
+    has_oa = bool(st.oa_appid and st.oa_secret and st.oa_token)
+    if not has_mp:
+        if has_oa:
+            warnings.append("MP_APPID 或 MP_SECRET 没填：小程序登录暂不可用，当前仅服务号通道运行")
+        else:
+            errors.append("MP_APPID/MP_SECRET 与服务号 OA_APPID/OA_SECRET/OA_TOKEN 均未配置完整")
     if not st.llm_base_url or not st.llm_model:
         errors.append("LLM_BASE_URL、LLM_MODEL 没填：对话用不了")
     if st.membership_enabled:

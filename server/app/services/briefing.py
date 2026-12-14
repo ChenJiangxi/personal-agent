@@ -185,6 +185,10 @@ async def build(s: AsyncSession, user: User, *, refresh_topics: bool = True) -> 
         except Exception as e:  # noqa: BLE001
             log.warning("用户 %s 早报开场白没写成：%s", user.id, e.__class__.__name__)
             intro = ""
+    if intro:
+        from . import safety
+
+        intro, _ = await safety.sanitize_ai_output(user, intro, fallback="今天的几件事都在下面，翻一翻。", scene=2)
     if not intro:
         intro = "今天没什么要赶的事，按自己的节奏来。" if not facts else "今天的几件事都在下面，翻一翻。"
 

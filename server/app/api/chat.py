@@ -23,16 +23,18 @@ from ..models import Attachment, ChatRequest, Message, Occurrence, Reminder, Use
 from ..models import Proposal
 from ..schemas import attachment_out, message_out, occurrence_out
 from ..services import proposals as proposal_svc
-from ..services import chat
-from ..wechat import mp
+from ..services import chat, safety
 from .deps import current_user, current_user_id, get_session
 
 log = logging.getLogger(__name__)
 router = APIRouter()
 
-BLOCKED_INPUT = "这条消息我没法处理，换个说法试试？"
-BLOCKED_OUTPUT = "这个问题我回答不了，换个话题吧。"
+BLOCKED_INPUT = safety.BLOCKED_CHAT_INPUT
+BLOCKED_OUTPUT = safety.BLOCKED_OUTPUT
 HEARTBEAT_SEC = 15  # 流式聊天多久没有新内容就发一次心跳
+_STREAM_PUNCT = ("。", "！", "？", "!", "?", "\n")
+_STREAM_MIN_FLUSH = 24
+_STREAM_MAX_BUF = 100
 
 
 class ChatIn(BaseModel):
@@ -132,6 +134,11 @@ async def post_chat(body: ChatIn, user_id: int = Depends(current_user_id)):
                         if await membership.quota_used_up(s, u):
                             rows = []  # 今天的条数已用完：不再花钱识图、读文件，chat.handle 会直接回上限提示
                         atts = sorted(rows, key=lambda a: att_ids.index(a.id))
+                        if any(a.sec_status == "risky" for a in atts):
+                            await emit("blocked", {"text": BLOCKED_INPUT})
+                            await emit("done", {"message_id": None, "user_message_id": None, "text": BLOCKED_INPUT})
+                            final_status, final_error = "done", ""
+                            return
                         for a in atts:
                             if not a.text:
                                 tip = "正在看你发的图…" if a.kind == "image" else f"正在读「{a.name[:12]}」…"
@@ -139,14 +146,44 @@ async def post_chat(body: ChatIn, user_id: int = Depends(current_user_id)):
                                 a.text = await media.extract(a)
                         await s.commit()
                     check_text = "\n".join([text] + [a.text for a in atts]).strip()
-                    if u.mp_openid and await mp.msg_sec_check(u.mp_openid, check_text) == "risky":
-                        await emit("blocked", {"text": BLOCKED_INPUT})
-                        await emit("done", {"message_id": None, "user_message_id": None, "text": BLOCKED_INPUT})
+                    in_ok, in_reason = await safety.check_text(u, check_text, scene=2)
+                    if not in_ok:
+                        msg = safety.UNAVAILABLE_INPUT if in_reason == "wechat_unavailable" else BLOCKED_INPUT
+                        await emit("blocked", {"text": msg})
+                        await emit("done", {"message_id": None, "user_message_id": None, "text": msg})
                         final_status, final_error = "done", ""
                         return
 
+                    # 分段前置缓冲审核：逐段先过独立本地守卫 + 微信 msgSecCheck v2，通过后再推给前端，
+                    # 避免违规文本先上屏再撤回。
+                    buf = ""
+                    stream_blocked = False
+
+                    async def flush_buf(*, force: bool = False):
+                        nonlocal buf, stream_blocked
+                        if stream_blocked or not buf:
+                            return
+                        if not force:
+                            if len(buf) < _STREAM_MAX_BUF and not (len(buf) >= _STREAM_MIN_FLUSH and any(p in buf for p in _STREAM_PUNCT)):
+                                return
+                        piece = buf
+                        buf = ""
+                        ok, _reason = await safety.check_ai_output(u, piece, scene=2)
+                        if not ok:
+                            stream_blocked = True
+                            await emit("blocked", {"text": BLOCKED_OUTPUT})
+                            return
+                        await emit("delta", {"text": piece})
+
                     async def on_delta(t: str):
-                        await emit("delta", {"text": t})
+                        nonlocal buf
+                        if stream_blocked or not t:
+                            return
+                        buf += t
+                        if safety.check_local(buf) == "risky":
+                            await flush_buf(force=True)
+                            return
+                        await flush_buf(force=False)
 
                     async def on_action(a: dict):
                         await emit("action", a)
@@ -155,6 +192,15 @@ async def post_chat(body: ChatIn, user_id: int = Depends(current_user_id)):
                         await emit("status", {"text": t})
 
                     async def on_reset(t: str):
+                        nonlocal buf, stream_blocked
+                        buf = ""
+                        if t:
+                            ok, _reason = await safety.check_ai_output(u, t, scene=2)
+                            if not ok:
+                                stream_blocked = True
+                                await emit("blocked", {"text": BLOCKED_OUTPUT})
+                                return
+                        stream_blocked = False
                         await emit("reset", {"text": t})
 
                     _result, asked, reply = await chat.handle(
@@ -163,10 +209,17 @@ async def post_chat(body: ChatIn, user_id: int = Depends(current_user_id)):
                     )
                     asked_id, reply_id = asked.id, reply.id
                     final = reply.text
-                    if u.mp_openid and await mp.msg_sec_check(u.mp_openid, final) == "risky":
+                    out_ok, _out_reason = (False, "stream_blocked") if stream_blocked else await safety.check_ai_output(u, final, scene=2)
+                    if not out_ok:
                         await chat.replace_reply(s, reply, BLOCKED_OUTPUT)
                         final = BLOCKED_OUTPUT
-                        await emit("blocked", {"text": final})
+                        if not stream_blocked:
+                            await emit("blocked", {"text": final})
+                    else:
+                        await flush_buf(force=True)
+                        if stream_blocked:
+                            await chat.replace_reply(s, reply, BLOCKED_OUTPUT)
+                            final = BLOCKED_OUTPUT
                     await emit("done", {"message_id": reply.id, "user_message_id": asked.id, "text": final})
                     final_status, final_error = "done", ""
         except Exception:  # noqa: BLE001

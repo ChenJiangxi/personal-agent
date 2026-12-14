@@ -127,8 +127,11 @@ async def _media_id(key: str) -> str:
         hit = _media.get(key)
         if hit and time.time() - hit[1] < MEDIA_TTL:
             return hit[0]
-        data = await asyncio.to_thread((DIR / f"{key}.png").read_bytes)
-        mid = await oa.upload_image(data, f"{key}.png")
+        # 服务号优先上传透明底微动 GIF，微信客户端不补白底；无 GIF 时兜底 PNG
+        gif_path = DIR / f"{key}.gif"
+        asset = gif_path if gif_path.is_file() else (DIR / f"{key}.png")
+        data = await asyncio.to_thread(asset.read_bytes)
+        mid = await oa.upload_image(data, asset.name)
         _media[key] = (mid, time.time())
         return mid
 

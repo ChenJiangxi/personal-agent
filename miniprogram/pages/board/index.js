@@ -13,6 +13,7 @@ const { updateBoardBadge } = require('../../utils/badge')
 const { decorateIdea, acceptIdea, dismissIdea } = require('../../utils/ideas')
 const werun = require('../../utils/werun')
 const retime = require('../../utils/retime')
+const member = require('../../utils/member')
 
 const LATER_SHOWN = 6 // 「接下来」直接摊开的条数，再多才折起「还有 N 条」
 
@@ -254,6 +255,7 @@ Page({
     // 第十二批：微信运动（开了显示步数块，没开显示一个邀请块）
     wSteps: null,
     stepsInvite: false,
+    memberBanner: null,
     celebrate: false,
     confetti: []
   },
@@ -282,6 +284,7 @@ Page({
     this.load()
     this.loadWidgets()
     this.loadSteps()
+    this.syncMemberBanner()
   },
 
   onHide() {
@@ -335,6 +338,22 @@ Page({
   onHideStepsInvite() {
     wx.setStorageSync(STEPS_INVITE_KEY, Date.now() + 30 * 24 * 3600 * 1000)
     this.setData({ stepsInvite: false })
+  },
+
+  syncMemberBanner() {
+    getApp().ensureLogin().then((g) => {
+      this.setData({ memberBanner: member.expiryBanner(g.user, g.config) })
+    }).catch(() => {})
+  },
+
+  openMember() {
+    member.open()
+  },
+
+  onDismissMemberBanner() {
+    const b = this.data.memberBanner
+    if (b && b.until) member.dismissExpiryBanner(b.until)
+    this.setData({ memberBanner: null })
   },
 
   // 小组件：快到的日子、这个月的钱。和看板分开取，轮询后台任务时不重复取

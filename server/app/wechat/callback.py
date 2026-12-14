@@ -14,11 +14,11 @@ from fastapi.responses import PlainTextResponse
 from sqlalchemy import select
 
 from .. import db, media, voice
-from ..config import get_settings
+from ..config import get_settings, remember_oa_username
 from ..locks import spawn, user_lock
-from ..models import Occurrence, Reminder
+from ..models import Occurrence, Reminder, User
 from ..reminders import delivery
-from ..services import chat, users
+from ..services import chat, safety, users
 from ..timeutil import human_time
 from . import crypto, oa
 
@@ -80,6 +80,7 @@ async def receive(request: Request):
         log.warning("服务号消息解析失败：%s", e)
         raise HTTPException(400, "bad message") from None
 
+    remember_oa_username(msg.get("ToUserName", ""))
     key = msg.get("MsgId") or f"{msg.get('FromUserName')}:{msg.get('CreateTime')}:{msg.get('Event', '')}"
     if _first_seen(key):
         spawn(handle(msg), name=f"oa:{key}")
@@ -90,6 +91,12 @@ async def handle(msg: dict[str, str]) -> None:
     openid = msg.get("FromUserName", "")
     mtype = msg.get("MsgType", "")
     async with db.session() as s:
+        if mtype == "event" and (msg.get("Event") or "").lower() == "unsubscribe":
+            existing = (await s.execute(select(User).where(User.oa_openid == openid))).scalar_one_or_none()
+            if existing is not None:
+                existing.oa_subscribed = False
+                await s.commit()
+            return
         user = await users.get_or_create_oa(s, openid)
         await s.commit()
         async with user_lock(user.id):
@@ -128,7 +135,7 @@ async def handle(msg: dict[str, str]) -> None:
             else:
                 hint = "这种消息我还看不了，发文字、语音、图片或链接给我吧。"
             if hint or (not text and not atts):
-                await delivery.send_oa(s, user, hint or "没听清，再说一次？")
+                await delivery.send_oa(s, user, hint or "没听清，再说一次？", ai=False)
                 await s.commit()
                 return
             from ..services import stickers, tutorial
@@ -136,39 +143,51 @@ async def handle(msg: dict[str, str]) -> None:
             # 上手教程的口令（带柴上岗 / 跳过 / 跳过教程）直接回，不进模型、不算条数
             cmd = tutorial.command(user, text) if mtype == "text" else None
             if cmd:
-                await delivery.send_oa(s, user, cmd)
+                await delivery.send_oa(s, user, cmd, ai=False)
+                await s.commit()
+                return
+            check_text = "\n".join([text or ""] + [a.text for a in atts if a.text]).strip()
+            in_ok, in_reason = await safety.check_text(user, check_text, scene=2)
+            if not in_ok:
+                msg_block = safety.UNAVAILABLE_INPUT if in_reason == "wechat_unavailable" else safety.BLOCKED_CHAT_INPUT
+                await delivery.send_oa(s, user, msg_block, ai=False)
                 await s.commit()
                 return
             result, _asked, reply = await chat.handle(s, user, text, "oa", attachments=atts)
+            safe_reply, replaced = await safety.sanitize_ai_output(user, reply.text, scene=2)
+            if replaced:
+                await chat.replace_reply(s, reply, safe_reply)
+                result.actions = []
             more = delivery.mp_link("在小程序里看全文", "pages/chat/index")
-            out = delivery.fit_oa(reply.text, more)
+            suffix = ""
             # 帮家人设的提醒要在小程序里转发卡片，服务号回复里给一个直达入口
             for a in result.actions:
                 if a.get("type") == "proposal_created":
                     prop = a["proposal"]
                     lines = [f"{i + 1}. {it['label']}" for i, it in enumerate(prop["items"])]
-                    out += "\n\n" + "\n".join(lines) + "\n回「好」就都办，回「不用」就算了，也可以说只办第几项。"
+                    suffix += "\n\n" + "\n".join(lines) + "\n回「好」就都办，回「不用」就算了，也可以说只办第几项。"
                 if a.get("type") == "invite_created":
                     inv = a["invite"]
-                    out += "\n" + delivery.mp_link(
+                    suffix += "\n" + delivery.mp_link(
                         f"点这里把卡片发给{inv['for_label']}", f"pages/invite/index?token={inv['token']}"
                     )
                 # 文档和目标在服务号里看不全，给一个直达小程序的入口
                 if a.get("type") == "doc_saved":
-                    out += "\n" + delivery.mp_link(f"打开「{a['doc']['title'][:20]}」", f"pages/doc/index?id={a['doc']['id']}")
+                    suffix += "\n" + delivery.mp_link(f"打开「{a['doc']['title'][:20]}」", f"pages/doc/index?id={a['doc']['id']}")
                 if a.get("type") == "goal_created":
-                    out += "\n" + delivery.mp_link("看完整计划", f"pages/goal/index?id={a['goal']['id']}")
+                    suffix += "\n" + delivery.mp_link("看完整计划", f"pages/goal/index?id={a['goal']['id']}")
                 if a.get("type") == "image_created":
-                    out += "\n" + delivery.mp_link("点这里看图，长按可以转发", "pages/chat/index")
+                    suffix += "\n" + delivery.mp_link("点这里看图，长按可以转发", "pages/chat/index")
                 if a.get("type") == "item_saved":
-                    out += "\n" + delivery.mp_link("看收藏", f"pages/saved/detail?id={a['item']['id']}")
+                    suffix += "\n" + delivery.mp_link("看收藏", f"pages/saved/detail?id={a['item']['id']}")
             # 到点时服务号窗口已经关了、也没有订阅额度：现在就说，别让用户以为设好了就一定会收到
             if any((a.get("reminder") or {}).get("delivery") == "none" for a in result.actions):
-                out += ("\n\n⚠️ 这条到点时我可能发不到你这里：微信只让服务号在你发消息后 48 小时内回你。"
-                        "到点前随便跟我说句话就行，或者" + delivery.mp_link("在小程序里点「到点通知我」", "pages/board/index"))
-            sent = await delivery.send_oa(s, user, out)
+                suffix += ("\n\n⚠️ 这条到点时我可能发不到你这里：微信只让服务号在你发消息后 48 小时内回你。"
+                           "到点前随便跟我说句话就行，或者" + delivery.mp_link("在小程序里点「到点通知我」", "pages/board/index"))
+            out = delivery.fit_oa(reply.text, more, suffix=suffix)
+            sent = await delivery.send_oa(s, user, out, ai=False)
             await s.commit()  # 回复已经发出：先把计数存下，后面的可选消息出错不影响它
-            if not sent:
+            if not sent or replaced:
                 return
             try:
                 sticker = next((a["key"] for a in result.actions if a.get("type") == "sticker"), None)
@@ -179,7 +198,7 @@ async def handle(msg: dict[str, str]) -> None:
                 before = user.oa_tutorial or 0
                 nxt = tutorial.after_turn(user, text=text or "", actions=result.actions, had_image=bool(atts))
                 await s.commit()
-                if nxt and await delivery.send_oa(s, user, nxt):
+                if nxt and await delivery.send_oa(s, user, nxt, ai=False):
                     await s.commit()
                     if before == 4 and user.oa_tutorial == tutorial.DONE:
                         await stickers.send_oa(s, user, "party")
@@ -205,9 +224,10 @@ async def _event(s, user, msg: dict[str, str]) -> None:
             if not 1 <= (user.oa_tutorial or 0) <= 4:
                 user.oa_tutorial = tutorial.OFFERED
                 await s.commit()
-            # 关注后 1 分钟内能发 3 条：一张「我在」表情 + 欢迎语（带「带柴上岗」「跳过教程」）
+            # 关注后 1 分钟内能发 3 条：①「我在」表情 ② 核心功能介绍（含邮箱/自动化/收藏等+小程序直达）③ 1 分钟上手引导菜单
             await stickers.send_now(user, "hello")
-            await _send_now(user, tutorial.offer_text(user, first=True))
+            await _send_now(user, tutorial.features_text(user, first=True))
+            await _send_now(user, tutorial.offer_text(user, first=False))
         return
     if event == "click":
         # 菜单「查一查」：点一下就回一条文字，不调模型、不算条数
@@ -220,19 +240,21 @@ async def _event(s, user, msg: dict[str, str]) -> None:
         elif key == "TODO":
             await _send_now(user, await menu_queries.todo_text(s, user))
         elif key == "BRIEFING":
-            await _send_now(user, await menu_queries.briefing_text(s, user))
+            await _send_now(user, await menu_queries.briefing_text(s, user), ai=False)
         elif key == "MONEY":
             await _send_now(user, await menu_queries.money_text(s, user))
         elif key == "TUTORIAL":
             text = tutorial.command(user, tutorial.START)
             await s.commit()
             await _send_now(user, text)
+        elif key == "INTRO":
+            await _send_now(user, tutorial.features_text(user, first=False))
 
 
-async def _send_now(user, text: str) -> None:
-    """事件触发的短时窗口里发消息，不占 48 小时窗口的条数。"""
+async def _send_now(user, text: str, *, ai: bool = False) -> None:
+    """事件触发的短时窗口里发消息，不占 48 小时窗口的条数。菜单与欢迎语默认非 AI 生成。"""
     try:
-        await oa.send_text(user.oa_openid, text)
+        await oa.send_text(user.oa_openid, text, ai=ai)
     except Exception as e:  # noqa: BLE001
         log.warning("事件回复发送失败 user=%s：%s", user.id, e)
 
@@ -269,8 +291,9 @@ async def _today_text(s, user) -> str:
         lines += [f"· {p.name}的{o['label']} {o['next_text']}（还有 {o['days_left']} 天）" for p, o in soon]
     if not lines:
         lines.append("现在没有提醒。想记点什么，直接发给我。")
-    lines.append(delivery.mp_link("打开「今天」", "pages/board/index"))
-    return "\n".join(lines)
+    from . import menu_queries
+
+    return menu_queries._with_link("\n".join(lines), delivery.mp_link("打开「今天」", "pages/board/index"))
 
 
 async def _voice_text(msg: dict[str, str]) -> tuple[str | None, str | None]:
@@ -297,7 +320,7 @@ async def _save_image(s, user, msg: dict[str, str]):
         return None
     mime = (ctype or "image/jpeg").split(";")[0]
     ext = {"image/png": ".png", "image/gif": ".gif", "image/webp": ".webp"}.get(mime, ".jpg")
-    att = await media.save(s, user.id, f"图片{ext}", data, mime, kind="image")
+    att = await media.save(s, user.id, f"图片{ext}", data, mime, kind="image", openid=user.mp_openid)
     att.text = await media.extract(att)
     await s.commit()
     return att
@@ -312,5 +335,5 @@ async def _set_location(s, user, msg: dict[str, str]) -> None:
     label = (msg.get("Label") or "").strip()
     user.city = (label.split(" ")[0] or label)[:32] or user.city
     await s.commit()
-    await delivery.send_oa(s, user, f"记下了，你在{label or '这附近'}。以后查天气就按这里。")
+    await delivery.send_oa(s, user, f"记下了，你在{label or '这附近'}。以后查天气就按这里。", ai=False)
     await s.commit()

@@ -148,6 +148,7 @@ async def _notify(s: AsyncSession, user: User, text: str, title: str, note: str)
         await delivery.send_free(
             s, user, text, "pages/me/index",
             {"title": title, "time": f"{to_local(utcnow(), user.timezone):%Y年%m月%d日 %H:%M}", "note": note},
+            ai=False,
         )
     except Exception:  # noqa: BLE001
         log.exception("通知家人失败 user=%s", user.id)

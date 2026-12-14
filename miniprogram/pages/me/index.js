@@ -6,6 +6,7 @@ const { updateBoardBadge } = require('../../utils/badge')
 const { identity } = require('../../utils/avatar')
 const largetitle = require('../../utils/largetitle')
 const member = require('../../utils/member')
+const oa = require('../../utils/oa')
 
 // 页头性格小标签
 const STYLE_TEXT = { gentle: '温柔体贴', crisp: '干脆利落', witty: '有点损' }
@@ -63,6 +64,7 @@ Page({
     showMember: false,
     memberLine: '',
     memberDays: 0,
+    memberExpiring: false,
     logNew: false,
     referralDays: 0,
     invLoading: true,
@@ -102,7 +104,12 @@ Page({
       this.setData({ referralDays: (g.config && g.config.referral_days) || 0 })
       return api.get('/api/member').then((st) => {
         member.syncUser(st)
-        this.setData({ showMember: !!st.enabled, memberLine: member.statusLine(st), memberDays: st.is_member ? (st.days_left || 0) : 0 })
+        this.setData({
+          showMember: !!st.enabled,
+          memberLine: member.statusLine(st),
+          memberDays: st.is_member ? (st.days_left || 0) : 0,
+          memberExpiring: !!st.expiring_soon
+        })
       })
     }).catch(() => {})
   },
@@ -341,6 +348,19 @@ Page({
         this.setData({ 'user.credits': r.credits })
         wx.showToast({ title: '多存了一次', icon: 'none' })
       }
+    })
+  },
+
+  onOaTap() {
+    const u = this.data.user
+    const cfg = this.data.config || {}
+    if (u && u.has_oa && !cfg.oa_username) {
+      wx.showToast({ title: '已关注「' + (cfg.oa_name || '服务号') + '」，在微信里可直接对话', icon: 'none' })
+      return
+    }
+    oa.openProfile({
+      username: cfg.oa_username || '',
+      name: cfg.oa_name || ''
     })
   }
 })

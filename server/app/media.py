@@ -16,7 +16,7 @@ import zipfile
 from datetime import timedelta
 from pathlib import Path
 
-from sqlalchemy import select
+from sqlalchemy import event, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from .agent import vision
@@ -48,7 +48,17 @@ def kind_of(name: str, mime: str) -> str:
     return "image" if (mime in IMAGE_MIMES or ext in IMAGE_EXTS) else "file"
 
 
-async def save(s: AsyncSession, user_id: int, name: str, data: bytes, mime: str, kind: str | None = None) -> Attachment:
+async def save(
+    s: AsyncSession,
+    user_id: int,
+    name: str,
+    data: bytes,
+    mime: str,
+    kind: str | None = None,
+    *,
+    openid: str | None = None,
+    scene: int = 2,
+) -> Attachment:
     kind = kind or kind_of(name, mime)
     if kind == "image":
         from .wechat import mp
@@ -71,10 +81,118 @@ async def save(s: AsyncSession, user_id: int, name: str, data: bytes, mime: str,
         mime=mime or "",
         size=len(data),
         path=str(path),
+        sec_status="pass",
     )
     s.add(att)
     await s.flush()
+    # 同步检查通过后，若已配公网地址与用户 mp_openid，事务提交后再异步调用微信 mediaCheckAsync v2 做深度复核
+    # （等 commit 完成再发起请求，避免微信回调下载 /api/files/{public_id} 时查不到未提交的附件记录）
+    st = get_settings()
+    if kind == "image" and st.mp_img_sec_check and st.mp_media_check_async and st.public_base_url:
+        mp_oid = openid
+        if not mp_oid:
+            from .models import User
+
+            u = await s.get(User, user_id)
+            mp_oid = u.mp_openid if u is not None else None
+        if mp_oid:
+            att.sec_status = "pending"
+            att_id = att.id
+
+            def _after_commit(_session, _att_id=att_id, _oid=mp_oid, _scene=scene):
+                from .locks import spawn
+
+                spawn(submit_media_check(_att_id, _oid, scene=_scene), name=f"media-check:{_att_id}")
+
+            event.listen(s.sync_session, "after_commit", _after_commit, once=True)
     return att
+
+
+async def submit_media_check(att_id: int, openid: str | None = None, *, scene: int = 2) -> str | None:
+    """在附件事务已提交后调用微信 mediaCheckAsync v2，并把返回的 trace_id 写回数据库。"""
+    from . import db
+    from .models import User
+    from .wechat import mp
+
+    st = get_settings()
+    if not (st.mp_img_sec_check and st.mp_media_check_async and st.public_base_url):
+        return None
+    async with db.session() as s:
+        att = await s.get(Attachment, att_id)
+        if att is None or att.kind != "image" or not att.path or att.sec_status == "risky":
+            return None
+        mp_oid = openid
+        if not mp_oid:
+            u = await s.get(User, att.user_id)
+            mp_oid = u.mp_openid if u is not None else None
+        if not mp_oid:
+            return None
+        url = signed_url(att, ttl=3600)
+        if not url:
+            return None
+        trace_id = await mp.media_check_async(mp_oid, url, media_type=2, scene=scene)
+        if trace_id:
+            att.sec_trace_id = trace_id
+            att.sec_status = "pending"
+        elif att.sec_status == "pending":
+            att.sec_status = "pass"
+        await s.commit()
+        return trace_id
+
+
+async def handle_media_check_result(s: AsyncSession, msg: dict) -> bool:
+    """处理微信 /wechat/mp 异步推送的 wxa_media_check 审核结果。"""
+    trace_id = str(msg.get("trace_id") or msg.get("TraceId") or "").strip()
+    if not trace_id:
+        log.warning("wxa_media_check 缺少 trace_id")
+        return True
+    att = (await s.execute(select(Attachment).where(Attachment.sec_trace_id == trace_id))).scalar_one_or_none()
+    if att is None:
+        # 极端情况下回调到达比 trace_id 落库早半拍，短暂重查一次
+        await asyncio.sleep(0.5)
+        att = (await s.execute(select(Attachment).where(Attachment.sec_trace_id == trace_id))).scalar_one_or_none()
+    if att is None:
+        log.info("wxa_media_check 未找到对应附件 trace_id=%s", trace_id)
+        return True
+    errcode = int(msg.get("errcode", 0) or 0)
+    result = msg.get("result")
+    suggest = ""
+    label = None
+    if isinstance(result, dict):
+        suggest = str(result.get("suggest") or "").lower()
+        label = result.get("label")
+    else:
+        suggest = str(msg.get("suggest") or "").lower()
+        label = msg.get("label")
+
+    st = get_settings()
+    if errcode != 0:
+        log.warning("wxa_media_check 异步审核返回错误 trace_id=%s errcode=%s errmsg=%s", trace_id, errcode, msg.get("errmsg", ""))
+        return True
+    if suggest == "pass":
+        att.sec_status = "pass"
+        await s.commit()
+        return True
+    if suggest == "risky" or (suggest == "review" and st.mp_sec_block_review):
+        log.warning("wxa_media_check 异步拦截附件 att_id=%s user_id=%s suggest=%s label=%s", att.id, att.user_id, suggest, label)
+        att.sec_status = "risky"
+        if att.path:
+            try:
+                Path(att.path).unlink(missing_ok=True)
+            except OSError:
+                pass
+            att.path = None
+        att.text = "（图片未通过内容安全审核，已屏蔽）"
+        # 若该图已存进收藏，一并屏蔽收藏摘要和正文
+        saved_rows = (await s.execute(select(SavedItem).where(SavedItem.attachment_id == att.id))).scalars().all()
+        for item in saved_rows:
+            item.summary = "（内容未通过内容安全审核，已屏蔽）"
+            item.content = ""
+        await s.commit()
+        return True
+    att.sec_status = "pass"
+    await s.commit()
+    return True
 
 
 def read_bytes(att: Attachment) -> bytes | None:
@@ -92,7 +210,7 @@ def _sig(public_id: str, exp: int) -> str:
 
 
 def signed_url(att: Attachment, ttl: int = 3600) -> str | None:
-    if not att.path:
+    if not att.path or att.sec_status == "risky":
         return None
     exp = int(time.time()) + ttl
     base = get_settings().public_base_url.rstrip("/")

@@ -307,6 +307,11 @@ async def _first(s, user: User, r: Reminder, occ: Occurrence, now) -> None:
                 log.exception("生成定时内容失败 reminder=%s", r.id)
                 occ.content = f"{r.title}（这次内容没生成出来）"
     if r.kind in ("agent", "followup") and occ.content:
+        from ..services import safety
+
+        occ.content, _ = await safety.sanitize_ai_output(
+            user, occ.content, fallback=f"提醒你：{r.title}", scene=2
+        )
         await s.commit()  # 生成好的内容先存下：发送出错重试时不再调一次模型
     channel = await delivery.deliver(s, user, r, occ, nag=False)
     if channel is None:

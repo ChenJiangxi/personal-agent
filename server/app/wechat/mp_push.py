@@ -12,7 +12,7 @@ from defusedxml import ElementTree
 from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import JSONResponse, PlainTextResponse, Response
 
-from .. import db
+from .. import db, media
 from ..config import get_settings
 from ..services import membership
 from . import crypto
@@ -87,6 +87,8 @@ async def receive(request: Request):
                 ok = await membership.on_deliver_notify(s, msg)
             elif event == "xpay_refund_notify":
                 ok = await membership.on_refund_notify(s, msg)
+            elif event == "wxa_media_check":
+                ok = await media.handle_media_check_result(s, msg)
             else:
                 ok = True  # 别的推送先不处理
     except Exception:  # noqa: BLE001

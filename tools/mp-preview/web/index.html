@@ -5,10 +5,19 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>小程序预览</title>
 <style>
-  html, body { margin: 0; background: #d8d4cc; font-family: -apple-system, "PingFang SC", "Helvetica Neue", sans-serif; }
-  #phone { width: 375px; height: 812px; margin: 0 auto; position: relative; overflow: hidden; display: flex; flex-direction: column; }
-  #statusbar { height: 44px; flex: none; display: flex; align-items: center; justify-content: space-between; padding: 0 26px 0 32px; font-size: 15px; font-weight: 600; box-sizing: border-box; }
-  #navbar { height: 44px; flex: none; display: flex; align-items: center; justify-content: center; position: relative; font-size: 17px; font-weight: 600; }
+  html, body { margin: 0; background: #d8d4cc; font-family: -apple-system, "PingFang SC", "Helvetica Neue", sans-serif; min-height: 100vh; }
+  #studio { display: flex; flex-direction: column; align-items: center; padding: 10px 12px 24px; gap: 10px; box-sizing: border-box; }
+  #toolbar { width: 100%; max-width: 780px; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 6px; padding: 8px 10px; border-radius: 14px; background: rgba(255,255,255,0.78); backdrop-filter: blur(12px); box-shadow: 0 1px 4px rgba(0,0,0,0.08); box-sizing: border-box; }
+  .tb-btn { border: 0; background: rgba(31,36,51,0.07); color: #1F2433; font-size: 12px; font-weight: 500; padding: 5px 10px; border-radius: 999px; cursor: pointer; font-family: inherit; transition: background .15s, color .15s; }
+  .tb-btn:hover { background: rgba(31,36,51,0.14); }
+  .tb-btn.active { background: #1F2433; color: #fff; }
+  .tb-btn.warn { background: #FCEFE5; color: #A9501A; }
+  .tb-btn.warn.active { background: #E07A2F; color: #fff; }
+  .tb-sep { width: 1px; height: 16px; background: rgba(31,36,51,0.12); margin: 0 2px; }
+  #phone { width: 375px; height: 812px; margin: 0 auto; position: relative; overflow: hidden; display: flex; flex-direction: column; border-radius: 40px; box-shadow: 0 18px 54px rgba(31,36,51,0.22), 0 0 0 8px #181a20; background: #fff; }
+  #statusbar { height: 50px; flex: none; display: flex; align-items: center; justify-content: space-between; padding: 8px 26px 0 28px; font-size: 15px; font-weight: 600; box-sizing: border-box; position: relative; }
+  #island { position: absolute; left: 50%; top: 11px; transform: translateX(-50%); width: 114px; height: 30px; border-radius: 999px; background: #000; pointer-events: none; z-index: 2; }
+  #navbar { height: 42px; flex: none; display: flex; align-items: center; justify-content: center; position: relative; font-size: 17px; font-weight: 600; }
   #back { position: absolute; left: 10px; width: 32px; height: 32px; display: none; align-items: center; justify-content: center; cursor: pointer; }
   #back::before { content: ""; width: 11px; height: 11px; border-left: 2px solid currentColor; border-bottom: 2px solid currentColor; transform: rotate(45deg); margin-left: 6px; }
   #capsule { position: absolute; right: 7px; width: 87px; height: 32px; border-radius: 16px; border: 0.5px solid rgba(0,0,0,.1); background: rgba(255,255,255,.55); box-sizing: border-box; display: flex; align-items: center; justify-content: space-around; }
@@ -16,34 +25,75 @@
   #capsule .sep { width: 0.5px; height: 18px; background: rgba(0,0,0,.15); }
   #capsule .ring { width: 14px; height: 14px; border-radius: 50%; border: 2px solid #222; box-sizing: border-box; position: relative; }
   #capsule .ring::after { content: ""; position: absolute; inset: 3px; border-radius: 50%; background: #222; }
-  #pageframe { flex: 1; border: 0; width: 375px; display: block; }
+  #pageframe { flex: 1; border: 0; width: 375px; display: block; transition: transform .2s ease; }
   #tabbar { flex: none; display: flex; padding: 6px 0 calc(34px); box-sizing: border-box; }
   #tabbar .tab { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 3px; font-size: 10px; cursor: pointer; position: relative; }
   #tabbar .tab img { width: 26px; height: 26px; }
   #tabbar .badge { position: absolute; top: -2px; left: 50%; margin-left: 8px; background: #fa5151; color: #fff; font-size: 10px; line-height: 16px; min-width: 16px; padding: 0 4px; border-radius: 8px; box-sizing: border-box; text-align: center; }
-  #homebar { position: absolute; bottom: 8px; left: 50%; width: 134px; height: 5px; margin-left: -67px; border-radius: 3px; background: #111; z-index: 5; }
+  #homebar { position: absolute; bottom: 8px; left: 50%; width: 134px; height: 5px; margin-left: -67px; border-radius: 3px; background: #111; z-index: 9; pointer-events: none; }
   /* 自定义导航（navigationStyle: custom）：页面从屏幕顶端开始，状态栏和胶囊浮在上面 */
   #phone.custom-nav #statusbar, #phone.custom-nav #navbar { position: absolute; left: 0; right: 0; background: transparent !important; z-index: 6; pointer-events: none; }
-  #phone.custom-nav #statusbar { top: 0; } #phone.custom-nav #navbar { top: 44px; }
+  #phone.custom-nav #statusbar { top: 0; } #phone.custom-nav #navbar { top: 50px; }
   #phone.custom-nav #title, #phone.custom-nav #back { display: none !important; }
   #phone.custom-nav #capsule { pointer-events: auto; }
+  /* 模拟 iOS 键盘 + 中文候选栏（336px） */
+  #keyboard-sim { position: absolute; left: 0; right: 0; bottom: 0; height: 336px; z-index: 8; display: none; flex-direction: column; background: #D1D5DB; box-shadow: 0 -1px 0 rgba(0,0,0,0.08); user-select: none; }
+  #keyboard-sim.open { display: flex; }
+  .kb-cand { height: 44px; background: #EAECEF; border-bottom: 0.5px solid rgba(0,0,0,0.08); display: flex; align-items: center; justify-content: space-around; padding: 0 10px; font-size: 17px; color: #111; }
+  .kb-cand span { padding: 4px 8px; }
+  .kb-body { flex: 1; display: flex; flex-direction: column; justify-content: space-between; padding: 8px 4px 36px; box-sizing: border-box; }
+  .kb-row { display: flex; justify-content: center; gap: 5px; padding: 0 2px; }
+  .kb-key { flex: 1; height: 42px; max-width: 34px; background: #fff; border-radius: 6px; box-shadow: 0 1px 0 rgba(0,0,0,0.28); display: flex; align-items: center; justify-content: center; font-size: 20px; color: #111; }
+  .kb-key.fn { max-width: 44px; background: #AEB3BE; font-size: 15px; }
+  .kb-key.space { max-width: none; flex: 3; font-size: 14px; color: #555; }
+  .kb-key.send { max-width: 82px; background: #007AFF; color: #fff; font-size: 15px; font-weight: 600; }
   #toast { position: absolute; left: 50%; top: 45%; transform: translate(-50%, -50%); background: rgba(0,0,0,.75); color: #fff; padding: 10px 16px; border-radius: 8px; font-size: 14px; display: none; max-width: 240px; text-align: center; z-index: 10; }
-  #sheet { position: absolute; inset: 0; background: rgba(0,0,0,.4); display: none; align-items: flex-end; z-index: 9; }
+  #sheet { position: absolute; inset: 0; background: rgba(0,0,0,.4); display: none; align-items: flex-end; z-index: 11; }
   #sheet .panel { width: 100%; background: #f2f2f2; border-radius: 12px 12px 0 0; overflow: hidden; padding-bottom: 34px; }
   #sheet .item { background: #fff; text-align: center; padding: 16px; font-size: 17px; border-bottom: 0.5px solid #e5e5e5; cursor: pointer; }
   #sheet .cancel { margin-top: 8px; border: 0; }
 </style>
 </head>
 <body>
-<div id="phone">
-  <div id="statusbar"><span>9:41</span><span style="font-size:13px">5G&nbsp;&nbsp;100%</span></div>
-  <div id="navbar"><span id="back" role="button" aria-label="返回"></span><span id="title"></span><span id="capsule"><span class="dots"><i></i><i></i><i></i></span><span class="sep"></span><span class="ring"></span></span></div>
-  <iframe id="pageframe" title="页面"></iframe>
-  <div id="tabbar"></div>
-  <div id="homebar"></div>
-  <div id="toast"></div>
-  <div id="sheet"><div class="panel"></div></div>
+<div id="studio">
+  <div id="toolbar">
+    <button class="tb-btn" data-nav="chat">聊天</button>
+    <button class="tb-btn" data-nav="chat-empty">聊天(空)</button>
+    <span class="tb-sep"></span>
+    <button class="tb-btn" data-nav="ob0">引导0 隐私</button>
+    <button class="tb-btn" data-nav="ob1">引导1 身份</button>
+    <button class="tb-btn" data-nav="ob2">引导2 城市</button>
+    <button class="tb-btn" data-nav="ob3">引导3 通知</button>
+    <button class="tb-btn" data-nav="ob4">引导4 完成</button>
+    <span class="tb-sep"></span>
+    <button class="tb-btn" data-nav="board">今天</button>
+    <button class="tb-btn" data-nav="library">功能</button>
+    <button class="tb-btn" data-nav="me">我的</button>
+    <button class="tb-btn" data-nav="intro">功能介绍</button>
+    <button class="tb-btn" data-nav="records">清单</button>
+    <button class="tb-btn" data-nav="money">钱</button>
+    <span class="tb-sep"></span>
+    <button class="tb-btn warn" id="kb-btn">模拟键盘: 关</button>
+  </div>
+  <div id="phone">
+    <div id="statusbar"><span>9:41</span><div id="island"></div><span style="font-size:13px">5G&nbsp;&nbsp;100%</span></div>
+    <div id="navbar"><span id="back" role="button" aria-label="返回"></span><span id="title"></span><span id="capsule"><span class="dots"><i></i><i></i><i></i></span><span class="sep"></span><span class="ring"></span></span></div>
+    <iframe id="pageframe" title="页面"></iframe>
+    <div id="keyboard-sim" aria-hidden="true">
+      <div class="kb-cand"><span>都</span><span>的</span><span>在</span><span>给</span><span>去</span><span>发</span><span>开心</span></div>
+      <div class="kb-body">
+        <div class="kb-row"><span class="kb-key">q</span><span class="kb-key">w</span><span class="kb-key">e</span><span class="kb-key">r</span><span class="kb-key">t</span><span class="kb-key">y</span><span class="kb-key">u</span><span class="kb-key">i</span><span class="kb-key">o</span><span class="kb-key">p</span></div>
+        <div class="kb-row" style="padding:0 14px"><span class="kb-key">a</span><span class="kb-key">s</span><span class="kb-key">d</span><span class="kb-key">f</span><span class="kb-key">g</span><span class="kb-key">h</span><span class="kb-key">j</span><span class="kb-key">k</span><span class="kb-key">l</span></div>
+        <div class="kb-row"><span class="kb-key fn">⇧</span><span class="kb-key">z</span><span class="kb-key">x</span><span class="kb-key">c</span><span class="kb-key">v</span><span class="kb-key">b</span><span class="kb-key">n</span><span class="kb-key">m</span><span class="kb-key fn">⌫</span></div>
+        <div class="kb-row"><span class="kb-key fn">123</span><span class="kb-key fn">☺</span><span class="kb-key space">拼音</span><span class="kb-key send">发送</span></div>
+      </div>
+    </div>
+    <div id="tabbar"></div>
+    <div id="homebar"></div>
+    <div id="toast"></div>
+    <div id="sheet"><div class="panel"></div></div>
+  </div>
 </div>
-<script src="/runtime.js"></script>
+<script src="runtime.js"></script>
 </body>
 </html>

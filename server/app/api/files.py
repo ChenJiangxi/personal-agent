@@ -10,6 +10,7 @@ from .. import media, voice
 from ..config import get_settings
 from ..models import Attachment, User
 from ..schemas import attachment_out
+from ..services import safety
 from ..timeutil import utcnow
 from .deps import current_user, get_session
 
@@ -46,7 +47,7 @@ async def upload(
     data = await _read_limited(file, get_settings().upload_max_mb)
     await _check_upload_quota(s, user, len(data))
     try:
-        att = await media.save(s, user.id, file.filename or "文件", data, file.content_type or "")
+        att = await media.save(s, user.id, file.filename or "文件", data, file.content_type or "", openid=user.mp_openid)
     except media.MediaSafetyError as e:
         raise HTTPException(422, str(e)) from None
     await s.commit()
@@ -72,6 +73,7 @@ async def transcribe(file: UploadFile = File(...), user: User = Depends(current_
     await s.commit()
     if not text:
         raise HTTPException(422, "没听清，再说一次？")
+    await safety.enforce_user_text(user, text, scene=2)
     return {"text": text}
 
 
@@ -83,6 +85,8 @@ async def get_file(
     att = (await s.execute(select(Attachment).where(Attachment.public_id == public_id))).scalar_one_or_none()
     if att is None or not media.check_sig(public_id, exp, sig):
         raise HTTPException(403, "链接无效或已过期")
+    if att.sec_status == "risky":
+        raise HTTPException(403, "文件未通过内容安全审核")
     if not att.path or not Path(att.path).is_file():
         raise HTTPException(404, "文件已经清理掉了")
     if att.kind == "image" and att.mime in INLINE_MIMES:

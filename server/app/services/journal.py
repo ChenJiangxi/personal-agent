@@ -176,6 +176,11 @@ async def ask(s: AsyncSession, user: User) -> bool:
     text, actions = await evening.compose(s, user, ask=not wrote, facts=await _facts(s, user), name=agent_name_of(user))
     if not text:
         return False
+    from . import safety
+
+    text, replaced = await safety.sanitize_ai_output(user, text, fallback="今天过得怎么样？有空聊聊。", scene=2)
+    if replaced:
+        actions = []
     out = delivery.fit_oa(text, delivery.mp_link("在小程序里看", "pages/board/index"))
     if not wrote:
         out += "\n" + delivery.mp_link("写日记", "pages/journal/index")

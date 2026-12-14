@@ -172,6 +172,11 @@ async def check(s: AsyncSession, user: User, *, only_people: bool = False) -> st
     await s.commit()
     if "YES" not in (verdict or "").upper():
         return "suppressed"
+    from ..services import safety
+
+    ok, _reason = await safety.check_ai_output(user, draft, scene=2)
+    if not ok:
+        return "suppressed"
     if await delivery.oa_allowed(s, user, "extra") and await delivery.send_oa(s, user, draft):
         s.add(Message(user_id=user.id, role="assistant", text=draft, channel="push"))
         await s.commit()

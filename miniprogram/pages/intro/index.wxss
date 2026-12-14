@@ -1,2 +1,181 @@
-.intro-shot { display: block; width: 100%; margin-bottom: 24rpx; border-radius: var(--radius-l); background: var(--sunk); }
-.intro-go { margin-top: 16rpx; }
+.intro {
+  padding-bottom: calc(64rpx + env(safe-area-inset-bottom));
+}
+
+/* 顶部品牌与定位 */
+.intro-hero {
+  padding: 28rpx 28rpx 26rpx;
+}
+.intro-hero-head {
+  align-items: center;
+}
+.intro-badge {
+  width: 108rpx;
+  height: 108rpx;
+  margin-right: 22rpx;
+  flex: none;
+  border-radius: 30rpx;
+  background: var(--accent-soft);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.intro-mascot {
+  width: 82rpx;
+  height: 82rpx;
+}
+.intro-kicker {
+  font-weight: 600;
+}
+.intro-title {
+  margin-top: 2rpx;
+}
+.intro-lead {
+  margin-top: 18rpx;
+}
+.intro-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12rpx;
+  margin-top: 18rpx;
+}
+
+.intro-sec-head {
+  margin-top: 36rpx;
+  margin-bottom: 16rpx;
+}
+
+/* 能力卡片 */
+.intro-card {
+  margin-bottom: 20rpx;
+  padding: 26rpx 26rpx 24rpx;
+}
+.intro-card-head {
+  align-items: flex-start;
+}
+.intro-card-tile {
+  width: 84rpx;
+  height: 84rpx;
+  margin-right: 20rpx;
+  border-radius: 24rpx;
+  flex: none;
+}
+.intro-card-tile .clay {
+  width: 58rpx;
+  height: 58rpx;
+}
+.intro-card-meta {
+  min-width: 0;
+}
+.intro-card-top {
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10rpx;
+}
+.intro-card-title {
+  line-height: 1.35;
+}
+.intro-card-tag {
+  flex: none;
+}
+.intro-card-sub {
+  margin-top: 4rpx;
+}
+
+.intro-points {
+  margin-top: 18rpx;
+  padding-top: 16rpx;
+  border-top: 1rpx solid var(--line);
+}
+.intro-point {
+  display: flex;
+  align-items: flex-start;
+  margin-bottom: 10rpx;
+}
+.intro-point:last-child {
+  margin-bottom: 0;
+}
+.intro-dot {
+  width: 10rpx;
+  height: 10rpx;
+  margin: 14rpx 14rpx 0 4rpx;
+  border-radius: 999rpx;
+  background: var(--tone);
+  flex: none;
+}
+.intro-point-text {
+  color: var(--ink);
+  line-height: 1.55;
+}
+
+.intro-say {
+  margin-top: 18rpx;
+  padding: 14rpx 18rpx;
+  border-radius: var(--radius-m);
+  background: var(--paper);
+  gap: 12rpx;
+}
+.intro-say-k {
+  flex: none;
+  font-weight: 500;
+}
+.intro-say-v {
+  color: var(--ink);
+}
+.intro-say-go {
+  flex: none;
+  font-weight: 600;
+}
+
+.intro-card-foot {
+  margin-top: 16rpx;
+}
+
+/* 安全说明 */
+.intro-safe {
+  margin-top: 8rpx;
+  padding: 24rpx 26rpx;
+}
+.intro-safe-head {
+  align-items: flex-start;
+}
+.intro-safe-body {
+  margin-left: 20rpx;
+}
+.intro-safe-body .t-caption {
+  margin-top: 6rpx;
+  line-height: 1.55;
+}
+
+/* 场景图解横向画廊 */
+.intro-gallery {
+  margin: 0 -32rpx;
+  padding: 0 32rpx;
+  box-sizing: border-box;
+  white-space: nowrap;
+}
+.intro-gallery-row {
+  display: inline-flex;
+  gap: 20rpx;
+  padding-right: 32rpx;
+}
+.intro-shot {
+  width: 440rpx;
+  flex: none;
+  display: block;
+  border-radius: var(--radius-l);
+  background: var(--sunk);
+  box-shadow: var(--shadow-1);
+}
+
+/* 底部入口 */
+.intro-foot {
+  margin-top: 36rpx;
+}
+.intro-foot-sub {
+  margin-top: 16rpx;
+  gap: 16rpx;
+}
+.intro-foot-sub button.btn {
+  flex: 1;
+}

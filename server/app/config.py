@@ -17,20 +17,24 @@ class Settings(BaseSettings):
     agent_name: str = "记事柴"
 
     # 服务号
-    oa_appid: str
-    oa_secret: str
-    oa_token: str
+    oa_appid: str = ""
+    oa_secret: str = ""
+    oa_token: str = ""
     oa_aes_key: str = ""
     oa_name: str = ""
+    oa_username: str = ""  # 原始 ID（gh_xxxxxxxxxxxx），小程序 wx.openOfficialAccountProfile 直达服务号主页用
 
     # 小程序
-    mp_appid: str
-    mp_secret: str
+    mp_appid: str = ""
+    mp_secret: str = ""
     mp_reminder_template_id: str = ""
     mp_reminder_template_fields: dict[str, str] = {"title": "thing1", "time": "time2", "note": "thing3"}
     mp_state: str = "formal"
     mp_sec_check: bool = True
+    mp_sec_block_review: bool = True  # 微信返回 review（疑似违规）时一并拦截
+    mp_sec_fail_open: bool = False  # 文本内容安全检查不可用时默认失败关闭；仅本地排障可放行
     mp_img_sec_check: bool = True
+    mp_media_check_async: bool = True  # 图片落库后同时触发微信 v2 异步媒审 /wxa/media_check_async
     mp_img_sec_fail_open: bool = False  # 对外服务默认失败关闭；仅本地排障可显式放行
 
     # 大模型（OpenAI 兼容接口）
@@ -144,6 +148,21 @@ class Settings(BaseSettings):
     history_limit: int = 20
     worker_interval_sec: int = 15
     fallback_url: str = "https://mp.weixin.qq.com"
+
+
+_runtime_oa_username: str = ""
+
+
+def remember_oa_username(username: str) -> None:
+    """从服务号回调 XML 的 ToUserName 自动记住原始 ID（gh_...），未显式配 OA_USERNAME 时作为兜底。"""
+    global _runtime_oa_username
+    u = (username or "").strip()
+    if u.startswith("gh_") and len(u) >= 8:
+        _runtime_oa_username = u
+
+
+def effective_oa_username() -> str:
+    return (get_settings().oa_username or "").strip() or _runtime_oa_username
 
 
 @lru_cache

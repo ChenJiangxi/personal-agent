@@ -9,7 +9,7 @@ ERR_NOT_FOLLOWING = 43004  # 用户没关注
 WINDOW_ERRORS = {ERR_OUT_OF_TIME, ERR_OUT_OF_COUNT, ERR_NOT_FOLLOWING}
 
 
-async def send_text(openid: str, content: str, *, ai: bool = True) -> dict:
+async def send_text(openid: str, content: str, *, ai: bool = False) -> dict:
     body = {"touser": openid, "msgtype": "text", "text": {"content": content}}
     if ai:
         # 2025-11 起：消息下方显示「内容由第三方AI生成」
@@ -23,12 +23,13 @@ async def send_image(openid: str, media_id: str) -> dict:
 
 
 async def upload_image(data: bytes, filename: str) -> str:
-    """上传临时图片素材（3 天内有效），返回 media_id。"""
+    """上传临时图片素材（3 天内有效），返回 media_id。按后缀自动区分 image/gif 与 image/png。"""
     app, path = oa_app(), "/cgi-bin/media/upload"
+    mime = "image/gif" if filename.lower().endswith(".gif") else "image/png"
     for attempt in (0, 1):
         token = await app.token(force=attempt == 1)
         resp = await http().post(path, params={"access_token": token, "type": "image"},
-                                 files={"media": (filename, data, "image/png")})
+                                 files={"media": (filename, data, mime)})
         res = _json(resp)
         code = int(res.get("errcode", 0) or 0)
         if code in _TOKEN_ERRORS and attempt == 0:

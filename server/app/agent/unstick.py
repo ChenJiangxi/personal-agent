@@ -81,6 +81,11 @@ async def deliver(s: AsyncSession, user: User, goal: Goal, result: AgentResult) 
     text = (result.text or "").strip()
     if not text:
         return "empty"
+    from ..services import safety
+
+    ok, _reason = await safety.check_ai_output(user, text, scene=2)
+    if not ok:
+        return "empty"
     actions = [a for a in result.actions if a.get("type") == "proposal_created"]
     s.add(Message(user_id=user.id, role="assistant", text=text, channel="push", actions=actions or None))
     channel = "chat"

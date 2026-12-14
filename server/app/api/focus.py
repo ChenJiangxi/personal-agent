@@ -5,7 +5,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ..models import FocusSession, User
-from ..services import focus, records
+from ..services import focus, records, safety
 from .deps import current_user, get_session
 
 router = APIRouter()
@@ -19,6 +19,7 @@ class FocusIn(BaseModel):
 
 @router.post("/focus")
 async def start(body: FocusIn, user: User = Depends(current_user), s: AsyncSession = Depends(get_session)):
+    await safety.enforce_user_text(user, body.title, scene=2)
     try:
         f = await focus.start(s, user, minutes=body.minutes, item_id=body.item_id, title=body.title)
     except ValueError as e:

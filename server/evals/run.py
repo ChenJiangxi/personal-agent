@@ -6,7 +6,7 @@
 
 用法（在 server/ 下）：
     LLM_BASE_URL=... LLM_API_KEY=... python evals/run.py [场景名 …]
-    # 本机：secret exec DEEPSEEK_API_KEY DEEPSEEK_BASE_URL -- python -I evals/run.py
+    # 本机：secret exec PERSONAL_AGENT_DEEPSEEK_API_KEY -- python -I evals/run.py
 环境变量：LLM_MODEL（默认 deepseek-flash）、LLM_EXTRA_BODY（默认关掉思考）、EVAL_CONCURRENCY（默认 4）、EVAL_REPORT（结果 JSON 存哪，默认不存）
 """
 
@@ -31,7 +31,7 @@ os.environ.update({
     "OA_APPID": "wx_oa_eval", "OA_SECRET": "dummy", "OA_TOKEN": "dummy", "OA_AES_KEY": "",
     "MP_APPID": "wx_mp_eval", "MP_SECRET": "dummy", "MP_REMINDER_TEMPLATE_ID": "tpl_eval",
     "LLM_BASE_URL": os.environ.get("LLM_BASE_URL") or os.environ.get("DEEPSEEK_BASE_URL") or "https://api.deepseek.com",
-    "LLM_API_KEY": os.environ.get("LLM_API_KEY") or os.environ.get("DEEPSEEK_API_KEY") or "",
+    "LLM_API_KEY": os.environ.get("LLM_API_KEY") or os.environ.get("PERSONAL_AGENT_DEEPSEEK_API_KEY") or os.environ.get("DEEPSEEK_API_KEY") or "",
     "LLM_MODEL": os.environ.get("LLM_MODEL") or "deepseek-flash",
     # DeepSeek V4 默认开「思考」；评测和线上一样关掉（要测思考模式就设 LLM_EXTRA_BODY={}）
     "LLM_EXTRA_BODY": os.environ.get("LLM_EXTRA_BODY", '{"thinking":{"type":"disabled"}}'),

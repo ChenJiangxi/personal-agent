@@ -19,20 +19,39 @@
       </view>
     </view>
     <!-- 聊天页不显示页签栏：去「今天」「功能」从这里进；「我的」在那两页的页签栏里 -->
-    <view class="head-actions">
-      <view class="head-btn" hover-class="pressed-fade" hover-stay-time="80" bindtap="openBoard" aria-role="button" aria-label="今天{{boardBadge ? '，' + boardBadge + ' 件待处理' : ''}}">
-        <image class="head-btn-icon" src="/assets/tab/today.png" mode="aspectFit" />
+    <view class="head-actions" style="height: {{headH}}px">
+      <view class="head-btn" hover-class="pressed" hover-stay-time="80" bindtap="openBoard" aria-role="button" aria-label="今天{{boardBadge ? '，' + boardBadge + ' 件待处理' : ''}}">
+        <image class="head-btn-icon" src="/assets/icons/calendar.svg" mode="aspectFit" />
         <text wx:if="{{boardBadge}}" class="head-badge num">{{boardBadge}}</text>
       </view>
-      <view class="head-btn" hover-class="pressed-fade" hover-stay-time="80" bindtap="openLibrary" aria-role="button" aria-label="功能">
-        <image class="head-btn-icon" src="/assets/tab/apps.png" mode="aspectFit" />
+      <view class="head-sep" aria-hidden="true"></view>
+      <view class="head-btn" hover-class="pressed" hover-stay-time="80" bindtap="openLibrary" aria-role="button" aria-label="功能">
+        <image class="head-btn-icon" src="/assets/icons/layout.svg" mode="aspectFit" />
       </view>
+    </view>
+  </view>
+
+  <view
+    wx:if="{{memberBanner}}"
+    class="mem-banner"
+    hover-class="pressed-fade"
+    hover-stay-time="80"
+    bindtap="onMemberOpen"
+    aria-role="link"
+    aria-label="{{memberBanner.text}}，点此续费"
+  >
+    <view class="mem-banner-dot" aria-hidden="true"></view>
+    <text class="grow mem-banner-text ellipsis">{{memberBanner.text}}</text>
+    <text class="mem-banner-cta">{{memberBanner.action}}</text>
+    <view class="mem-banner-x" hover-class="pressed-fade" catchtap="onDismissMemberBanner" aria-role="button" aria-label="暂不提示">
+      <image class="icon-s" src="/assets/icons/close.svg" mode="aspectFit" />
     </view>
   </view>
 
   <scroll-view
     class="list"
     scroll-y
+    bindtap="onListTap"
     bindscroll="onListScroll"
     scroll-top="{{scrollTop}}"
     scroll-into-view="{{scrollIntoView}}"
@@ -52,9 +71,9 @@
     </view>
 
     <view wx:elif="{{!messages.length}}" class="welcome">
-      <image class="welcome-mascot rise" src="{{avatar}}" mode="aspectFit" aria-label="{{agentName}}" />
+      <view class="welcome-badge rise"><image class="welcome-mascot" src="{{avatar}}" mode="aspectFit" aria-label="{{agentName}}" /></view>
       <view class="welcome-title rise rise-1">我是{{agentName}}</view>
-      <view class="t-body c-2 welcome-text rise rise-2">设提醒、加清单、记账、记住家人，直接跟我说。</view>
+      <view class="t-body c-2 welcome-text rise rise-2">提醒、邮件账单、自动化、收藏文档与生活琐事，直接跟我说。</view>
       <view wx:if="{{emptyIdeas.length}}" class="welcome-thought rise rise-3">
         <view class="t-micro c-2 welcome-thought-head">我想到可以先帮你做这些</view>
         <view
@@ -95,6 +114,10 @@
             <view class="t-caption welcome-idea-text">{{item.text}}</view>
           </view>
         </view>
+      </view>
+      <view class="welcome-more row rise rise-5" hover-class="pressed-fade" hover-stay-time="80" bindtap="openIntro" aria-role="link">
+        <text class="t-caption c-accent welcome-more-text">看看完整功能介绍（邮箱、自动化、Word 导出等）</text>
+        <image class="icon-s" src="/assets/icons/chevron.svg" mode="aspectFit" />
       </view>
     </view>
 
@@ -956,10 +979,10 @@
         </view>
       </block>
     </block>
-    <view class="list-end" style="{{endPad ? 'height: ' + endPad + 'px' : ''}}"></view>
+    <view class="list-end"></view>
   </scroll-view>
 
-  <view class="composer-wrap {{barHidden ? 'cw-low' : ''}}">
+  <view class="composer-wrap {{kbHeight ? 'cw-kb' : ''}}" style="{{kbHeight ? 'padding-bottom: ' + (kbHeight + 6) + 'px' : ''}}">
     <!-- 录音中：浮在输入栏上方 -->
     <view wx:if="{{rec.active}}" class="rec card {{rec.cancel ? 'rec-cancel' : ''}}" aria-live="polite">
       <view wx:if="{{rec.phase === 'recognizing'}}" class="row">
@@ -1008,27 +1031,6 @@
       </view>
     </scroll-view>
 
-    <!-- 输入框为空、正在输入时的示例；聊天还没开始时上面已经有一列了 -->
-    <scroll-view
-      wx:if="{{inputFocused && !hasInput && !pending.length && !streaming && !rec.active && messages.length}}"
-      class="ideas"
-      scroll-x
-      enhanced
-      show-scrollbar="{{false}}"
-    >
-      <view
-        wx:for="{{suggestions}}"
-        wx:key="text"
-        class="idea t-caption"
-        hover-class="pressed"
-        hover-stay-time="80"
-        data-index="{{index}}"
-        bindtap="onSuggest"
-        aria-role="button"
-        aria-label="{{item.attach ? '选文件并填入：' : '填入：'}}{{item.text}}"
-      ><image class="clay idea-clay" src="{{item.clay}}" mode="aspectFit" /><text>{{item.text}}</text></view>
-    </scroll-view>
-
     <view class="composer card">
       <view
         class="plus {{streaming ? 'plus-off' : ''}}"
@@ -1040,24 +1042,29 @@
       >
         <image class="plus-icon" src="/assets/icons/plus.svg" mode="aspectFit" />
       </view>
-      <textarea
-        class="composer-input"
-        value="{{input}}"
-        placeholder="{{pending.length ? '说点什么，或直接发送' : '跟' + agentName + '说…'}}"
-        aria-label="发给{{agentName}}的消息"
-        placeholder-class="composer-ph"
-        auto-height
-        maxlength="1000"
-        cursor-spacing="24"
-        show-confirm-bar="{{false}}"
-        disable-default-padding
-        confirm-type="send"
-        bindinput="onInput"
-        bindlinechange="measureBottom"
-        bindfocus="onInputFocus"
-        bindblur="onInputBlur"
-        bindconfirm="onSend"
-      />
+      <view class="composer-field">
+        <textarea
+          class="composer-input"
+          value="{{input}}"
+          placeholder="{{pending.length ? '说点什么，或直接发送' : '跟' + agentName + '说…'}}"
+          aria-label="发给{{agentName}}的消息"
+          placeholder-class="composer-ph"
+          auto-height
+          maxlength="1000"
+          adjust-position="{{false}}"
+          hold-keyboard="{{true}}"
+          cursor-spacing="16"
+          show-confirm-bar="{{false}}"
+          disable-default-padding="{{true}}"
+          confirm-type="send"
+          bindinput="onInput"
+          bindlinechange="onLineChange"
+          bindfocus="onInputFocus"
+          bindblur="onInputBlur"
+          bindkeyboardheightchange="onKeyboardHeightChange"
+          bindconfirm="onSend"
+        />
+      </view>
       <view
         wx:if="{{showMic}}"
         class="send mic {{rec.active ? 'mic-on' : ''}} {{streaming ? 'send-off' : ''}}"
@@ -1081,6 +1088,24 @@
       >
         <image class="send-icon" src="/assets/icons/send.svg" mode="aspectFit" />
       </view>
+    </view>
+
+    <!-- 输入框为空、正在输入时的示例：固定置于 composer 之后并以绝对定位浮于其上，避免聚焦瞬间插入原生 scroll-view 导致 iOS textarea 失焦 -->
+    <view
+      class="ideas-bar {{inputFocused && !hasInput && !pending.length && !streaming && !rec.active && messages.length ? 'ideas-bar-on' : ''}}"
+      aria-hidden="{{!(inputFocused && !hasInput && !pending.length && !streaming && !rec.active && messages.length)}}"
+    >
+      <view
+        wx:for="{{suggestions}}"
+        wx:key="text"
+        class="idea t-caption"
+        hover-class="pressed"
+        hover-stay-time="80"
+        data-index="{{index}}"
+        catchtap="onSuggest"
+        aria-role="button"
+        aria-label="{{item.attach ? '选文件并填入：' : '填入：'}}{{item.text}}"
+      ><image class="clay idea-clay" src="{{item.clay}}" mode="aspectFit" /><text>{{item.text}}</text></view>
     </view>
   </view>
 </view>

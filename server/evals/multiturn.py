@@ -4,7 +4,7 @@
 能抓到只在多轮里出现的问题（2026-12-11 就是这样抓到「模型照抄历史里的（这一轮办了：…）、说改好了却没调工具」）。
 没有自动判分：打印对话和它记下的东西，人来看。数据在临时目录，跑完删掉。
 
-用法（在 server/ 下）：secret exec DEEPSEEK_API_KEY DEEPSEEK_BASE_URL -- python -I evals/multiturn.py
+用法（在 server/ 下）：secret exec PERSONAL_AGENT_DEEPSEEK_API_KEY -- python -I evals/multiturn.py
 """
 import asyncio
 import json
@@ -141,7 +141,9 @@ def dump_state(uid, title):
 
 
 async def main():
-    key, base = os.environ["DEEPSEEK_API_KEY"], os.environ["DEEPSEEK_BASE_URL"]
+    key = (os.environ.get("LLM_API_KEY") or os.environ.get("PERSONAL_AGENT_DEEPSEEK_API_KEY")
+           or os.environ["DEEPSEEK_API_KEY"])
+    base = os.environ.get("LLM_BASE_URL") or os.environ.get("DEEPSEEK_BASE_URL") or "https://api.deepseek.com"
     for f in TMP.glob("agent.db*"):
         f.unlink()
     env = server_env(DB, PORT, base, key)

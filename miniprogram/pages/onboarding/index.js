@@ -2,6 +2,7 @@
 // ?edit=1 保留「我的」里的身份编辑，不重新走首次引导。
 const api = require('../../utils/api')
 const subscribe = require('../../utils/subscribe')
+const oa = require('../../utils/oa')
 const { AVATARS, DEFAULT_NAME, avatarSrc, validKey } = require('../../utils/avatar')
 
 const CONSENT_VERSION = '2026-11-30'
@@ -19,7 +20,7 @@ const STEP_TITLES = ['先了解，再开始', '认识一下', '默认城市和�
 const MAX_NAME = 12
 
 function progress(step) {
-  return [1, 2, 3, 4].map((n) => ({ key: n, on: step >= n }))
+  return [1, 2, 3, 4].map((n) => ({ key: n, on: step >= n, cur: step === n }))
 }
 
 Page({
@@ -50,7 +51,8 @@ Page({
     templateId: '',
     noticePending: false,
     noticeText: '还没有选择。可以跳过，之后再到「我的」里设置。',
-    oaName: '服务号',
+    oaName: 'Foldie记事柴',
+    oaUsername: '',
     hasOa: false,
     oaChecking: false,
     oaText: '关注后，聊天和提醒也能发到服务号；不是必须开启。',
@@ -58,12 +60,14 @@ Page({
     saveError: '',
     done: false,
     savedName: '',
-    // 先只说最常用的四件：提醒、清单、记账、记人（其余在「功能」页，用到时它也会主动拿出来）
+    // 展示最打动人的六大核心能力：邮箱账单、提醒追问、自动化调研、收藏导 Word、早报记账、身边的人与健康
     abilities: [
-      { clay: 'remind', tone: 'tone-persimmon', title: '提醒', text: '说一句就设好，到点在微信里叫你' },
-      { clay: 'lists', tone: 'tone-berry', title: '清单', text: '要做的、要买的随口加进去，做完勾掉' },
-      { clay: 'money', tone: 'tone-mint', title: '记账', text: '一句话记一笔，月底看钱花在哪' },
-      { clay: 'people', tone: 'tone-coral', title: '记人', text: '家人的生日和喜好，到日子提前告诉你' }
+      { clay: 'mail', tone: 'tone-sky', title: '邮箱与账单', text: '连上 QQ/163/企业微信邮箱，自动挑重点邮件、记账单设还款提醒、代写回信' },
+      { clay: 'remind', tone: 'tone-persimmon', title: '提醒与帮家人', text: '自动跳过法定节假日、没回按节奏追问，还能生成卡片帮家人设提醒' },
+      { clay: 'auto', tone: 'tone-amber', title: '自动化与盯变化', text: '设「当……就……」后台自动跑，盯降价、做调研整理成带来源的文档' },
+      { clay: 'saved', tone: 'tone-berry', title: '收藏与 Word 导出', text: '转发文章、截图、PDF/Word 自动提要点；起草纪要与请假条一键导 Word' },
+      { clay: 'money', tone: 'tone-mint', title: '记账、清单与早报', text: '随口记账加清单，每天早报汇总天气、日程、账单和关注的话题' },
+      { clay: 'people', tone: 'tone-coral', title: '身边的人与健康', text: '记住家人农历生日与喜好、共享家庭清单，还能记体检单和录音纪要' }
     ],
     // 第一句是 2 分钟后的提醒：当场就能看到提醒怎么到你手上，送不到它会直接说
     samples: ['2 分钟后提醒我喝口水', '把买牛奶、交水费加到清单', '午饭花了 38', '妈妈生日是农历十月初八，记一下']
@@ -129,7 +133,8 @@ Page({
       briefing: d.briefing !== undefined ? !!d.briefing : u.briefing !== false,
       briefingTime: d.briefingTime || u.briefing_time || '07:30',
       templateId: cfg.reminder_template_id || '',
-      oaName: cfg.oa_name || '服务号',
+      oaName: cfg.oa_name || 'Foldie记事柴',
+      oaUsername: cfg.oa_username || '',
       hasOa: !!u.has_oa,
       oaText: u.has_oa ? '服务号已连接，不需要再设置。' : '关注后，聊天和提醒也能发到服务号；不是必须开启。'
     })
@@ -293,8 +298,15 @@ Page({
     })
   },
 
+  onOpenOa() {
+    oa.openProfile({
+      username: this.data.oaUsername,
+      name: this.data.oaName
+    })
+  },
+
   onCopyOa() {
-    wx.setClipboardData({ data: this.data.oaName })
+    this.onOpenOa()
   },
 
   onRefreshOa() {
@@ -370,6 +382,10 @@ Page({
   leave() {
     if (getCurrentPages().length > 1) wx.navigateBack()
     else wx.switchTab({ url: '/pages/me/index' })
+  },
+
+  openIntro() {
+    wx.navigateTo({ url: '/pages/intro/index' })
   },
 
   onSample(e) {

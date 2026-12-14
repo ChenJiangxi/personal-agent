@@ -37,7 +37,8 @@ log = logging.getLogger(__name__)
 
 WINDOW = timedelta(hours=48) - timedelta(minutes=5)  # 留 5 分钟余量
 WINDOW_MAX = 5
-OA_TEXT_LIMIT = 600  # 一条客服消息里放的字数上限（字节上限约 2048，中文按 3 字节算）
+OA_TEXT_LIMIT = 600  # 一条客服消息里放的字数上限
+OA_BYTE_LIMIT = 1950  # 微信客服文本硬上限 2048 字节（留出末尾追回/提示语余量）
 
 
 def window_left(user: User) -> int:
@@ -97,7 +98,12 @@ async def _keep_alive(s: AsyncSession, user: User, text: str, exclude_id: int | 
     if window_left(user) != 1 or "回我一句" in text:
         return text
     n = await _ontime_ahead(s, user, utcnow() + timedelta(days=7), exclude_id)
-    return text + (f"\n（后面还有 {n} 个提醒，回我一句随便什么，我才能接着在这里叫你）" if n else "")
+    if not n:
+        return text
+    note = f"\n（后面还有 {n} 个提醒，回我一句随便什么，我才能接着在这里叫你）"
+    if len((text + note).encode("utf-8")) > 2048:
+        return text
+    return text + note
 
 
 def open_window(user: User) -> None:
@@ -105,12 +111,12 @@ def open_window(user: User) -> None:
     user.oa_window_sent = 0
 
 
-async def send_oa(s: AsyncSession, user: User, text: str) -> bool:
-    """在窗口内发一条服务号客服消息，成功时计数。"""
+async def send_oa(s: AsyncSession, user: User, text: str, *, ai: bool = False) -> bool:
+    """在窗口内发一条服务号客服消息，成功时计数。默认 ai=False，不附带微信第三方 AI 标识。"""
     if window_left(user) <= 0:
         return False
     try:
-        await oa.send_text(user.oa_openid, text)
+        await oa.send_text(user.oa_openid, text, ai=ai)
     except WeChatAPIError as e:
         log.warning("服务号客服消息发送失败 user=%s：%s", user.id, e)
         if e.errcode in oa.WINDOW_ERRORS:
@@ -128,10 +134,30 @@ async def send_oa(s: AsyncSession, user: User, text: str) -> bool:
     return True
 
 
-def fit_oa(text: str, more_link: str) -> str:
-    if len(text) <= OA_TEXT_LIMIT:
+def _clip_utf8(text: str, max_bytes: int) -> str:
+    """按字节上限截断，不把多字节字符劈成乱码。"""
+    if max_bytes <= 0:
+        return ""
+    raw = text.encode("utf-8")
+    if len(raw) <= max_bytes:
         return text
-    return text[: OA_TEXT_LIMIT - 20].rstrip() + "…\n" + more_link
+    return raw[:max_bytes].decode("utf-8", errors="ignore")
+
+
+def fit_oa(text: str, more_link: str, *, suffix: str = "") -> str:
+    """控制客服文本消息同时不超过字数与 2048 UTF-8 字节限制；超长时截断正文并保留结尾链接与提示。"""
+    suffix_bytes = len(suffix.encode("utf-8"))
+    if suffix_bytes > OA_BYTE_LIMIT:
+        return _clip_utf8(text + suffix, OA_BYTE_LIMIT)
+    if len(text) <= OA_TEXT_LIMIT and len(text.encode("utf-8")) + suffix_bytes <= OA_BYTE_LIMIT:
+        return text + suffix
+    tail = (f"…\n{more_link}" if more_link else "…") + suffix
+    tail_bytes = len(tail.encode("utf-8"))
+    if tail_bytes >= OA_BYTE_LIMIT:
+        return _clip_utf8(suffix or tail, OA_BYTE_LIMIT)
+    head = text[: max(0, OA_TEXT_LIMIT - 20)]
+    head = _clip_utf8(head, OA_BYTE_LIMIT - tail_bytes).rstrip()
+    return head + tail
 
 
 def mp_link(text: str, path: str) -> str:
@@ -217,7 +243,7 @@ async def deliver(s: AsyncSession, user: User, r: Reminder, occ: Occurrence, *, 
     token = _net_error.set(False)
     try:
         if await oa_allowed(s, user, kind, exclude_id=r.id) and await send_oa(
-                s, user, await _keep_alive(s, user, oa_text, r.id) if kind == "ontime" else oa_text):
+                s, user, await _keep_alive(s, user, oa_text, r.id) if kind == "ontime" else oa_text, ai=False):
             channel = "oa"
         elif await mp_allowed(s, user, kind, exclude_id=r.id) and await send_mp(
                 s, user, _occ_page(occ), compose_mp(r, occ, nag, user)):
@@ -246,7 +272,7 @@ async def send_heads_up(s: AsyncSession, user: User, r: Reminder) -> str | None:
     text = f"⏳ 还有 {mins} 分钟：{r.title}（{local:%H:%M}）" + (f"\n{r.lead_note}" if r.lead_note else "")
     channel = None
     # 正点那条也算在「后面的到点提醒」里，会给它留名额
-    if await oa_allowed(s, user, "heads_up") and await send_oa(s, user, text):
+    if await oa_allowed(s, user, "heads_up") and await send_oa(s, user, text, ai=False):
         channel = "oa"
     else:
         if await mp_allowed(s, user, "heads_up") and await send_mp(
@@ -261,11 +287,12 @@ async def send_heads_up(s: AsyncSession, user: User, r: Reminder) -> str | None:
 
 
 async def send_free(s: AsyncSession, user: User, oa_text: str, page: str, mp_values: dict[str, str],
-                    actions: list[dict] | None = None, record_always: bool = False, kind: str = "extra") -> str | None:
+                    actions: list[dict] | None = None, record_always: bool = False, kind: str = "extra",
+                    *, ai: bool = False) -> str | None:
     """发一条不属于某次提醒的主动消息（家人状态通知、后台任务结果等），同样先服务号后订阅消息。
     record_always：发不出去也记进聊天记录（小程序里能看到结果卡片）。"""
     channel = None
-    if await oa_allowed(s, user, kind) and await send_oa(s, user, oa_text):
+    if await oa_allowed(s, user, kind) and await send_oa(s, user, oa_text, ai=ai):
         channel = "oa"
     elif await mp_allowed(s, user, kind) and await send_mp(s, user, page, mp_values):
         channel = "mp"

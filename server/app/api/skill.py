@@ -16,6 +16,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from ..agent import tools
 from ..locks import user_lock
 from ..models import Reminder, User
+from ..services import safety
 from ..timeutil import human_time
 from .deps import current_user, get_session
 
@@ -37,19 +38,21 @@ class AskIn(BaseModel):
 @router.post("/ask")
 async def ask(body: AskIn, user: User = Depends(current_user), s: AsyncSession = Depends(get_session)):
     from ..services import chat
-    from ..wechat import mp
-    from .chat import BLOCKED_INPUT, BLOCKED_OUTPUT
 
     text = body.text.strip()
     # 和小程序聊天一样，进出都过内容安全检查
-    if user.mp_openid and await mp.msg_sec_check(user.mp_openid, text) == "risky":
-        return {"text": BLOCKED_INPUT, "actions": [], "page": "pages/chat/index"}
+    in_ok, in_reason = await safety.check_text(user, text, scene=2)
+    if not in_ok:
+        msg = safety.UNAVAILABLE_INPUT if in_reason == "wechat_unavailable" else safety.BLOCKED_CHAT_INPUT
+        return {"text": msg, "actions": [], "page": "pages/chat/index"}
     async with user_lock(user.id):
         result, _asked, reply = await chat.handle(s, user, text, "mp")
         final = result.text
-        if user.mp_openid and await mp.msg_sec_check(user.mp_openid, final) == "risky":
-            await chat.replace_reply(s, reply, BLOCKED_OUTPUT)
-            final = BLOCKED_OUTPUT
+        out_ok, _out_reason = await safety.check_ai_output(user, final, scene=2)
+        if not out_ok:
+            await chat.replace_reply(s, reply, safety.BLOCKED_OUTPUT)
+            final = safety.BLOCKED_OUTPUT
+            result.actions = []
     kinds = [a.get("type") for a in result.actions or [] if a.get("type") != "memories_used"]
     return {"text": final, "actions": kinds, "page": "pages/chat/index"}
 
@@ -63,6 +66,7 @@ class ReminderIn(BaseModel):
 
 @router.post("/reminder")
 async def reminder(body: ReminderIn, user: User = Depends(current_user), s: AsyncSession = Depends(get_session)):
+    await safety.enforce_user_text(user, body.title, body.note, scene=2)
     args = {"title": body.title, "note": body.note}
     if body.repeat:
         args["repeat"] = body.repeat
@@ -100,6 +104,7 @@ class ListIn(BaseModel):
 
 @router.post("/list")
 async def add_list(body: ListIn, user: User = Depends(current_user), s: AsyncSession = Depends(get_session)):
+    await safety.enforce_user_text(user, body.list, *body.items, scene=2)
     await _exec(s, user, "add_list_items", {"list": body.list, "items": body.items})
     return {"text": f"记到「{body.list}」：{'、'.join(body.items)}", "page": "pages/records/index"}
 
@@ -112,6 +117,7 @@ class ExpenseIn(BaseModel):
 
 @router.post("/expense")
 async def expense(body: ExpenseIn, user: User = Depends(current_user), s: AsyncSession = Depends(get_session)):
+    await safety.enforce_user_text(user, body.category, body.note, scene=2)
     args = {"amount": body.amount, "note": body.note}
     if body.category:
         args["category"] = body.category

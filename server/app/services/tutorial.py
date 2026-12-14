@@ -11,7 +11,7 @@ from ..models import User
 from ..reminders import delivery
 from ..schemas import agent_name_of
 
-START, SKIP_STEP, SKIP_ALL = "带柴上岗", "跳过", "跳过教程"
+START, SKIP_STEP, SKIP_ALL, FEATURES = "带柴上岗", "跳过", "跳过教程", "功能介绍"
 OFFERED, DONE = 8, 9
 
 STEPS = {
@@ -31,12 +31,41 @@ def _hi(user: User) -> str:
     return f"{user.user_title}好！" if user.user_title else "你好！"
 
 
+def features_text(user: User, *, first: bool = False) -> str:
+    """关注后的核心功能介绍，或用户发「功能介绍」时的速览，附直达小程序链接。"""
+    intro_link = delivery.mp_link("查看完整功能介绍", "pages/intro/index")
+    mail_link = delivery.mp_link("去连接邮箱", "pages/mail/index")
+    head = (
+        f"{_hi(user)}我是{agent_name_of(user)}，住在你微信里的全能私人助理。\n"
+        "服务号和小程序自动互通，平时直接在这里发文字、语音、图片或转发文章就行：\n\n"
+    ) if first else f"这是{agent_name_of(user)}最拿手的几件事：\n\n"
+    return (
+        f"{head}"
+        "📧 邮箱与账单自动管\n"
+        "连上 QQ/163/企业微信邮箱，每天自动挑重点邮件、识别账单设还款提醒，代写回信等你点头再发。\n\n"
+        "⏰ 聪明提醒 & 帮家人设提醒\n"
+        "自动跳法定节假日、会前提前叫、没回会追问；还能生成卡片帮父母/伴侣设提醒，并同步手机日历。\n\n"
+        "⚡ 自动化盯变化 & 后台调研\n"
+        "设「当……就……」自动跑，盯机票降价/官网通知，后台查资料成文档并一键导出 Word。\n\n"
+        "🗂 转发收藏、记账、早报与身边的人\n"
+        "转发文章/截图/PDF 说「存一下」自动提要点；随口记账、记家人农历生日、每天收早报。\n\n"
+        f"👉 {intro_link} ｜ {mail_link}"
+    )
+
+
 def offer_text(user: User, *, first: bool) -> str:
-    head = (f"{_hi(user)}我是{agent_name_of(user)}，住在你微信里的私人助理。\n\n"
-            "怕忘的事、要按时做的事、想记的账和想法，都可以交给我。\n\n") if first else ""
-    return (f"{head}花一分钟带我上岗，试试最常用的几件事：\n"
+    if first:
+        return (
+            f"{features_text(user, first=True)}\n\n"
+            "花一分钟带我上岗，试试最常用的几件事：\n"
             f"{_tap(START, 1)}\n{_tap(SKIP_ALL, 2)}\n\n"
-            "点上面的字没反应的话，直接发这几个字也行。")
+            "点上面的字没反应的话，直接发这几个字也行。"
+        )
+    return (
+        "不知道先试什么？花 1 分钟带你真用一遍，或直接发一句你想办的事：\n"
+        f"{_tap(START, 1)}\n{_tap(FEATURES, 4)}\n{_tap(SKIP_ALL, 2)}\n\n"
+        "点上面的蓝字没反应的话，直接打字发我也可以。"
+    )
 
 
 def step_text(n: int) -> str:
@@ -60,14 +89,16 @@ def _advance(user: User) -> str:
 
 
 def command(user: User, text: str) -> str | None:
-    """教程口令：返回要回的话；不是口令返回 None，照常交给模型。"""
+    """教程与功能速览口令：返回要回的话；不是口令返回 None，照常交给模型。"""
     t = (text or "").strip()
+    if t in (FEATURES, "查看功能介绍"):
+        return features_text(user, first=False)
     if t == START:
         user.oa_tutorial = 1
         return step_text(1)
     if t == SKIP_ALL:
         user.oa_tutorial = DONE
-        return f"好，有事直接跟我说就行。想再走一遍教程，发「{START}」。"
+        return f"好，有事直接跟我说就行。想看我能做什么发「{FEATURES}」，想再走教程发「{START}」。"
     if t == SKIP_STEP and 1 <= (user.oa_tutorial or 0) <= 4:
         return _advance(user)
     return None

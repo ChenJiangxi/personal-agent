@@ -8,7 +8,7 @@ from sqlalchemy import case, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ..models import AutomationRun, ToolCall, User
-from ..services import automations as auto
+from ..services import automations as auto, safety
 from ..timeutil import utcnow
 from .deps import current_user, get_session
 
@@ -53,6 +53,7 @@ class AutomationPatch(BaseModel):
 async def patch_automation(aid: int, body: AutomationPatch, user: User = Depends(current_user),
                            s: AsyncSession = Depends(get_session)):
     a = await _own(s, user, aid)
+    await safety.enforce_user_text(user, body.title, scene=2)
     await auto.update_fields(s, user, a, enabled=body.enabled, title=body.title)
     await s.commit()
     last = (await auto.last_runs(s, [a.id])).get(a.id)

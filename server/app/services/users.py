@@ -131,6 +131,11 @@ async def merge(s: AsyncSession, primary: User, secondary: User) -> User:
     if extra:
         base = primary.member_until if primary.member_until and primary.member_until > now else now
         primary.member_until = base + extra
+    if secondary.member_expiry_reminded_until and (
+        primary.member_expiry_reminded_until is None
+        or secondary.member_expiry_reminded_until > primary.member_expiry_reminded_until
+    ):
+        primary.member_expiry_reminded_until = secondary.member_expiry_reminded_until
 
     fields = {
         "unionid": secondary.unionid,
@@ -138,6 +143,16 @@ async def merge(s: AsyncSession, primary: User, secondary: User) -> User:
         "oa_openid": secondary.oa_openid,
     }
     window = (secondary.oa_window_opened_at, secondary.oa_window_sent, secondary.oa_subscribed)
+    profile_carry = {
+        "onboarded": secondary.onboarded,
+        "privacy_version": secondary.privacy_version,
+        "privacy_accepted_at": secondary.privacy_accepted_at,
+        "oa_tutorial": secondary.oa_tutorial,
+        "agent_name": secondary.agent_name,
+        "city": secondary.city,
+        "lat": secondary.lat,
+        "lon": secondary.lon,
+    }
     # 先清掉 secondary 的唯一字段并删除，再写到 primary，避免唯一约束冲突
     secondary.unionid = secondary.mp_openid = secondary.oa_openid = None
     await s.flush()
@@ -148,6 +163,17 @@ async def merge(s: AsyncSession, primary: User, secondary: User) -> User:
             setattr(primary, k, v)
     if fields["oa_openid"] and primary.oa_openid == fields["oa_openid"]:
         primary.oa_window_opened_at, primary.oa_window_sent, primary.oa_subscribed = window
+    if profile_carry["onboarded"] and not primary.onboarded:
+        primary.onboarded = True
+    if profile_carry["privacy_version"] and not primary.privacy_version:
+        primary.privacy_version = profile_carry["privacy_version"]
+        primary.privacy_accepted_at = profile_carry["privacy_accepted_at"]
+    if (profile_carry["oa_tutorial"] or 0) > (primary.oa_tutorial or 0):
+        primary.oa_tutorial = profile_carry["oa_tutorial"]
+    if profile_carry["agent_name"] and not primary.agent_name:
+        primary.agent_name = profile_carry["agent_name"]
+    if profile_carry["city"] and not primary.city:
+        primary.city, primary.lat, primary.lon = profile_carry["city"], profile_carry["lat"], profile_carry["lon"]
     await s.flush()
     return primary
 
@@ -159,13 +185,33 @@ async def _merge_later_tables(s: AsyncSession, primary: User, secondary: User) -
     )
 
     from ..models import (
-        Automation, AutomationRun, Briefing, ChatRequest, HealthMetric, Idea, JournalEntry, LabReport, Meal, Medication, Recording,
-        StepDay, ToolCall, Topic, Trace,
+        Automation, AutomationRun, Briefing, ChatRequest, FocusSession, HealthMetric, Idea, JournalEntry, LabReport,
+        LoginEvent, Meal, Medication, ProductEvent, Recording, StepDay, ToolCall, Topic, Trace, UsageDaily,
     )
 
     for model in (Goal, GoalStep, Document, SavedItem, Person, Space, Bill, Idea, Automation, AutomationRun, ToolCall,
-                  Topic, Trace, HealthMetric, LabReport, Meal, Medication, Recording):
+                  Topic, Trace, HealthMetric, LabReport, Meal, Medication, Recording, FocusSession):
         await s.execute(update(model).where(model.user_id == secondary.id).values(user_id=primary.id))
+    # 每日用量按天合并（同一天把两边条数相加），避免合并后重复计数或丢失限额
+    sec_usage = (await s.execute(select(UsageDaily).where(UsageDaily.user_id == secondary.id))).scalars().all()
+    if sec_usage:
+        pri_usage = {
+            u.day: u
+            for u in (await s.execute(select(UsageDaily).where(UsageDaily.user_id == primary.id))).scalars().all()
+        }
+        for u in sec_usage:
+            if u.day in pri_usage:
+                p_u = pri_usage[u.day]
+                p_u.calls = (p_u.calls or 0) + (u.calls or 0)
+                p_u.prompt_tokens = (p_u.prompt_tokens or 0) + (u.prompt_tokens or 0)
+                p_u.completion_tokens = (p_u.completion_tokens or 0) + (u.completion_tokens or 0)
+                p_u.messages = (p_u.messages or 0) + (u.messages or 0)
+                await s.delete(u)
+            else:
+                u.user_id = primary.id
+    await s.execute(update(ProductEvent).where(ProductEvent.user_id == secondary.id).values(user_id=primary.id))
+    await s.execute(update(LoginEvent).where(LoginEvent.user_id == secondary.id).values(user_id=primary.id))
+    await s.execute(update(User).where(User.referred_by == secondary.id).values(referred_by=primary.id))
     # 聊天去重编号也随账号走；两边碰巧同号时保留主账号记录，避免重试再次执行。
     request_ids = set((await s.execute(select(ChatRequest.client_request_id).where(
         ChatRequest.user_id == primary.id))).scalars())

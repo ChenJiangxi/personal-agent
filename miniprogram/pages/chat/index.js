@@ -734,6 +734,7 @@ Page({
     statusLive: false,
     templateId: '',
     lowCredits: false,
+    memberBanner: null,
     suggestions: SUGGESTIONS,
     // 空状态上面的「它想到的」前两条
     emptyIdeas: [],
@@ -746,7 +747,8 @@ Page({
     rec: { active: false, phase: '', seconds: 0, cancel: false },
     barHidden: true, // 聊天页不显示页签栏：去别的页从顶栏右边的「今天」「功能」进
     boardBadge: '',
-    endPad: 0
+    endPad: 0,
+    kbHeight: 0
   },
 
   onLoad() {
@@ -754,6 +756,8 @@ Page({
     this.skipNextShowRefresh = true
     this.liveStatus = ''
     this.idle = null
+    this._onKb = (res) => this.applyKeyboardHeight(res && res.height)
+    if (wx.onKeyboardHeightChange) wx.onKeyboardHeightChange(this._onKb)
     this.setData(Object.assign(headerBox(), identity()))
     this.renderStatus()
     this.loadLatest()
@@ -781,6 +785,7 @@ Page({
   },
 
   onUnload() {
+    if (this._onKb && wx.offKeyboardHeightChange) wx.offKeyboardHeightChange(this._onKb)
     if (this.stream) this.stream.abort()
     this.stopWaitReply()
     clearTimeout(this.flushTimer)
@@ -850,7 +855,8 @@ Page({
       const user = g.user || {}
       this.setData(Object.assign({
         templateId: cfg.reminder_template_id || '',
-        lowCredits: (user.credits || 0) < LOW_CREDITS
+        lowCredits: (user.credits || 0) < LOW_CREDITS,
+        memberBanner: member.expiryBanner(user, cfg)
       }, identity()))
     }).catch(() => {})
   },
@@ -899,6 +905,10 @@ Page({
     wx.switchTab({ url: '/pages/library/index' })
   },
 
+  openIntro() {
+    wx.navigateTo({ url: '/pages/intro/index' })
+  },
+
   // ---------- 历史 ----------
 
   applyServer(items) {
@@ -915,7 +925,7 @@ Page({
         hasMore: !!res.has_more,
         loading: false
       }, () => {
-        this.scrollToBottom()
+        if (raw.length) this.scrollToBottom()
         if (this.pendingSend) {
           const text = this.pendingSend
           this.pendingSend = ''
@@ -1015,44 +1025,83 @@ Page({
     const item = SUGGESTIONS[e.currentTarget.dataset.index]
     if (!item) return
     clearTimeout(this.chipsTimer)
-    this.setData({ input: item.text, hasInput: true, inputFocused: false }, () => this.syncComposer())
+    this.setData({ input: item.text, hasInput: true }, () => this.syncComposer())
     if (item.attach) this.onPlus()
   },
 
-  // 输入框为空且有焦点时，输入栏上方露出一排示例。打字时键盘把整页顶上去，页签栏夹在中间只占地方，先收起来
-  onInputFocus() {
+  onListTap() {
+    if (this.data.kbHeight > 0 || this._focused) {
+      if (wx.hideKeyboard) wx.hideKeyboard()
+    }
+  },
+
+  onLineChange(e) {
+    const count = e && e.detail && e.detail.lineCount
+    if (!count) return
+    if (this._lastLineCount === undefined) {
+      this._lastLineCount = count
+      return
+    }
+    if (count === this._lastLineCount) return
+    this._lastLineCount = count
+    this.measureBottom()
+  },
+
+  applyKeyboardHeight(h) {
+    const next = Math.max(0, Math.round(Number(h) || 0))
+    const prev = this.data.kbHeight
+    if (next === prev) return
+    const patch = { kbHeight: next }
+    if (next === 0) {
+      this._focused = false
+      patch.inputFocused = false
+    }
+    this.setData(patch, () => {
+      if (next > 0 && prev === 0 && this.atBottom !== false) this.scrollToBottom()
+    })
+  },
+
+  onKeyboardHeightChange(e) {
+    this.applyKeyboardHeight(e && e.detail && e.detail.height)
+  },
+
+  // 聚焦时只切换浮层状态，不插入前置原生组件、不重复触发列表重排或滚动，避免 iOS 自动失焦
+  onInputFocus(e) {
     clearTimeout(this.chipsTimer)
-    this.setData({ inputFocused: true })
-    tabbar.hide(this, true) // 只收页签栏，输入栏不挪：键盘按聚焦那一刻的位置推页面，输入栏再往下挪会被键盘挡住一截
+    this._focused = true
+    const h = Math.max(0, Math.round(Number(e && e.detail && e.detail.height) || 0))
+    const patch = {}
+    if (!this.data.inputFocused) patch.inputFocused = true
+    if (h > 0 && h !== this.data.kbHeight) patch.kbHeight = h
+    if (Object.keys(patch).length) this.setData(patch)
   },
 
   onInputBlur() {
+    this._focused = false
     clearTimeout(this.chipsTimer)
-    this.chipsTimer = setTimeout(() => this.setData({ inputFocused: false }, () => this.measureBottom()), CHIPS_HIDE_DELAY)
-    tabbar.hide(this, true) // 聊天页一直不显示页签栏
+    this.chipsTimer = setTimeout(() => {
+      if (this._focused) return
+      const patch = {}
+      if (this.data.inputFocused) patch.inputFocused = false
+      if (this.data.kbHeight) patch.kbHeight = 0
+      if (Object.keys(patch).length) this.setData(patch)
+    }, 150)
   },
 
-  // ---------- 对话区尽量大：消息排到屏幕底，输入栏浮在上面；聊天页不显示页签栏 ----------
+  // ---------- 对话区占满顶栏与输入栏之间，换行或附件变化时在底部自动滚贴 ----------
   onListScroll(e) {
     const top = e.detail.scrollTop
     this.lastTop = top
     this.atBottom = e.detail.scrollHeight - top - (this.listH || 600) < 120
   },
 
-  // 量输入栏上沿到列表底的距离，作为列表最后的空白；最新一条正好停在输入栏上面
   measureBottom() {
     const q = this.createSelectorQuery()
     q.select('.list').boundingClientRect()
-    q.select('.composer-wrap').boundingClientRect()
     q.exec((res) => {
       const list = res && res[0]
-      const bar = res && res[1]
-      if (!list || !bar) return
-      this.listH = list.height
-      const pad = Math.max(0, Math.round(list.bottom - bar.top + 12))
-      if (Math.abs(pad - this.data.endPad) <= 2) return
-      // 在底部时跟着贴底，免得最新一条被挪上来的输入栏挡住
-      this.setData({ endPad: pad }, () => { if (this.atBottom !== false) this.scrollToBottom() })
+      if (list) this.listH = list.height
+      if (this.atBottom !== false && this.data.messages.length) this.scrollToBottom()
     })
   },
 
@@ -1501,6 +1550,12 @@ Page({
 
   onMemberOpen() {
     member.open()
+  },
+
+  onDismissMemberBanner() {
+    const b = this.data.memberBanner
+    if (b && b.until) member.dismissExpiryBanner(b.until)
+    this.setData({ memberBanner: null })
   },
 
   onAutoOpen(e) {

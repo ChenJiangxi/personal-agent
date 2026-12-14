@@ -52,7 +52,7 @@
 .tb-icon { width: 64rpx; height: 64rpx; }
 .tb-badge {
   position: absolute;
-  top: 4rpx;
+  top: 6rpx;
   left: 50%;
   margin-left: 18rpx;
   min-width: 32rpx;
@@ -60,11 +60,12 @@
   padding: 0 8rpx;
   box-sizing: border-box;
   border-radius: 999rpx;
+  border: 2rpx solid rgba(233, 236, 240, 0.96);
   background: #E5533D;
   color: #FFFFFF;
-  font-size: 20rpx;
+  font-size: 19rpx;
   font-weight: 600;
-  line-height: 32rpx;
+  line-height: 28rpx;
   text-align: center;
 }
 

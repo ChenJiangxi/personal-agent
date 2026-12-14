@@ -7,7 +7,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from ..config import get_settings
 from ..models import Attachment, HealthMetric, LabReport, Meal, Medication, User
-from ..services import billimport, health, recordings
+from ..services import billimport, health, recordings, safety
 from .deps import current_user, get_session
 
 router = APIRouter()
@@ -45,6 +45,7 @@ class MetricIn(BaseModel):
 
 @router.post("/health/metrics")
 async def add_metric(body: MetricIn, user: User = Depends(current_user), s: AsyncSession = Depends(get_session)):
+    await safety.enforce_user_text(user, body.note, scene=2)
     try:
         m = await health.add_metric(s, user, body.kind, body.value, body.value2, body.measured_at, body.note)
     except health.HealthError as e:
@@ -83,7 +84,10 @@ async def import_report(body: ReportIn, user: User = Depends(current_user), s: A
     from .. import tracing
     from ..services import usage
 
+    await safety.enforce_user_text(user, body.title, scene=2)
     att = await _own(s, Attachment, body.attachment_id, user, "个文件")
+    if att.sec_status == "risky":
+        raise HTTPException(422, "这份文件未通过内容安全审核")
     if await usage.over_limit(s, user):  # 识图要调模型：先看今天的用量，别等调完才记
         raise HTTPException(429, "今天用得有点多了，明天再读这份报告吧")
     try:
@@ -189,6 +193,7 @@ async def create_recording(body: RecIn, user: User = Depends(current_user), s: A
 
     if not membership.is_member(user):
         raise HTTPException(403, "录音纪要是会员功能，开通会员后就能用")
+    await safety.enforce_user_text(user, body.title, scene=2)
 
     busy = (await s.execute(select(Recording).where(Recording.user_id == user.id, Recording.status == "recording"))).scalars().all()
     for r in busy:  # 上次中途离开：不完整录音标成失败，绝不能自动整理成完整纪要

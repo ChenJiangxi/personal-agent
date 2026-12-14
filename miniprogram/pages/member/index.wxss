@@ -22,19 +22,19 @@
   text-align: center;
 }
 
-/* ---------- 卡：并排，选中的一圈墨色 ---------- */
+/* ---------- 卡：并排（支持 2~3 档月/季/年卡），选中的一圈墨色 ---------- */
 .mb-products { display: flex; }
 .mb-prod {
   flex: 1;
   min-width: 0;
-  padding: 28rpx;
+  padding: 24rpx 18rpx;
   transition: box-shadow 160ms var(--ease), background-color 160ms var(--ease);
 }
-.mb-prod + .mb-prod { margin-left: 20rpx; }
+.mb-prod + .mb-prod { margin-left: 14rpx; }
 .mb-prod-on { box-shadow: 0 0 0 3rpx var(--ink); }
-.mb-prod-name { font-size: 30rpx; font-weight: 600; line-height: 1.4; }
-.mb-prod-price { margin-top: 16rpx; align-items: baseline; }
-.mb-yuan { font-size: 28rpx; font-weight: 600; margin-right: 4rpx; }
+.mb-prod-name { font-size: 28rpx; font-weight: 600; line-height: 1.4; }
+.mb-prod-price { margin-top: 14rpx; align-items: baseline; white-space: nowrap; }
+.mb-yuan { font-size: 24rpx; font-weight: 600; margin-right: 4rpx; }
 .mb-prod-len { margin-top: 8rpx; }
 /* 还不能买：卡片变淡，不能选 */
 .mb-off .mb-prod { opacity: 0.45; }

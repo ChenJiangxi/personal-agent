@@ -47,6 +47,22 @@
   </view>
 
   <view class="td-body">
+  <view
+    wx:if="{{memberBanner}}"
+    class="mem-banner mem-banner-board"
+    hover-class="pressed-fade"
+    hover-stay-time="80"
+    bindtap="openMember"
+    aria-role="link"
+    aria-label="{{memberBanner.text}}，点此续费"
+  >
+    <view class="mem-banner-dot" aria-hidden="true"></view>
+    <text class="grow mem-banner-text ellipsis">{{memberBanner.text}}</text>
+    <text class="mem-banner-cta">{{memberBanner.action}}</text>
+    <view class="mem-banner-x" hover-class="pressed-fade" catchtap="onDismissMemberBanner" aria-role="button" aria-label="暂不提示">
+      <image class="icon-s" src="/assets/icons/close.svg" mode="aspectFit" />
+    </view>
+  </view>
   <view wx:if="{{loading}}">
     <view class="skeleton sk-card"></view>
     <view class="skeleton sk-card sk-tall"></view>

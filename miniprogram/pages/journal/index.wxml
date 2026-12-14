@@ -10,7 +10,7 @@
       <view wx:if="{{isToday && mood}}" class="mood-face mood-face-l mood-face-on {{moods[mood - 1].tone}} mood-{{mood}} jn-hero-face" aria-label="今天{{moods[mood - 1].label}}">
         <view class="mood-eye mood-eye-l"></view><view class="mood-eye mood-eye-r"></view><view class="mood-mouth"></view>
       </view>
-      <image wx:else class="jn-mascot" src="{{avatarHappy}}" mode="aspectFit" />
+      <image wx:elif="{{avatarHappy}}" class="jn-mascot" src="{{avatarHappy}}" mode="aspectFit" />
     </view>
   </view>
 
@@ -143,7 +143,7 @@
             <view class="cell-label">每晚问我一句今天怎么样</view>
             <view class="t-caption c-2">在服务号里问，回一句就记进日记</view>
           </view>
-          <switch checked="{{reflection}}" color="#3F8F66" bindchange="onReflection" aria-label="晚间复盘" />
+          <switch checked="{{reflection}}" color="#1F2433" bindchange="onReflection" aria-label="晚间复盘" />
         </view>
         <picker wx:if="{{reflection}}" mode="time" value="{{reflectionTime}}" bindchange="onReflectionTime">
           <view class="cell line" hover-class="pressed" hover-stay-time="80">

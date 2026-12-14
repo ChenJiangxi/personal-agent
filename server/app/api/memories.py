@@ -7,7 +7,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from ..config import get_settings
 from ..models import Memory, StandingIntent, Task, User
-from ..services import intents, memory, skills, users
+from ..services import intents, memory, safety, skills, users
 from ..services.tasks import task_out
 from ..timeutil import iso_local, utcnow
 from .deps import current_user, get_session
@@ -73,6 +73,7 @@ class ProfileIn(BaseModel):
 
 @router.patch("/memories/profile")
 async def patch_profile(body: ProfileIn, user: User = Depends(current_user), s: AsyncSession = Depends(get_session)):
+    await safety.enforce_user_text(user, body.directives, body.core, scene=2)
     p = None
     for section in ("directives", "core"):
         text = getattr(body, section)

@@ -195,7 +195,7 @@
           <view class="cell-title {{item.active ? '' : 'c-3'}}">{{item.name}}</view>
           <view class="cell-sub num">{{item.active ? item.detail : '停了'}}</view>
         </view>
-        <switch checked="{{item.active}}" color="#3F8F66" disabled="{{busyMed === item.id}}" data-id="{{item.id}}" bindchange="onMed" aria-label="{{item.name}}，按时提醒" />
+        <switch checked="{{item.active}}" color="#1F2433" disabled="{{busyMed === item.id}}" data-id="{{item.id}}" bindchange="onMed" aria-label="{{item.name}}，按时提醒" />
       </view>
       <view wx:if="{{!meds.length}}" class="cell" hover-class="pressed" hover-stay-time="80" data-text="每天早上 8 点吃一片" bindtap="onSay" aria-role="button">
         <view class="hl-lead"><image class="icon-m" src="/assets/icons/pill.svg" mode="aspectFit" /></view>

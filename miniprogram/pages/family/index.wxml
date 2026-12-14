@@ -89,7 +89,7 @@
         <text class="tag tag-ok fam-tag">共享</text>
       </view>
       <view class="cell {{family.lists.length ? 'line' : ''}}" hover-class="pressed" hover-stay-time="80" bindtap="onShareList" aria-role="button">
-        <image class="icon-m fam-lead" src="/assets/icons/share.svg" mode="aspectFit" />
+        <image class="icon-m fam-lead" src="/assets/icons/export.svg" mode="aspectFit" />
         <text class="t-body c-2">把清单共享给家人</text>
       </view>
     </view>

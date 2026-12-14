@@ -1,8 +1,15 @@
+page {
+  height: 100%;
+  overflow: hidden;
+}
+
 .chat {
   position: relative;
   height: 100vh;
+  overflow: hidden;
   display: flex;
   flex-direction: column;
+  background: var(--paper);
 }
 
 /* ---------- 顶部：头像 + 名字 + 状态（自定义导航） ---------- */
@@ -10,22 +17,30 @@
   flex: none;
   display: flex;
   align-items: center;
-  padding-left: 20rpx;
-  padding-bottom: 12rpx;
+  padding-left: 32rpx;
+  padding-bottom: 14rpx;
+  background: rgba(242, 244, 246, 0.94);
+  box-shadow: 0 1rpx 0 rgba(31, 36, 51, 0.06);
+  z-index: 10;
 }
 .head-id {
   display: flex;
   align-items: center;
   min-width: 0;
   max-width: 100%;
-  padding: 0 16rpx 0 4rpx;
+  padding: 0 12rpx 0 0;
   border-radius: var(--radius-m);
   transition: opacity 160ms var(--ease);
 }
 .mascot-head { flex: none; }
 .head-avatar {
-  width: 60rpx;
-  height: 60rpx;
+  width: 64rpx;
+  height: 64rpx;
+  padding: 6rpx;
+  box-sizing: border-box;
+  border-radius: 18rpx;
+  background: var(--card);
+  box-shadow: var(--shadow-1);
   display: block;
 }
 .head-text {
@@ -62,14 +77,11 @@
 .list {
   flex: 1;
   height: 0;
-  /* 遮罩只取透明度，颜色值无意义 */
-  -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 40rpx);
-  mask-image: linear-gradient(to bottom, transparent 0, #000 40rpx);
 }
 .ai-note,
 .more {
   text-align: center;
-  padding: 24rpx 0 8rpx;
+  padding: 20rpx 0 4rpx;
 }
 .sep {
   text-align: center;
@@ -121,8 +133,9 @@
 .bubble-user {
   max-width: 82%;
   background: var(--bubble);
-  color: var(--ink);
-  border-radius: 32rpx 8rpx 32rpx 32rpx;
+  color: #FFFFFF;
+  border-radius: 32rpx 32rpx 10rpx 32rpx;
+  box-shadow: 0 6rpx 18rpx rgba(31, 36, 51, 0.12);
 }
 .bubble-bot {
   border-radius: 8rpx 32rpx 32rpx 32rpx;
@@ -305,19 +318,29 @@ button.btn.invite-btn {
 
 /* ---------- 空状态：先说明能做什么，建议保持轻量 ---------- */
 .welcome {
-  padding: 40rpx 32rpx 32rpx;
+  padding: 36rpx 32rpx 24rpx;
   display: flex;
   flex-direction: column;
   align-items: center;
   text-align: center;
 }
+.welcome-badge {
+  width: 148rpx;
+  height: 148rpx;
+  border-radius: 40rpx;
+  background: var(--card);
+  box-shadow: var(--shadow-2);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
 .welcome-mascot {
-  width: 176rpx;
-  height: 176rpx;
+  width: 112rpx;
+  height: 112rpx;
 }
 .welcome-title {
-  margin-top: 16rpx;
-  font-size: 44rpx;
+  margin-top: 20rpx;
+  font-size: 42rpx;
   font-weight: 600;
   line-height: 1.3;
   letter-spacing: 0;
@@ -327,13 +350,13 @@ button.btn.invite-btn {
 }
 .welcome-ideas {
   width: 100%;
-  margin-top: 40rpx;
+  margin-top: 28rpx;
   text-align: left;
   gap: 16rpx;
 }
 .welcome-idea {
-  min-height: 200rpx;
-  padding: 24rpx;
+  min-height: 176rpx;
+  padding: 22rpx;
 }
 .welcome-idea .clay-m { width: 56rpx; height: 56rpx; }
 .welcome-idea-text {
@@ -343,6 +366,17 @@ button.btn.invite-btn {
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 3;
   overflow: hidden;
+}
+.welcome-more {
+  margin-top: 24rpx;
+  padding: 12rpx 20rpx;
+  border-radius: 999rpx;
+  background: var(--card);
+  box-shadow: var(--shadow-1);
+}
+.welcome-more-text {
+  font-weight: 600;
+  margin-right: 4rpx;
 }
 
 /* ---------- 卡片头部（第三版）：功能色的小图标底 + 一行说明 ---------- */
@@ -394,55 +428,68 @@ button.btn.invite-btn {
   height: 152rpx;
 }
 
-/* 列表最后一段空白：输入栏和页签栏浮在列表上，最新一条要能滚到它们上面。实际高度量出来后用行内样式覆盖 */
+/* 列表最后一段留白：固定高度，为聚焦时浮起的示例条留出空间且不引发聚焦重排 */
 .list-end {
-  height: calc(var(--tabbar-top) + 140rpx);
+  height: 96rpx;
 }
 
 /* ---------- 输入栏 ---------- */
-/* 输入栏浮在消息上，紧贴在页签栏上面；页签栏收起时落到屏幕底部 */
+/* 输入栏在 Flex 底部独立占位，不覆盖列表也不随系统顶飞顶栏 */
 .composer-wrap {
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: calc(var(--tabbar-top) + 12rpx);
-  z-index: 1001; /* 压在页签栏后面那层渐隐（999）上面，不然输入栏下半截会被洗白 */
-  padding: 0 24rpx;
-  transition: bottom 240ms var(--ease);
+  flex: none;
+  position: relative;
+  z-index: 20;
+  padding: 12rpx 24rpx calc(env(safe-area-inset-bottom) + 16rpx);
+  background: var(--paper);
 }
-.cw-low { bottom: calc(env(safe-area-inset-bottom) + 12rpx); }
+.cw-kb {
+  padding-top: 10rpx;
+}
 .composer {
   display: flex;
   align-items: flex-end;
-  padding: 12rpx;
+  min-height: 96rpx;
+  padding: 8rpx 10rpx;
   border-radius: 48rpx;
-  box-shadow: var(--shadow-2); /* 第三版：输入栏浮起来 */
+  background: var(--card);
+  box-shadow: 0 0 0 1rpx rgba(31, 36, 51, 0.08), 0 6rpx 24rpx rgba(31, 36, 51, 0.07);
+  box-sizing: border-box;
 }
 .plus {
-  width: 88rpx;
-  height: 88rpx;
+  width: 80rpx;
+  height: 80rpx;
   flex: none;
   display: flex;
   align-items: center;
   justify-content: center;
   border-radius: 999rpx;
-  margin-right: 8rpx;
+  background: var(--sunk);
+  margin-right: 12rpx;
   transition: background-color 160ms var(--ease);
 }
 .plus-off {
   opacity: 0.4;
 }
 .plus-icon {
-  width: 44rpx;
-  height: 44rpx;
+  width: 38rpx;
+  height: 38rpx;
+}
+.composer-field {
+  flex: 1;
+  min-width: 0;
+  min-height: 80rpx;
+  display: flex;
+  align-items: center;
+  padding: 18rpx 8rpx;
+  box-sizing: border-box;
 }
 .composer-input {
-  flex: 1;
-  min-height: 88rpx;
-  max-height: 240rpx;
-  padding: 22rpx 0;
-  margin-right: 12rpx;
-  font-size: 32rpx;
+  width: 100%;
+  min-height: 44rpx;
+  max-height: 200rpx;
+  padding: 0;
+  margin: 0;
+  font-size: 30rpx;
   line-height: 44rpx;
   color: var(--ink);
   box-sizing: border-box;
@@ -451,9 +498,10 @@ button.btn.invite-btn {
   color: var(--ink-3);
 }
 .send {
-  width: 88rpx;
-  height: 88rpx;
+  width: 80rpx;
+  height: 80rpx;
   flex: none;
+  margin-left: 10rpx;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -475,12 +523,32 @@ button.btn.invite-btn {
   background: var(--accent);
 }
 
-/* ---------- 输入栏上方的一排示例 ---------- */
-.ideas {
+/* ---------- 输入栏上方的一排示例（浮于 composer 之上，避免聚焦时触发重排导致 iOS 失焦） ---------- */
+.ideas-bar {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 100%;
+  padding: 16rpx 24rpx 10rpx;
   white-space: nowrap;
-  margin: 0 -24rpx 12rpx;
-  padding: 0 24rpx;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  background: linear-gradient(to bottom, rgba(242, 244, 246, 0) 0%, var(--paper) 38%);
   box-sizing: border-box;
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transition: opacity 140ms var(--ease);
+}
+.ideas-bar::-webkit-scrollbar {
+  display: none;
+  width: 0;
+  height: 0;
+}
+.ideas-bar-on {
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
 }
 .idea {
   display: inline-flex;
@@ -1391,23 +1459,31 @@ button.btn.hoc-btn-call {
    - 卡片里不再铺功能色浅底：要分区用 --sunk 或细线；颜色只留在功能图标上
    ====================================================================== */
 
-/* 它的话：纸上的字，跟头像顶对齐 */
+/* 助理回复恢复白底轻卡片，和表情包、结果卡保持统一层级 */
 .bubble-bot.card {
-  background: transparent;
-  box-shadow: none;
-  border-radius: 0;
+  background: var(--card);
+  box-shadow: var(--shadow-1);
+  border-radius: 10rpx 32rpx 32rpx 32rpx;
   overflow: visible;
-  padding: 6rpx 8rpx 0 0;
+  padding: 20rpx 28rpx;
 }
 .msg-bot .bubble-text { font-size: 30rpx; line-height: 1.65; color: var(--ink); }
 .msg { margin-top: 24rpx; }
-.avatar-col { width: 52rpx; margin-right: 20rpx; }
-.avatar { width: 52rpx; height: 52rpx; }
+.avatar-col { width: 56rpx; margin-right: 16rpx; }
+.avatar {
+  width: 56rpx;
+  height: 56rpx;
+  padding: 4rpx;
+  box-sizing: border-box;
+  border-radius: 16rpx;
+  background: var(--card);
+  box-shadow: var(--shadow-1);
+}
 
 /* 你的话 */
 .bubble-user {
-  padding: 18rpx 28rpx;
-  border-radius: 28rpx 28rpx 10rpx 28rpx;
+  padding: 20rpx 28rpx;
+  border-radius: 32rpx 32rpx 10rpx 32rpx;
 }
 .att-file { background: var(--card); box-shadow: var(--shadow-1); }
 
@@ -1515,48 +1591,58 @@ button.btn.hoc-btn-call { font-family: -apple-system, "SF Pro Display", sans-ser
 .mbc-text { line-height: 1.45; }
 button.btn.mbc-btn { flex: none; margin-left: 16rpx !important; }
 
-/* 记事柴表情包：不放卡片，和气泡左对齐 */
-.stk { display: block; width: 240rpx; height: 240rpx; margin-top: 16rpx; border-radius: 24rpx; }
+/* 记事柴表情包：透明底直接浮在聊天画布上，不加白卡边框与阴影 */
+.stk { display: block; width: 240rpx; height: 240rpx; margin-top: 10rpx; background: transparent; }
 
 /* 系统开了「减弱动态效果」：输入栏直接换位置，不滑 */
 @media (prefers-reduced-motion: reduce) {
   .composer-wrap { transition: none; }
 }
 
-/* 顶栏右边：「今天」（带待处理数字）和「功能」，聊天页不显示页签栏时从这里去别的页 */
+/* 顶栏右边：与微信胶囊等高的白底磨砂胶囊（今天 + 功能） */
 .head-actions {
   margin-left: auto;
   display: flex;
   align-items: center;
   flex: none;
+  padding: 0 6rpx;
+  border-radius: 999rpx;
+  background: rgba(255, 255, 255, 0.88);
+  box-shadow: 0 0 0 1rpx rgba(31, 36, 51, 0.08), 0 4rpx 12rpx rgba(31, 36, 51, 0.05);
+}
+.head-sep {
+  width: 1rpx;
+  height: 28rpx;
+  background: rgba(31, 36, 51, 0.12);
 }
 .head-btn {
   position: relative;
-  width: 72rpx;
-  height: 72rpx;
-  margin-left: 4rpx;
+  width: 68rpx;
+  height: 100%;
   display: flex;
   align-items: center;
   justify-content: center;
   border-radius: 999rpx;
 }
 .head-btn-icon {
-  width: 52rpx;
-  height: 52rpx;
+  width: 34rpx;
+  height: 34rpx;
+  filter: brightness(0.28);
 }
 .head-badge {
   position: absolute;
-  top: 2rpx;
-  right: 0;
-  min-width: 30rpx;
-  height: 30rpx;
-  padding: 0 7rpx;
+  top: 4rpx;
+  right: 4rpx;
+  min-width: 28rpx;
+  height: 28rpx;
+  padding: 0 6rpx;
   box-sizing: border-box;
   border-radius: 999rpx;
+  border: 2rpx solid #FFFFFF;
   background: #E5533D;
   color: #FFFFFF;
-  font-size: 19rpx;
+  font-size: 18rpx;
   font-weight: 600;
-  line-height: 30rpx;
+  line-height: 24rpx;
   text-align: center;
 }

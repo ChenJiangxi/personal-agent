@@ -5,7 +5,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ..models import Bill, User
-from ..services import calfeed, family, money, spaces
+from ..services import calfeed, family, money, safety, spaces
 from .deps import current_user, get_session
 
 router = APIRouter()
@@ -41,6 +41,7 @@ class SpacePatch(BaseModel):
 async def patch_space(space_id: int, body: SpacePatch, user: User = Depends(current_user),
                       s: AsyncSession = Depends(get_session)):
     sp = await _space(s, user, space_id)
+    await safety.enforce_user_text(user, body.title, body.description, scene=2)
     if body.title and body.title.strip():
         sp.title = body.title.strip()
     if body.icon in spaces.ICONS:
@@ -89,6 +90,7 @@ async def patch_block(space_id: int, block_id: str, body: BlockText, user: User 
     block = next((b for b in sp.blocks or [] if b.get("id") == block_id), None)
     if block is None or block.get("type") != "notes":
         raise HTTPException(400, "只有备注块能直接改")
+    await safety.enforce_user_text(user, body.text, scene=2)
     try:
         spaces.update(sp, {"update_blocks": [{"id": block_id, "text": body.text}]})
     except spaces.SpaceError as e:
@@ -140,6 +142,7 @@ async def _bill(s, user, bill_id) -> Bill:
 
 @router.post("/bills")
 async def create_bill(body: BillIn, user: User = Depends(current_user), s: AsyncSession = Depends(get_session)):
+    await safety.enforce_user_text(user, body.name, body.category, body.note, scene=2)
     if (body.name or "").strip() in [b.name for b in await money.bills(s, user)]:
         raise HTTPException(400, "已经有同名的一项了")
     try:
@@ -156,6 +159,7 @@ async def create_bill(body: BillIn, user: User = Depends(current_user), s: Async
 async def patch_bill(bill_id: int, body: BillIn, user: User = Depends(current_user),
                      s: AsyncSession = Depends(get_session)):
     b = await _bill(s, user, bill_id)
+    await safety.enforce_user_text(user, body.name, body.category, body.note, scene=2)
     new_name = (body.name or "").strip() or b.name
     if new_name != b.name and new_name in [x.name for x in await money.bills(s, user)]:
         raise HTTPException(400, "已经有同名的一项了")
@@ -214,6 +218,7 @@ class FamilyIn(BaseModel):
 
 @router.post("/family")
 async def create_family(body: FamilyIn, user: User = Depends(current_user), s: AsyncSession = Depends(get_session)):
+    await safety.enforce_user_text(user, body.name, scene=1)
     try:
         await family.create(s, user, body.name)
     except family.FamilyError as e:
@@ -229,6 +234,7 @@ class JoinIn(BaseModel):
 
 @router.post("/family/join")
 async def join_family(body: JoinIn, user: User = Depends(current_user), s: AsyncSession = Depends(get_session)):
+    await safety.enforce_user_text(user, body.label, scene=1)
     try:
         await family.join(s, user, body.token, body.label)
     except family.FamilyError as e:
@@ -243,6 +249,7 @@ class LabelIn(BaseModel):
 
 @router.patch("/family/me")
 async def set_label(body: LabelIn, user: User = Depends(current_user), s: AsyncSession = Depends(get_session)):
+    await safety.enforce_user_text(user, body.label, scene=1)
     m = await family.membership(s, user)
     if m is None:
         raise HTTPException(404, "你还没有家庭")
@@ -264,6 +271,7 @@ class ListName(BaseModel):
 
 @router.post("/family/lists")
 async def share(body: ListName, user: User = Depends(current_user), s: AsyncSession = Depends(get_session)):
+    await safety.enforce_user_text(user, body.name, scene=2)
     try:
         await family.share_list(s, user, body.name)
     except family.FamilyError as e:

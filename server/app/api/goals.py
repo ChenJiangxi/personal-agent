@@ -5,7 +5,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ..models import GoalStep, User
-from ..services import goals
+from ..services import goals, safety
 from .deps import current_user, get_session
 
 router = APIRouter()
@@ -51,6 +51,7 @@ class GoalPatch(BaseModel):
 async def patch_goal(goal_id: int, body: GoalPatch, user: User = Depends(current_user),
                      s: AsyncSession = Depends(get_session)):
     g = await _goal(s, user, goal_id)
+    await safety.enforce_user_text(user, body.title, body.why, body.note, scene=2)
     fields = body.model_fields_set
     try:
         if "title" in fields and body.title and body.title.strip():
@@ -88,6 +89,7 @@ class StepIn(BaseModel):
 async def add_step(goal_id: int, body: StepIn, user: User = Depends(current_user),
                    s: AsyncSession = Depends(get_session)):
     g = await _goal(s, user, goal_id)
+    await safety.enforce_user_text(user, body.title, scene=2)
     try:
         await goals.add_step(s, user, g, body.title, body.due)
     except ValueError as e:
@@ -107,6 +109,7 @@ async def patch_step(goal_id: int, step_id: int, body: StepPatch, user: User = D
                      s: AsyncSession = Depends(get_session)):
     g = await _goal(s, user, goal_id)
     st = await _step(s, g, step_id)
+    await safety.enforce_user_text(user, body.title, scene=2)
     fields = body.model_fields_set
     try:
         if "done" in fields and body.done is not None:

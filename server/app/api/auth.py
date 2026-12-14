@@ -9,7 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from ..models import Reminder, User
 from ..reminders.schedule import next_fire
 from ..schemas import config_out, user_out
-from ..services import settings, users
+from ..services import safety, settings, users
 from ..timeutil import utcnow
 from ..wechat import mp
 from ..wechat.client import WeChatAPIError
@@ -92,6 +92,7 @@ class MePatch(BaseModel):
 
 @router.patch("/me")
 async def update_me(body: MePatch, user: User = Depends(current_user), s: AsyncSession = Depends(get_session)):
+    await safety.enforce_user_text(user, body.agent_name, body.user_title, body.city, scene=1)
     if body.timezone and body.timezone != user.timezone:
         try:
             ZoneInfo(body.timezone)

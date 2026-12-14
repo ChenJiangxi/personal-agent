@@ -4,7 +4,8 @@
  * 和微信真实渲染的差别：原生控件外观、字体渲染、安全区按 iPhone 14 估算。
  */
 (function () {
-  const MP = '/mp/'
+  const BASE = location.pathname.replace(/[^/]*$/, '')
+  const MP = BASE + 'mp/'
   const frame = document.getElementById('pageframe')
   const sources = {}
   const modules = {}
@@ -17,6 +18,11 @@
   const tabPages = {}
   const badges = {}
   const SAFE_BOTTOM = 34
+  const KB_HEIGHT = 336
+  const kbListeners = []
+  let kbOpen = false
+  let emptyMessages = false
+  let suppressFocus = false
 
   // ---------- 工具 ----------
   const fetchText = (p) => fetch(MP + p).then((r) => (r.ok ? r.text() : ''))
@@ -223,6 +229,7 @@
       else el.setAttribute(name, val === true ? '' : String(val))
     }
     el.__dataset = dataset
+    el.__attrs = attrs
     // 自定义组件 <shiba key size>（记事柴表情）：预览里直接画成一张图，其他自定义组件不支持
     if (tag === 'shiba') {
       const px = { s: 80, m: 120, l: 160 }[attrs.size || 'm'] || 120
@@ -235,7 +242,7 @@
       const img = doc.createElement('img')
       const src = String(attrs.src || '')
       // 服务端的图（表情包、功能介绍）：去掉域名，从预览服务取
-      img.src = /^https?:\/\/api\.example\.com\//.test(src) ? src.replace(/^https?:\/\/[^/]+/, '')
+      img.src = /^https?:\/\/[^/]+\/static\//.test(src) ? BASE + src.replace(/^https?:\/\/[^/]+\//, '')
         : (/^(https?:|data:)/.test(src) ? src : MP + resolvePath(ctx.page.route, src))
       if (attrs.mode === 'aspectFill') img.style.objectFit = 'cover'
       if (attrs.mode === 'widthFix') { el.style.height = 'auto'; img.style.height = 'auto' } // 和微信一样：宽度固定，高度按图片比例
@@ -291,7 +298,16 @@
     else if (ev.type === 'longpress') el.addEventListener('contextmenu', (d) => { d.preventDefault(); fire({}, d) })
     else if (ev.type === 'input') el.addEventListener('input', () => fire({ value: el.value }))
     else if (ev.type === 'confirm') el.addEventListener('keydown', (d) => { if (d.key === 'Enter' && !d.shiftKey) { d.preventDefault(); fire({ value: el.value }) } })
-    else if (ev.type === 'focus' || ev.type === 'blur') el.addEventListener(ev.type, () => fire({ value: el.value }))
+    else if (ev.type === 'focus') el.addEventListener('focus', () => {
+      if (suppressFocus) return
+      setKeyboard(true, el)
+      fire({ value: el.value, height: kbOpen ? KB_HEIGHT : 0 })
+    })
+    else if (ev.type === 'blur') el.addEventListener('blur', () => {
+      if (suppressFocus) return
+      fire({ value: el.value })
+    })
+    else if (ev.type === 'keyboardheightchange') { el.__kbHandler = ev.handler }
     else if (ev.type === 'scrolltoupper') el.addEventListener('scroll', () => { if (el.scrollTop < 40) fire({}) })
     else if (ev.type === 'scroll') el.addEventListener('scroll', () => fire({ scrollTop: el.scrollTop, scrollHeight: el.scrollHeight }))
   }
@@ -426,6 +442,7 @@
     doc.getElementById('page').textContent = page.__css
     const prevScroll = Array.from(doc.querySelectorAll('wx-scroll-view')).map((el) => el.scrollTop)
     const focused = doc.activeElement && doc.activeElement.tagName === 'TEXTAREA'
+    if (focused) suppressFocus = true
     const ctx = { doc, page, after: [], prevScroll, scrollIndex: 0 }
     const root = doc.createDocumentFragment()
     renderChildren(page.__tpl.childNodes, Object.assign({}, page.data), root, ctx)
@@ -442,7 +459,16 @@
       doc.body.appendChild(frag)
       bctx.after.forEach((f) => f())
     }
-    if (focused) { const t = doc.querySelector('textarea'); if (t) { t.focus(); t.selectionStart = t.selectionEnd = t.value.length } }
+    if (focused) {
+      const t = doc.querySelector('textarea')
+      if (t) {
+        t.focus({ preventScroll: true })
+        t.selectionStart = t.selectionEnd = t.value.length
+      }
+      setTimeout(() => { suppressFocus = false }, 0)
+    } else {
+      suppressFocus = false
+    }
     paintChrome(page)
   }
 
@@ -648,12 +674,51 @@
     openDocument: (o) => { toast('预览里打不开 Word 文件'); if (o.fail) later(() => o.fail({ errMsg: 'openDocument:fail preview' })) },
     getRecorderManager: () => recorder,
     navigateToMiniProgram: (o) => { toast('打开小程序 ' + (o.appId || '')); if (o.success) later(o.success) },
+    openOfficialAccountProfile: (o) => { toast('打开服务号主页：' + (o.username || '')); if (o.success) later(() => o.success({ errMsg: 'openOfficialAccountProfile:ok' })) },
+    hideKeyboard: (o) => {
+      const doc = frame.contentDocument
+      if (doc && doc.activeElement && /TEXTAREA|INPUT/.test(doc.activeElement.tagName)) doc.activeElement.blur()
+      setKeyboard(false)
+      if (o && o.success) later(() => o.success({ errMsg: 'hideKeyboard:ok' }))
+    },
     setKeepScreenOn: (o) => { if (o && o.success) later(o.success) },
+    onKeyboardHeightChange: (fn) => { if (typeof fn === 'function' && !kbListeners.includes(fn)) kbListeners.push(fn) },
+    offKeyboardHeightChange: (fn) => { const i = kbListeners.indexOf(fn); if (i >= 0) kbListeners.splice(i, 1) },
     getSystemInfoSync: () => ({ windowWidth: 375, windowHeight: frame.clientHeight, screenWidth: 375, screenHeight: 812,
-      statusBarHeight: 44, pixelRatio: 3, platform: 'ios', safeArea: { top: 44, bottom: 778, left: 0, right: 375, width: 375, height: 734 } }),
+      statusBarHeight: 50, pixelRatio: 3, platform: 'ios', safeArea: { top: 50, bottom: 778, left: 0, right: 375, width: 375, height: 728 } }),
     getWindowInfo: () => wx.getSystemInfoSync(),
-    getMenuButtonBoundingClientRect: () => ({ top: 50, bottom: 82, left: 281, right: 368, width: 87, height: 32 }),
+    getMenuButtonBoundingClientRect: () => ({ top: 55, bottom: 87, left: 281, right: 368, width: 87, height: 32 }),
     request: (o) => request(o)
+  }
+
+  function setKeyboard(on, targetEl) {
+    kbOpen = !!on
+    const kb = document.getElementById('keyboard-sim')
+    const btn = document.getElementById('kb-btn')
+    if (kb) kb.classList.toggle('open', kbOpen)
+    if (btn) {
+      btn.classList.toggle('active', kbOpen)
+      btn.textContent = '模拟键盘: ' + (kbOpen ? '开' : '关')
+    }
+    const doc = frame.contentDocument
+    const el = targetEl || (doc && (doc.activeElement && /TEXTAREA|INPUT/.test(doc.activeElement.tagName) ? doc.activeElement : doc.querySelector('textarea, input')))
+    const h = kbOpen ? KB_HEIGHT : 0
+    const adjustVal = el && el.__attrs ? el.__attrs['adjust-position'] : undefined
+    const adjust = adjustVal !== false && adjustVal !== 'false' && adjustVal !== '0'
+    if (!kbOpen || !adjust) {
+      frame.style.transform = ''
+    } else if (el) {
+      const r = el.getBoundingClientRect()
+      const spacing = Number((el.__attrs && el.__attrs['cursor-spacing']) || 0)
+      const kbTop = frame.clientHeight - KB_HEIGHT
+      const shift = Math.max(0, Math.round(r.bottom + spacing - kbTop))
+      frame.style.transform = shift ? `translateY(-${shift}px)` : ''
+    }
+    const page = currentPage()
+    if (el && el.__kbHandler && page && typeof page[el.__kbHandler] === 'function') {
+      page[el.__kbHandler](eventObj(el, 'keyboardheightchange', { height: h }))
+    }
+    kbListeners.slice().forEach((fn) => fn({ height: h }))
   }
 
   // 录音：预览里不真录，stop 时给一个假文件
@@ -706,6 +771,8 @@
   function request(o) {
     const method = (o.method || 'GET').toUpperCase()
     let url = String(o.url).replace(/^https?:\/\/[^/]+/, '')
+    url = BASE + url.replace(/^\//, '')
+    if (emptyMessages && url.includes('/api/messages')) url += (url.includes('?') ? '&' : '?') + 'empty=1'
     const init = { method, headers: Object.assign({}, o.header || {}) }
     if (o.data != null) {
       if (method === 'GET') {
@@ -752,7 +819,7 @@
   // ---------- 启动 ----------
   async function boot() {
     appJson = JSON.parse(await fetchText('app.json'))
-    const files = await fetch('/__js').then((r) => r.json())
+    const files = await fetch(BASE + '__js').then((r) => r.json())
     await Promise.all(files.map(async (f) => { sources[f] = await fetchText(f) }))
     appCss = await fetchText('app.wxss')
     const params = new URLSearchParams(location.search)
@@ -777,14 +844,57 @@
       const p = currentPage()
       if (p && p.onPageScroll) p.onPageScroll({ scrollTop: frame.contentWindow.scrollY })
     })
-    // 截图用：?scroll=600 页面往下滚 600px；?focus=1 模拟输入框获得焦点
+    // 截图用：?scroll=600 页面往下滚 600px；?focus=1 模拟输入框获得焦点；?keyboard=1 弹出模拟键盘
     const scroll = Number(params.get('scroll') || 0)
     if (scroll) setTimeout(() => frame.contentWindow.scrollTo(0, scroll), 900)
-    if (params.get('focus') && page.onInputFocus) setTimeout(() => page.onInputFocus({ detail: {} }), 900)
+    if (params.get('focus') && page.onInputFocus) setTimeout(() => page.onInputFocus({ detail: { height: 0 } }), 900)
+    if (params.get('keyboard')) setTimeout(() => {
+      const doc = frame.contentDocument
+      const t = doc && doc.querySelector('textarea, input')
+      if (t) t.focus({ preventScroll: true })
+      setKeyboard(true, t)
+    }, 900)
+
+    // 工具栏跳转与键盘切换
+    function openStep(step) {
+      emptyMessages = false
+      setKeyboard(false)
+      openPage('/pages/onboarding/index', 'relaunch').then((p) => {
+        if (p && p.goStep) {
+          if (step === 4) p.setData({ done: true, savedName: p.data.name || '记事柴' })
+          p.goStep(step)
+        }
+      })
+    }
+    const navMap = {
+      chat: () => { emptyMessages = false; setKeyboard(false); openPage('/pages/chat/index', 'tab') },
+      'chat-empty': () => { emptyMessages = true; setKeyboard(false); delete tabPages['pages/chat/index']; openPage('/pages/chat/index', 'tab') },
+      ob0: () => openStep(0),
+      ob1: () => openStep(1),
+      ob2: () => openStep(2),
+      ob3: () => openStep(3),
+      ob4: () => openStep(4),
+      board: () => { setKeyboard(false); openPage('/pages/board/index', 'tab') },
+      library: () => { setKeyboard(false); openPage('/pages/library/index', 'tab') },
+      me: () => { setKeyboard(false); openPage('/pages/me/index', 'tab') },
+      intro: () => { setKeyboard(false); openPage('/pages/intro/index', 'push') },
+      records: () => { setKeyboard(false); openPage('/pages/records/index', 'push') },
+      money: () => { setKeyboard(false); openPage('/pages/money/index', 'push') }
+    }
+    document.querySelectorAll('#toolbar [data-nav]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('#toolbar [data-nav]').forEach((b) => b.classList.remove('active'))
+        btn.classList.add('active')
+        const fn = navMap[btn.dataset.nav]
+        if (fn) fn()
+      })
+    })
+    const kbBtn = document.getElementById('kb-btn')
+    if (kbBtn) kbBtn.addEventListener('click', () => setKeyboard(!kbOpen))
+    window.__mp = { open: openPage, current: currentPage, wx, setKeyboard, openStep }
     window.__mpReady = true
   }
 
-  window.__mp = { open: openPage, current: currentPage, wx }
   boot().catch((e) => {
     document.body.insertAdjacentHTML('beforeend', '<pre style="color:#b00;white-space:pre-wrap;padding:12px">' + (e.stack || e) + '</pre>')
     console.error(e)

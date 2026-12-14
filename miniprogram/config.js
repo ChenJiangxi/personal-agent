@@ -4,9 +4,9 @@
 // request、uploadFile、downloadFile 三类合法域名。
 // 独立分包 skills/ 不能引用这里，改地址时 skills/config.js 要一起改。
 const API_BASES = {
-  develop: 'https://api.example.com',
-  trial: 'https://api.example.com',
-  release: 'https://api.example.com'
+  develop: 'https://foldie.yuhexi.tech',
+  trial: 'https://foldie.yuhexi.tech',
+  release: 'https://foldie.yuhexi.tech'
 }
 
 function envVersion() {

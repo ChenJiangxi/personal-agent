@@ -8,7 +8,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ..models import Expense, Habit, ListItem, User
-from ..services import records
+from ..services import records, safety
 from ..timeutil import UTC, utcnow
 from .deps import current_user, get_session
 
@@ -42,6 +42,7 @@ class ItemIn(BaseModel):
 
 @router.post("/lists/items")
 async def add_item(body: ItemIn, user: User = Depends(current_user), s: AsyncSession = Depends(get_session)):
+    await safety.enforce_user_text(user, body.list, body.content, scene=2)
     try:
         due = records.parse_due(body.due, user)
     except ValueError as e:
@@ -71,6 +72,7 @@ async def patch_item(item_id: int, body: ItemPatch, user: User = Depends(current
     if body.done is not None:
         i.done, i.done_at = body.done, (utcnow() if body.done else None)
     if body.content:
+        await safety.enforce_user_text(user, body.content, scene=2)
         i.content = body.content.strip()
     if body.due is not None:
         try:
@@ -106,6 +108,7 @@ class ExpenseIn(BaseModel):
 
 @router.post("/expenses")
 async def add_expense(body: ExpenseIn, user: User = Depends(current_user), s: AsyncSession = Depends(get_session)):
+    await safety.enforce_user_text(user, body.category, body.note, scene=2)
     spent = None
     if body.spent_at:
         spent = body.spent_at.astimezone(UTC).replace(tzinfo=None) if body.spent_at.tzinfo else body.spent_at
@@ -143,6 +146,7 @@ class HabitIn(BaseModel):
 
 @router.post("/habits")
 async def create_habit(body: HabitIn, user: User = Depends(current_user), s: AsyncSession = Depends(get_session)):
+    await safety.enforce_user_text(user, body.name, scene=2)
     h = await records.create_habit(s, user, body.name, body.remind_time)
     await s.commit()
     return await records.habit_out(s, user, h)

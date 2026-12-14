@@ -58,7 +58,7 @@ USER = {"id": 1, "has_oa": True, "timezone": "Asia/Shanghai", "nag_interval_min"
         "werun": True, "step_goal": 8000, "reflection": True, "reflection_time": "21:30",
         "is_member": False, "member_until": None}
 # PATCH /api/me 会改这些；首次设置页可以直接打开 ?page=pages/onboarding/index 看
-CONFIG = {"agent_name": "记事柴", "oa_name": "记事柴助理", "reminder_template_id": "tmpl_preview", "membership": True, "referral_days": 7}
+CONFIG = {"agent_name": "记事柴", "oa_name": "Foldie记事柴", "oa_username": "gh_foldie_preview", "reminder_template_id": "tmpl_preview", "membership": True, "referral_days": 7}
 
 # 会员（GET /api/member）：免费用户，今天用了 3/5 条，月卡、年卡能买。会员页 ?page=pages/member/index
 MEMBER = {"enabled": True, "is_member": False, "member_until": None,
@@ -1232,6 +1232,11 @@ class Handler(BaseHTTPRequestHandler):
         self._json(out)
         return True
 
+    def do_HEAD(self):
+        self.send_response(200)
+        self.send_header("Content-Type", "text/html; charset=utf-8")
+        self.end_headers()
+
     def do_GET(self):
         if self._extra("GET"):
             return
@@ -1256,11 +1261,14 @@ class Handler(BaseHTTPRequestHandler):
                 return self._file(f)
             return self._json({"detail": "not found"}, 404)
         if path == "/api/me":
-            return self._json({"user": USER, "config": CONFIG})
+            ref = self.headers.get("Referer") or ""
+            u = dict(USER, onboarded=False) if "onboarding=1" in ref else USER
+            return self._json({"user": u, "config": CONFIG})
         if path == "/api/member":
             return self._json(MEMBER)
         if path == "/api/messages":
-            if "before_id" in query:
+            ref = self.headers.get("Referer") or ""
+            if "before_id" in query or "empty=1" in query or "empty=1" in ref:
                 return self._json({"items": [], "has_more": False})
             host = "http://" + (self.headers.get("Host") or f"127.0.0.1:{PORT}")
             return self._json({"items": [msg_out(m, host) for m in MESSAGES], "has_more": False})

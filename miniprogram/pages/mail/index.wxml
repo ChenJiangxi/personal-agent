@@ -46,7 +46,7 @@
           <view class="t-body">挑出要处理的邮件</view>
           <view class="t-caption c-2">账单、要回复的、有截止日期的，发到聊天里</view>
         </view>
-        <switch class="ml-switch" checked="{{account.digest}}" color="#3F8F66" disabled="{{saving}}" bindchange="onDigest" aria-label="每天整理邮件" />
+        <switch class="ml-switch" checked="{{account.digest}}" color="#1F2433" disabled="{{saving}}" bindchange="onDigest" aria-label="每天整理邮件" />
       </view>
       <view wx:if="{{account.digest}}" class="cell line">
         <text class="grow t-body">时间</text>
@@ -63,7 +63,7 @@
           <view class="t-body">允许替我发信</view>
           <view class="t-caption c-2">{{account.can_send ? '它写好的回信，你在卡片上点头后才会发出' : '关着时只能找信、读信，不会发任何邮件'}}</view>
         </view>
-        <switch class="ml-switch" checked="{{account.can_send}}" color="#3F8F66" disabled="{{saving}}" bindchange="onCanSend" aria-label="允许替我发信" />
+        <switch class="ml-switch" checked="{{account.can_send}}" color="#1F2433" disabled="{{saving}}" bindchange="onCanSend" aria-label="允许替我发信" />
       </view>
     </view>
 
@@ -142,7 +142,7 @@
           <view class="t-body">允许替我发信</view>
           <view class="t-caption c-2">关着时只能找信、读信。以后也能在这里打开</view>
         </view>
-        <switch class="ml-switch" checked="{{form.can_send}}" color="#3F8F66" bindchange="onFormCanSend" aria-label="允许替我发信" />
+        <switch class="ml-switch" checked="{{form.can_send}}" color="#1F2433" bindchange="onFormCanSend" aria-label="允许替我发信" />
       </view>
     </view>
 

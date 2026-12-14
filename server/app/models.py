@@ -36,6 +36,7 @@ class User(Base):
     privacy_version: Mapped[str | None] = mapped_column(String(32))
     privacy_accepted_at: Mapped[datetime | None] = mapped_column(DateTime)
     member_until: Mapped[datetime | None] = mapped_column(DateTime)  # 会员到期时间（UTC）；None 或已过期是免费用户
+    member_expiry_reminded_until: Mapped[datetime | None] = mapped_column(DateTime)  # 已发过到期前提醒的 member_until（每周期最多 1 次）
     # 邀请：自己的邀请码；谁邀请的我（users.id）；我这一笔邀请奖励发过没有（双方各加天数，只发一次）
     ref_code: Mapped[str | None] = mapped_column(String(12), unique=True)
     referred_by: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"), index=True)
@@ -226,6 +227,8 @@ class Attachment(Base):
     size: Mapped[int] = mapped_column(Integer, default=0)
     path: Mapped[str | None] = mapped_column(String(500))  # 删掉原文件后为 None
     text: Mapped[str] = mapped_column(Text, default="")  # 提取出的文字或图片描述
+    sec_status: Mapped[str] = mapped_column(String(16), default="pass")  # pass | pending | risky
+    sec_trace_id: Mapped[str | None] = mapped_column(String(128), index=True)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow, index=True)
 
 
