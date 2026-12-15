@@ -69,7 +69,7 @@ class Settings(BaseSettings):
     asr_model: str = ""
     ffmpeg_path: str = "ffmpeg"
 
-    # 联网搜索：bocha（博查）或 tavily；留空则不提供搜索
+    # 联网搜索：deepseek（复用 LLM_API_KEY）、bocha（博查）或 tavily；留空则不提供搜索
     search_provider: str = ""
     search_api_key: str = ""
 

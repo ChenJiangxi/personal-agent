@@ -167,15 +167,15 @@ function buildPerks(freeN, memberN) {
       key: 'auto',
       icon: '/assets/clay/auto.png',
       tone: 'tone-sky',
-      title: '自动化与帮你盯着',
-      desc: '定时巡检、盯网页变化与后台长任务'
+      title: '自动化与后台调研',
+      desc: '定时巡检、来信自动处理与联网长任务'
     },
     {
       key: 'tools',
       icon: '/assets/clay/mail.png',
       tone: 'tone-sage',
-      title: '邮箱、做图与纪要',
-      desc: '邮件整理、创意做图与录音一键出要点'
+      title: '邮箱与录音纪要',
+      desc: '重点邮件整理、账单识别与录音一键出要点'
     }
   ]
 }

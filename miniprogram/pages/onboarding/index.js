@@ -64,7 +64,7 @@ Page({
     abilities: [
       { clay: 'mail', tone: 'tone-sky', title: '邮箱与账单', text: '连上 QQ/163/企业微信邮箱，自动挑重点邮件、记账单设还款提醒、代写回信' },
       { clay: 'remind', tone: 'tone-persimmon', title: '提醒与帮家人', text: '自动跳过法定节假日、没回按节奏追问，还能生成卡片帮家人设提醒' },
-      { clay: 'auto', tone: 'tone-amber', title: '自动化与盯变化', text: '设「当……就……」后台自动跑，盯降价、做调研整理成带来源的文档' },
+      { clay: 'auto', tone: 'tone-amber', title: '自动化与后台调研', text: '设「当……就……」后台自动跑，联网查资料整理成带来源的文档' },
       { clay: 'saved', tone: 'tone-berry', title: '收藏与 Word 导出', text: '转发文章、截图、PDF/Word 自动提要点；起草纪要与请假条一键导 Word' },
       { clay: 'money', tone: 'tone-mint', title: '记账、清单与早报', text: '随口记账加清单，每天早报汇总天气、日程、账单和关注的话题' },
       { clay: 'people', tone: 'tone-coral', title: '身边的人与健康', text: '记住家人农历生日与喜好、共享家庭清单，还能记体检单和录音纪要' }

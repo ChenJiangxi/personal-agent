@@ -27,16 +27,38 @@ def _plain(text: str) -> str:
 async def web_search(query: str, count: int = 6, recent: bool = False) -> dict:
     """recent=True：只要最近几天的（话题订阅用）。"""
     st = get_settings()
-    provider = (st.search_provider or "").lower()
-    if not provider or not st.search_api_key:
+    provider = (st.search_provider or "").strip().lower()
+    key = st.search_api_key or (st.llm_api_key if provider == "deepseek" else "")
+    if not provider or not key:
         return {"ok": False, "error": "还没配置联网搜索"}
     try:
         async with httpx.AsyncClient(timeout=httpx.Timeout(20.0, connect=8.0)) as c:
+            if provider == "deepseek":
+                base = (st.llm_base_url or "https://api.deepseek.com").rstrip("/").removesuffix("/v1")
+                resp = await c.post(
+                    f"{base}/v1/tools/search",
+                    json={"query": query.strip()[:128], "count": max(1, min(50, count)), "need_content": False},
+                    headers={"Authorization": f"Bearer {key}"},
+                )
+                if resp.status_code != 200:
+                    log.warning("DeepSeek 搜索 HTTP %s: %s", resp.status_code, resp.text[:200])
+                    return {"ok": False, "error": "搜索服务暂时不可用"}
+                items = resp.json().get("results") or []
+                results = [
+                    {
+                        "title": _plain(r.get("title") or ""),
+                        "url": r.get("url") or "",
+                        "snippet": _plain(r.get("summary") or r.get("snippet") or "")[:500],
+                        "date": "",
+                    }
+                    for r in items[:count]
+                ]
+                return {"ok": True, "results": results}
             if provider == "bocha":
                 resp = await c.post(
                     "https://api.bochaai.com/v1/web-search",
                     json={"query": query, "freshness": "oneWeek" if recent else "noLimit", "summary": True, "count": count},
-                    headers={"Authorization": f"Bearer {st.search_api_key}"},
+                    headers={"Authorization": f"Bearer {key}"},
                 )
                 data = resp.json()
                 pages = (((data.get("data") or {}).get("webPages") or {}).get("value")) or []

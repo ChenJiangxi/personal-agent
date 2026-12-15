@@ -87,7 +87,7 @@
       </view>
 
       <view class="section-head ab-head"><text class="section-title">用到时再拿</text><text class="t-caption c-2 num">{{later.length}} 组</text></view>
-      <view class="t-caption c-2 ab-sub">说到钱、邮件、要算一算这些事时，它自己拿出来用</view>
+      <view class="t-caption c-2 ab-sub">说到钱、邮件、查资料这些事时，它自己拿出来用</view>
       <view wx:for="{{later}}" wx:key="id" class="card ab-group {{item.tone}} {{item.available ? '' : 'ab-off'}}">
         <view class="row ab-group-head">
           <view class="icon-tile"><image class="clay" src="{{item.clay}}" mode="aspectFit" /></view>

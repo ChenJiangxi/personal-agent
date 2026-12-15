@@ -34,7 +34,7 @@ MEMBER_TOOLS = {
     "automation_create", "automation_update",
     "topic_follow",
 }
-MEMBER_FEATURES = ["早报", "自动化", "后台任务", "帮你盯着", "邮箱", "做图", "录音纪要", "关注的话题",
+MEMBER_FEATURES = ["早报", "自动化", "后台任务", "邮箱", "录音纪要", "关注的话题",
                    "到点替你查好内容", "晚间复盘", "主动找你"]
 UPGRADE_HINT = "这是会员功能。告诉用户开通会员后才能用，可以在「我的 → 会员」里开通；不要假装已经办了。"
 

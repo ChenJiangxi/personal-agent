@@ -10,7 +10,7 @@
         <view class="t-heading intro-title">住在微信里的全能助理</view>
       </view>
     </view>
-    <view class="t-body c-2 intro-lead">不只是闹钟和备忘。连上邮箱、发句语音、转篇文章或截图——邮件账单、自动盯变化、导 Word 与家人提醒，都交给{{agentName}}。</view>
+    <view class="t-body c-2 intro-lead">不只是闹钟和备忘。连上邮箱、发句语音、转篇文章或截图——邮件账单、联网调研、导 Word 与家人提醒，都交给{{agentName}}。</view>
     <view class="intro-pills">
       <text class="tag tag-accent">服务号随口聊</text>
       <text class="tag">小程序看全貌</text>
