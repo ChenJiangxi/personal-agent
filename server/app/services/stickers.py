@@ -10,6 +10,7 @@
 
 import asyncio
 import logging
+import random
 import re
 import time
 from pathlib import Path
@@ -27,6 +28,7 @@ KEYS = frozenset(p.stem for p in DIR.glob("*.png"))
 GAP_SEC = 180
 MEDIA_TTL = 2.5 * 86400  # 临时素材 3 天过期，提前半天重新上传
 _last: dict[int, float] = {}  # user_id → 上次发表情的时间（单进程，重启后清零无所谓）
+_last_key: dict[int, str] = {}  # user_id → 上次发过的表情 key（主动要表情时避免连续重复同一张）
 _media: dict[str, tuple[str, float]] = {}  # key → (media_id, 上传时间)
 _media_locks: dict[str, asyncio.Lock] = {}
 
@@ -34,6 +36,25 @@ _GREET = re.compile(r"^(hi|hello|hey|你好|您好|在吗|在不在|嗨|哈喽|�
 _THANKS = re.compile(r"谢谢|多谢|感谢|辛苦了|你真好|爱你")
 _NIGHT = re.compile(r"晚安|我睡了|去睡了")
 _MORNING = re.compile(r"^(早|早安|早上好|早呀|早啊)")
+_ASK_STICKER = re.compile(r"表情包|发个表情|发张表情|来个表情|来张表情|卖个萌|斗图|贴纸|发个柴犬")
+_ASK_STICKER_NEG = re.compile(r"(不要|别|不用|别老|少)发.*(表情|贴纸|图)")
+
+_ASK_MOOD: tuple[tuple[re.Pattern[str], str], ...] = (
+    (re.compile(r"加油|打气|鼓励|冲|面试|考试"), "cheer"),
+    (re.compile(r"表扬|夸|棒|厉害"), "praise"),
+    (re.compile(r"开心|庆祝|耶|过节|生日|派对"), "party"),
+    (re.compile(r"可爱|卖萌|爱|贴贴|抱|委屈|难过"), "love"),
+    (re.compile(r"累|辛苦|歇|休息|躺"), "rest"),
+    (re.compile(r"早安|早上好"), "morning"),
+    (re.compile(r"晚安|睡"), "night"),
+    (re.compile(r"吃|饿|干饭|外卖"), "eat"),
+    (re.compile(r"喝水|补水"), "water"),
+    (re.compile(r"钱|发财|买|暴富"), "money"),
+    (re.compile(r"道歉|抱歉|对不起"), "sorry"),
+    (re.compile(r"疑惑|问号|懵"), "huh"),
+    (re.compile(r"谢谢|感谢"), "thanks"),
+)
+_FUN_POOL = ("cheer", "love", "praise", "party", "hello", "okay", "onit", "rest", "eat", "water", "thanks", "think")
 
 # 动作 → 表情，按先后顺序挑第一个对上的
 _BY_ACTION = (
@@ -70,22 +91,42 @@ def action(key: str) -> dict:
     return {"type": "sticker", "key": key, "url": url(key)}
 
 
+def is_requested(text: str | None) -> bool:
+    """用户是否明确索要表情包。"""
+    t = (text or "").strip()
+    if not t or _ASK_STICKER_NEG.search(t):
+        return False
+    return bool(_ASK_STICKER.search(t))
+
+
+def _pick_requested(user_id: int, text: str) -> str:
+    for pat, key in _ASK_MOOD:
+        if pat.search(text) and key in KEYS:
+            return key
+    pool = [k for k in _FUN_POOL if k in KEYS] or sorted(KEYS)
+    prev = _last_key.get(user_id)
+    choices = [k for k in pool if k != prev] or pool
+    return random.choice(choices)
+
+
 def for_turn(user: User, text: str, actions: list[dict] | None, *, failed: bool = False) -> str | None:
     """这一轮配哪张；不配返回 None。"""
     if not enabled():
         return None
     if failed:
         return "sorry"
+    t = (text or "").strip()
+    if is_requested(t):
+        return _pick_requested(user.id, t)
     types = [a.get("type") for a in actions or []]
     if "proposal_created" in types or "member_limit" in types:
         return None  # 有确认卡片或额度提示时别分散注意力
     n = types.count("reminder_created")
     if n:
         return "onit" if n >= 2 else "noted"
-    for t, key in _BY_ACTION:
-        if t in types:
+    for act_type, key in _BY_ACTION:
+        if act_type in types:
             return key
-    t = (text or "").strip()
     hour = now_local(user.timezone).hour
     if _NIGHT.search(t):
         return "night"
@@ -111,12 +152,13 @@ def for_reminder(r: Reminder, *, nag: bool, nag_count: int = 0) -> str | None:
     return "alert"
 
 
-def take(user_id: int, key: str) -> bool:
-    """限频：3 分钟内发过就不发（「抱歉」除外）。拿到发送机会时记下时间。"""
+def take(user_id: int, key: str, *, force: bool = False) -> bool:
+    """限频：3 分钟内发过就不发（「抱歉」及用户主动索要表情包除外）。拿到发送机会时记下时间。"""
     now = time.monotonic()
-    if key != "sorry" and now - _last.get(user_id, -1e9) < GAP_SEC:
+    if not force and key != "sorry" and now - _last.get(user_id, -1e9) < GAP_SEC:
         return False
     _last[user_id] = now
+    _last_key[user_id] = key
     return True
 
 

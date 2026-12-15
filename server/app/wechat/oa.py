@@ -58,6 +58,10 @@ async def create_menu(menu: dict) -> dict:
     return await oa_app().call("POST", "/cgi-bin/menu/create", body=menu)
 
 
+async def delete_menu() -> dict:
+    return await oa_app().call("GET", "/cgi-bin/menu/delete")
+
+
 def miniprogram_link(text: str, *, mp_appid: str, path: str, fallback_url: str) -> str:
     """客服消息文本里的小程序链接。小程序必须已和服务号关联。"""
     return (

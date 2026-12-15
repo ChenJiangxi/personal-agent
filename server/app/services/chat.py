@@ -123,7 +123,7 @@ async def _run_turn(s, user, text, channel, model_text, past, asked, attachments
         from . import stickers
 
         key = stickers.for_turn(user, text, result.actions, failed=failed)
-        if key and stickers.take(user.id, key):
+        if key and stickers.take(user.id, key, force=stickers.is_requested(text)):
             act = stickers.action(key)
             result.actions.append(act)
             if on_action:

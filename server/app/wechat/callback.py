@@ -192,7 +192,7 @@ async def handle(msg: dict[str, str]) -> None:
             try:
                 sticker = next((a["key"] for a in result.actions if a.get("type") == "sticker"), None)
                 if sticker:
-                    await stickers.send_oa(s, user, sticker)
+                    await stickers.send_oa(s, user, sticker, min_left=2 if stickers.is_requested(text) else 4)
                     await s.commit()
                 # 上手教程：这一步做到了就推下一步；第一次在服务号聊天时提一次教程
                 before = user.oa_tutorial or 0
