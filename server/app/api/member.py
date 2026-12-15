@@ -75,6 +75,10 @@ async def check_order(out_trade_no: str, user: User = Depends(current_user), s: 
     return out
 
 
+# 客户端明确未拉起支付或用户主动取消的错误码：直接关闭本地未付款单，避免后台持续查单告警
+CLIENT_PREPAY_FAIL_CODES = {"-2", "-15001", "-15002", "-15003", "-15005", "-15007", "-15009", "-15010", "-15012"}
+
+
 @router.post("/member/orders/{out_trade_no}/fail")
 async def report_pay_fail(
     out_trade_no: str,
@@ -87,9 +91,13 @@ async def report_pay_fail(
                                                     PayOrder.user_id == user.id))).scalar_one_or_none()
     if order is None:
         raise HTTPException(404, "没有这笔订单")
+    code = (body.err_code or "").strip()
+    if order.status == "created" and code in CLIENT_PREPAY_FAIL_CODES:
+        order.status = "closed"
+        await s.commit()
     log.warning(
         "虚拟支付拉起失败 user=%s order=%s product=%s price=%s env=%s platform=%s wx=%s sdk=%s code=%s msg=%s",
         user.id, order.out_trade_no, order.product_id, order.price, order.env,
-        body.platform, body.wx_version, body.sdk_version, body.err_code, body.err_msg,
+        body.platform, body.wx_version, body.sdk_version, code, body.err_msg,
     )
     return {"ok": True}

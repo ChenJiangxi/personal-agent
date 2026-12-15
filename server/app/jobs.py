@@ -578,7 +578,7 @@ async def reviews() -> None:
                 .group_by(Message.user_id)
             )
         ).all()
-    due = [uid for uid, n, last in rows if n >= st.review_every_msgs or (last and now - last > timedelta(minutes=30))]
+    due = [uid for uid, n, last in rows if n >= st.review_every_msgs or (n >= 2 and last and now - last > timedelta(hours=2))]
     _dispatch(due[:10], review.review, "review")
 
 

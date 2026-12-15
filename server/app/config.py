@@ -90,7 +90,7 @@ class Settings(BaseSettings):
     # 后台回顾、夜间整理、主动检查用的便宜模型；不填用 llm_model
     review_model: str = ""
 
-    review_every_msgs: int = 6  # 累计几条用户消息做一次后台回顾
+    review_every_msgs: int = 10  # 累计几条用户消息做一次后台回顾
     user_daily_llm_calls: int = 400  # 每人每天最多调用模型几次（含工具步骤和后台任务），超了当天只回一句提示
     llm_stream_usage: bool = True  # 流式请求带 stream_options.include_usage，拿 token 数；服务商不支持时关掉
     # 外部工具服务（MCP，Streamable HTTP），JSON 数组：[{"name","url","headers"?,"read_only"?}]
@@ -108,7 +108,7 @@ class Settings(BaseSettings):
     image_size_portrait: str = "768x1344"
     image_size_landscape: str = "1344x768"
     image_daily_max: int = 10
-    proactive_every_hours: int = 3
+    proactive_every_hours: int = 8
     task_concurrency: int = 2
 
     # 算一算（模型写 Python 跑）：docker 一次性容器（正式部署用这个）| local 本机子进程，尽力隔离 | off 不提供

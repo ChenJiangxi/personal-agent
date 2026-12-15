@@ -41,6 +41,8 @@ UPGRADE_HINT = "这是会员功能。告诉用户开通会员后才能用，可�
 PAID_STATUSES = {2, 3, 4}  # query_order：已支付待发货 / 发货中 / 已发货
 REFUNDED_STATUSES = {5, 8}
 CLOSED_STATUSES = {6}
+ERR_ORDER_NOT_FOUND = 268490002  # /xpay/query_order：微信侧无此单（拉起失败或用户未付款取消）
+NOT_FOUND_CLOSE_MINUTES = 15  # 超过 15 分钟仍不存在则自动关闭，停止无效轮询与告警刷屏
 EXPIRY_REMIND_DAYS = 1  # 会员到期前 1 天内提示续费（小程序横幅 + 服务号窗口内最多 1 次）
 
 
@@ -421,14 +423,30 @@ async def _xpay_post(path: str, body: dict, env: int, *, signed: bool = True) ->
 
 async def check_order(s: AsyncSession, order: PayOrder) -> str:
     """主动查一次单，按结果更新。返回订单当前状态。"""
+    from ..wechat.client import WeChatAPIError
+
     user = await s.get(User, order.user_id)
     if user is None or not user.mp_openid:
         return order.status
-    data = await _xpay_post("/xpay/query_order", {"openid": user.mp_openid, "env": order.env,
-                                                  "order_id": order.out_trade_no}, order.env)
+    now = utcnow()
+    try:
+        data = await _xpay_post("/xpay/query_order", {"openid": user.mp_openid, "env": order.env,
+                                                      "order_id": order.out_trade_no}, order.env)
+    except WeChatAPIError as e:
+        if e.errcode != ERR_ORDER_NOT_FOUND:
+            raise
+        order.checked_at = now
+        if order.status == "created" and order.created_at and now - order.created_at >= timedelta(minutes=NOT_FOUND_CLOSE_MINUTES):
+            order.status = "closed"
+            await s.commit()
+            log.info("未付款订单在微信侧不存在，已自动关闭 order=%s", order.out_trade_no)
+            return "closed"
+        await s.commit()
+        log.debug("订单尚未在微信侧落单 order=%s", order.out_trade_no)
+        return order.status
     info = data.get("order") or {}
     status = int(info.get("status", -1))
-    order.checked_at = utcnow()
+    order.checked_at = now
     if status in PAID_STATUSES:
         if await mark_paid(s, order, str(info.get("wx_order_id") or "")) and status == 2:
             # 已付款但还没标发货（推送没成功）：手动标成已发货，免得微信那边一直挂着
