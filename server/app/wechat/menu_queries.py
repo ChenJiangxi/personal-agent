@@ -18,12 +18,12 @@ def _with_link(body: str, link: str) -> str:
 
 
 async def todo_text(s, user: User) -> str:
-    """今天要做：按用户自己的分组。"""
+    """待办清单：按用户自己的分组。"""
     groups = [g for g in await records.todo_day(s, user) if any(not i["done"] for i in g["items"])]
     more = delivery.mp_link("打开「今天」", "pages/board/index")
     if not groups:
         return f"今天还没排要做的事。在这里说一句「明天要做……」，我就按你的分组排上。{more}"
-    lines = ["今天要做："]
+    lines = ["待办清单："]
     for g in groups:
         lines.append(f"{g['name']}：")
         for i in g["items"]:
@@ -69,7 +69,7 @@ async def briefing_text(s, user: User) -> str:
 
 
 async def money_text(s, user: User) -> str:
-    """这个月的钱：花了多少、预算用了多少、花在哪、快到期的固定支出。"""
+    """本月账单：花了多少、预算用了多少、花在哪、快到期的固定支出。"""
     label, start, end = records.month_range(user, None)
     summary = await records.expense_summary(s, user, start, end, with_items=False)
     ov = await money.overview(s, user)

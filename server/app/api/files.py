@@ -1,4 +1,5 @@
 from datetime import timedelta
+import logging
 from pathlib import Path
 
 from fastapi import APIRouter, Depends, File, HTTPException, Query, UploadFile
@@ -15,6 +16,7 @@ from ..timeutil import utcnow
 from .deps import current_user, get_session
 
 router = APIRouter()
+log = logging.getLogger(__name__)
 
 # 能直接在页面里显示的图片；其余一律当下载文件给（svg、html 之类按上传方说的类型内联显示，可能被拿来跑脚本）
 INLINE_MIMES = {"image/jpeg", "image/png", "image/webp", "image/gif"}
@@ -67,7 +69,8 @@ async def transcribe(file: UploadFile = File(...), user: User = Depends(current_
     fmt = Path(file.filename or "voice.mp3").suffix.lstrip(".") or "mp3"
     try:
         text = await voice.transcribe(data, fmt)
-    except Exception:  # noqa: BLE001
+    except Exception as e:  # noqa: BLE001
+        log.warning("语音识别失败 user=%s fmt=%s bytes=%d: %s", user.id, fmt, len(data), e)
         raise HTTPException(502, "没听清，再说一次？") from None
     await usage.add(s, user, 1)  # 语音识别也算一次调用
     await s.commit()

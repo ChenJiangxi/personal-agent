@@ -81,7 +81,11 @@ const CHIPS_HIDE_DELAY = 300 // 输入框失焦后晚一点收起示例，点示
 const MAX_ATTACHMENTS = 4
 const MAX_UPLOAD_BYTES = 20 * 1024 * 1024
 const MAX_RECORD_MS = 60000
-const MIN_RECORD_MS = 800
+const MIN_RECORD_MS = 500
+const TAP_LOCK_MS = 380 // 轻点短于此时间且未上滑，进入免按录音态
+const TAIL_HOLD_MS = 220 // 松手后多留一点尾音，避免吞掉最后一个字
+const TAIL_TAP_MS = 160
+const LOCK_GUARD_MS = 320 // 刚切入免按态时忽略紧随 touchend 的合成 tap
 const CANCEL_DISTANCE = 60 // 上滑超过这么多 px 算取消
 
 function shareDefault() {
@@ -739,12 +743,14 @@ Page({
     // 空状态上面的「它想到的」前两条
     emptyIdeas: [],
     inputFocused: false,
+    inputFocus: false,
+    voiceMode: false,
     // 待发送的附件：{ key, kind, path, name, sizeText, progress, status: uploading|done|error, id, url }
     pending: [],
     canSend: false,
-    showMic: true,
-    // 录音：phase = recording | recognizing
-    rec: { active: false, phase: '', seconds: 0, cancel: false },
+    showSend: false,
+    // 录音：phase = recording | recognizing；locked = 轻点进入的免按录音态
+    rec: { active: false, phase: '', seconds: 0, cancel: false, locked: false },
     barHidden: true, // 聊天页不显示页签栏：去别的页从顶栏右边的「今天」「功能」进
     boardBadge: '',
     endPad: 0,
@@ -776,12 +782,17 @@ Page({
     this.syncConfig()
     this.loadNext()
     this.takeDraft()
+    this.prefetchRecordPerm()
     if (this.skipNextShowRefresh) {
       this.skipNextShowRefresh = false
       return
     }
     // 从别的页面回来：服务号或主动推送可能有新消息
     if (!this.data.streaming && !this.data.loading && !this.data.loadError) this.refreshLatest()
+  },
+
+  onHide() {
+    if (this.data.rec.active && this.data.rec.phase === 'recording') this.cancelRecording()
   },
 
   onUnload() {
@@ -791,7 +802,10 @@ Page({
     clearTimeout(this.flushTimer)
     clearTimeout(this.chipsTimer)
     clearTimeout(this.barTimer)
+    clearTimeout(this.recTailTimer)
+    clearTimeout(this.recSafetyTimer)
     clearInterval(this.recTimer)
+    if (this.data.rec.active && this.data.rec.phase === 'recording') this.cancelRecording()
     Object.keys(this.uploads || {}).forEach((k) => this.uploads[k].abort())
   },
 
@@ -818,7 +832,7 @@ Page({
       else this.startStream(draft, [])
       return
     }
-    this.setData({ input: draft, hasInput: true }, () => this.syncComposer())
+    this.setData({ input: draft, hasInput: true, voiceMode: false }, () => this.syncComposer())
   },
 
   // 空状态：取「它想到的」前两条，放在建议拼块上面
@@ -1025,7 +1039,7 @@ Page({
     const item = SUGGESTIONS[e.currentTarget.dataset.index]
     if (!item) return
     clearTimeout(this.chipsTimer)
-    this.setData({ input: item.text, hasInput: true }, () => this.syncComposer())
+    this.setData({ input: item.text, hasInput: true, voiceMode: false }, () => this.syncComposer())
     if (item.attach) this.onPlus()
   },
 
@@ -1055,6 +1069,7 @@ Page({
     if (next === 0) {
       this._focused = false
       patch.inputFocused = false
+      if (this.data.inputFocus) patch.inputFocus = false
     }
     this.setData(patch, () => {
       if (next > 0 && prev === 0 && this.atBottom !== false) this.scrollToBottom()
@@ -1083,6 +1098,7 @@ Page({
       if (this._focused) return
       const patch = {}
       if (this.data.inputFocused) patch.inputFocused = false
+      if (this.data.inputFocus) patch.inputFocus = false
       if (this.data.kbHeight) patch.kbHeight = 0
       if (Object.keys(patch).length) this.setData(patch)
     }, 150)
@@ -1105,7 +1121,7 @@ Page({
     })
   },
 
-  // 输入栏右侧按钮：没字没附件时是麦克风，否则是发送；上传中或失败的附件都不能被静默略过
+  // 输入栏右侧按钮：没字没附件时是「＋」，有字或附件时露出发送；上传中或失败的附件都不能被静默略过
   syncComposer() {
     const pending = this.data.pending
     const uploading = pending.some((p) => p.status === 'uploading')
@@ -1113,7 +1129,7 @@ Page({
     const ready = pending.some((p) => p.status === 'done')
     this.setData({
       canSend: !this.data.streaming && !uploading && !failed && (this.data.hasInput || ready),
-      showMic: !this.data.hasInput && !pending.length
+      showSend: this.data.hasInput || pending.length > 0
     }, () => {
       // 附件条出现或消失时输入栏高度会变；换行由 bindlinechange 量，不必每敲一个字都量
       if (pending.length !== this.lastPendLen) {
@@ -1430,7 +1446,7 @@ Page({
     const { n, subject } = e.currentTarget.dataset
     if (this.data.streaming || !n) return
     const text = '看看第 ' + n + ' 封：' + clip(subject || '', 20)
-    this.setData({ input: text, hasInput: true }, () => {
+    this.setData({ input: text, hasInput: true, voiceMode: false }, () => {
       this.syncComposer()
       this.onSend()
     })
@@ -1573,7 +1589,7 @@ Page({
     const goal = e.currentTarget.dataset.goal || ''
     if (this.data.streaming) return
     const text = '关于「' + goal + '」，'
-    this.setData({ input: text, hasInput: true }, () => this.syncComposer())
+    this.setData({ input: text, hasInput: true, voiceMode: false }, () => this.syncComposer())
   },
 
   onPreviewImage(e) {
@@ -1719,7 +1735,39 @@ Page({
     this.setData({ pending: this.data.pending.filter((p) => p.key !== key) }, () => this.syncComposer())
   },
 
-  // ---------- 按住说话 ----------
+  // ---------- 微信式语音输入（按住说话 + 轻点免按） ----------
+
+  // 静默预检麦克风权限：已授权时触碰语音条即可同步开录，避免每次异步 getSetting 吞掉开头几个字
+  prefetchRecordPerm() {
+    if (!wx.getSetting) return
+    wx.getSetting({
+      success: (res) => {
+        const g = res && res.authSetting && res.authSetting['scope.record']
+        if (g === true) this.recPermGranted = true
+        else if (g === false) this.recPermGranted = false
+      }
+    })
+  },
+
+  vibrate(type) {
+    if (!wx.vibrateShort) return
+    try { wx.vibrateShort({ type: type || 'light', fail: () => {} }) } catch (e) { /* 忽略不支持的端 */ }
+  },
+
+  onToggleVoiceMode() {
+    if (this.data.streaming || this.data.rec.phase === 'recognizing') return
+    if (this.data.rec.active && this.data.rec.phase === 'recording') this.cancelRecording()
+    const next = !this.data.voiceMode
+    if (next) {
+      this._focused = false
+      clearTimeout(this.chipsTimer)
+      if (wx.hideKeyboard) wx.hideKeyboard()
+      this.prefetchRecordPerm()
+      this.setData({ voiceMode: true, inputFocused: false, inputFocus: false, kbHeight: 0 })
+    } else {
+      this.setData({ voiceMode: false, inputFocus: true })
+    }
+  },
 
   // 录音事件经 utils/recorder 转给当前用它的页面：每次拿都重新接过来（录音纪要页可能用过）
   recorder() {
@@ -1727,9 +1775,15 @@ Page({
       this._recHandlers = {
         onStart: () => {
           this.recStartedAt = Date.now()
-          if (this.recStopWanted) this._rm.stop()
+          this.vibrate('light')
+          if (this.recStopWanted) {
+            try { this._rm.stop() } catch (e) { this.endRecording() }
+          }
         },
         onStop: (res) => this.onRecordStop(res),
+        onInterruptionBegin: () => {
+          if (this.data.rec.active && this.data.rec.phase === 'recording') this.cancelRecording()
+        },
         onError: () => {
           this.endRecording()
           wx.showToast({ title: '录音没成功，再试一次', icon: 'none' })
@@ -1740,85 +1794,182 @@ Page({
     return this._rm
   },
 
-  onMicStart(e) {
+  onVoiceStart(e) {
     if (this.data.streaming || this.data.rec.active) return
     const touch = e.touches && e.touches[0]
     this.recStartY = touch ? touch.clientY : 0
+    this.recTouchAt = Date.now()
+    this.recReleased = false
     this.recStopWanted = false
+    this.recStopping = false
     this.recCancelled = false
+    this.recCancelBuzzed = false
+    if (this.recPermGranted === true) {
+      this.beginRecording(false)
+      return
+    }
     wx.getSetting({
       success: (res) => {
         const granted = res.authSetting && res.authSetting['scope.record']
         if (granted === false) {
+          this.recPermGranted = false
           wx.showModal({
             title: '需要麦克风权限',
-            content: '按住说话要用麦克风。去设置里打开后再试。',
+            content: '语音说话要用麦克风。去设置里打开后再试。',
             confirmText: '去设置',
-            success: (m) => { if (m.confirm) wx.openSetting({}) }
+            success: (m) => {
+              if (m.confirm) wx.openSetting({ success: (s) => { this.recPermGranted = !!(s.authSetting && s.authSetting['scope.record']) } })
+            }
           })
           return
         }
         if (granted !== true) {
-          // 第一次：先弹授权，手指此时多半已经松开，授权后请用户再按一次
+          // 第一次：先弹授权，授权后缓存状态，下次点一下即可开录
           wx.authorize({
             scope: 'scope.record',
-            success: () => wx.showToast({ title: '好了，再按住说话', icon: 'none' }),
-            fail: () => wx.showToast({ title: '没有麦克风权限，可以打字告诉我', icon: 'none' })
+            success: () => {
+              this.recPermGranted = true
+              wx.showToast({ title: '已开启麦克风，点一下就能说', icon: 'none' })
+            },
+            fail: () => wx.showToast({ title: '没有麦克风权限，可以切回键盘打字', icon: 'none' })
           })
           return
         }
-        if (this.recStopWanted) return // 手指已经松开了
-        this.beginRecording()
+        this.recPermGranted = true
+        if (this.recCancelled) return
+        if (this.recReleased) {
+          // 首次轻点在 getSetting 返回前已松手：直接进免按录音态
+          if (Date.now() - this.recTouchAt < TAP_LOCK_MS) this.beginRecording(true)
+          return
+        }
+        this.beginRecording(false)
       }
     })
   },
 
-  beginRecording() {
-    this.setData({ rec: { active: true, phase: 'recording', seconds: 0, cancel: false } })
+  beginRecording(locked) {
+    clearTimeout(this.recTailTimer)
+    clearTimeout(this.recSafetyTimer)
+    clearInterval(this.recTimer)
     this.recStartedAt = 0
+    this.recStopping = false
+    this.recCancelled = false
+    this.recStopWanted = false
+    if (locked) this.recLockedAt = Date.now()
+    this.setData({ rec: { active: true, phase: 'recording', seconds: 0, cancel: false, locked: !!locked } })
     this.recorder().start({
       duration: MAX_RECORD_MS,
       sampleRate: 16000,
       numberOfChannels: 1,
-      encodeBitRate: 48000,
+      encodeBitRate: 96000,
       format: 'mp3'
     })
-    clearInterval(this.recTimer)
     this.recTimer = setInterval(() => {
+      if (!this.data.rec.active || this.data.rec.phase !== 'recording') return
       this.setData({ 'rec.seconds': this.data.rec.seconds + 1 })
     }, 1000)
   },
 
-  onMicMove(e) {
-    if (!this.data.rec.active || this.data.rec.phase !== 'recording') return
+  onVoiceMove(e) {
+    if (!this.data.rec.active || this.data.rec.phase !== 'recording' || this.data.rec.locked) return
     const touch = e.touches && e.touches[0]
     if (!touch) return
     const cancel = this.recStartY - touch.clientY > CANCEL_DISTANCE
-    if (cancel !== this.data.rec.cancel) this.setData({ 'rec.cancel': cancel })
+    if (cancel !== this.data.rec.cancel) {
+      this.setData({ 'rec.cancel': cancel })
+      if (cancel && !this.recCancelBuzzed) {
+        this.recCancelBuzzed = true
+        this.vibrate('medium')
+      } else if (!cancel) {
+        this.recCancelBuzzed = false
+      }
+    }
   },
 
-  onMicEnd() {
-    this.recStopWanted = true
-    if (!this.data.rec.active || this.data.rec.phase !== 'recording') return
-    this.recCancelled = this.data.rec.cancel
+  onVoiceEnd() {
+    this.recReleased = true
+    if (!this.data.rec.active || this.data.rec.phase !== 'recording' || this.data.rec.locked) return
+    if (this.data.rec.cancel) {
+      this.cancelRecording()
+      return
+    }
+    // 轻点（未按住且未上滑）：切为免按录音态，无需一直按着屏幕
+    if (Date.now() - (this.recTouchAt || 0) < TAP_LOCK_MS) {
+      this.recLockedAt = Date.now()
+      this.setData({ 'rec.locked': true, 'rec.cancel': false })
+      return
+    }
+    this.finishRecordingWithTail(TAIL_HOLD_MS)
+  },
+
+  onVoiceFinish() {
+    if (Date.now() - (this.recLockedAt || 0) < LOCK_GUARD_MS) return
+    if (!this.data.rec.active || this.data.rec.phase !== 'recording' || this.recStopping) return
+    this.finishRecordingWithTail(TAIL_TAP_MS)
+  },
+
+  onVoiceCancelTap() {
+    if (Date.now() - (this.recLockedAt || 0) < LOCK_GUARD_MS) return
+    this.cancelRecording()
+  },
+
+  finishRecordingWithTail(delayMs) {
+    if (this.recStopping) return
+    this.recStopping = true
+    this.recCancelled = false
     clearInterval(this.recTimer)
-    if (this.recStartedAt) this.recorder().stop() // 还没真正开始的，onStart 里会立刻停
+    clearTimeout(this.recTailTimer)
+    clearTimeout(this.recSafetyTimer)
+    this.setData({ 'rec.phase': 'recognizing', 'rec.cancel': false, 'rec.locked': false })
+    this.recTailTimer = setTimeout(() => {
+      this.recStopWanted = true
+      if (this.recStartedAt) {
+        try { this.recorder().stop() } catch (e) { this.endRecording() }
+      }
+      // 兜底：若系统录音机未回调 onStop，避免浮层卡死在「正在转文字」
+      this.recSafetyTimer = setTimeout(() => {
+        if (this.data.rec.active && this.data.rec.phase === 'recognizing' && !this.recUploading) {
+          this.endRecording()
+        }
+      }, 2500)
+    }, delayMs)
+  },
+
+  cancelRecording() {
+    clearTimeout(this.recTailTimer)
+    clearTimeout(this.recSafetyTimer)
+    clearInterval(this.recTimer)
+    const wasStarted = !!this.recStartedAt
+    this.endRecording()
+    this.recCancelled = true
+    if (wasStarted) {
+      try { this.recorder().stop() } catch (e) { /* 已停 */ }
+    } else {
+      // onStart 尚未触发：保留标记让它到达后立刻停掉并丢弃
+      this.recStopWanted = true
+    }
   },
 
   onRecordStop(res) {
+    clearTimeout(this.recTailTimer)
+    clearTimeout(this.recSafetyTimer)
     clearInterval(this.recTimer)
-    const duration = (res && res.duration) || (this.recStartedAt ? Date.now() - this.recStartedAt : 0)
     if (this.recCancelled) {
       this.endRecording()
       return
     }
+    const duration = (res && res.duration) || (this.recStartedAt ? Date.now() - this.recStartedAt : 0)
     if (duration < MIN_RECORD_MS || !res || !res.tempFilePath) {
       this.endRecording()
       wx.showToast({ title: '说话时间太短', icon: 'none' })
       return
     }
-    this.setData({ 'rec.phase': 'recognizing', 'rec.cancel': false })
+    this.recUploading = true
+    if (this.data.rec.phase !== 'recognizing') {
+      this.setData({ 'rec.phase': 'recognizing', 'rec.cancel': false, 'rec.locked': false })
+    }
     upload('/api/voice', res.tempFilePath).then((body) => {
+      this.recUploading = false
       const said = ((body && body.text) || '').trim()
       this.endRecording()
       if (!said) {
@@ -1826,17 +1977,25 @@ Page({
         return
       }
       const input = this.data.input ? this.data.input + said : said
-      this.setData({ input, hasInput: true }, () => this.syncComposer())
+      this.setData({ input, hasInput: true, voiceMode: false, inputFocus: false }, () => this.syncComposer())
     }).catch((err) => {
+      this.recUploading = false
       this.endRecording()
       wx.showToast({ title: err.message || '没识别出来', icon: 'none' })
     })
   },
 
   endRecording() {
+    clearTimeout(this.recTailTimer)
+    clearTimeout(this.recSafetyTimer)
     clearInterval(this.recTimer)
     this.recStartedAt = 0
-    this.setData({ rec: { active: false, phase: '', seconds: 0, cancel: false } })
+    this.recStopping = false
+    this.recStopWanted = false
+    this.recUploading = false
+    if (this.data.rec.active || this.data.rec.phase) {
+      this.setData({ rec: { active: false, phase: '', seconds: 0, cancel: false, locked: false } })
+    }
   },
 
   // ---------- 确认卡片：先问再做 ----------
