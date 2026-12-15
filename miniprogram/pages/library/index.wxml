@@ -13,8 +13,13 @@
     </view>
 
     <view wx:if="{{loading}}">
+      <view class="hub-sk-grid">
+        <view class="skeleton hub-sk-tile"></view>
+        <view class="skeleton hub-sk-tile"></view>
+        <view class="skeleton hub-sk-tile"></view>
+        <view class="skeleton hub-sk-tile"></view>
+      </view>
       <view class="skeleton hub-sk-card"></view>
-      <view class="skeleton hub-sk-more"></view>
     </view>
 
     <view wx:elif="{{error}}" class="state">
@@ -25,12 +30,12 @@
     </view>
 
     <block wx:else>
-      <!-- 核心日常单卡：饱满简单，全实色白线图标 -->
-      <view class="card hub-card rise">
+      <!-- 首屏高频日常 2×2 卡片：日历、账本、清单、日记直达 -->
+      <view class="hub-bento rise">
         <view
-          wx:for="{{coreRows}}"
+          wx:for="{{quickGrid}}"
           wx:key="key"
-          class="cell has-icon hub-cell {{index ? 'line' : ''}}"
+          class="card hub-tile"
           hover-class="pressed"
           hover-stay-time="80"
           data-url="{{item.url}}"
@@ -39,81 +44,92 @@
           aria-role="link"
           aria-label="{{item.title}}{{item.value ? '，' + item.value : ''}}"
         >
-          <view class="icon-tile {{item.tone}}"><image class="clay" src="/assets/clay/{{item.icon}}.png" mode="aspectFit" /></view>
-          <text class="grow cell-title hub-title">{{item.title}}</text>
-          <text wx:if="{{item.value}}" class="cell-value num ellipsis hub-value">{{item.value}}</text>
-          <image class="cell-chevron" src="/assets/icons/chevron.svg" mode="aspectFit" />
+          <view class="row hub-tile-top">
+            <view class="icon-tile {{item.tone}}"><image class="clay" src="/assets/clay/{{item.icon}}.png" mode="aspectFit" /></view>
+            <text wx:if="{{item.value}}" class="hub-tile-val num ellipsis">{{item.value}}</text>
+          </view>
+          <view class="hub-tile-title">{{item.title}}</view>
+          <view class="hub-tile-sub ellipsis">{{item.sub}}</view>
         </view>
       </view>
 
-      <!-- 更多能力折叠入口 -->
-      <view class="card hub-card hub-more-card rise rise-1">
-        <view class="cell has-icon hub-cell" hover-class="pressed" hover-stay-time="80" bindtap="toggleMore" aria-role="button" aria-expanded="{{showMore}}">
-          <view class="icon-tile tone-sky"><image class="clay" src="/assets/clay/spaces.png" mode="aspectFit" /></view>
-          <text class="grow cell-title hub-title">更多工具与 AI 能力</text>
-          <text class="cell-value num">{{showMore ? '收起' : moreCount + ' 项'}}</text>
-          <image class="cell-chevron hub-chev {{showMore ? 'hub-chev-on' : ''}}" src="/assets/icons/chevron.svg" mode="aspectFit" />
-        </view>
-      </view>
+      <!-- 全部功能直接分区呈现（无折叠抽屉） -->
+      <block wx:for="{{groups}}" wx:for-item="g" wx:key="key">
+        <view class="group-label hub-group-label">{{g.label}}</view>
 
-      <!-- 展开后的全量分组（零功能删减，保持全统一实色图标） -->
-      <block wx:if="{{showMore}}">
-        <block wx:for="{{moreGroups}}" wx:for-item="g" wx:key="key">
-          <view class="group-label hub-group-label">{{g.label}}</view>
-
-          <scroll-view wx:if="{{g.spaces}}" scroll-x enhanced show-scrollbar="{{false}}" class="hub-spaces">
-            <view class="hub-spaces-row">
-              <view
-                wx:for="{{spaces}}"
-                wx:key="id"
-                class="hub-space"
-                hover-class="press-scale"
-                hover-stay-time="80"
-                data-id="{{item.id}}"
-                bindtap="openSpace"
-                aria-role="link"
-                aria-label="专属页面：{{item.title}}"
-              >
-                <view class="icon-tile {{item.tone}}"><image class="clay" src="/assets/clay/spaces.png" mode="aspectFit" /></view>
-                <view class="hub-space-title ellipsis">{{item.title}}</view>
-                <view class="hub-space-sub ellipsis">{{item.pinned ? '钉住了' : (item.countText || '专属页面')}}</view>
-              </view>
-              <view class="hub-space hub-space-new" hover-class="press-scale" hover-stay-time="80" bindtap="onNewSpace" aria-role="button" aria-label="让它帮你搭一个专属页面">
-                <view class="hub-space-plus"><image class="icon-m" src="/assets/icons/plus.svg" mode="aspectFit" /></view>
-                <view class="hub-space-title">搭一个页面</view>
-                <view class="hub-space-sub ellipsis">搬家、旅行、装修…</view>
-              </view>
+        <view class="card hub-card">
+          <view
+            wx:for="{{g.rows}}"
+            wx:for-item="row"
+            wx:key="key"
+            class="cell has-icon hub-cell {{index ? 'line' : ''}}"
+            hover-class="pressed"
+            hover-stay-time="80"
+            data-url="{{row.url}}"
+            data-tab="{{row.tab}}"
+            bindtap="open"
+            aria-role="link"
+            aria-label="{{row.title}}{{row.value ? '，' + row.value : ''}}"
+          >
+            <view class="icon-tile {{row.tone}}"><image class="clay" src="/assets/clay/{{row.icon}}.png" mode="aspectFit" /></view>
+            <view class="grow min0">
+              <view class="cell-title hub-title">{{row.title}}</view>
+              <view wx:if="{{row.sub}}" class="cell-sub ellipsis">{{row.sub}}</view>
             </view>
-          </scroll-view>
+            <text wx:if="{{row.value}}" class="cell-value num ellipsis hub-value">{{row.value}}</text>
+            <image class="cell-chevron" src="/assets/icons/chevron.svg" mode="aspectFit" />
+          </view>
 
-          <view class="card hub-card">
+          <!-- 专属页面：未创建时仅占紧凑一行；已有页面时展示紧凑横向胶囊，不再占满整块大白卡 -->
+          <block wx:if="{{g.spaces}}">
             <view
-              wx:for="{{g.rows}}"
-              wx:for-item="row"
-              wx:key="key"
-              class="cell has-icon hub-cell {{index ? 'line' : ''}}"
+              wx:if="{{!spaces.length}}"
+              class="cell line has-icon hub-cell"
               hover-class="pressed"
               hover-stay-time="80"
-              data-url="{{row.url}}"
-              data-tab="{{row.tab}}"
-              bindtap="open"
-              aria-role="link"
-              aria-label="{{row.title}}{{row.value ? '，' + row.value : ''}}"
+              bindtap="onNewSpace"
+              aria-role="button"
+              aria-label="专属页面，让它帮你搭一个"
             >
-              <view class="icon-tile {{row.tone}}"><image class="clay" src="/assets/clay/{{row.icon}}.png" mode="aspectFit" /></view>
-              <text class="grow cell-title hub-title">{{row.title}}</text>
-              <text wx:if="{{row.value}}" class="cell-value num ellipsis hub-value">{{row.value}}</text>
-              <image class="cell-chevron" src="/assets/icons/chevron.svg" mode="aspectFit" />
+              <view class="icon-tile tone-sky"><image class="clay" src="/assets/clay/spaces.png" mode="aspectFit" /></view>
+              <view class="grow min0">
+                <view class="cell-title hub-title">专属页面</view>
+                <view class="cell-sub ellipsis">按旅行、搬家、装修等主题整理</view>
+              </view>
+              <text class="hub-space-act">+ 搭一个</text>
             </view>
-          </view>
-        </block>
+            <view wx:else class="hub-spaces-box line">
+              <view class="row hub-spaces-head">
+                <view class="row grow min0">
+                  <view class="icon-tile tone-sky hub-spaces-ico"><image class="clay" src="/assets/clay/spaces.png" mode="aspectFit" /></view>
+                  <text class="cell-title hub-title">专属页面</text>
+                  <text class="hub-spaces-count num">{{spaces.length}}</text>
+                </view>
+                <view class="hub-space-act" hover-class="pressed-fade" hover-stay-time="80" bindtap="onNewSpace" aria-role="button">+ 搭一个</view>
+              </view>
+              <scroll-view scroll-x enhanced show-scrollbar="{{false}}" class="hub-spaces-scroll">
+                <view class="hub-spaces-chips">
+                  <view
+                    wx:for="{{spaces}}"
+                    wx:key="id"
+                    class="hub-space-chip {{item.tone}}"
+                    hover-class="pressed"
+                    hover-stay-time="80"
+                    data-id="{{item.id}}"
+                    bindtap="openSpace"
+                    aria-role="link"
+                    aria-label="专属页面：{{item.title}}"
+                  >
+                    <text class="hub-chip-dot"></text>
+                    <text class="hub-chip-title ellipsis">{{item.title}}</text>
+                    <text wx:if="{{item.countText}}" class="hub-chip-meta num">{{item.countText}}</text>
+                  </view>
+                </view>
+              </scroll-view>
+            </view>
+          </block>
+        </view>
       </block>
-
-      <!-- 折叠态留白插画区：饱满呼吸感 -->
-      <view wx:else class="hub-stage rise rise-2">
-        <shiba key="hello" size="s" />
-        <view class="hub-stage-tip">想记什么，直接跟{{agentName}}说就行</view>
-      </view>
     </block>
   </view>
 </view>

@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 90" fill="none">
+  <defs>
+    <radialGradient id="g1" cx="0.14" cy="0.48" r="0.34">
+      <stop offset="0%" stop-color="#F6CC6B" stop-opacity="0.28"/>
+      <stop offset="100%" stop-color="#F6CC6B" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="g2" cx="0.82" cy="0.24" r="0.40">
+      <stop offset="0%" stop-color="#FFE49E" stop-opacity="0.22"/>
+      <stop offset="100%" stop-color="#E89B42" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect width="320" height="90" fill="url(#g1)"/>
+  <rect width="320" height="90" fill="url(#g2)"/>
+  <!-- constellation 4-point stars (warm champagne gold, clear of left/mid copy) -->
+  <path d="M236 16 Q236 24.5 244.5 24.5 Q236 24.5 236 33 Q236 24.5 227.5 24.5 Q236 24.5 236 16 Z" fill="#FDE6A4" fill-opacity="0.64"/>
+  <path d="M250 9 Q250 13 254 13 Q250 13 250 17 Q250 13 246 13 Q250 13 250 9 Z" fill="#FFF4D2" fill-opacity="0.52"/>
+  <path d="M222 58 Q222 63.5 227.5 63.5 Q222 63.5 222 69 Q222 63.5 216.5 63.5 Q222 63.5 222 58 Z" fill="#F6CC6B" fill-opacity="0.46"/>
+  <path d="M262 67 Q262 71.5 266.5 71.5 Q262 71.5 262 76 Q262 71.5 257.5 71.5 Q262 71.5 262 67 Z" fill="#FFF3CF" fill-opacity="0.38"/>
+  <path d="M64 11 Q64 15.5 68.5 15.5 Q64 15.5 64 20 Q64 15.5 59.5 15.5 Q64 15.5 64 11 Z" fill="#FFE8AD" fill-opacity="0.50"/>
+  <path d="M306 10 Q306 14 310 14 Q306 14 306 18 Q306 14 302 14 Q306 14 306 10 Z" fill="#FFE8AD" fill-opacity="0.42"/>
+  <!-- tiny starlight dots -->
+  <circle cx="212" cy="24" r="1.2" fill="#FFF4D4" fill-opacity="0.48"/>
+  <circle cx="246" cy="46" r="1.1" fill="#F6CC6B" fill-opacity="0.42"/>
+  <circle cx="196" cy="72" r="1.1" fill="#FDE6A4" fill-opacity="0.30"/>
+  <circle cx="76" cy="72" r="1.2" fill="#FFE8AD" fill-opacity="0.32"/>
+  <circle cx="294" cy="76" r="1.3" fill="#FFF4D4" fill-opacity="0.30"/>
+</svg>

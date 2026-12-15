@@ -126,19 +126,19 @@
         <view class="t-body c-2 ob-lead">填写常在的城市，问天气时不用每次再说；可留空。</view>
         <view class="group-label">所在城市</view>
         <view class="card row ob-city-card">
-          <view class="icon-tile tone-sky ob-row-icon"><image class="icon-m" src="/assets/icons/travel.svg" mode="aspectFit" /></view>
+          <view class="icon-tile tone-sky ob-row-icon"><image class="clay" src="/assets/clay/web.png" mode="aspectFit" /></view>
           <input class="grow name-input ob-city-input" value="{{city}}" maxlength="32" placeholder="输入城市，如深圳（选填）" placeholder-class="name-ph" bindinput="onCity" aria-label="默认天气城市" />
         </view>
         <view class="t-caption c-2 ob-hint">无需开启定位，问天气时优先查询此城市。</view>
         <view class="group-label">每天一页早报</view>
         <view class="card ob-setting">
           <view class="cell">
-            <view class="icon-tile icon-solid tone-amber ob-row-icon"><image class="icon-m" src="/assets/icons/sun.svg" mode="aspectFit" /></view>
+            <view class="icon-tile tone-amber ob-row-icon"><image class="clay" src="/assets/clay/wx-sun.png" mode="aspectFit" /></view>
             <view class="grow"><view class="cell-title">生成早报</view><view class="cell-sub">汇总当天天气、日程和待办</view></view>
             <switch class="ob-switch" checked="{{briefing}}" color="#1F2433" bindchange="onBriefing" aria-label="生成早报" />
           </view>
           <view wx:if="{{briefing}}" class="cell line has-icon">
-            <view class="icon-tile icon-solid tone-persimmon ob-row-icon"><image class="icon-m" src="/assets/icons/timer.svg" mode="aspectFit" /></view>
+            <view class="icon-tile tone-persimmon ob-row-icon"><image class="clay" src="/assets/clay/focus.png" mode="aspectFit" /></view>
             <text class="grow cell-title">早报时间</text>
             <picker mode="time" value="{{briefingTime}}" bindchange="onBriefingTime">
               <view class="row ob-time num">
@@ -158,7 +158,7 @@
         <view class="group-label">小程序订阅通知</view>
         <view class="card ob-choice">
           <view class="row ob-choice-head">
-            <view class="icon-tile icon-solid tone-persimmon"><image class="icon-m" src="/assets/icons/bell.svg" mode="aspectFit" /></view>
+            <view class="icon-tile tone-persimmon"><image class="clay" src="/assets/clay/remind.png" mode="aspectFit" /></view>
             <view class="grow">
               <view class="t-title">一次授权，对应一次推送</view>
               <view class="t-micro c-2">未授权限额时，提醒仍会在「今天」页显示</view>
@@ -172,7 +172,7 @@
         <view class="group-label">服务号推送（可选）</view>
         <view class="card ob-choice">
           <view class="row ob-choice-head">
-            <view class="icon-tile icon-solid tone-sage"><image class="icon-m" src="/assets/icons/send.svg" mode="aspectFit" /></view>
+            <view class="icon-tile tone-sage"><image class="clay" src="/assets/clay/activity.png" mode="aspectFit" /></view>
             <view class="grow">
               <view class="t-title">{{hasOa ? '服务号已连接' : '关注「' + oaName + '」'}}</view>
               <view class="t-micro c-2">{{hasOa ? '聊天与提醒已和微信服务号打通' : (oaUsername ? '点击直达服务号主页关注，关注后自动打通可直接聊天' : '微信搜服务号关注后自动打通，可直接聊天')}}</view>

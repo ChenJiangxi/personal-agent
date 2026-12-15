@@ -1,4 +1,4 @@
-// 「功能」（第五版）：核心日常 5 项单卡呈现 + 统一实色白线图标 + 进阶能力按需展开，保持整页饱满简单。
+// 「功能」（第六版）：首屏 2×2 高频日常直达 + AI 效率工具独立分组 + 全量直出（无折叠） + 紧凑专属页面。
 const tabbar = require('../../utils/tabbar')
 const api = require('../../utils/api')
 const { decorateSpace, formatMoney } = require('../../utils/format')
@@ -7,43 +7,60 @@ const { updateBoardBadge } = require('../../utils/badge')
 const largetitle = require('../../utils/largetitle')
 const { identity } = require('../../utils/avatar')
 
-const CORE_ROWS = [
-  { key: 'calendar', title: '日历', icon: 'calendar', tone: 'tone-persimmon', url: '/pages/calendar/index' },
-  { key: 'lists', title: '清单', icon: 'lists', tone: 'tone-berry', url: '/pages/records/index?tab=lists' },
-  { key: 'money', title: '账本', icon: 'money', tone: 'tone-mint', url: '/pages/money/index' },
-  { key: 'journal', title: '日记', icon: 'journal', tone: 'tone-persimmon', url: '/pages/journal/index' },
-  { key: 'people', title: '身边的人', icon: 'people', tone: 'tone-coral', url: '/pages/people/index' }
+// 首屏 2×2 高频日常直达
+const QUICK_GRID = [
+  { key: 'calendar', title: '日历', sub: '月历与手机同步', icon: 'calendar', tone: 'tone-persimmon', url: '/pages/calendar/index' },
+  { key: 'money', title: '账本', sub: '本月花销与预算', icon: 'money', tone: 'tone-mint', url: '/pages/money/index' },
+  { key: 'lists', title: '清单', sub: '待办与购物清单', icon: 'lists', tone: 'tone-amber', url: '/pages/records/index?tab=lists' },
+  { key: 'journal', title: '日记', sub: '随手记与晚间小结', icon: 'journal', tone: 'tone-coral', url: '/pages/journal/index' }
 ]
 
-const MORE_GROUPS = [
-  { key: 'plan', label: '安排与专注', rows: [
-    { key: 'remind', title: '提醒', icon: 'remind', tone: 'tone-coral', tab: '/pages/board/index' },
-    { key: 'goals', title: '目标', icon: 'goals', tone: 'tone-sage', url: '/pages/records/index?tab=goals' },
-    { key: 'habits', title: '习惯', icon: 'habits', tone: 'tone-sage', url: '/pages/records/index?tab=habits' },
-    { key: 'focus', title: '专注', icon: 'focus', tone: 'tone-amber', url: '/pages/focus/index' },
-    { key: 'recorder', title: '录音纪要', icon: 'recorder', tone: 'tone-lilac', url: '/pages/recorder/index' }
-  ] },
-  { key: 'life', label: '生活与资料', spaces: true, rows: [
-    { key: 'health', title: '健康', icon: 'health', tone: 'tone-coral', url: '/pages/health/index' },
-    { key: 'family', title: '家庭', icon: 'family', tone: 'tone-lilac', url: '/pages/family/index' },
-    { key: 'insights', title: '回顾和步数', icon: 'insights', tone: 'tone-sky', url: '/pages/insights/index' },
-    { key: 'saved', title: '收藏', icon: 'saved', tone: 'tone-amber', url: '/pages/saved/index' },
-    { key: 'docs', title: '文档', icon: 'docs', tone: 'tone-sky', url: '/pages/records/index?tab=docs' },
-    { key: 'mail', title: '邮箱', icon: 'mail', tone: 'tone-sky', url: '/pages/mail/index' }
-  ] },
-  { key: 'agent', label: '替你办与关于你', rows: [
-    { key: 'automations', title: '自动化', icon: 'auto', tone: 'tone-amber', url: '/pages/automations/index' },
-    { key: 'topics', title: '关注的话题', icon: 'web', tone: 'tone-mint', url: '/pages/topics/index' },
-    { key: 'tasks', title: '后台任务', icon: 'tasks', tone: 'tone-sky', tab: '/pages/board/index' },
-    { key: 'activity', title: '做过的事', icon: 'activity', tone: 'tone-sage', url: '/pages/activity/index' },
-    { key: 'memory', title: '它了解的你', icon: 'memory', tone: 'tone-berry', url: '/pages/memory/index' },
-    { key: 'intents', title: '约定', icon: 'intents', tone: 'tone-coral', url: '/pages/intents/index' },
-    { key: 'skills', title: '技能', icon: 'skills', tone: 'tone-amber', url: '/pages/skills/index' },
-    { key: 'abilities', title: '它会做的事', icon: 'abilities', tone: 'tone-persimmon', url: '/pages/abilities/index' }
-  ] }
+// 其余功能按使用心智清晰分组、直接呈现（去除与「今天」页签重复的提醒/后台任务入口）
+const GROUPS = [
+  {
+    key: 'ai',
+    label: 'AI 效率工具',
+    rows: [
+      { key: 'recorder', title: '录音纪要', sub: '长会议与课程录音一键出要点', icon: 'recorder', tone: 'tone-lilac', url: '/pages/recorder/index' },
+      { key: 'mail', title: '邮箱', sub: '自动挑重点邮件与账单', icon: 'mail', tone: 'tone-sky', url: '/pages/mail/index' },
+      { key: 'automations', title: '自动化', sub: '定时或来信自动按规则办', icon: 'auto', tone: 'tone-amber', url: '/pages/automations/index' },
+      { key: 'topics', title: '关注的话题', sub: '每天联网整理进早报', icon: 'web', tone: 'tone-mint', url: '/pages/topics/index' }
+    ]
+  },
+  {
+    key: 'life',
+    label: '生活与资料',
+    spaces: true,
+    rows: [
+      { key: 'people', title: '身边的人', icon: 'people', tone: 'tone-coral', url: '/pages/people/index' },
+      { key: 'saved', title: '收藏', icon: 'saved', tone: 'tone-amber', url: '/pages/saved/index' },
+      { key: 'docs', title: '文档', icon: 'docs', tone: 'tone-sky', url: '/pages/records/index?tab=docs' },
+      { key: 'health', title: '健康', icon: 'health', tone: 'tone-coral', url: '/pages/health/index' },
+      { key: 'family', title: '家庭', icon: 'family', tone: 'tone-lilac', url: '/pages/family/index' }
+    ]
+  },
+  {
+    key: 'plan',
+    label: '计划与习惯',
+    rows: [
+      { key: 'goals', title: '目标', icon: 'goals', tone: 'tone-sage', url: '/pages/records/index?tab=goals' },
+      { key: 'habits', title: '习惯', icon: 'habits', tone: 'tone-sage', url: '/pages/records/index?tab=habits' },
+      { key: 'focus', title: '专注', icon: 'focus', tone: 'tone-amber', url: '/pages/focus/index' },
+      { key: 'insights', title: '回顾和步数', icon: 'insights', tone: 'tone-sky', url: '/pages/insights/index' }
+    ]
+  },
+  {
+    key: 'agent',
+    label: '助理记忆与控制',
+    rows: [
+      { key: 'memory', title: '它了解的你', icon: 'memory', tone: 'tone-berry', url: '/pages/memory/index' },
+      { key: 'activity', title: '做过的事', icon: 'activity', tone: 'tone-sage', url: '/pages/activity/index' },
+      { key: 'intents', title: '约定', icon: 'intents', tone: 'tone-coral', url: '/pages/intents/index' },
+      { key: 'skills', title: '技能', icon: 'skills', tone: 'tone-amber', url: '/pages/skills/index' },
+      { key: 'abilities', title: '它会做的事', icon: 'abilities', tone: 'tone-persimmon', url: '/pages/abilities/index' }
+    ]
+  }
 ]
-
-const MORE_COUNT = MORE_GROUPS.reduce((sum, g) => sum + g.rows.length, 0)
 
 function money(n) {
   return '¥' + formatMoney(n).replace(/\.00$/, '')
@@ -51,18 +68,11 @@ function money(n) {
 
 function values(r) {
   const c = (r.lib && r.lib.counts) || {}
-  const board = r.board || {}
   const user = getApp().globalData.user || {}
   const v = {}
   const n = (x) => Number(x) || 0
-  if (r.board) {
-    const live = (board.upcoming || []).length
-    if (live) v.remind = live + ' 个'
-    const doing = (board.tasks || []).filter((t) => t.status === 'running' || t.status === 'queued').length
-    if (doing) v.tasks = doing + ' 件在办'
-  }
   if (r.cal && r.cal.enabled) v.calendar = '已订阅'
-  if (n(c.lists)) v.lists = String(c.lists)
+  if (n(c.lists)) v.lists = c.lists + ' 项'
   if (n(c.goals)) v.goals = c.goals + ' 个'
   if (n(c.habits)) v.habits = c.habits + ' 个'
   if (r.lib && n(c.expenses_month)) v.money = money(n(c.expenses_month))
@@ -74,7 +84,7 @@ function values(r) {
   if (user.werun) v.insights = '已同步'
   if (n(c.saved)) v.saved = c.saved + ' 篇'
   if (n(c.docs)) v.docs = c.docs + ' 份'
-  if (n(c.people)) v.people = String(c.people)
+  if (n(c.people)) v.people = c.people + ' 位'
   const acc = r.lib && r.lib.mail
   if (r.lib && acc) v.mail = acc.status === 'error' ? '连不上了' : acc.address
   if (r.auto) {
@@ -95,10 +105,8 @@ Page({
     lt: largetitle.metrics(),
     loading: true,
     error: '',
-    coreRows: [],
-    moreGroups: [],
-    moreCount: MORE_COUNT,
-    showMore: false,
+    quickGrid: [],
+    groups: [],
     spaces: [],
     agentName: '记事柴'
   },
@@ -137,16 +145,16 @@ Page({
     ]).then(([lib, board, sp, auto, topics, fam, cal, health]) => {
       this.loaded = true
       if (board) updateBoardBadge((board.pending || []).length + (board.proposals || []).length)
-      const v = values({ lib, board, auto, topics, fam, cal, health })
-      const coreRows = CORE_ROWS.map((row) => Object.assign({}, row, { value: v[row.key] || '' }))
-      const moreGroups = MORE_GROUPS.map((g) => Object.assign({}, g, {
+      const v = values({ lib, auto, topics, fam, cal, health })
+      const quickGrid = QUICK_GRID.map((row) => Object.assign({}, row, { value: v[row.key] || '' }))
+      const groups = GROUPS.map((g) => Object.assign({}, g, {
         rows: g.rows.map((row) => Object.assign({}, row, { value: v[row.key] || '' }))
       }))
       this.setData({
         loading: false,
         error: '',
-        coreRows,
-        moreGroups,
+        quickGrid,
+        groups,
         spaces: ((sp && sp.items) || []).slice(0, 8).map((x) => Object.assign(decorateSpace(x), { tone: spaceTone(x.icon) }))
       })
     }).catch((err) => {
@@ -157,10 +165,6 @@ Page({
 
   onRetry() {
     this.load()
-  },
-
-  toggleMore() {
-    this.setData({ showMore: !this.data.showMore })
   },
 
   open(e) {

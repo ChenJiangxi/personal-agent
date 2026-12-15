@@ -523,7 +523,7 @@ button.btn.invite-btn {
 .composer-ph {
   color: var(--ink-3);
 }
-/* 微信式宽语音条：居中大触控面积，支持按住说话与轻点免按 */
+/* 微信式宽语音条：居中大触控面积，按住说话松手即发 */
 .voice-bar {
   flex: 1;
   min-width: 0;
@@ -539,9 +539,9 @@ button.btn.invite-btn {
   transition: background-color 140ms var(--ease), color 140ms var(--ease), box-shadow 140ms var(--ease), transform 140ms var(--ease);
 }
 .voice-bar-label {
-  font-size: 29rpx;
+  font-size: 30rpx;
   font-weight: 500;
-  letter-spacing: 0.01em;
+  letter-spacing: 0.04em;
 }
 .voice-bar-on {
   background: var(--accent-soft);
@@ -560,45 +560,6 @@ button.btn.invite-btn {
 }
 .voice-bar-off {
   opacity: 0.45;
-}
-/* 免按录音态双按钮 */
-.voice-cancel-btn {
-  height: 80rpx;
-  padding: 0 32rpx;
-  margin-right: 12rpx;
-  flex: none;
-  border-radius: 40rpx;
-  background: var(--sunk);
-  color: var(--ink-2);
-  font-size: 28rpx;
-  font-weight: 500;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  box-sizing: border-box;
-}
-.voice-done-btn {
-  flex: 1;
-  min-width: 0;
-  height: 80rpx;
-  padding: 0 24rpx;
-  border-radius: 40rpx;
-  background: var(--accent);
-  color: #FFFFFF;
-  font-size: 30rpx;
-  font-weight: 600;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  box-sizing: border-box;
-}
-.voice-done-dot {
-  width: 14rpx;
-  height: 14rpx;
-  margin-right: 14rpx;
-  border-radius: 999rpx;
-  background: #FFFFFF;
-  animation: rec-blink 1.1s var(--ease) infinite;
 }
 .send {
   width: 80rpx;
@@ -754,21 +715,187 @@ button.btn.invite-btn {
   box-shadow: var(--shadow-1);
 }
 
-/* ---------- 语音录音 / 识别浮卡 ---------- */
+/* ---------- 微信式全屏语音浮层（按住说话，松手直发；上滑左取消，上滑右转文字） ---------- */
+.vo-mask {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 60;
+  overflow: hidden;
+  background: rgba(15, 19, 28, 0.74);
+  -webkit-backdrop-filter: blur(8rpx);
+  backdrop-filter: blur(8rpx);
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  pointer-events: none;
+}
+.vo-center {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding-top: 120rpx;
+}
+.vo-bubble {
+  min-width: 340rpx;
+  height: 128rpx;
+  padding: 0 40rpx;
+  border-radius: 32rpx;
+  background: var(--accent);
+  color: #FFFFFF;
+  box-shadow: 0 18rpx 44rpx rgba(224, 122, 47, 0.34);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 22rpx;
+  position: relative;
+  transition: background-color 140ms var(--ease), box-shadow 140ms var(--ease), transform 140ms var(--ease);
+}
+.vo-bubble::after {
+  content: "";
+  position: absolute;
+  bottom: -14rpx;
+  left: 50%;
+  width: 28rpx;
+  height: 28rpx;
+  margin-left: -14rpx;
+  border-radius: 6rpx;
+  background: inherit;
+  transform: rotate(45deg);
+}
+.vo-bubble-cancel {
+  background: var(--warn);
+  box-shadow: 0 18rpx 44rpx rgba(185, 80, 66, 0.36);
+}
+.vo-bubble-edit {
+  background: var(--card);
+  color: var(--ink);
+  box-shadow: 0 18rpx 44rpx rgba(18, 22, 32, 0.24);
+}
+.vo-wave {
+  display: flex;
+  align-items: center;
+  gap: 8rpx;
+  height: 44rpx;
+}
+.vo-bar {
+  width: 7rpx;
+  border-radius: 999rpx;
+  background: #FFFFFF;
+  animation: rec-bar 0.8s var(--ease) infinite;
+}
+.vo-bubble-edit .vo-bar {
+  background: var(--ink);
+}
+.vo-bar:nth-child(1) { height: 18rpx; animation-delay: 0s; }
+.vo-bar:nth-child(2) { height: 32rpx; animation-delay: 0.1s; }
+.vo-bar:nth-child(3) { height: 42rpx; animation-delay: 0.2s; }
+.vo-bar:nth-child(4) { height: 28rpx; animation-delay: 0.3s; }
+.vo-bar:nth-child(5) { height: 40rpx; animation-delay: 0.15s; }
+.vo-bar:nth-child(6) { height: 30rpx; animation-delay: 0.25s; }
+.vo-bar:nth-child(7) { height: 18rpx; animation-delay: 0.35s; }
+.vo-sec {
+  font-size: 32rpx;
+  font-weight: 600;
+}
+.vo-bottom {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+.vo-targets {
+  width: 100%;
+  padding: 0 92rpx;
+  margin-bottom: 36rpx;
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  box-sizing: border-box;
+}
+.vo-target-col {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14rpx;
+}
+.vo-target-tip {
+  font-size: 24rpx;
+  color: rgba(255, 255, 255, 0.64);
+  transition: color 140ms var(--ease);
+}
+.vo-tip-on {
+  color: #FFFFFF;
+  font-weight: 600;
+}
+.vo-circle {
+  width: 118rpx;
+  height: 118rpx;
+  border-radius: 999rpx;
+  background: rgba(255, 255, 255, 0.18);
+  color: rgba(255, 255, 255, 0.88);
+  font-size: 46rpx;
+  font-weight: 500;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: background-color 140ms var(--ease), color 140ms var(--ease), transform 140ms var(--ease);
+}
+.vo-circle-wen {
+  font-size: 36rpx;
+  font-weight: 600;
+}
+.vo-circle-cancel {
+  background: #FFFFFF;
+  color: var(--warn);
+  transform: scale(1.16);
+}
+.vo-circle-edit {
+  background: #FFFFFF;
+  color: var(--accent);
+  transform: scale(1.16);
+}
+.vo-status {
+  margin-bottom: 24rpx;
+  font-size: 26rpx;
+  font-weight: 500;
+  color: rgba(255, 255, 255, 0.88);
+}
+.vo-dock {
+  width: 124%;
+  height: calc(188rpx + env(safe-area-inset-bottom));
+  padding-top: 52rpx;
+  padding-bottom: env(safe-area-inset-bottom);
+  border-radius: 50% 50% 0 0 / 72rpx 72rpx 0 0;
+  background: #353B47;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  box-sizing: border-box;
+  transition: background-color 140ms var(--ease);
+}
+.vo-dock-on {
+  background: #ECEFF2;
+}
+.vo-dock-ico {
+  width: 48rpx;
+  height: 48rpx;
+  opacity: 0.78;
+}
+.vo-dock:not(.vo-dock-on) .vo-dock-ico {
+  filter: brightness(0) invert(1);
+  opacity: 0.52;
+}
+
+/* ---------- 松手后轻量状态浮卡 ---------- */
 .voice-hud {
   margin: 0 4rpx 14rpx;
-  padding: 24rpx 28rpx;
-  border-radius: 28rpx;
+  padding: 22rpx 28rpx;
+  border-radius: 26rpx;
   box-shadow: var(--shadow-2);
-  transition: background-color 160ms var(--ease), color 160ms var(--ease);
-}
-.vh-live {
-  background: var(--ink);
-  color: #FFFFFF;
-}
-.vh-cancel {
-  background: var(--warn);
-  color: #FFFFFF;
 }
 .vh-busy {
   background: var(--card);
@@ -782,66 +909,36 @@ button.btn.invite-btn {
 .vh-wave {
   display: flex;
   align-items: center;
-  height: 36rpx;
-  margin-right: 18rpx;
+  height: 34rpx;
+  margin-right: 16rpx;
   flex: none;
 }
 .vh-bar {
   width: 6rpx;
-  height: 32rpx;
+  height: 30rpx;
   margin-right: 6rpx;
   border-radius: 999rpx;
-  background: var(--accent);
+  background: var(--ink-2);
   animation: rec-bar 0.85s var(--ease) infinite;
 }
 .vh-bar:last-child {
   margin-right: 0;
 }
-.vh-bar:nth-child(1) { height: 18rpx; animation-delay: 0s; }
-.vh-bar:nth-child(2) { height: 30rpx; animation-delay: 0.12s; }
-.vh-bar:nth-child(3) { height: 36rpx; animation-delay: 0.24s; }
-.vh-bar:nth-child(4) { height: 26rpx; animation-delay: 0.36s; }
-.vh-bar:nth-child(5) { height: 18rpx; animation-delay: 0.48s; }
-.vh-wave-ink .vh-bar {
-  background: var(--ink-2);
-}
-.vh-sec {
-  min-width: 68rpx;
-  font-size: 30rpx;
-  font-weight: 600;
-  color: #FFFFFF;
-}
-.vh-hint {
-  font-size: 26rpx;
-  color: rgba(255, 255, 255, 0.82);
-  text-align: right;
-}
+.vh-bar:nth-child(1) { height: 16rpx; animation-delay: 0s; }
+.vh-bar:nth-child(2) { height: 28rpx; animation-delay: 0.12s; }
+.vh-bar:nth-child(3) { height: 34rpx; animation-delay: 0.24s; }
+.vh-bar:nth-child(4) { height: 24rpx; animation-delay: 0.36s; }
+.vh-bar:nth-child(5) { height: 16rpx; animation-delay: 0.48s; }
 .vh-title {
-  font-size: 28rpx;
+  font-size: 27rpx;
   font-weight: 500;
-}
-.vh-x {
-  width: 40rpx;
-  height: 40rpx;
-  margin-right: 14rpx;
-  border-radius: 999rpx;
-  background: rgba(255, 255, 255, 0.22);
-  color: #FFFFFF;
-  font-size: 30rpx;
-  line-height: 38rpx;
-  text-align: center;
-  flex: none;
-}
-@keyframes rec-blink {
-  0%, 100% { opacity: 1; }
-  50% { opacity: 0.55; }
 }
 @keyframes rec-bar {
   0%, 100% { transform: scaleY(0.38); }
   50% { transform: scaleY(1); }
 }
 @media (prefers-reduced-motion: reduce) {
-  .voice-done-dot, .vh-bar, .typing-dot { animation: none; }
+  .vo-bar, .vh-bar, .typing-dot { animation: none; }
 }
 
 /* ---------- 后台任务结果卡片 ---------- */

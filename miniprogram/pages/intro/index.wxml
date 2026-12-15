@@ -79,7 +79,7 @@
   <!-- 安全与边界 -->
   <view class="card intro-safe">
     <view class="row intro-safe-head">
-      <view class="icon-tile icon-solid tone-sage"><image class="icon-m" src="/assets/icons/lock.svg" mode="aspectFit" /></view>
+      <view class="icon-tile tone-sage"><image class="clay" src="/assets/clay/activity.png" mode="aspectFit" /></view>
       <view class="grow intro-safe-body">
         <view class="t-title">先问再做 · 步步可撤</view>
         <view class="t-caption c-2">从外部邮件、网页、图片提取到改动或发回信前，都会先弹确认卡等你点「好」；所有动作可在「做过的事」里追溯并一键撤销。</view>

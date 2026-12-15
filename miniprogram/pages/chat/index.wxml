@@ -982,29 +982,47 @@
     <view class="list-end"></view>
   </scroll-view>
 
+  <!-- 微信式按住说话全屏浮层（pointer-events: none，不打断 voice-bar 持续触摸追踪） -->
+  <view wx:if="{{rec.active && rec.phase === 'recording'}}" class="vo-mask" aria-live="polite">
+    <view class="vo-center">
+      <view class="vo-bubble {{rec.action === 'cancel' ? 'vo-bubble-cancel' : (rec.action === 'edit' ? 'vo-bubble-edit' : '')}}">
+        <view class="vo-wave">
+          <view class="vo-bar"></view><view class="vo-bar"></view><view class="vo-bar"></view><view class="vo-bar"></view><view class="vo-bar"></view><view class="vo-bar"></view><view class="vo-bar"></view>
+        </view>
+        <text class="vo-sec num">{{rec.seconds}}″</text>
+      </view>
+    </view>
+
+    <view class="vo-bottom">
+      <view class="vo-targets">
+        <view class="vo-target-col">
+          <text class="vo-target-tip {{rec.action === 'cancel' ? 'vo-tip-on' : ''}}">取消</text>
+          <view class="vo-circle {{rec.action === 'cancel' ? 'vo-circle-cancel' : ''}}">×</view>
+        </view>
+        <view class="vo-target-col">
+          <text class="vo-target-tip {{rec.action === 'edit' ? 'vo-tip-on' : ''}}">转文字</text>
+          <view class="vo-circle vo-circle-wen {{rec.action === 'edit' ? 'vo-circle-edit' : ''}}">文</view>
+        </view>
+      </view>
+
+      <view class="vo-status">
+        {{rec.action === 'cancel' ? '松手取消' : (rec.action === 'edit' ? '松手转文字，不直接发送' : '松开 发送')}}
+      </view>
+
+      <view class="vo-dock {{rec.action === 'send' ? 'vo-dock-on' : ''}}">
+        <image class="vo-dock-ico" src="/assets/icons/voice.svg" mode="aspectFit" />
+      </view>
+    </view>
+  </view>
+
   <view class="composer-wrap {{kbHeight ? 'cw-kb' : ''}}" style="{{kbHeight ? 'padding-bottom: ' + (kbHeight + 6) + 'px' : ''}}">
-    <!-- 语音录音 / 识别浮卡：浮在输入栏上方 -->
-    <view
-      wx:if="{{rec.active}}"
-      class="voice-hud {{rec.phase === 'recognizing' ? 'vh-busy' : (rec.cancel ? 'vh-cancel' : 'vh-live')}}"
-      aria-live="polite"
-    >
-      <view wx:if="{{rec.phase === 'recognizing'}}" class="vh-row">
+    <!-- 松手后发送 / 转文字中的轻量浮条 -->
+    <view wx:if="{{rec.active && rec.phase === 'recognizing'}}" class="voice-hud vh-busy" aria-live="polite">
+      <view class="vh-row">
         <view class="vh-wave vh-wave-ink">
           <view class="vh-bar"></view><view class="vh-bar"></view><view class="vh-bar"></view><view class="vh-bar"></view><view class="vh-bar"></view>
         </view>
-        <text class="vh-title">正在识别语音…</text>
-      </view>
-      <view wx:elif="{{rec.cancel}}" class="vh-row">
-        <view class="vh-x">×</view>
-        <text class="vh-title">松手取消录音</text>
-      </view>
-      <view wx:else class="vh-row">
-        <view class="vh-wave">
-          <view class="vh-bar"></view><view class="vh-bar"></view><view class="vh-bar"></view><view class="vh-bar"></view><view class="vh-bar"></view>
-        </view>
-        <text class="vh-sec num">{{rec.seconds}}″</text>
-        <text class="vh-hint grow">{{rec.locked ? '正在听，说完点下方完成' : '松开转文字 · 上滑取消'}}</text>
+        <text class="vh-title">{{rec.action === 'edit' ? '正在转文字…' : '正在发送语音…'}}</text>
       </view>
     </view>
 
@@ -1043,118 +1061,93 @@
       </view>
     </scroll-view>
 
-    <view class="composer card {{rec.active && rec.phase === 'recording' && rec.locked ? 'composer-locked' : ''}}">
-      <!-- 免按录音态：整条清晰呈现「取消」和「说完了 · 转文字」，无需一直按住 -->
-      <block wx:if="{{rec.active && rec.phase === 'recording' && rec.locked}}">
-        <view
-          class="voice-cancel-btn"
-          hover-class="pressed"
-          hover-stay-time="80"
-          bindtap="onVoiceCancelTap"
-          aria-role="button"
-          aria-label="取消录音"
-        >取消</view>
-        <view
-          class="voice-done-btn"
-          hover-class="btn-pressed"
-          hover-stay-time="80"
-          bindtap="onVoiceFinish"
-          aria-role="button"
-          aria-label="说完了，转为文字"
-        >
-          <view class="voice-done-dot"></view>
-          <text>说完了 · 转文字</text>
-        </view>
-      </block>
+    <view class="composer card">
+      <!-- 仿微信三段布局（左：语音/键盘切换 | 中：高输入框或宽「按住 说话」条 | 右：＋/发送） -->
+      <view
+        class="mode-btn {{streaming || rec.phase === 'recognizing' ? 'btn-off' : ''}}"
+        hover-class="{{streaming || rec.phase === 'recognizing' ? 'none' : 'pressed'}}"
+        hover-stay-time="80"
+        bindtap="onToggleVoiceMode"
+        aria-role="button"
+        aria-label="{{voiceMode ? '切换回键盘输入' : '切换到语音输入'}}"
+      >
+        <image
+          class="mode-icon"
+          src="{{voiceMode ? '/assets/icons/keyboard.svg' : '/assets/icons/voice.svg'}}"
+          mode="aspectFit"
+        />
+      </view>
 
-      <!-- 常规输入栏：仿微信三段布局（左：语音/键盘切换 | 中：高输入区或宽语音条 | 右：＋/发送） -->
-      <block wx:else>
-        <view
-          class="mode-btn {{streaming || rec.phase === 'recognizing' ? 'btn-off' : ''}}"
-          hover-class="{{streaming || rec.phase === 'recognizing' ? 'none' : 'pressed'}}"
-          hover-stay-time="80"
-          bindtap="onToggleVoiceMode"
-          aria-role="button"
-          aria-label="{{voiceMode ? '切换回键盘输入' : '切换到语音输入'}}"
-        >
-          <image
-            class="mode-icon"
-            src="{{voiceMode ? '/assets/icons/keyboard.svg' : '/assets/icons/voice.svg'}}"
-            mode="aspectFit"
-          />
-        </view>
+      <view
+        wx:if="{{voiceMode}}"
+        class="voice-bar {{rec.phase === 'recognizing' ? 'voice-bar-busy' : (rec.active ? (rec.action === 'cancel' ? 'voice-bar-cancel' : 'voice-bar-on') : '')}} {{streaming ? 'voice-bar-off' : ''}}"
+        catchtouchstart="onVoiceStart"
+        catchtouchmove="onVoiceMove"
+        catchtouchend="onVoiceEnd"
+        catchtouchcancel="onVoiceEnd"
+        aria-role="button"
+        aria-label="按住说话，松开直接发送"
+      >
+        <text class="voice-bar-label">{{rec.phase === 'recognizing' ? (rec.action === 'edit' ? '转文字中…' : '发送中…') : (rec.active ? (rec.action === 'cancel' ? '松手取消' : (rec.action === 'edit' ? '松手转文字' : '松开 发送')) : '按住 说话')}}</text>
+      </view>
+      <view wx:else class="composer-field">
+        <textarea
+          class="composer-input"
+          value="{{input}}"
+          focus="{{inputFocus}}"
+          placeholder="{{pending.length ? '说点什么，或直接发送' : '跟' + agentName + '说…'}}"
+          aria-label="发给{{agentName}}的消息"
+          placeholder-class="composer-ph"
+          auto-height
+          maxlength="1000"
+          adjust-position="{{false}}"
+          hold-keyboard="{{true}}"
+          cursor-spacing="16"
+          show-confirm-bar="{{false}}"
+          disable-default-padding="{{true}}"
+          confirm-type="send"
+          bindinput="onInput"
+          bindlinechange="onLineChange"
+          bindfocus="onInputFocus"
+          bindblur="onInputBlur"
+          bindkeyboardheightchange="onKeyboardHeightChange"
+          bindconfirm="onSend"
+        />
+      </view>
 
-        <view
-          wx:if="{{voiceMode}}"
-          class="voice-bar {{rec.phase === 'recognizing' ? 'voice-bar-busy' : (rec.active ? (rec.cancel ? 'voice-bar-cancel' : 'voice-bar-on') : '')}} {{streaming ? 'voice-bar-off' : ''}}"
-          catchtouchstart="onVoiceStart"
-          catchtouchmove="onVoiceMove"
-          catchtouchend="onVoiceEnd"
-          catchtouchcancel="onVoiceEnd"
-          aria-role="button"
-          aria-label="按住说话，轻点一下免按录音"
-        >
-          <text class="voice-bar-label">{{rec.phase === 'recognizing' ? '识别中…' : (rec.active ? (rec.cancel ? '松手取消' : '松开转文字') : '按住说话 · 轻点免按')}}</text>
-        </view>
-        <view wx:else class="composer-field">
-          <textarea
-            class="composer-input"
-            value="{{input}}"
-            focus="{{inputFocus}}"
-            placeholder="{{pending.length ? '说点什么，或直接发送' : '跟' + agentName + '说…'}}"
-            aria-label="发给{{agentName}}的消息"
-            placeholder-class="composer-ph"
-            auto-height
-            maxlength="1000"
-            adjust-position="{{false}}"
-            hold-keyboard="{{true}}"
-            cursor-spacing="16"
-            show-confirm-bar="{{false}}"
-            disable-default-padding="{{true}}"
-            confirm-type="send"
-            bindinput="onInput"
-            bindlinechange="onLineChange"
-            bindfocus="onInputFocus"
-            bindblur="onInputBlur"
-            bindkeyboardheightchange="onKeyboardHeightChange"
-            bindconfirm="onSend"
-          />
-        </view>
-
-        <view
-          wx:if="{{!voiceMode && showSend}}"
-          class="plus-inline {{streaming ? 'plus-off' : ''}}"
-          hover-class="{{streaming ? 'none' : 'pressed'}}"
-          hover-stay-time="80"
-          bindtap="onPlus"
-          aria-role="button"
-          aria-label="添加图片或文件"
-        >
-          <image class="plus-icon" src="/assets/icons/plus.svg" mode="aspectFit" />
-        </view>
-        <view
-          wx:if="{{showSend}}"
-          class="send {{!voiceMode ? 'send-tight' : ''}} {{canSend ? '' : 'send-off'}}"
-          hover-class="{{canSend ? 'btn-pressed' : 'none'}}"
-          bindtap="onSend"
-          aria-role="button"
-          aria-label="发送"
-          aria-disabled="{{!canSend}}"
-        >
-          <image class="send-icon" src="/assets/icons/send.svg" mode="aspectFit" />
-        </view>
-        <view
-          wx:else
-          class="plus {{streaming ? 'plus-off' : ''}}"
-          hover-class="{{streaming ? 'none' : 'pressed'}}"
-          hover-stay-time="80"
-          bindtap="onPlus"
-          aria-role="button"
-          aria-label="添加图片或文件"
-        >
-          <image class="plus-icon" src="/assets/icons/plus.svg" mode="aspectFit" />
-        </view>
-      </block>
+      <view
+        wx:if="{{!voiceMode && showSend}}"
+        class="plus-inline {{streaming ? 'plus-off' : ''}}"
+        hover-class="{{streaming ? 'none' : 'pressed'}}"
+        hover-stay-time="80"
+        bindtap="onPlus"
+        aria-role="button"
+        aria-label="添加图片或文件"
+      >
+        <image class="plus-icon" src="/assets/icons/plus.svg" mode="aspectFit" />
+      </view>
+      <view
+        wx:if="{{showSend}}"
+        class="send {{!voiceMode ? 'send-tight' : ''}} {{canSend ? '' : 'send-off'}}"
+        hover-class="{{canSend ? 'btn-pressed' : 'none'}}"
+        bindtap="onSend"
+        aria-role="button"
+        aria-label="发送"
+        aria-disabled="{{!canSend}}"
+      >
+        <image class="send-icon" src="/assets/icons/send.svg" mode="aspectFit" />
+      </view>
+      <view
+        wx:else
+        class="plus {{streaming ? 'plus-off' : ''}}"
+        hover-class="{{streaming ? 'none' : 'pressed'}}"
+        hover-stay-time="80"
+        bindtap="onPlus"
+        aria-role="button"
+        aria-label="添加图片或文件"
+      >
+        <image class="plus-icon" src="/assets/icons/plus.svg" mode="aspectFit" />
+      </view>
     </view>
 
     <!-- 输入框为空、正在输入时的示例：固定置于 composer 之后并以绝对定位浮于其上，避免聚焦瞬间插入原生 scroll-view 导致 iOS textarea 失焦 -->
