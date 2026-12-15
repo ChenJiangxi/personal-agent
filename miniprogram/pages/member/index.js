@@ -49,6 +49,10 @@ function iosWechatTooOld() {
 
 function payErrorText(code, rawMsg, platform) {
   const c = code !== undefined && code !== null && code !== '' ? String(code) : ''
+  const msg = String(rawMsg || '')
+  if (/尚未开启iOS支付|iOS支付/i.test(msg)) {
+    return '当前小程序尚未开通 iOS 虚拟支付，需在微信公众平台「虚拟支付 → 基本配置」中开启 iOS 支付（错误码 ' + (c || '-15001') + '）'
+  }
   const hints = {
     '-15001': platform === 'ios'
       ? '参数或 iOS 虚拟支付配置未就绪（请确认微信后台已设置小程序简称且开通 iOS 支付）'

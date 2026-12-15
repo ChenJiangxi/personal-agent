@@ -1,80 +1,402 @@
-.cal-sk {
-  height: 200rpx;
-  margin-top: 32rpx;
+/* 交互式月历 + 当日日程明细 + 折叠式手机日历订阅 */
+.cal {
+  padding-top: 16rpx;
+  padding-bottom: calc(64rpx + env(safe-area-inset-bottom));
 }
-/* 页头（第三版）：柿子色浅底铺满宽度 */
-.cal-head {
-  margin: -32rpx -32rpx 0;
-  padding: 40rpx 40rpx 32rpx;
+
+.cal-sk-board {
+  height: 580rpx;
+  border-radius: var(--radius-xl);
 }
-.cal-icon {
-  background: var(--card);
-  box-shadow: var(--shadow-1);
-}
-.cal-title {
+.cal-sk-day {
+  height: 240rpx;
   margin-top: 24rpx;
+  border-radius: var(--radius-xl);
 }
-.cal-sub {
-  margin-top: 12rpx;
+
+/* ---------- 月历主卡 ---------- */
+.cal-board {
+  padding: 24rpx 20rpx 20rpx;
+  border-radius: var(--radius-xl);
 }
-.cal-switch {
-  margin-top: 40rpx;
+.cal-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 8rpx 20rpx;
+}
+.cal-month-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8rpx;
+  padding: 6rpx 8rpx;
+  border-radius: 14rpx;
+}
+.cal-month-text {
+  font-size: 36rpx;
+  font-weight: 700;
+  color: var(--ink);
+  letter-spacing: -0.01em;
+}
+.cal-month-chev {
+  width: 24rpx;
+  height: 24rpx;
+  opacity: 0.45;
+  transform: rotate(90deg);
+}
+.cal-nav {
+  display: flex;
+  align-items: center;
+  gap: 10rpx;
+}
+.cal-today-btn {
+  height: 56rpx;
+  padding: 0 20rpx;
+  border-radius: 999rpx;
+  background: var(--accent-soft);
+  color: var(--accent-ink);
+  font-size: 24rpx;
+  font-weight: 600;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.cal-arrow {
+  width: 56rpx;
+  height: 56rpx;
+  border-radius: 999rpx;
+  background: var(--sunk);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.cal-arrow-ico {
+  width: 24rpx;
+  height: 24rpx;
+  opacity: 0.65;
+}
+.cal-arrow-l {
+  transform: rotate(180deg);
+}
+
+.cal-week-head {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  text-align: center;
+  margin-bottom: 10rpx;
+}
+.cal-wd {
+  font-size: 22rpx;
+  font-weight: 500;
+  color: var(--ink-2);
+  line-height: 1.4;
+}
+.cal-wd-end {
+  color: var(--ink-3);
+}
+
+.cal-grid {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 6rpx 4rpx;
+  transition: opacity 160ms var(--ease);
+}
+.cal-grid-dim {
+  opacity: 0.55;
+}
+.cal-cell {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-height: 92rpx;
+  padding: 8rpx 2rpx 6rpx;
+  border-radius: 18rpx;
+  box-sizing: border-box;
+  transition: background-color 140ms var(--ease);
+}
+.cal-cell-out {
+  opacity: 0.3;
+}
+.cal-cell-today {
+  background: var(--accent-soft);
+}
+.cal-cell-today .cal-num {
+  color: var(--accent-ink);
+}
+.cal-cell-on {
+  background: linear-gradient(135deg, #EB863C 0%, #DA6C25 100%);
+  box-shadow: 0 6rpx 16rpx rgba(224, 122, 47, 0.28);
+}
+.cal-cell-on .cal-num,
+.cal-cell-on .cal-lunar,
+.cal-cell-on .cal-lunar-sp {
+  color: #FFFFFF;
+}
+.cal-num {
+  font-size: 29rpx;
+  font-weight: 600;
+  line-height: 1.2;
+  color: var(--ink);
+}
+.cal-num-end {
+  color: var(--ink-2);
+}
+.cal-lunar {
+  margin-top: 2rpx;
+  max-width: 84rpx;
+  font-size: 18rpx;
+  line-height: 1.25;
+  color: var(--ink-3);
+  text-align: center;
+}
+.cal-lunar-sp {
+  color: var(--accent-ink);
+  font-weight: 500;
+}
+.cal-dots {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5rpx;
+  height: 12rpx;
+  margin-top: 4rpx;
+}
+.cal-dot {
+  width: 8rpx;
+  height: 8rpx;
+  border-radius: 999rpx;
+  flex: none;
+}
+.cal-cell-on .cal-dot {
+  background: rgba(255, 255, 255, 0.92) !important;
+}
+
+/* 分类圆点与标签色 */
+.dot-remind { background: #E07A2F; }
+.dot-todo { background: #AD6B87; }
+.dot-date { background: #CB6B5B; }
+.dot-bill { background: #4F9089; }
+.dot-goal { background: #629174; }
+.dot-journal { background: #C18B35; }
+
+.tag-remind { background: var(--accent-soft); color: var(--accent-ink); }
+.tag-todo { background: var(--berry-soft); color: var(--berry-ink); }
+.tag-date { background: var(--coral-soft); color: var(--coral-ink); }
+.tag-bill { background: var(--mint-soft); color: var(--mint-ink); }
+.tag-goal { background: var(--sage-soft); color: var(--sage-ink); }
+.tag-journal { background: var(--amber-soft); color: var(--amber-ink); }
+
+.cal-legend {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 16rpx;
+  padding: 14rpx 12rpx 0;
+  border-top: 1rpx solid var(--line);
+}
+.cal-leg-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 6rpx;
+  font-size: 20rpx;
+  color: var(--ink-3);
+}
+
+/* ---------- 选中日期明细 ---------- */
+.cal-day-head {
+  display: flex;
+  align-items: center;
+  margin: 28rpx 8rpx 14rpx;
+  gap: 16rpx;
+}
+.cal-day-title {
+  font-size: 30rpx;
+  font-weight: 600;
+  color: var(--ink);
+  line-height: 1.3;
+}
+.cal-day-lunar {
+  margin-top: 2rpx;
+  font-size: 22rpx;
+  color: var(--ink-3);
+}
+.cal-add-btn {
+  flex: none;
+  padding: 10rpx 22rpx;
+  border-radius: 999rpx;
+  background: var(--ink);
+  color: #FFFFFF;
+  font-size: 24rpx;
+  font-weight: 500;
+  line-height: 1.25;
+}
+
+.cal-day-card {
+  border-radius: var(--radius-xl);
+}
+.cal-ev {
+  position: relative;
+  display: flex;
+  align-items: center;
+  padding: 22rpx 28rpx;
+  gap: 20rpx;
+  transition: background-color 140ms var(--ease);
+}
+.cal-ev.line::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 92rpx;
+  right: 0;
+  height: 1rpx;
+  background: var(--line);
+}
+.cal-ev-check {
+  width: 44rpx;
+  height: 44rpx;
+  margin: 0;
+  padding: 0;
+  flex: none;
+}
+.cal-ev-bar {
+  flex: none;
+  width: 8rpx;
+  height: 56rpx;
+  margin: 0 18rpx;
+  border-radius: 999rpx;
+}
+.cal-ev-body {
+  min-width: 0;
+}
+.cal-ev-top {
+  gap: 10rpx;
+  margin-bottom: 6rpx;
+}
+.cal-ev-tag {
+  padding: 2rpx 12rpx;
+  border-radius: 8rpx;
+  font-size: 20rpx;
+  font-weight: 600;
+  line-height: 1.4;
+}
+.cal-ev-time {
+  font-size: 23rpx;
+  font-weight: 600;
+  color: var(--ink-2);
+}
+.cal-ev-title {
+  font-size: 29rpx;
+  font-weight: 500;
+  color: var(--ink);
+  line-height: 1.4;
+}
+.cal-ev-done {
+  color: var(--ink-3);
+  text-decoration: line-through;
+}
+.cal-ev-sub {
+  margin-top: 4rpx;
+  font-size: 23rpx;
+  color: var(--ink-2);
+}
+
+.cal-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 36rpx 28rpx 40rpx;
+  border-radius: var(--radius-xl);
+  text-align: center;
+}
+.cal-empty-title {
+  margin-top: 4rpx;
+  font-size: 28rpx;
+  font-weight: 600;
+  color: var(--ink);
+}
+.cal-empty-sub {
+  margin-top: 6rpx;
+  font-size: 23rpx;
+  color: var(--ink-3);
+}
+
+/* ---------- 手机日历 .ics 订阅折叠卡 ---------- */
+.cal-sync-card {
+  margin-top: 24rpx;
+  border-radius: var(--radius-xl);
+}
+.cal-sync-head {
+  min-height: 108rpx;
+  padding: 22rpx 28rpx;
+}
+.cal-sync-chev {
+  transition: transform 180ms var(--ease);
+}
+.cal-sync-chev-on {
+  transform: rotate(90deg);
+}
+.cal-sync-row {
+  padding: 20rpx 28rpx;
 }
 .cal-url {
-  margin-top: 2rpx;
+  margin-top: 4rpx;
 }
 .cal-copy {
-  margin-left: 24rpx;
+  margin-left: 20rpx;
   font-weight: 600;
   color: var(--accent-ink);
   flex: none;
 }
+.cal-sync-guide {
+  padding: 20rpx 28rpx 24rpx;
+  border-top: 1rpx solid var(--line);
+}
 .cal-tabs {
   display: flex;
+  gap: 10rpx;
   margin-bottom: 16rpx;
 }
 .cal-tab {
-  height: 64rpx;
-  padding: 0 28rpx;
-  margin-right: 12rpx;
+  height: 56rpx;
+  padding: 0 22rpx;
   display: flex;
   align-items: center;
   border-radius: 999rpx;
-  font-size: 26rpx;
+  font-size: 24rpx;
   font-weight: 500;
   color: var(--ink-2);
   background: var(--sunk);
 }
 .cal-tab-on {
   background: var(--ink);
-  color: var(--paper);
+  color: #FFFFFF;
   font-weight: 600;
 }
 .cal-steps {
-  padding: 12rpx 32rpx;
+  display: flex;
+  flex-direction: column;
+  gap: 14rpx;
 }
 .cal-step {
   align-items: flex-start;
-  padding: 16rpx 0;
 }
 .cal-step-num {
-  width: 44rpx;
-  height: 44rpx;
-  margin: 4rpx 20rpx 0 0;
+  width: 38rpx;
+  height: 38rpx;
+  margin: 2rpx 14rpx 0 0;
   border-radius: 999rpx;
   background: var(--sunk);
-  font-size: 24rpx;
+  font-size: 22rpx;
   font-weight: 600;
+  color: var(--ink);
   display: flex;
   align-items: center;
   justify-content: center;
   flex: none;
 }
-.cal-note {
-  margin: 24rpx 8rpx 0;
-}
 .cal-reset {
-  justify-content: center;
-  margin-top: 32rpx;
-  padding: 16rpx;
+  margin-top: 20rpx;
+  text-align: center;
+  padding: 8rpx;
 }

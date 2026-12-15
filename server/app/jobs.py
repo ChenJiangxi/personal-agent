@@ -473,8 +473,8 @@ async def bill_checks() -> None:
                 channel = await delivery.send_free(
                     s, user, delivery.fit_oa(text, delivery.mp_link("看固定支出", "pages/money/index")),
                     "pages/money/index",
-                    {"title": f"{b.name} {o['amount']:g} 元"[:20], "time": f"{due:%Y年%m月%d日} 09:00",
-                     "note": "固定支出"},
+                    {"title": delivery.mp_snippet(f"{b.name} {o['amount']:g} 元"), "time": f"{due:%Y年%m月%d日} 09:00",
+                     "note": delivery.mp_snippet(f"{when}{'自动扣款，注意余额' if b.auto_renew else '到期应交，点开查看'}")},
                     record_always=True, kind="digest", ai=False,
                 )
                 if channel is None:
@@ -723,8 +723,9 @@ async def _run_task(task_id: int) -> None:
             channel = await delivery.send_free(
                 s, user, delivery.fit_oa(text, delivery.mp_link("在小程序里看完整结果", page)),
                 page,
-                {"title": "后台任务办完了", "time": f"{to_local(utcnow(), user.timezone):%Y年%m月%d日 %H:%M}",
-                 "note": t.goal[:20]},
+                {"title": delivery.mp_snippet(f"办完了：{t.goal}") or "后台任务办完了",
+                 "time": f"{to_local(utcnow(), user.timezone):%Y年%m月%d日 %H:%M}",
+                 "note": delivery.mp_snippet(result, title=t.goal) or delivery.mp_snippet(t.goal) or "点开查看结果"},
                 kind="digest",
                 actions=[{"type": "task_done", "task": out}], record_always=True,
             )

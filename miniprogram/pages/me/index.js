@@ -69,6 +69,7 @@ Page({
     referralDays: 0,
     invLoading: true,
     invites: [],
+    showMore: false,
     agentName: '',
     avatar: '/assets/avatars/shiba.png'
   },
@@ -145,7 +146,7 @@ Page({
   },
 
   openCalendar() {
-    wx.navigateTo({ url: '/pages/calendar/index' })
+    wx.navigateTo({ url: '/pages/calendar/index?sync=1' })
   },
 
   openExport() {
@@ -334,6 +335,10 @@ Page({
 
   onEditIdentity() {
     wx.navigateTo({ url: '/pages/onboarding/index?edit=1' })
+  },
+
+  toggleMore() {
+    this.setData({ showMore: !this.data.showMore })
   },
 
   onAddCredit() {

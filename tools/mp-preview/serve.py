@@ -1431,6 +1431,41 @@ class Handler(BaseHTTPRequestHandler):
             return self._json(FAMILY)
         if path == "/api/calendar":
             return self._json(CALENDAR if CALENDAR["enabled"] else {"enabled": False, "url": None, "webcal": None})
+        if path == "/api/calendar/month":
+            import calendar as _pycal
+            qs = parse_qs(self.path.split("?", 1)[1]) if "?" in self.path else {}
+            y = int((qs.get("year") or [NOW.year])[0])
+            m = int((qs.get("month") or [NOW.month])[0])
+            last_n = _pycal.monthrange(y, m)[1]
+            today_s = NOW.date().isoformat()
+            d_today = min(NOW.day, last_n)
+            lunar_map = {}
+            cn_days = ["初一","初二","初三","初四","初五","初六","初七","初八","初九","初十",
+                       "十一","十二","十三","十四","十五","十六","十七","十八","十九","二十",
+                       "廿一","廿二","廿三","廿四","廿五","廿六","廿七","廿八","廿九","三十"]
+            for d in range(1, last_n + 1):
+                k = f"{y:04d}-{m:02d}-{d:02d}"
+                if m == 12 and d == 21:
+                    lunar_map[k] = {"short": "冬至", "full": "农历十一月十三 · 冬至", "special": True}
+                else:
+                    sh = cn_days[(d + 4) % 30]
+                    lunar_map[k] = {"short": "腊月" if sh == "初一" else sh, "full": "农历十一月" + sh, "special": False}
+            days_map = {}
+            def _put(dd, ev):
+                if 1 <= dd <= last_n:
+                    days_map.setdefault(f"{y:04d}-{m:02d}-{dd:02d}", []).append(ev)
+            _put(d_today, {"id": "occ-88", "kind": "remind", "title": "交房租", "time": "20:00", "sub": "转给房东 3200", "status": "sent", "done": False, "url": "/pages/occurrence/index?id=88"})
+            _put(d_today, {"id": "todo-1", "kind": "todo", "todo_id": 1, "title": "买牛奶和鸡蛋", "sub": "日用品", "done": False, "url": "/pages/records/index?tab=lists"})
+            _put(d_today, {"id": "journal-1", "kind": "journal", "title": "当日日记", "sub": "和团队过完新版设计，晚上散步很放松。", "mood": 4, "url": "/pages/journal/index"})
+            _put(min(d_today + 2, last_n), {"id": "person-1", "kind": "date", "title": "妈妈 · 生日", "sub": "农历十一月初八", "url": "/pages/people/index"})
+            _put(min(d_today + 4, last_n), {"id": "bill-1", "kind": "bill", "title": "招商银行信用卡", "sub": "固定支出 ¥3241.5", "url": "/pages/money/index"})
+            _put(min(d_today + 6, last_n), {"id": "goal-1", "kind": "goal", "title": "完成年终复盘初稿", "sub": "Q4 工作冲刺", "done": False, "url": "/pages/records/index?tab=goals"})
+            _put(max(d_today - 3, 1), {"id": "occ-75", "kind": "remind", "title": "吃维生素", "time": "21:00", "sub": "", "status": "confirmed", "done": True, "url": ""})
+            return self._json({
+                "year": y, "month": m, "today": today_s,
+                "lunar": lunar_map, "days": days_map,
+                "calendar_sync": CALENDAR if CALENDAR["enabled"] else {"enabled": False, "url": None, "webcal": None},
+            })
         return self._json({"detail": "not found"}, 404)
 
     def _raw(self, body, ctype):

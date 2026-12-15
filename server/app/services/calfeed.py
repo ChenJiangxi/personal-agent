@@ -1,5 +1,6 @@
 """订阅日历：给每个用户一个带密钥的 .ics 链接，手机日历订阅后自动同步提醒、生日纪念日、目标步骤和账单。"""
 
+import calendar as pycal
 import secrets
 from datetime import date, datetime, timedelta
 
@@ -7,10 +8,10 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ..config import get_settings
-from ..models import Goal, GoalStep, Reminder, User
+from ..models import Goal, GoalStep, JournalEntry, ListItem, Occurrence, Person, Reminder, User
 from ..reminders.schedule import next_fire
 from ..schemas import agent_name_of
-from ..timeutil import utcnow
+from ..timeutil import UTC, now_local, to_local, tzinfo, utcnow
 
 WINDOW_DAYS = 60
 MAX_EVENTS = 400
@@ -104,3 +105,262 @@ async def build(s: AsyncSession, user: User) -> str:
         lines += ev
     lines.append("END:VCALENDAR")
     return "\r\n".join(_fold(x) for x in lines) + "\r\n"
+
+
+def _lunar_month_map(year: int, month: int, last_day_num: int) -> dict[str, dict]:
+    """返回该月每天的农历短字、节气/传统节日，供小程序月历格显示。"""
+    out: dict[str, dict] = {}
+    try:
+        from lunar_python import Solar
+    except Exception:  # noqa: BLE001
+        return out
+    keep_solar = {"元旦节": "元旦", "劳动节": "劳动节", "国庆节": "国庆", "儿童节": "儿童节", "教师节": "教师节"}
+    keep_lunar = {"春节", "元宵节", "端午节", "七夕节", "中秋节", "重阳节", "腊八节", "除夕"}
+    for d in range(1, last_day_num + 1):
+        key = f"{year:04d}-{month:02d}-{d:02d}"
+        try:
+            solar = Solar.fromYmd(year, month, d)
+            lunar = solar.getLunar()
+            jieqi = lunar.getJieQi() or ""
+            l_fest = next((f for f in (lunar.getFestivals() or []) if f in keep_lunar), "")
+            s_fest = next((keep_solar[f] for f in (solar.getFestivals() or []) if f in keep_solar), "")
+            m_name = lunar.getMonthInChinese() + "月"
+            d_name = lunar.getDayInChinese()
+            full = f"农历{m_name}{d_name}"
+            if l_fest:
+                short, special = l_fest.replace("节", "") if len(l_fest) > 2 else l_fest, True
+            elif s_fest:
+                short, special = s_fest, True
+            elif jieqi:
+                short, special = jieqi, True
+            elif lunar.getDay() == 1:
+                short, special = m_name, False
+            else:
+                short, special = d_name, False
+            out[key] = {"short": short, "full": full, "special": special}
+        except Exception:  # noqa: BLE001
+            continue
+    return out
+
+
+_KIND_ORDER = {"date": 0, "bill": 1, "remind": 2, "todo": 3, "goal": 4, "journal": 5}
+
+
+async def month_view(s: AsyncSession, user: User, year: int | None = None, month: int | None = None) -> dict:
+    """聚合指定公历月份的全部日程：提醒、待办、目标截止、生日纪念日、固定账单与日记。"""
+    from . import money, people
+
+    tz_name = user.timezone or "Asia/Shanghai"
+    tz = tzinfo(tz_name)
+    today_dt = now_local(tz_name).date()
+    y = int(year) if year is not None else today_dt.year
+    m = int(month) if month is not None else today_dt.month
+    if not (1970 <= y <= 2100 and 1 <= m <= 12):
+        raise ValueError("年份或月份超出范围")
+
+    last_num = pycal.monthrange(y, m)[1]
+    first_day = date(y, m, 1)
+    last_day = date(y, m, last_num)
+    first_s, last_s = first_day.isoformat(), last_day.isoformat()
+    start_utc = datetime(y, m, 1, 0, 0, tzinfo=tz).astimezone(UTC).replace(tzinfo=None)
+    end_utc = (datetime(y, m, last_num, 0, 0, tzinfo=tz) + timedelta(days=1)).astimezone(UTC).replace(tzinfo=None)
+
+    days: dict[str, list[dict]] = {}
+
+    def push(day_s: str, item: dict) -> None:
+        if first_s <= day_s <= last_s:
+            days.setdefault(day_s, []).append(item)
+
+    # 1. 提醒：本月已有触发记录 + 活跃提醒规则展开
+    seen_rem: set[tuple[int, str, str]] = set()
+    occs = (
+        await s.execute(
+            select(Occurrence, Reminder)
+            .join(Reminder, Reminder.id == Occurrence.reminder_id)
+            .where(Occurrence.user_id == user.id, Occurrence.scheduled_at >= start_utc, Occurrence.scheduled_at < end_utc)
+            .order_by(Occurrence.scheduled_at)
+        )
+    ).all()
+    for occ, rem in occs:
+        loc = to_local(occ.scheduled_at, tz_name)
+        day_s, hm = loc.date().isoformat(), loc.strftime("%H:%M")
+        seen_rem.add((rem.id, day_s, hm))
+        push(day_s, {
+            "id": f"occ-{occ.id}",
+            "kind": "remind",
+            "title": rem.title,
+            "time": hm,
+            "sub": rem.note or "",
+            "status": occ.status,
+            "done": occ.status in ("confirmed", "done"),
+            "url": f"/pages/occurrence/index?id={occ.id}",
+        })
+
+    rems = (
+        await s.execute(
+            select(Reminder).where(
+                Reminder.user_id == user.id,
+                Reminder.status == "active",
+                Reminder.kind.in_(("notify", "habit", "followup", "agent")),
+                Reminder.next_fire_at.is_not(None),
+                Reminder.next_fire_at < end_utc,
+            )
+        )
+    ).scalars().all()
+    for rem in rems:
+        t, steps_n = rem.next_fire_at, 0
+        while t and t < end_utc and steps_n < 40:
+            if t >= start_utc:
+                loc = to_local(t, tz_name)
+                day_s, hm = loc.date().isoformat(), loc.strftime("%H:%M")
+                if (rem.id, day_s, hm) not in seen_rem:
+                    seen_rem.add((rem.id, day_s, hm))
+                    push(day_s, {
+                        "id": f"rem-{rem.id}-{day_s}-{hm}",
+                        "kind": "remind",
+                        "title": rem.title,
+                        "time": hm,
+                        "sub": rem.note or "",
+                        "status": "scheduled",
+                        "done": False,
+                        "url": "",
+                    })
+            steps_n += 1
+            t = next_fire(rem.repeat, rem.timezone, t) if rem.repeat else None
+
+    # 2. 排了日期的清单待办
+    todos = (
+        await s.execute(
+            select(ListItem).where(
+                ListItem.user_id == user.id,
+                ListItem.due.is_not(None),
+                ListItem.due >= first_s,
+                ListItem.due <= last_s,
+            ).order_by(ListItem.due, ListItem.done, ListItem.id)
+        )
+    ).scalars().all()
+    for it in todos:
+        push(it.due, {
+            "id": f"todo-{it.id}",
+            "kind": "todo",
+            "todo_id": it.id,
+            "title": it.content,
+            "sub": it.list_name or "清单",
+            "done": bool(it.done),
+            "url": "/pages/records/index?tab=lists",
+        })
+
+    # 3. 目标步骤截止日
+    steps = (
+        await s.execute(
+            select(GoalStep, Goal)
+            .join(Goal, Goal.id == GoalStep.goal_id)
+            .where(
+                GoalStep.user_id == user.id,
+                Goal.status == "active",
+                GoalStep.due.is_not(None),
+                GoalStep.due >= first_s,
+                GoalStep.due <= last_s,
+            ).order_by(GoalStep.due, GoalStep.position)
+        )
+    ).all()
+    for st, g in steps:
+        push(st.due, {
+            "id": f"step-{st.id}",
+            "kind": "goal",
+            "title": st.title,
+            "sub": g.title,
+            "done": bool(st.done),
+            "url": f"/pages/goal/index?id={g.id}",
+        })
+
+    # 4. 身边的人：生日与纪念日（支持公历与农历按目标年份换算）
+    ps = (await s.execute(select(Person).where(Person.user_id == user.id))).scalars().all()
+    for p in ps:
+        for item in (p.dates or []):
+            try:
+                _, mo, d = people.parse_date(item.get("date"))
+            except ValueError:
+                continue
+            label = item.get("label") or "纪念日"
+            if item.get("lunar"):
+                for ly in (y - 1, y, y + 1):
+                    sd = people._solar_of_lunar(ly, mo, d)
+                    if sd and sd.year == y and sd.month == m:
+                        push(sd.isoformat(), {
+                            "id": f"person-{p.id}-{label}-{sd.isoformat()}",
+                            "kind": "date",
+                            "title": f"{p.name} · {label}",
+                            "sub": people.lunar_text(mo, d),
+                            "url": f"/pages/person/index?id={p.id}",
+                        })
+            elif mo == m:
+                day_c = min(d, last_num)
+                day_s = date(y, m, day_c).isoformat()
+                push(day_s, {
+                    "id": f"person-{p.id}-{label}-{day_s}",
+                    "kind": "date",
+                    "title": f"{p.name} · {label}",
+                    "sub": f"{mo}月{d}日",
+                    "url": f"/pages/person/index?id={p.id}",
+                })
+
+    # 5. 固定账单（本月到期 + 月度循环账单在未来月份投影）
+    for b in await money.bills(s, user):
+        if not b.next_due:
+            continue
+        try:
+            due_d = date.fromisoformat(b.next_due)
+        except ValueError:
+            continue
+        amt = f"¥{b.amount_cents / 100:g}"
+        if first_day <= due_d <= last_day:
+            push(due_d.isoformat(), {
+                "id": f"bill-{b.id}-{due_d.isoformat()}",
+                "kind": "bill",
+                "title": b.name,
+                "sub": f"固定支出 {amt}",
+                "url": "/pages/money/index",
+            })
+        elif b.cycle == "monthly" and first_day > due_d:
+            proj = date(y, m, min(due_d.day, last_num)).isoformat()
+            push(proj, {
+                "id": f"bill-{b.id}-{proj}",
+                "kind": "bill",
+                "title": b.name,
+                "sub": f"预计固定支出 {amt}",
+                "url": "/pages/money/index",
+            })
+
+    # 6. 日记
+    journals = (
+        await s.execute(
+            select(JournalEntry).where(
+                JournalEntry.user_id == user.id,
+                JournalEntry.day >= first_s,
+                JournalEntry.day <= last_s,
+            )
+        )
+    ).scalars().all()
+    for j in journals:
+        snippet = (j.text or "").strip().replace("\n", " ")
+        push(j.day, {
+            "id": f"journal-{j.id}",
+            "kind": "journal",
+            "title": "当日日记",
+            "sub": snippet[:52] + ("…" if len(snippet) > 52 else ""),
+            "mood": j.mood,
+            "url": "/pages/journal/index",
+        })
+
+    for day_s, items in days.items():
+        items.sort(key=lambda x: (_KIND_ORDER.get(x["kind"], 9), x.get("time") or "", 1 if x.get("done") else 0))
+
+    return {
+        "year": y,
+        "month": m,
+        "today": today_dt.isoformat(),
+        "lunar": _lunar_month_map(y, m, last_num),
+        "days": days,
+        "calendar_sync": urls(user),
+    }

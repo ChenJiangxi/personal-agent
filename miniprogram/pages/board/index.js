@@ -173,22 +173,49 @@ function decorateTodo(groups) {
   })).filter((g) => g.items.length)
 }
 
-// 一周日期条：今天、明天，后面写星期几；有事的日子带个数
+// 一周日期条：今天起连续 7 天（即使接口无排期也补齐），星期单字 + 两位日期，像日历条一样整齐
 const WEEK_CN = ['日', '一', '二', '三', '四', '五', '六']
-function decorateDays(days, picked) {
-  const list = days || []
+function pad2(n) { return n < 10 ? '0' + n : String(n) }
+function fallbackWeek() {
+  const out = []
+  const now = new Date()
+  for (let i = 0; i < 7; i++) {
+    const dt = new Date(now.getFullYear(), now.getMonth(), now.getDate() + i)
+    out.push({ day: dt.getFullYear() + '-' + pad2(dt.getMonth() + 1) + '-' + pad2(dt.getDate()), count: 0 })
+  }
+  return out
+}
+function reminderDayOf(r) {
+  const iso = (r && (r.next_fire_at || r.at)) || ''
+  return iso.length >= 10 ? iso.slice(0, 10) : ''
+}
+function decorateDays(days, picked, upcoming) {
+  const list = (days && days.length) ? days : fallbackWeek()
+  const remByDay = {}
+  ;(upcoming || []).forEach((r) => {
+    const dk = reminderDayOf(r)
+    if (dk) remByDay[dk] = (remByDay[dk] || 0) + 1
+  })
   const sel = picked && list.some((d) => d.day === picked) ? picked : (list[0] && list[0].day)
-  return list.map((d, i) => {
+  return list.slice(0, 7).map((d, i) => {
     const parts = d.day.split('-')
     const dt = new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]))
+    const wd = WEEK_CN[dt.getDay()]
     return {
       day: d.day,
-      name: i === 0 ? '今天' : (i === 1 ? '明天' : '周' + WEEK_CN[dt.getDay()]),
-      num: Number(parts[2]),
-      count: d.count || 0,
+      name: wd,
+      fullName: i === 0 ? '今天' : (i === 1 ? '明天' : '周' + wd),
+      num: pad2(Number(parts[2])),
+      count: (d.count || 0) + (remByDay[d.day] || 0),
       on: d.day === sel
     }
   })
+}
+function remindersForDay(upcoming, day) {
+  if (!day) return []
+  return (upcoming || [])
+    .filter((r) => reminderDayOf(r) === day)
+    .map((r) => Object.assign({}, r, { dotTone: DOT_TONE[r.kind] || 'tone-persimmon' }))
 }
 
 function todoLeftOf(todo) {
@@ -219,13 +246,17 @@ Page({
     goals: [],
     todo: [],
     todoLeft: 0,
-    week: [],
+    week: decorateDays([], '', []),
     weekAny: false,
+    onToday: true,
     todoDay: '',
     todoDayText: '今天',
     todoLoading: false,
+    pickedReminders: [],
     showLater: false,
     showRecent: false,
+    showMoreBoard: false,
+    moreBoardSummary: '',
     busyId: null,
     usageText: '',
     usageHot: false,
@@ -408,6 +439,18 @@ Page({
     wx.navigateTo({ url: '/pages/briefing/index' })
   },
 
+  openCalendar() {
+    wx.navigateTo({ url: '/pages/calendar/index' })
+  },
+
+  openGoals() {
+    wx.navigateTo({ url: '/pages/records/index?tab=goals' })
+  },
+
+  toggleMoreBoard() {
+    this.setData({ showMoreBoard: !this.data.showMoreBoard })
+  },
+
   openInsights() {
     wx.navigateTo({ url: '/pages/insights/index?range=week' })
   },
@@ -453,10 +496,18 @@ Page({
   // 一周日期条：点一天看那天要做的
   onPickDay(e) {
     const day = e.currentTarget.dataset.day
-    if (!day || day === this.data.todoDay) return
+    const first = this.data.week[0] && this.data.week[0].day
+    if (!day || (day === this.data.todoDay && this.data.todoDay)) return
+    if (!this.data.todoDay && day === first) return
     const week = this.data.week.map((d) => Object.assign({}, d, { on: d.day === day }))
     const picked = week.find((d) => d.on)
-    this.setData({ week, todoDay: day, todoDayText: picked ? picked.name : '' })
+    this.setData({
+      week,
+      onToday: day === first,
+      todoDay: day,
+      todoDayText: picked ? (picked.fullName || picked.name) : '',
+      pickedReminders: day === first ? [] : remindersForDay(this.data.upcoming, day)
+    })
     this.loadTodoDay(day)
   },
 
@@ -533,15 +584,24 @@ Page({
       if (this.data.todoDay && !(res.todo_week || []).some((d) => d.day === this.data.todoDay)) {
         this.setData({ todoDay: '', todoDayText: '今天' })
       }
-      const week = decorateDays(res.todo_week, this.data.todoDay)
+      const week = decorateDays(res.todo_week, this.data.todoDay, this.data.upcoming)
       // 看的是别的日子时，那天的单子另取，这里只更新日期条
       const onToday = !this.data.todoDay || this.data.todoDay === (week[0] && week[0].day)
       const todo = onToday ? decorateTodo(res.todo) : this.data.todo
       if (!onToday) this.loadTodoDay(this.data.todoDay)
+      const watches = (res.watches || []).map(decorateWatch)
+      const moreTotal = (this.data.laterCount || 0) + (this.data.tasks || []).length + watches.length + (this.data.recent || []).length
+      const extraBits = []
+      if (this.data.laterCount) extraBits.push(this.data.laterCount + ' 后续')
+      const busyN = (this.data.tasks || []).length + watches.length
+      if (busyN) extraBits.push(busyN + ' 在办')
       this.setData(Object.assign({
         week,
+        onToday,
+        pickedReminders: onToday ? [] : remindersForDay(this.data.upcoming, this.data.todoDay),
         weekAny: week.some((d) => d.count),
-        watches: (res.watches || []).map(decorateWatch),
+        watches,
+        moreBoardSummary: extraBits.length ? extraBits.join(' · ') : (moreTotal ? moreTotal + ' 项' : ''),
         goals,
         todo,
         todoLeft: todoLeftOf(todo),

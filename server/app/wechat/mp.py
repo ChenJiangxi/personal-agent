@@ -3,6 +3,7 @@
 import asyncio
 import io
 import logging
+import re
 
 from ..config import get_settings
 from .client import WeChatAPIError, http, mp_app
@@ -28,13 +29,13 @@ async def code2session(code: str) -> dict:
 
 
 def _fit(key: str, value: str) -> str:
-    """订阅消息各类字段的长度限制。"""
+    """订阅消息各类字段的长度限制（折叠换行与多余空白，避免 thing 字段触发微信 47003）。"""
     limits = {"thing": 20, "phrase": 5, "name": 10, "character_string": 32, "letter": 32, "symbol": 5}
     for prefix, n in limits.items():
         if key.startswith(prefix):
-            value = value.strip() or "-"
-            return value if len(value) <= n else value[: n - 1] + "…"
-    return value
+            clean = re.sub(r"\s+", " ", str(value or "")).strip() or "-"
+            return clean if len(clean) <= n else clean[: n - 1] + "…"
+    return str(value or "")
 
 
 async def send_subscribe(openid: str, template_id: str, page: str, values: dict[str, str]) -> dict:

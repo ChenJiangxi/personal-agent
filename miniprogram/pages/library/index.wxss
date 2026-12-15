@@ -1,16 +1,70 @@
-/* 「功能」（第四版）：大标题 + 分组卡片，规则见 docs/DESIGN.md「第四版视觉」 */
+/* 「功能」（第五版）：核心单卡 + 实色白线统一图标 + 折叠进阶 + 柴柴留白插画 */
 .hub { min-height: 100vh; background: var(--paper); }
-.hub-page { padding-bottom: 96rpx; }
+.hub-page { padding-bottom: 120rpx; }
 
-/* 行右边的状态：太长就省略，不挤名字 */
-.hub-value { max-width: 300rpx; }
+.hub-search {
+  align-items: center;
+  height: 76rpx;
+  margin: 12rpx 0 24rpx;
+  padding: 0 24rpx;
+  background: var(--card);
+  border-radius: 999rpx;
+  box-shadow: var(--shadow-1);
+}
+.hub-search-icon {
+  margin-right: 12rpx;
+  opacity: 0.45;
+}
+
+.hub-card {
+  border-radius: var(--radius-xl);
+}
+.hub-more-card {
+  margin-top: 20rpx;
+}
+.cell.hub-cell {
+  min-height: 108rpx;
+  padding: 22rpx 28rpx;
+}
+.hub-title {
+  font-size: 31rpx;
+  font-weight: 500;
+}
+.hub-value {
+  max-width: 260rpx;
+  font-size: 28rpx;
+  color: var(--ink-2);
+}
+.hub-chev {
+  transition: transform 180ms var(--ease);
+}
+.hub-chev-on {
+  transform: rotate(90deg);
+}
+.hub-group-label {
+  margin: 32rpx 10rpx 12rpx;
+}
+
+/* 折叠态下方柴柴插画区：饱满留白 */
+.hub-stage {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 40rpx 24rpx 28rpx;
+}
+.hub-stage-tip {
+  margin-top: 4rpx;
+  font-size: 25rpx;
+  color: var(--ink-3);
+}
 
 /* ---------- 专属页面：横着滑的小白卡 ---------- */
 .hub-spaces { margin: 0 -32rpx 20rpx; width: calc(100% + 64rpx); white-space: nowrap; }
 .hub-spaces-row { display: inline-flex; padding: 4rpx 32rpx 8rpx; }
 .hub-space {
   flex: none;
-  width: 232rpx;
+  width: 224rpx;
   margin-right: 16rpx;
   padding: 24rpx;
   box-sizing: border-box;
@@ -19,13 +73,13 @@
   box-shadow: var(--shadow-1);
   white-space: normal;
 }
-.hub-space-title { margin-top: 20rpx; font-size: 28rpx; font-weight: 600; line-height: 1.35; }
-.hub-space-sub { margin-top: 4rpx; font-size: 24rpx; line-height: 1.45; color: var(--ink-2); }
+.hub-space-title { margin-top: 18rpx; font-size: 28rpx; font-weight: 600; line-height: 1.35; }
+.hub-space-sub { margin-top: 4rpx; font-size: 23rpx; line-height: 1.45; color: var(--ink-2); }
 .hub-space-new { background: transparent; box-shadow: inset 0 0 0 2rpx var(--line); }
 .hub-space-plus {
   width: 64rpx;
   height: 64rpx;
-  border-radius: 15rpx;
+  border-radius: 16rpx;
   background: var(--sunk);
   display: flex;
   align-items: center;
@@ -33,19 +87,5 @@
 }
 
 /* ---------- 加载 ---------- */
-.hub-sk-label { width: 120rpx; height: 32rpx; margin: 48rpx 8rpx 16rpx; border-radius: 8rpx; }
-.hub-sk-card { height: 312rpx; }
-
-/* 大标题下的搜索入口：点了进搜索页 */
-.hub-search {
-  align-items: center;
-  height: 76rpx;
-  margin: 8rpx 0 8rpx;
-  padding: 0 24rpx;
-  background: var(--sunk);
-  border-radius: 20rpx;
-}
-.hub-search-icon {
-  margin-right: 12rpx;
-  opacity: 0.5;
-}
+.hub-sk-card { height: 520rpx; border-radius: var(--radius-xl); }
+.hub-sk-more { height: 108rpx; margin-top: 20rpx; border-radius: var(--radius-xl); }

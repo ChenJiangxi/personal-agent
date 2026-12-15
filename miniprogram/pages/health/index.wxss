@@ -1,4 +1,5 @@
 /* 健康（第十四批）：第四版的白卡片和分组；颜色只在异常项的字上 */
+.hl { padding-bottom: calc(80rpx + env(safe-area-inset-bottom)); }
 .hl-sk-head { height: 120rpx; margin: 24rpx 8rpx 32rpx; width: 40%; }
 .hl-sk-tile { height: 248rpx; }
 

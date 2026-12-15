@@ -49,7 +49,7 @@
                 <text class="figure-unit">{{item.next.days_left === 0 ? '天' : '天后'}}</text>
               </view>
               <view class="t-body pp-strong ellipsis">{{item.name}} · {{item.next.label}}</view>
-              <view class="tile-meta num ellipsis">{{item.next.next_text}}{{item.next.lunar ? ' · 农历' : ''}}{{item.next.ageText ? ' · ' + item.next.ageText : ''}}</view>
+              <view class="tile-meta num ellipsis">{{item.soonMeta}}</view>
             </view>
           </view>
         </view>

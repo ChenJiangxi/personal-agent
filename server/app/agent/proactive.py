@@ -183,7 +183,7 @@ async def check(s: AsyncSession, user: User, *, only_people: bool = False) -> st
         return "sent:oa"
     if await delivery.send_mp(s, user, "pages/chat/index",
                               {"title": "有件事想跟你说", "time": f"{to_local(utcnow(), user.timezone):%Y年%m月%d日 %H:%M}",
-                               "note": draft[:20]}):
+                               "note": delivery.mp_snippet(draft) or "点开查看"}):
         s.add(Message(user_id=user.id, role="assistant", text=draft, channel="push"))
         await s.commit()
         return "sent:mp"

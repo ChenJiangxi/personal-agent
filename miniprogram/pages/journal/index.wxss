@@ -8,7 +8,7 @@
 .jn-mascot { flex: none; width: 152rpx; height: 152rpx; margin-bottom: -16rpx; }
 .jn-hero-face { margin: 0 12rpx -4rpx 0; box-shadow: var(--shadow-1); }
 
-.jn-page { padding-top: 0; margin-top: -24rpx; }
+.jn-page { padding-top: 0; padding-bottom: calc(80rpx + env(safe-area-inset-bottom)); margin-top: -24rpx; }
 .jn-sk { height: 520rpx; border-radius: var(--radius-xl); }
 .jn-sk-2 { height: 360rpx; margin-top: 24rpx; }
 

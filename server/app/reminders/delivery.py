@@ -215,23 +215,63 @@ def compose_oa(r: Reminder, occ: Occurrence, nag: bool) -> str:
     return f"再问一次：「{r.title}」搞定了吗？还要晚点的话，回我「十分钟后再提醒」。"
 
 
+_GREET_PREFIX = re.compile(
+    r"^(?:早上好|早安|上午好|中午好|下午好|晚上好|晚安|嗨|哈喽|你好|早)(?:[^\s，,！!。、:：；;]{0,4})[，,！!。、:：；;\s]*"
+)
+_LIST_BULLET = re.compile(r"^\s*(?:[#>*•\-–—]+|\d+[.、)）])\s*")
+
+
+def mp_snippet(text: str | None, *, title: str = "", limit: int = 20) -> str:
+    """把正文压缩成适合小程序订阅消息 thing 字段（<=20 字、无换行/Markdown）的真实内容摘要。"""
+    if not text:
+        return ""
+    s = _plain(str(text))
+    s = re.sub(r"[*_`]+|~~", "", s)
+    lines = []
+    for raw in s.splitlines():
+        line = _LIST_BULLET.sub("", raw).strip()
+        if line:
+            lines.append(line)
+    s = "；".join(lines)
+    s = re.sub(r"\s+", " ", s).strip()
+    if title:
+        t = title.strip()
+        if t and s.startswith(t):
+            rest = s[len(t):].lstrip(" ：:，,。；;-—")
+            if rest.startswith("（") and rest.endswith("）") and len(rest) > 2:
+                rest = rest[1:-1].strip()
+            elif rest.startswith("(") and rest.endswith(")") and len(rest) > 2:
+                rest = rest[1:-1].strip()
+            if rest:
+                s = rest
+    stripped = _GREET_PREFIX.sub("", s).strip(" ：:，,。!！；;")
+    if stripped:
+        s = stripped
+    if not s:
+        return ""
+    return s if len(s) <= limit else s[: limit - 1] + "…"
+
+
 def compose_mp(r: Reminder, occ: Occurrence, nag: bool, user: User) -> dict[str, str]:
     from ..schemas import agent_name_of
 
     local = to_local(occ.scheduled_at, user.timezone)
     title = r.title if not nag else f"还没确认：{r.title}"
     if r.kind == "watch":
-        title, note = f"盯到了：{r.title}", (occ.content or "有变化，点开看")
+        title = f"盯到了：{r.title}"
+        note = mp_snippet(occ.content, title=r.title) or "有变化，点开看"
     elif r.kind == "followup":
-        title, note = f"{agent_name_of(user)}想问问你", r.title
+        title = f"{agent_name_of(user)}想问问你"
+        note = mp_snippet(occ.content, title=r.title) or mp_snippet(r.title) or "点开查看"
     elif r.kind == "habit" and not nag:
-        title, note = f"今天{r.title}了吗", "打卡点这里"
+        title = f"今天{r.title}了吗"
+        note = mp_snippet(r.note) or "打卡点这里"
     elif r.kind == "agent":
-        note = "内容已生成，点开查看"
+        note = mp_snippet(occ.content, title=r.title) or mp_snippet(r.note) or "点开查看详情"
     elif r.require_confirm:
-        note = r.note or "做完点开确认"
+        note = mp_snippet(r.note) or "做完点开确认"
     else:
-        note = r.note or "到点啦"
+        note = mp_snippet(r.note) or "到点啦"
     return {"title": title, "time": f"{local:%Y年%m月%d日 %H:%M}", "note": note}
 
 

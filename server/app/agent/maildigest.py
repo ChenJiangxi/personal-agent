@@ -63,7 +63,7 @@ async def run(s: AsyncSession, user: User) -> str:
     channel = await delivery.send_free(
         s, user, delivery.fit_oa(text, delivery.mp_link("在小程序里看", "pages/chat/index")), "pages/chat/index",
         {"title": "今天要看的邮件", "time": now_local(user.timezone).strftime("%Y年%m月%d日 %H:%M"),
-         "note": chosen[0]["subject"][:20]},
+         "note": delivery.mp_snippet(chosen[0]["subject"]) or f"共 {len(chosen)} 封重要邮件"},
         actions=[{"type": "email_digest", "emails": chosen[:5]}], record_always=True,
     )
     if channel is None:

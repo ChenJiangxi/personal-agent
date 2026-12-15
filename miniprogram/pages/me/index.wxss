@@ -1,10 +1,10 @@
-/* 「我的」：顶部融合身份与会员卡 + 轻柔色块图标分组设置 */
+/* 「我的」：融合身份与会员卡 + 饱满简洁分层 + 统一实色白线图标 */
 .me { min-height: 100vh; background: var(--paper); }
-.me-page { padding-bottom: 128rpx; }
+.me-page { padding-bottom: 120rpx; }
 
 /* ---------- 融合身份 + 会员卡 ---------- */
 .me-hero {
-  margin-top: 20rpx;
+  margin-top: 16rpx;
   padding: 26rpx 26rpx 24rpx;
   border-radius: var(--radius-xl);
 }
@@ -118,44 +118,31 @@
   line-height: 1.25;
 }
 
-/* ---------- 分组与行：轻柔低饱和图标块，告别沉重纯色方块 ---------- */
+/* ---------- 卡片分组与统一实色图标 ---------- */
+.me-block {
+  margin-top: 24rpx;
+}
 .me-group-label {
-  margin: 36rpx 10rpx 12rpx;
+  margin: 30rpx 10rpx 12rpx;
   font-size: 24rpx;
   font-weight: 500;
   color: var(--ink-2);
 }
 .me-card {
-  border-radius: var(--radius-l);
+  border-radius: var(--radius-xl);
 }
 .cell.me-cell {
-  min-height: 98rpx;
+  min-height: 102rpx;
   padding: 20rpx 28rpx;
 }
-.cell.line.me-line::before {
-  left: 112rpx;
+.icon-tile.icon-solid.me-ico-danger {
+  background: #C65345;
 }
-.me-ico {
-  flex: none;
-  width: 60rpx;
-  height: 60rpx;
-  border-radius: 16rpx;
-  background: var(--tone-soft);
-  margin-right: 22rpx;
-  display: flex;
-  align-items: center;
-  justify-content: center;
+.me-fold-chev {
+  transition: transform 180ms var(--ease);
 }
-.me-ico-gray { background: var(--sunk); }
-.me-ico-warn { background: var(--warn-soft); }
-.me-ico-svg {
-  width: 32rpx;
-  height: 32rpx;
-  opacity: 0.82;
-}
-.me-ico-clay {
-  width: 44rpx;
-  height: 44rpx;
+.me-fold-chev-on {
+  transform: rotate(90deg);
 }
 
 /* ---------- 控件微调 ---------- */
@@ -175,7 +162,7 @@
   font-weight: 600;
   line-height: 1.25;
 }
-.me-value { max-width: 300rpx; }
+.me-value { max-width: 280rpx; }
 .quiet-time {
   min-width: 92rpx;
   height: 58rpx;
@@ -196,7 +183,18 @@
 .me-time { margin-right: 6rpx; }
 .me-new { margin-right: 8rpx; background: var(--accent-soft); color: var(--accent-ink); }
 
+.me-ai-foot {
+  margin-top: 32rpx;
+  text-align: center;
+  font-size: 22rpx;
+  line-height: 1.6;
+  color: var(--ink-3);
+}
+.me-ai-model {
+  margin-top: 4rpx;
+}
+
 /* ---------- 加载骨架 ---------- */
 .me-sk-profile { height: 240rpx; margin-top: 20rpx; border-radius: var(--radius-xl); }
-.me-sk-label { width: 160rpx; height: 32rpx; margin: 40rpx 10rpx 14rpx; border-radius: 8rpx; }
-.me-sk-card { height: 420rpx; border-radius: var(--radius-l); }
+.me-sk-label { width: 160rpx; height: 32rpx; margin: 36rpx 10rpx 14rpx; border-radius: 8rpx; }
+.me-sk-card { height: 360rpx; border-radius: var(--radius-xl); }

@@ -297,11 +297,24 @@ async def invite(user: User = Depends(current_user), s: AsyncSession = Depends(g
     return {"token": f.invite_token, **await _family_resp(s, user)}
 
 
-# ---------- 订阅日历 ----------
+# ---------- 订阅日历 & 应用内月历 ----------
 
 @router.get("/calendar")
 async def get_calendar(user: User = Depends(current_user)):
     return calfeed.urls(user)
+
+
+@router.get("/calendar/month")
+async def get_calendar_month(
+    year: int | None = None,
+    month: int | None = None,
+    user: User = Depends(current_user),
+    s: AsyncSession = Depends(get_session),
+):
+    try:
+        return await calfeed.month_view(s, user, year=year, month=month)
+    except ValueError as e:
+        raise HTTPException(400, str(e)) from None
 
 
 @router.post("/calendar")

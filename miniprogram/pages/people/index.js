@@ -50,7 +50,13 @@ Page({
         .filter((p) => p.next && p.next.days_left <= SOON_DAYS)
         .sort((a, b) => a.next.days_left - b.next.days_left)
         .slice(0, 6)
-        .map((p) => Object.assign({}, p, { key: 'soon' + p.id }))
+        .map((p) => {
+          const shortDate = String((p.next && p.next.next_text) || '').replace(/（周[一二三四五六日天]）/, '').trim()
+          const metaParts = [shortDate]
+          if (p.next && p.next.lunar) metaParts.push('农历')
+          if (p.next && p.next.ageText) metaParts.push(p.next.ageText)
+          return Object.assign({}, p, { key: 'soon' + p.id, soonMeta: metaParts.filter(Boolean).join(' · ') })
+        })
       this.setData({ loading: false, error: '', people, soon })
     }).catch((err) => {
       if (this.loaded) wx.showToast({ title: err.message, icon: 'none' })

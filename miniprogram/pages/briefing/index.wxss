@@ -160,16 +160,15 @@ page { background: var(--paper); }
 .bf-wx-icon { flex: none; width: 144rpx; height: 144rpx; }
 .bf-wx-temp { font-size: 104rpx; margin: 0 24rpx 0 8rpx; }
 .bf-wx-text { min-width: 0; }
-.bf-say { display: flex; align-items: flex-end; margin-top: 48rpx; }
-.bf-say-face { flex: none; width: 72rpx; height: 72rpx; margin-right: 16rpx; }
+.bf-say { display: flex; align-items: flex-end; margin-top: 36rpx; }
 .bf-say-bubble {
   position: relative;
   flex: 1;
   padding: 28rpx 32rpx;
-  border-radius: 40rpx 40rpx 40rpx 12rpx;
+  border-radius: var(--radius-xl);
   background: var(--card);
   box-shadow: var(--shadow-2);
-  font-size: 34rpx;
+  font-size: 32rpx;
   line-height: 1.55;
   font-weight: 500;
 }

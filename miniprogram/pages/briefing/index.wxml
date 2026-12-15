@@ -66,7 +66,6 @@
             </view>
           </view>
           <view wx:if="{{s.intro}}" class="bf-say bf-in bf-in-3">
-            <image class="bf-say-face" src="{{avatar}}" mode="aspectFit" />
             <view class="bf-say-bubble">{{s.intro}}</view>
           </view>
           <view class="t-micro c-3 bf-hint bf-in bf-in-4">点右边翻页 · 按住暂停</view>
