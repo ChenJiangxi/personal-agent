@@ -38,6 +38,8 @@ TOOL_STATUS = {
     "add_expense": "正在记账…",
     "expense_summary": "正在算账…",
     "add_list_items": "正在记到清单…",
+    "update_list_item": "正在修改清单…",
+    "merge_list_items": "正在合并重复任务…",
     "create_watch": "正在安排盯着…",
     "create_invite": "正在准备卡片…",
     "schedule_followup": "记下了，到时来问你…",

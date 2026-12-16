@@ -46,6 +46,11 @@ def describe(action: dict) -> tuple[str, str, dict | None] | None:
             return "list_done", f"在「{name}」里勾掉：{'、'.join(action['done'])}", {"item_ids": action.get("done_ids") or []}
         if action.get("removed"):
             return "list_removed", f"从「{name}」删掉：{'、'.join(action['removed'])}", {"list": name, "contents": action["removed"]}
+        if action.get("updated"):
+            return "list_updated", f"修改「{name}」：{'、'.join(action['updated'])}", None
+        if action.get("merged"):
+            mg = action["merged"]
+            return "list_merged", f"合并任务为「{mg.get('kept', '')}」（去重 {len(mg.get('removed') or [])} 条）", None
         return None
     if t == "expense_added":
         e = action.get("expense") or {}

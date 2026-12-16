@@ -1,6 +1,6 @@
-"""夜间整理：用户当地时间 03:00，对当天活跃的用户合并重复记忆、标记过时的、精简画像。
+"""夜间整理：用户当地时间 03:00，对当天活跃的用户合并重复记忆、合并重复未完成待办、标记过时的、精简画像。
 
-模型只返回操作（JSON），应用前校验：一次最多动 25% 的条目、画像不超上限；改画像前存快照。
+模型只返回操作（JSON），应用前校验：记忆一次最多动 25% 的条目、画像不超上限；改画像前存快照。
 """
 
 import json
@@ -10,26 +10,28 @@ import re
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from ..models import Memory, User
-from ..services import memory, skills
+from ..models import ListItem, Memory, User
+from ..services import memory, records, skills
 from ..timeutil import utcnow
 from . import embed, llm
 
 log = logging.getLogger(__name__)
 MAX_CHANGE_RATIO = 0.25
 
-PROMPT = """你在夜里帮一个私人助理整理它对用户的记忆。只输出一个 JSON 对象，不要别的文字：
+PROMPT = """你在夜里帮一个私人助理整理它对用户的记忆和未完成待办清单。只输出一个 JSON 对象，不要别的文字：
 
 {{
   "merge": [{{"ids": [3, 8], "kind": "preference", "content": "合并后的一句话"}}],
   "supersede": [{{"id": 5, "reason": "被 12 号取代"}}],
   "remove": [{{"id": 7, "reason": "一次性的小事，已经过去"}}],
+  "merge_todos": [{{"ids": [11, 13, 19], "content": "合并后保留的一句话", "list": "待办", "due": "2026-12-15"}}],
   "profile": {{"directives": "（可选）精简后的完整画像这一段", "core": "（可选）"}}
 }}
 
 规则：
-- 只合并说的是同一件事的条目；保留更新、更具体的说法。
+- 记忆只合并说的是同一件事的条目；保留更新、更具体的说法。
 - 已经过去且以后用不上的计划、事件可以 remove；和别的条目矛盾、且明显旧的用 supersede。
+- 未完成待办清单只在多条明显是同一件事（如重复记录、大小写差异或同一任务的更具体说法）时放入 merge_todos；保留更具体、更新的说法；日期保留最具体/最早的有效 YYYY-MM-DD（无日期则省略 due）；清单名不要用「今天 / 这几天」等时间词；不同事或不同阶段的任务不要合并。
 - 画像只有在明显冗长、重复或有过时内容时才给；给就给完整的一段，每行以「- 」开头，directives ≤1500 字，core ≤2000 字。
 - 拿不准的不动。没什么要整理的就输出 {{}}。
 
@@ -38,6 +40,9 @@ PROMPT = """你在夜里帮一个私人助理整理它对用户的记忆。只�
 
 记忆条目（id、类型、记下时间、内容）：
 {entries}
+
+未完成待办清单（id、清单名、日期、内容）：
+{todos}
 """
 
 
@@ -66,11 +71,20 @@ async def consolidate(s: AsyncSession, user: User) -> dict:
                                                   Memory.id % ROTATE_DAYS == turn)
                              .order_by(Memory.importance.desc(), Memory.id).limit(OLDER_N))).scalars().all()
     rows = sorted([*recent, *older], key=lambda m: m.id)
+    open_todos = (
+        await s.execute(
+            select(ListItem)
+            .where(ListItem.user_id == user.id, ListItem.shared_list_id.is_(None), ListItem.done.is_(False))
+            .order_by(ListItem.due.is_(None), ListItem.due, ListItem.created_at, ListItem.id)
+            .limit(80)
+        )
+    ).scalars().all()
     profile = await memory.get_profile(s, user)
     entries = "\n".join(f"{m.id} | {m.kind} | {m.observed_at:%Y-%m-%d} | {m.content}" for m in rows) or "（无）"
+    todos = "\n".join(f"{t.id} | {t.list_name} | {t.due or '无日期'} | {t.content}" for t in open_todos) or "（无）"
     await s.commit()  # get_profile 可能刚建了画像：调模型前先提交，别占着写锁等模型
     raw = await llm.complete(
-        [{"role": "user", "content": PROMPT.format(profile=memory.render_profile(profile), entries=entries)}],
+        [{"role": "user", "content": PROMPT.format(profile=memory.render_profile(profile), entries=entries, todos=todos)}],
         model=llm.cheap_model(),
     )
     from ..services import usage
@@ -78,14 +92,15 @@ async def consolidate(s: AsyncSession, user: User) -> dict:
     await usage.add(s, user, 1)
     ops = _parse(raw)
     by_id = {m.id: m for m in rows}
+    todo_by_id = {t.id: t for t in open_todos}
     touched = set()
     for g in ops.get("merge") or []:
         touched |= {i for i in g.get("ids") or [] if i in by_id}
     touched |= {o.get("id") for o in (ops.get("supersede") or []) + (ops.get("remove") or []) if o.get("id") in by_id}
     if rows and len(touched) > max(2, int(len(rows) * MAX_CHANGE_RATIO)):
         log.warning("用户 %s 夜间整理想改 %s/%s 条，超过上限，跳过条目整理", user.id, len(touched), len(rows))
-        ops = {"profile": ops.get("profile")}
-    done = {"merged": 0, "superseded": 0, "removed": 0, "profile": False}
+        ops = {"profile": ops.get("profile"), "merge_todos": ops.get("merge_todos")}
+    done = {"merged": 0, "superseded": 0, "removed": 0, "merged_todos": 0, "profile": False}
     for g in ops.get("merge") or []:
         ids = [i for i in g.get("ids") or [] if i in by_id and by_id[i].status == "active"]
         content = (g.get("content") or "").strip()
@@ -123,6 +138,28 @@ async def consolidate(s: AsyncSession, user: User) -> dict:
         if m and m.status == "active":
             m.status = "superseded"  # 不真删，留着可查
             done["removed"] += 1
+    merged_todo_ids: set[int] = set()
+    todo_groups = ops.get("merge_todos") or []
+    todo_touched = {i for g in todo_groups for i in (g.get("ids") or []) if i in todo_by_id}
+    if open_todos and len(todo_touched) > max(4, len(open_todos) // 2 + 1):
+        log.warning("用户 %s 夜间整理想合并 %s/%s 条待办，超过上限，跳过待办合并", user.id, len(todo_touched), len(open_todos))
+        todo_groups = []
+    for g in todo_groups:
+        ids = [i for i in g.get("ids") or [] if i in todo_by_id and i not in merged_todo_ids]
+        content = (g.get("content") or "").strip()
+        if len(ids) < 2 or not content:
+            continue
+        kwargs: dict = {}
+        if g.get("list"):
+            kwargs["list_name"] = str(g["list"])
+        if g.get("due"):
+            kwargs["due"] = str(g["due"])
+        try:
+            await records.merge_items(s, user, ids, content=content, **kwargs)
+            merged_todo_ids.update(ids)
+            done["merged_todos"] += 1
+        except ValueError as e:
+            log.warning("用户 %s 夜间整理合并待办 %s 失败：%s", user.id, ids, e)
     for section, text in (ops.get("profile") or {}).items():
         if section in memory.CAPS and isinstance(text, str) and text.strip():
             try:

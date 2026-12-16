@@ -29,33 +29,57 @@ TOOLS = [
     ),
     _fn(
         "add_list_items",
-        "往某个清单里加东西。清单名按用户的说法，如 购物、想看的电影、想读的书、待办；用户自己分了组（工作、科研、实习）就用组名。"
-        "说了哪天做（明天、周五）就填 due，会出现在那天的「今天要做」和早报里。",
+        "往某个清单里加东西。清单名按主题/场景（如 购物、想看的电影、想读的书、待办、工作、科研），不要用「今天 / 明天 / 这几天 / 本周」这类时间词当清单名，时间一律填 due。"
+        "如果上下文里已有未完成的同一件事，请改用 update_list_item、set_list_items_due 或 merge_list_items，不要重复新建。",
         {"list": {"type": "string"}, "items": {"type": "array", "items": {"type": "string"}},
          "due": {"type": "string", "description": "哪天做，YYYY-MM-DD（按当前时间换算「明天」「周五」）；不定哪天就不填"}},
         ["list", "items"],
     ),
     _fn(
         "set_list_items_due",
-        "改清单项哪天做（挪到明天、改到周五、不定哪天了）。",
+        "改清单项哪天做（挪到明天、改到周五、不定哪天了）。支持传 item_ids（[l12] 里的 12）或 items 文案。",
         {"items": {"type": "array", "items": {"type": "string"}, "description": "清单项的原话或其中几个字"},
+         "item_ids": {"type": "array", "items": {"type": "integer"}, "description": "清单项编号列表，如 [12, 13]"},
          "list": {"type": "string", "description": "可空，空则在所有清单里找"},
          "due": {"type": "string", "description": "YYYY-MM-DD；传空字符串表示不定哪天"}},
-        ["items", "due"],
+        ["due"],
+    ),
+    _fn(
+        "update_list_item",
+        "修改一条已有清单项的文案、所属清单或日期（用于给旧任务补充细节、改名字或从错误分组移回「待办」，不要新建重复项）。",
+        {"item_id": {"type": "integer", "description": "清单项编号，即 [l12] 里的 12"},
+         "content": {"type": "string", "description": "新文案，不改就不传"},
+         "list": {"type": "string", "description": "目标清单名（不要用今天/这几天等时间词），不改就不传"},
+         "due": {"type": "string", "description": "YYYY-MM-DD；传空字符串表示不定哪天；不改就不传"}},
+        ["item_id"],
+    ),
+    _fn(
+        "merge_list_items",
+        "把 2 条及以上重复/说同一件事的清单项合并成 1 条，保留更具体的描述与有效日期，自动删掉其余重复项。",
+        {"item_ids": {"type": "array", "items": {"type": "integer"}, "minItems": 2,
+                      "description": "要合并的清单项编号列表（[l11]、[l13]、[l19] → [11, 13, 19]）"},
+         "content": {"type": "string", "description": "合并后保留的一句话，尽量保留更具体的描述"},
+         "list": {"type": "string", "description": "合并后放进哪个清单（可空，默认沿用原非时间清单或「待办」）"},
+         "due": {"type": "string", "description": "合并后的日期 YYYY-MM-DD（可空，默认保留已有最早日期；传空字符串清空日期）"}},
+        ["item_ids", "content"],
     ),
     _fn(
         "check_list_items",
-        "把清单里的东西标为完成（买到了、看完了、做完了）。",
-        {"list": {"type": "string", "description": "可空，空则在所有清单里找"}, "items": {"type": "array", "items": {"type": "string"}}},
-        ["items"],
+        "把清单里的东西标为完成（买到了、看完了、做完了）。支持传 item_ids（[l12] 里的 12）或 items 文案。",
+        {"list": {"type": "string", "description": "可空，空则在所有清单里找"},
+         "items": {"type": "array", "items": {"type": "string"}},
+         "item_ids": {"type": "array", "items": {"type": "integer"}, "description": "清单项编号列表，如 [12, 20]"}},
+        [],
     ),
     _fn(
         "remove_list_items",
-        "从清单里删掉东西（不要了）。",
-        {"list": {"type": "string"}, "items": {"type": "array", "items": {"type": "string"}}},
-        ["items"],
+        "从清单里删掉东西（不要了、清理重复项）。支持传 item_ids（[l12] 里的 12）或 items 文案。",
+        {"list": {"type": "string"},
+         "items": {"type": "array", "items": {"type": "string"}},
+         "item_ids": {"type": "array", "items": {"type": "integer"}, "description": "清单项编号列表，如 [13, 19]"}},
+        [],
     ),
-    _fn("show_lists", "看用户的清单。", {"list": {"type": "string", "description": "可空，空则看全部"}}, []),
+    _fn("show_lists", "看用户的清单（返回每项的 [l编号] 和日期）。", {"list": {"type": "string", "description": "可空，空则看全部"}}, []),
     _fn(
         "add_expense",
         "记一笔支出。",
@@ -191,24 +215,45 @@ async def schedule_followup(s, user, args):
     return {"ok": True, "when": human_time(when, user.timezone)}, {"type": "followup_scheduled", "reminder": reminder_out(r)}
 
 
-def _list_action(name, added=(), done=(), removed=(), added_ids=(), done_ids=()):
-    return {"type": "list_changed", "list": name, "added": list(added), "done": list(done), "removed": list(removed),
-            "added_ids": list(added_ids), "done_ids": list(done_ids)}
+def _list_action(name, added=(), done=(), removed=(), added_ids=(), done_ids=(), updated=(), merged=None):
+    act = {
+        "type": "list_changed", "list": name, "added": list(added), "done": list(done),
+        "removed": list(removed), "added_ids": list(added_ids), "done_ids": list(done_ids),
+    }
+    if updated:
+        act["updated"] = list(updated)
+    if merged:
+        act["merged"] = merged
+    return act
 
 
 async def add_list_items(s, user, args):
-    name = (args.get("list") or "待办").strip()
+    raw_name = (args.get("list") or "待办").strip()
     try:
         due = records.parse_due(args.get("due"), user)
     except ValueError as e:
         raise ToolError(str(e)) from None
-    items = await records.add_items(s, user, name, args.get("items") or [], due=due)
-    if not items:
+    created, reused, possible_dupes = await records.add_items_ex(s, user, raw_name, args.get("items") or [], due=due)
+    if not created and not reused:
         raise ToolError("没有要加的东西")
-    out = {"ok": True, "list": name, "added": [i.content for i in items]}
+    actual_list = (created[0] if created else reused[0]).list_name
+    out: dict = {
+        "ok": True,
+        "list": actual_list,
+        "added": [f"[l{i.id}] {i.content}" for i in created],
+    }
+    if reused:
+        out["already_exists"] = [f"[l{i.id}] {i.content}" for i in reused]
     if due:
         out["due"] = records.due_text(due, user.timezone)
-    return out, _list_action(name, added=[i.content for i in items], added_ids=[i.id for i in items])
+    if possible_dupes:
+        out["possible_duplicates"] = possible_dupes
+        out["hint"] = "清单里已有相似未完成项；若是同一件事请立刻用 merge_list_items 把新旧项合并成一条"
+    action = (
+        _list_action(actual_list, added=[i.content for i in created], added_ids=[i.id for i in created])
+        if created else None
+    )
+    return out, action
 
 
 async def set_list_items_due(s, user, args):
@@ -216,17 +261,75 @@ async def set_list_items_due(s, user, args):
         due = records.parse_due(args.get("due"), user)
     except ValueError as e:
         raise ToolError(str(e)) from None
-    hits = await records.find_items(s, user, args.get("list"), args.get("items") or [])
+    hits = await records.find_items(
+        s, user, args.get("list"), args.get("items") or [], item_ids=args.get("item_ids"),
+    )
     if not hits:
         raise ToolError("清单里没找到这些（做完的不能改日子）")
     for i in hits:
         i.due = due
     await s.flush()
-    return {"ok": True, "changed": [i.content for i in hits], "due": records.due_text(due, user.timezone) or "不定哪天"}, None
+    return {"ok": True, "changed": [f"[l{i.id}] {i.content}" for i in hits],
+            "due": records.due_text(due, user.timezone) or "不定哪天"}, None
+
+
+async def update_list_item(s, user, args):
+    try:
+        item_id = int(args.get("item_id"))
+    except (TypeError, ValueError):
+        raise ToolError("缺少有效的 item_id") from None
+    kwargs: dict = {}
+    if "content" in args and args.get("content") is not None:
+        kwargs["content"] = str(args["content"])
+    if "list" in args and args.get("list") is not None:
+        kwargs["list_name"] = str(args["list"])
+    if "due" in args and args.get("due") is not None:
+        kwargs["due"] = str(args["due"])
+    if not kwargs:
+        raise ToolError("请至少传入 content、list 或 due 之一")
+    try:
+        item = await records.update_item(s, user, item_id, **kwargs)
+    except ValueError as e:
+        raise ToolError(str(e)) from None
+    out = {
+        "ok": True,
+        "item": {
+            "id": item.id, "list": item.list_name, "content": item.content,
+            "due": records.due_text(item.due, user.timezone) or "不定哪天",
+        },
+    }
+    return out, _list_action(item.list_name, updated=[item.content])
+
+
+async def merge_list_items(s, user, args):
+    ids = args.get("item_ids") or []
+    content = str(args.get("content") or "").strip()
+    kwargs: dict = {}
+    if "list" in args and args.get("list") is not None:
+        kwargs["list_name"] = str(args["list"])
+    if "due" in args and args.get("due") is not None:
+        kwargs["due"] = str(args["due"])
+    try:
+        keep, removed = await records.merge_items(s, user, ids, content=content, **kwargs)
+    except ValueError as e:
+        raise ToolError(str(e)) from None
+    removed_names = [r.content for r in removed]
+    out = {
+        "ok": True,
+        "kept": {
+            "id": keep.id, "list": keep.list_name, "content": keep.content,
+            "due": records.due_text(keep.due, user.timezone) or "不定哪天",
+        },
+        "merged_count": len(removed) + 1,
+        "removed": removed_names,
+    }
+    return out, _list_action(keep.list_name, merged={"kept": keep.content, "removed": removed_names})
 
 
 async def check_list_items(s, user, args):
-    hits = await records.find_items(s, user, args.get("list"), args.get("items") or [])
+    hits = await records.find_items(
+        s, user, args.get("list"), args.get("items") or [], item_ids=args.get("item_ids"),
+    )
     if not hits:
         raise ToolError("清单里没找到这些")
     for i in hits:
@@ -238,7 +341,10 @@ async def check_list_items(s, user, args):
 
 
 async def remove_list_items(s, user, args):
-    hits = await records.find_items(s, user, args.get("list"), args.get("items") or [], open_only=False)
+    hits = await records.find_items(
+        s, user, args.get("list"), args.get("items") or [], open_only=False,
+        item_ids=args.get("item_ids"),
+    )
     if not hits:
         raise ToolError("清单里没找到这些")
     name = hits[0].list_name
@@ -256,9 +362,9 @@ async def show_lists(s, user, args):
         groups = [g for g in groups if g["name"] == want]
     return {
         "ok": True,
-        "lists": [{"name": g["name"], "open": [i["content"] + (f"（{i['due_text']}）" if i["due_text"] else "")
+        "lists": [{"name": g["name"], "open": [f"[l{i['id']}] {i['content']}" + (f"（{i['due_text']}）" if i["due_text"] else "")
                                                for i in g["items"] if not i["done"]],
-                   "done_recently": [i["content"] for i in g["items"] if i["done"]]} for g in groups],
+                   "done_recently": [f"[l{i['id']}] {i['content']}" for i in g["items"] if i["done"]]} for g in groups],
     }, None
 
 
@@ -461,6 +567,8 @@ EXECUTORS = {
     "schedule_followup": schedule_followup,
     "add_list_items": add_list_items,
     "set_list_items_due": set_list_items_due,
+    "update_list_item": update_list_item,
+    "merge_list_items": merge_list_items,
     "check_list_items": check_list_items,
     "remove_list_items": remove_list_items,
     "show_lists": show_lists,

@@ -1,11 +1,12 @@
 """清单、记账、习惯。模型工具和小程序接口共用这里的逻辑。"""
 
+import re
 from datetime import date, datetime, timedelta
 
-from sqlalchemy import func, select
+from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from ..models import Expense, Habit, HabitCheckin, ListItem, Reminder, User
+from ..models import Expense, FocusSession, Habit, HabitCheckin, ListItem, Reminder, User
 from ..reminders.schedule import next_fire
 from ..timeutil import iso_local, local_to_utc, now_local, tzinfo, utcnow
 
@@ -81,38 +82,293 @@ async def can_edit(s: AsyncSession, user: User, item: ListItem) -> bool:
     return item.shared_list_id in await family.shared_ids(s, user)
 
 
-async def add_items(s: AsyncSession, user: User, list_name: str, contents: list[str],
-                    due: str | None = None) -> list[ListItem]:
-    from . import family
+_UNSET = object()
 
-    name = list_name.strip()[:32] or "待办"
-    shared_id = next((sid for sid, n in (await family.shared_ids(s, user)).items() if n == name), None)
-    out = []
-    for c in contents:
-        c = (c or "").strip()[:200]
-        if not c:
-            continue
-        item = ListItem(user_id=user.id, list_name=name, content=c, shared_list_id=shared_id, due=due)
-        s.add(item)
-        out.append(item)
-    await s.flush()
+_TIME_LIST_RE = re.compile(
+    r"^(?:"
+    r"(?:今|明|后|大后)(?:天|日|晚|早|上午|下午|晚上|晚间)?"
+    r"|(?:这|本|下)(?:几天|周|星期|个月|月|周末)"
+    r"|最近|近期|近日|当天|这两天|近几天"
+    r"|\d{1,2}[月./-]\d{1,2}[日号]?"
+    r"|(?:本|下)?(?:周|星期)[一二三四五六日天]"
+    r")$"
+)
+_SPACE_RE = re.compile(r"\s+")
+_EDGE_PUNCT = " \t\r\n，。、；：！？,.!?;:·•-—"
+_LATIN_TOKEN_RE = re.compile(r"[a-z0-9]{4,}")
+_CJK_RUN_RE = re.compile(r"[\u4e00-\u9fff]+")
+_STOP_BIGRAMS = {
+    "一下", "一个", "一份", "一件", "一些", "可以", "需要", "准备", "完成", "开始",
+    "继续", "今天", "明天", "后天", "这几", "几天", "时候", "东西", "事情", "工作",
+    "任务", "待办", "专门", "系统", "性地", "学习", "应用", "一下", "起来", "搞一",
+}
+
+
+def normalize_list_name(list_name: str | None, *, shared_names: set[str] | None = None) -> str:
+    """规范化清单名：把「今天 / 明天 / 这几天 / 本周」等纯时间词归入「待办」，避免同任务拆到多个时间清单。"""
+    name = (list_name or "").strip()[:32]
+    if not name:
+        return "待办"
+    if shared_names and name in shared_names:
+        return name
+    if _TIME_LIST_RE.match(name):
+        return "待办"
+    return name
+
+
+def _norm_content(text: str) -> str:
+    t = (text or "").strip(_EDGE_PUNCT).lower()
+    return _SPACE_RE.sub("", t)
+
+
+def _is_subseq(short: str, long: str) -> bool:
+    it = iter(long)
+    return all(ch in it for ch in short)
+
+
+def _cjk_bigrams(norm: str) -> set[str]:
+    out: set[str] = set()
+    for run in _CJK_RUN_RE.findall(norm):
+        for idx in range(len(run) - 1):
+            bg = run[idx:idx + 2]
+            if bg not in _STOP_BIGRAMS:
+                out.add(bg)
     return out
 
 
-async def find_items(s: AsyncSession, user: User, list_name: str | None, words: list[str], *, open_only=True):
+def _looks_similar(a: str, b: str) -> bool:
+    """判断两条任务是否存在明显语义/关键词重叠（仅用于返回近重复提示，不自动删除）。"""
+    na, nb = _norm_content(a), _norm_content(b)
+    if not na or not nb:
+        return False
+    if na == nb:
+        return True
+    short, long = (na, nb) if len(na) <= len(nb) else (nb, na)
+    if len(short) >= 2 and short in long:
+        return True
+    if len(short) >= 3 and _is_subseq(short, long):
+        return True
+    latin_a = set(_LATIN_TOKEN_RE.findall(na))
+    latin_b = set(_LATIN_TOKEN_RE.findall(nb))
+    if latin_a & latin_b:
+        return True
+    bg_a, bg_b = _cjk_bigrams(na), _cjk_bigrams(nb)
+    if len(bg_a & bg_b) >= 2:
+        return True
+    return False
+
+
+async def add_items_ex(
+    s: AsyncSession,
+    user: User,
+    list_name: str,
+    contents: list[str],
+    due: str | None = None,
+) -> tuple[list[ListItem], list[ListItem], list[dict]]:
+    """新增清单项：自动归并时间词清单名、跨清单大小写无关去重，并返回疑似语义近重复项供模型合并。
+
+    返回 (新创建列表, 命中既有未完成项列表, 疑似近重复提示列表)。
+    """
+    from . import family
+
+    shared_map = await family.shared_ids(s, user)
+    shared_names = set(shared_map.values())
+    name = normalize_list_name(list_name, shared_names=shared_names)
+    shared_id = next((sid for sid, n in shared_map.items() if n == name), None)
+
+    scope_cond = (
+        ListItem.shared_list_id == shared_id
+        if shared_id is not None
+        else (ListItem.user_id == user.id) & ListItem.shared_list_id.is_(None)
+    )
+    open_rows = (
+        await s.execute(
+            select(ListItem)
+            .where(scope_cond, ListItem.done.is_(False))
+            .order_by(ListItem.created_at, ListItem.id)
+        )
+    ).scalars().all()
+    by_norm: dict[str, ListItem] = {}
+    for row in open_rows:
+        by_norm.setdefault(_norm_content(row.content), row)
+
+    created: list[ListItem] = []
+    reused: list[ListItem] = []
+    possible_dupes: list[dict] = []
+    seen_dupe_ids: set[int] = set()
+    existing_open = list(open_rows)
+
+    for raw in contents:
+        c = (raw or "").strip()[:200]
+        if not c:
+            continue
+        norm = _norm_content(c)
+        existing = by_norm.get(norm)
+        if existing is not None:
+            if due and existing.due != due:
+                existing.due = due
+            if _TIME_LIST_RE.match(existing.list_name or ""):
+                existing.list_name = name
+            if existing not in reused and existing not in created:
+                reused.append(existing)
+            continue
+
+        for row in existing_open:
+            if row.id is None or row.id in seen_dupe_ids:
+                continue
+            if _looks_similar(c, row.content):
+                seen_dupe_ids.add(row.id)
+                possible_dupes.append({
+                    "id": row.id,
+                    "list": row.list_name,
+                    "content": row.content,
+                    "due": due_text(row.due, user.timezone) or "",
+                })
+                if len(possible_dupes) >= 5:
+                    break
+
+        item = ListItem(user_id=user.id, list_name=name, content=c, shared_list_id=shared_id, due=due)
+        s.add(item)
+        created.append(item)
+        by_norm[norm] = item
+
+    await s.flush()
+    return created, reused, possible_dupes
+
+
+async def add_items(s: AsyncSession, user: User, list_name: str, contents: list[str],
+                    due: str | None = None) -> list[ListItem]:
+    created, reused, _ = await add_items_ex(s, user, list_name, contents, due=due)
+    return [*created, *reused]
+
+
+async def find_items(
+    s: AsyncSession,
+    user: User,
+    list_name: str | None,
+    words: list[str],
+    *,
+    open_only: bool = True,
+    item_ids: list[int] | None = None,
+    match_all: bool = False,
+):
     cond, _ = await _visible(s, user)
     q = select(ListItem).where(cond)
-    if list_name:
-        q = q.where(ListItem.list_name == list_name)
     if open_only:
         q = q.where(ListItem.done.is_(False))
-    items = (await s.execute(q)).scalars().all()
-    hits = []
-    for w in words:
-        w = (w or "").strip()
-        exact = [i for i in items if i.content == w]
-        hits += exact or [i for i in items if w and (w in i.content or i.content in w)][:1]
+    hits: list[ListItem] = []
+    if item_ids:
+        id_set = [int(x) for x in item_ids if isinstance(x, int) or (isinstance(x, str) and x.isdigit())]
+        if id_set:
+            by_id = {
+                i.id: i
+                for i in (await s.execute(q.where(ListItem.id.in_(id_set)))).scalars().all()
+            }
+            for x in id_set:
+                if x in by_id:
+                    hits.append(by_id[x])
+    if words:
+        wq = q
+        if list_name:
+            wq = wq.where(ListItem.list_name == list_name)
+        items = (await s.execute(wq)).scalars().all()
+        for w in words:
+            nw = _norm_content(w)
+            if not nw:
+                continue
+            exact = [i for i in items if _norm_content(i.content) == nw]
+            if exact:
+                hits += exact
+            else:
+                fuzzy = [i for i in items if nw in _norm_content(i.content) or _norm_content(i.content) in nw]
+                hits += fuzzy if match_all else fuzzy[:1]
     return list(dict.fromkeys(hits))
+
+
+async def update_item(
+    s: AsyncSession,
+    user: User,
+    item_id: int,
+    *,
+    content: str | None = None,
+    list_name: str | None = None,
+    due=_UNSET,
+) -> ListItem:
+    item = await s.get(ListItem, item_id)
+    if item is None or not await can_edit(s, user, item):
+        raise ValueError("找不到这条清单项")
+    if content is not None:
+        c = content.strip()[:200]
+        if not c:
+            raise ValueError("内容不能为空")
+        item.content = c
+    if list_name is not None:
+        from . import family
+
+        shared_map = await family.shared_ids(s, user)
+        name = normalize_list_name(list_name, shared_names=set(shared_map.values()))
+        item.list_name = name
+        item.shared_list_id = next((sid for sid, n in shared_map.items() if n == name), None)
+    if due is not _UNSET:
+        item.due = parse_due(due, user)
+    await s.flush()
+    return item
+
+
+async def merge_items(
+    s: AsyncSession,
+    user: User,
+    item_ids: list[int],
+    *,
+    content: str,
+    list_name: str | None = None,
+    due=_UNSET,
+) -> tuple[ListItem, list[ListItem]]:
+    """把多条重复清单项合并为一条，保留最早的未完成项与最早有效日期，并迁移专注记录引用。"""
+    clean_ids = list(dict.fromkeys(int(x) for x in item_ids if isinstance(x, int) or (isinstance(x, str) and x.isdigit())))
+    if len(clean_ids) < 2:
+        raise ValueError("至少需要 2 条任务才能合并；改单条请用 update_list_item")
+    c = (content or "").strip()[:200]
+    if not c:
+        raise ValueError("合并后的内容不能为空")
+
+    rows = (await s.execute(select(ListItem).where(ListItem.id.in_(clean_ids)))).scalars().all()
+    editable = [r for r in rows if await can_edit(s, user, r)]
+    if len(editable) < 2:
+        raise ValueError("可合并的任务不足 2 条（部分编号不存在或无权修改）")
+
+    keep = min(editable, key=lambda i: (i.done, i.created_at, i.id))
+    removed = [i for i in editable if i.id != keep.id]
+
+    from . import family
+
+    shared_map = await family.shared_ids(s, user)
+    shared_names = set(shared_map.values())
+    if list_name is not None and list_name.strip():
+        target_list = normalize_list_name(list_name, shared_names=shared_names)
+    else:
+        non_time = [i.list_name for i in editable if i.list_name and not _TIME_LIST_RE.match(i.list_name)]
+        target_list = non_time[0] if non_time else "待办"
+
+    keep.content = c
+    keep.list_name = target_list
+    keep.shared_list_id = next((sid for sid, n in shared_map.items() if n == target_list), None)
+    if due is not _UNSET:
+        keep.due = parse_due(due, user)
+    else:
+        dues = sorted(i.due for i in editable if i.due)
+        if not keep.due and dues:
+            keep.due = dues[0]
+    if any(not i.done for i in editable):
+        keep.done = False
+        keep.done_at = None
+
+    removed_ids = [i.id for i in removed]
+    await s.execute(update(FocusSession).where(FocusSession.item_id.in_(removed_ids)).values(item_id=keep.id))
+    for r in removed:
+        await s.delete(r)
+    await s.flush()
+    return keep, removed
 
 
 async def lists_overview(s: AsyncSession, user: User, *, recent_done_days: int = 7) -> list[dict]:
@@ -188,7 +444,7 @@ async def week_counts(s: AsyncSession, user: User, days: int = 7) -> list[dict]:
     return out
 
 
-def render_todo(groups: list[dict], limit: int = 12) -> str:
+def render_todo(groups: list[dict], limit: int = 12, *, with_ids: bool = False) -> str:
     """给模型和推送看的文字：每组一行。"""
     lines, n = [], 0
     for g in groups:
@@ -198,7 +454,32 @@ def render_todo(groups: list[dict], limit: int = 12) -> str:
         shown = items[: limit - n]
         n += len(shown)
         lines.append(f"- {g['name']}：" + "；".join(
-            i["content"] + (f"（{i['due_text']}）" if i["due_text"].startswith("已过") else "") for i in shown))
+            (f"[l{i['id']}] " if with_ids else "") + i["content"]
+            + (f"（{i['due_text']}）" if i["due_text"].startswith("已过") else "") for i in shown))
+    return "\n".join(lines)
+
+
+async def render_open_lists(s: AsyncSession, user: User, limit: int = 30) -> str:
+    """给系统提示词看的全量未完成清单项（带 [l<id>] 编号和日期），让模型新增前直接可见并避免重复。"""
+    tz = user.timezone
+    cond, _ = await _visible(s, user)
+    rows = (
+        await s.execute(
+            select(ListItem)
+            .where(cond, ListItem.done.is_(False))
+            .order_by(ListItem.due.is_(None), ListItem.due, ListItem.created_at, ListItem.id)
+        )
+    ).scalars().all()
+    if not rows:
+        return ""
+    groups: dict[str, list[str]] = {}
+    for item in rows[:limit]:
+        dt = due_text(item.due, tz)
+        label = f"[l{item.id}] {item.content}" + (f"（{dt}）" if dt else "")
+        groups.setdefault(item.list_name, []).append(label)
+    lines = [f"- {name}：" + "；".join(items) for name, items in groups.items()]
+    if len(rows) > limit:
+        lines.append(f"- ……另外还有 {len(rows) - limit} 项未完成，需要查看全部时调 show_lists")
     return "\n".join(lines)
 
 

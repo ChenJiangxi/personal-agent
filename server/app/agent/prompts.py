@@ -151,11 +151,10 @@ async def system_prompt(
     if goal_lines:
         parts.append("## 用户的目标（用户说做完了哪步，用 update_goal 勾掉）\n\n" + goal_lines)
 
-    groups = await records.lists_overview(s, user, recent_done_days=0)
-    if groups:
-        lines = [f"- {g['name']}：{len([i for i in g['items'] if not i['done']])} 项未完成" for g in groups]
-        parts.append("## 用户的清单\n\n" + "\n".join(lines))
-    todo = records.render_todo(await records.todo_day(s, user))
+    open_lists = await records.render_open_lists(s, user, limit=30)
+    if open_lists:
+        parts.append("## 用户的未完成清单（新增前先核对，同一件事用 update_list_item / set_list_items_due 更新，不要重复新建；发现重复用 merge_list_items 合并）\n\n" + open_lists)
+    todo = records.render_todo(await records.todo_day(s, user), with_ids=True)
     if todo:
         parts.append("## 今天要做的（清单里排在今天的，按用户的分组；做完了用 check_list_items 勾掉）\n\n" + todo)
     habits = (
