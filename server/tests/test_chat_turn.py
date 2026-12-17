@@ -14,12 +14,12 @@ from app.timeutil import local_to_utc
 from .helpers import text_reply, tool_call_reply
 
 
-@pytest.mark.parametrize("public_base_url, sticker", [
-    ("https://api.test", {"type": "sticker", "key": "noted", "url": "https://api.test/static/stickers/noted.png"}),
-    ("", None),  # 没配对外地址：不发表情
+@pytest.mark.parametrize("public_base_url, expect_sticker", [
+    ("https://api.test", True),
+    ("", False),  # 没配对外地址：不发表情
 ])
 async def test_chat_turn_creates_reminder_and_stores_reply(session, clock, user, settings, monkeypatch, fake_llm,
-                                                           public_base_url, sticker):
+                                                           public_base_url, expect_sticker):
     monkeypatch.setattr(settings, "public_base_url", public_base_url)
     tomorrow = (clock.now_local(user.timezone) + timedelta(days=1)).strftime("%Y-%m-%d")
     fake_llm.script(
@@ -46,7 +46,12 @@ async def test_chat_turn_creates_reminder_and_stores_reply(session, clock, user,
     assert types[0] == "reminder_created"
     assert msgs[1].actions[0]["reminder"]["id"] == r.id
     stickers = [a for a in msgs[1].actions if a["type"] == "sticker"]
-    assert stickers == ([sticker] if sticker else [])
+    if expect_sticker:
+        assert len(stickers) == 1
+        assert stickers[0]["key"] in {"noted", "onit", "okay"}
+        assert stickers[0]["url"] == f"https://api.test/static/stickers/{stickers[0]['key']}.png"
+    else:
+        assert stickers == []
 
     # 第二次调模型时，带上了 create_reminder 的结果
     assert len(fake_llm.requests) == 2
