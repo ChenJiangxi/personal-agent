@@ -109,6 +109,7 @@ class Settings(BaseSettings):
     image_size_landscape: str = "1344x768"
     image_daily_max: int = 10
     proactive_every_hours: int = 8
+    mail_digest_every_hours: int = 3
     task_concurrency: int = 2
 
     # 算一算（模型写 Python 跑）：docker 一次性容器（正式部署用这个）| local 本机子进程，尽力隔离 | off 不提供

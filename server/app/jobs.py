@@ -364,21 +364,33 @@ async def reflections() -> None:
 async def mail_digests() -> None:
     from .models import MailAccount
 
+    st = get_settings()
+    now = utcnow()
+    interval = timedelta(hours=max(1, st.mail_digest_every_hours))
     async with db.session() as s:
         rows = (
             await s.execute(select(MailAccount, User).join(User, User.id == MailAccount.user_id)
                             .where(MailAccount.digest.is_(True)))
         ).all()
-    due = []
+    due_morning: set[int] = set()
+    due: list[int] = []
     for acc, u in rows:
-        if not membership.is_member(u):
+        if not membership.is_member(u) or proactive.in_quiet(u):
             continue
-        local = to_local(utcnow(), u.timezone)
-        if local.strftime("%H:%M") >= (acc.digest_time or "08:30") and acc.last_digest_on != local.strftime("%Y-%m-%d"):
+        local = to_local(now, u.timezone)
+        today_s = local.strftime("%Y-%m-%d")
+        hhmm = local.strftime("%H:%M")
+        digest_time = acc.digest_time or "08:30"
+        if hhmm < digest_time:
+            continue
+        if acc.last_digest_on != today_s:
+            due_morning.add(u.id)
+            due.append(u.id)
+        elif acc.last_checked_at is None or now - acc.last_checked_at >= interval:
             due.append(u.id)
 
     async def go(s, user):
-        outcome = await maildigest.run(s, user)
+        outcome = await maildigest.run(s, user, is_morning=user.id in due_morning)
         log.info("用户 %s 邮箱整理：%s", user.id, outcome)
 
     _dispatch(due[:5], go, "maildigest")

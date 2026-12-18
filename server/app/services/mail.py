@@ -473,11 +473,19 @@ async def send(s: AsyncSession, user: User, to: list[str], subject: str, body: s
     await _run(s, acc, _send_sync, to[:10], subject.strip()[:200], body.strip()[:20000], reply)
 
 
-async def unread_new(s: AsyncSession, user: User, limit: int = 20) -> list[dict]:
-    """上次整理之后新来的未读邮件（按 UID 记位置，SINCE 只按日期过滤会把前一天的又带进来）。"""
+async def digest_new(s: AsyncSession, user: User, limit: int = 20) -> list[dict]:
+    """上次检查之后新到的邮件（不限已读/未读，按 UID 增量拉取，避免在手机点开一眼就漏报）。"""
     acc = await require(s, user)
-    found = await _run(s, acc, _search_sync, [], "", 2, True, 60)
-    fresh = [h for h in found if int(h["uid"]) > (acc.last_seen_uid or 0)]
+    if acc.last_seen_uid and acc.last_seen_uid > 0:
+        fresh = await _run(s, acc, _new_since_sync, acc.last_seen_uid, max(limit, 30))
+        if fresh:
+            acc.last_seen_uid = max(acc.last_seen_uid, max(int(h["uid"]) for h in fresh))
+        return [mail_out(h, user.timezone) for h in fresh[:limit]]
+    # 首次整理还没有 UID 水位：只取最近两天的新邮件并初始化水位
+    found = await _run(s, acc, _search_sync, [], "", 2, False, 60)
     if found:
         acc.last_seen_uid = max(int(h["uid"]) for h in found)
-    return [mail_out(h, user.timezone) for h in fresh[:limit]]
+    return [mail_out(h, user.timezone) for h in found[:limit]]
+
+
+unread_new = digest_new
