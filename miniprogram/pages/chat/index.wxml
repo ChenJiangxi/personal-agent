@@ -1150,22 +1150,22 @@
       </view>
     </view>
 
-    <!-- 输入框为空、正在输入时的示例：固定置于 composer 之后并以绝对定位浮于其上，避免聚焦瞬间插入原生 scroll-view 导致 iOS textarea 失焦 -->
+    <!-- 输入框为空时的常驻玩法引导条：固定置于 composer 之后并以绝对定位浮于其上，既无需聚焦即可发现潜力功能，又避免 iOS textarea 失焦 -->
     <view
-      class="ideas-bar {{inputFocused && !voiceMode && !hasInput && !pending.length && !streaming && !rec.active && messages.length ? 'ideas-bar-on' : ''}}"
-      aria-hidden="{{!(inputFocused && !voiceMode && !hasInput && !pending.length && !streaming && !rec.active && messages.length)}}"
+      class="ideas-bar {{!hasInput && !pending.length && !streaming && !rec.active && messages.length ? 'ideas-bar-on' : ''}}"
+      aria-hidden="{{!(!hasInput && !pending.length && !streaming && !rec.active && messages.length)}}"
     >
       <view
-        wx:for="{{suggestions}}"
-        wx:key="text"
-        class="idea t-caption"
+        wx:for="{{discoverChips}}"
+        wx:key="key"
+        class="idea t-caption {{item.accent ? 'idea-more' : ''}}"
         hover-class="pressed"
         hover-stay-time="80"
         data-index="{{index}}"
-        catchtap="onSuggest"
+        catchtap="onDiscoverChip"
         aria-role="button"
-        aria-label="{{item.attach ? '选文件并填入：' : '填入：'}}{{item.text}}"
-      ><image class="clay idea-clay" src="{{item.clay}}" mode="aspectFit" /><text>{{item.text}}</text></view>
+        aria-label="{{item.url ? '打开：' + item.label : (item.attach ? '选文件并填入：' : '填入：') + item.label}}"
+      ><image class="clay idea-clay" src="{{item.clay}}" mode="aspectFit" /><text>{{item.label}}</text></view>
     </view>
   </view>
 </view>

@@ -16,6 +16,26 @@
   opacity: 0.45;
 }
 
+.hub-guide {
+  margin: 0 0 22rpx;
+  border-radius: var(--radius-xl);
+}
+.cell.hub-guide-cell {
+  min-height: 100rpx;
+  padding: 18rpx 24rpx;
+}
+.hub-guide-cta {
+  flex: none;
+  margin-left: 10rpx;
+  padding: 6rpx 16rpx;
+  border-radius: 999rpx;
+  background: var(--accent-soft);
+  color: var(--accent-ink);
+  font-size: 22rpx;
+  font-weight: 600;
+  line-height: 1.3;
+}
+
 /* ---------- 首屏高频 2×2 卡片网格 ---------- */
 .hub-bento {
   display: grid;

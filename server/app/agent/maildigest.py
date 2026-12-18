@@ -1,15 +1,16 @@
-"""定时邮箱播报：早上按用户设定时间做首次汇总，白天每隔数小时合批查一次新邮件，挑出真正要关注的推送；没有重要新信不打扰。"""
+"""定时邮箱播报：早上按用户设定时间做首次汇总，白天每隔数小时合批查一次新邮件，挑出真正要关注的推送并可一键联动待办/提醒/记账；没有重要新信不打扰。"""
 
+from datetime import date, datetime
 import json
 import logging
 import re
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from ..models import User
+from ..models import Proposal, User
 from ..reminders import delivery
-from ..services import inbox, mail, usage
-from ..timeutil import now_local, utcnow
+from ..services import inbox, mail, money, proposals, records, usage
+from ..timeutil import now_local, parse_local, utcnow
 from . import llm
 
 log = logging.getLogger(__name__)
@@ -18,9 +19,13 @@ log = logging.getLogger(__name__)
 _OTP_NOISE_RE = re.compile(r"验证码|动态码|verification\s*code|one-time\s*(passcode|password)|\bOTP\b", re.I)
 _SECURITY_KEEP_RE = re.compile(r"异常|异地|新设备|未知设备|修改密码|安全提醒|安全告警|风险|封禁|冻结|suspicious|unusual", re.I)
 
-PROMPT = """下面是用户邮箱里新收到的邮件。挑出真正值得用户看一眼或处理的，最多 5 封，没有就输出 []。
+MAX_ACTIONS = 4
+ALLOWED_ACTION_TOOLS = {"create_reminder", "add_list_items", "add_expense", "bill_save"}
 
-必须保留以下类型（即使由系统自动发出也要保留）：
+PROMPT = """当前用户本地时间：{now_str}。
+下面是用户邮箱里新收到的邮件。挑出真正值得用户看一眼或处理的（最多 5 封），并在邮件包含**明确日期/时间/金额**时提取可一键代办的建议动作（最多 4 项）。
+
+必须保留以下邮件类型（即使由系统自动发出也要保留）：
 - 面试、笔试、招聘投递回执、初筛/进度更新、offer 或拒信
 - 比赛、考试、活动报名提交确认、审核结果、截止提醒
 - 账单、还款、扣费、发票、报销、合同
@@ -29,7 +34,22 @@ PROMPT = """下面是用户邮箱里新收到的邮件。挑出真正值得用�
 - 真人发来的需要回复或知晓的邮件
 
 不要选：纯商品广告促销、营销推销、普通资讯周报/订阅推送、一次性登录验证码、社区点赞关注类通知。
-只输出 JSON 数组，每项 {{"n": 编号, "why": "一句话说要做什么或关键信息，24 字以内，带日期/编号/金额"}}。
+
+只输出一个 JSON 对象，不要别的文字：
+{{
+  "emails": [{{"n": 编号, "why": "一句话说要做什么或关键信息，24 字以内，带日期/编号/金额"}}],
+  "actions": [
+    {{"tool": "create_reminder", "label": "设提醒：12月20日 09:00 某事", "args": {{"title": "某事", "at": "YYYY-MM-DD HH:MM", "note": "可选"}}}},
+    {{"tool": "add_list_items", "label": "记待办：某事（12月20日）", "args": {{"list": "待办", "items": ["某事"], "due": "YYYY-MM-DD"}}}},
+    {{"tool": "add_expense", "label": "记一笔：某项 128 元", "args": {{"amount": 128, "category": "其他", "note": "某项"}}}},
+    {{"tool": "bill_save", "label": "记账单：中行信用卡 12月25日 1280元", "args": {{"name": "中行信用卡", "amount": 1280, "cycle": "monthly", "next_due": "YYYY-MM-DD", "remind_days_before": 1}}}}
+  ]
+}}
+
+动作提取规则：
+- 只在邮件里给出了明确具体事项（截止日期、面试/会议时间、明确账单金额与还款日等）时才生成 actions；只是普通进度通知或没给具体金额/时间的，actions 留 []，绝不编造数字或时间。
+- create_reminder 的 at 必须晚于当前时间；add_list_items 不要用「今天/这几天」当 list 名。
+- 没有重要邮件时输出 {{"emails": [], "actions": []}}。
 
 {emails}
 """
@@ -42,13 +62,122 @@ def _is_obvious_noise(m: dict) -> bool:
     return bool(_OTP_NOISE_RE.search(subj) and not _SECURITY_KEEP_RE.search(subj))
 
 
+def _parse_response(raw: str) -> tuple[list, list]:
+    text = (raw or "").strip()
+    m_obj = re.search(r"\{.*\}", text, re.S)
+    if m_obj:
+        try:
+            obj = json.loads(m_obj.group(0))
+            if isinstance(obj, dict):
+                return obj.get("emails") or [], obj.get("actions") or []
+        except ValueError:
+            pass
+    m_arr = re.search(r"\[.*\]", text, re.S)
+    if m_arr:
+        try:
+            arr = json.loads(m_arr.group(0))
+            if isinstance(arr, list):
+                return arr, []
+        except ValueError:
+            pass
+    return [], []
+
+
+def _sanitize_actions(raw_actions: list, user: User) -> list[dict]:
+    """严格校验模型从邮件中提取的联动动作，防止非法参数、过期时间或非白名单工具入库。"""
+    if not isinstance(raw_actions, list):
+        return []
+    now_l = now_local(user.timezone).replace(tzinfo=None)
+    out: list[dict] = []
+    seen_labels: set[str] = set()
+    for a in raw_actions:
+        if len(out) >= MAX_ACTIONS or not isinstance(a, dict):
+            continue
+        tool = str(a.get("tool") or "").strip()
+        args = a.get("args")
+        label = str(a.get("label") or "").strip()[:80]
+        if tool not in ALLOWED_ACTION_TOOLS or not isinstance(args, dict) or not label:
+            continue
+        clean_args: dict | None = None
+        if tool == "create_reminder":
+            title = str(args.get("title") or "").strip()[:100]
+            at_s = str(args.get("at") or "").strip()
+            if not title or not at_s:
+                continue
+            try:
+                dt = parse_local(at_s)
+            except ValueError:
+                continue
+            if dt <= now_l:
+                continue
+            clean_args = {"title": title, "at": dt.strftime("%Y-%m-%d %H:%M")}
+            if args.get("note"):
+                clean_args["note"] = str(args["note"]).strip()[:200]
+        elif tool == "add_list_items":
+            items = [str(x).strip()[:200] for x in (args.get("items") or []) if str(x or "").strip()]
+            if not items:
+                continue
+            due_raw = str(args.get("due") or "").strip()
+            clean_args = {"list": records.normalize_list_name(str(args.get("list") or "待办")), "items": items[:3]}
+            if due_raw:
+                try:
+                    date.fromisoformat(due_raw[:10])
+                    clean_args["due"] = due_raw[:10]
+                except ValueError:
+                    pass
+        elif tool == "add_expense":
+            try:
+                amt = float(args.get("amount"))
+            except (TypeError, ValueError):
+                continue
+            if not (0 < amt <= 1_000_000):
+                continue
+            cat = str(args.get("category") or "其他").strip()
+            clean_args = {
+                "amount": round(amt, 2),
+                "category": cat if cat in records.CATEGORIES else "其他",
+                "note": str(args.get("note") or "").strip()[:120],
+            }
+        elif tool == "bill_save":
+            name = str(args.get("name") or "").strip()[:40]
+            next_due = str(args.get("next_due") or "").strip()[:10]
+            try:
+                amt = float(args.get("amount"))
+                date.fromisoformat(next_due)
+            except (TypeError, ValueError):
+                continue
+            if not name or not (0 < amt <= 1_000_000):
+                continue
+            cycle = str(args.get("cycle") or "monthly").strip()
+            if cycle not in money.CYCLES:
+                cycle = "monthly"
+            clean_args = {"name": name, "amount": round(amt, 2), "cycle": cycle, "next_due": next_due}
+            if args.get("category") in records.CATEGORIES:
+                clean_args["category"] = args["category"]
+            if args.get("remind_days_before") is not None:
+                try:
+                    rd = int(args["remind_days_before"])
+                    if 0 <= rd <= 30:
+                        clean_args["remind_days_before"] = rd
+                except (TypeError, ValueError):
+                    pass
+            if args.get("note"):
+                clean_args["note"] = str(args["note"]).strip()[:120]
+        if clean_args is None or label in seen_labels:
+            continue
+        seen_labels.add(label)
+        out.append({"tool": tool, "args": clean_args, "label": label})
+    return out
+
+
 async def run(s: AsyncSession, user: User, *, is_morning: bool = False) -> str:
     acc = await mail.get_account(s, user)
     if acc is None or not acc.digest:
         return "skipped"
     now = utcnow()
+    now_l = now_local(user.timezone)
     acc.last_checked_at = now  # 先记下检查时间与日期，出错也不在短时间内反复重试
-    acc.last_digest_on = now_local(user.timezone).strftime("%Y-%m-%d")
+    acc.last_digest_on = now_l.strftime("%Y-%m-%d")
     await s.commit()
     if await usage.over_limit(s, user, 0.8):
         return "over_limit"
@@ -66,13 +195,12 @@ async def run(s: AsyncSession, user: User, *, is_morning: bool = False) -> str:
         f"{i + 1}. 发件人：{m['from']}｜标题：{m['subject']}｜时间：{m.get('date') or ''}｜摘要：{m['snippet']}"
         for i, m in enumerate(emails)
     )
-    raw = await llm.complete([{"role": "user", "content": PROMPT.format(emails=listing)}], model=llm.cheap_model())
+    raw = await llm.complete(
+        [{"role": "user", "content": PROMPT.format(now_str=now_l.strftime("%Y-%m-%d %H:%M"), emails=listing)}],
+        model=llm.cheap_model(),
+    )
     await usage.add(s, user, 1)
-    m = re.search(r"\[.*\]", raw or "", re.S)
-    try:
-        picks = json.loads(m.group(0)) if m else []
-    except ValueError:
-        picks = []
+    picks, raw_actions = _parse_response(raw)
     chosen = []
     for p in picks if isinstance(picks, list) else []:
         try:
@@ -84,15 +212,31 @@ async def run(s: AsyncSession, user: User, *, is_morning: bool = False) -> str:
     if not chosen:
         await s.commit()
         return "nothing"
+
     lines = [f"{i + 1}. {c['from']}：{c['subject'][:30]}" + (f"——{c['why']}" if c["why"] else "") for i, c in enumerate(chosen[:5])]
     head = f"今天邮箱里要看的 {len(chosen)} 封：\n" if is_morning else f"刚收到 {len(chosen)} 封要关注的邮件：\n"
     text = head + "\n".join(lines)
+    msg_actions: list[dict] = [{"type": "email_digest", "emails": chosen[:5]}]
+
+    prop_items = _sanitize_actions(raw_actions, user)
+    if prop_items:
+        prop = Proposal(
+            user_id=user.id,
+            summary=f"从刚收到的邮件里提取了 {len(prop_items)} 件事，要我顺手办吗？",
+            items=prop_items,
+        )
+        s.add(prop)
+        await s.flush()
+        msg_actions.append({"type": "proposal_created", "proposal": proposals.proposal_out(prop, user.timezone)})
+        prop_lines = [f"- {it['label']}" for it in prop_items]
+        text += "\n\n可以顺手帮你记下：\n" + "\n".join(prop_lines) + "\n回「好」我直接办好，也可以在小程序里勾选。"
+
     mp_title = "今天要看的邮件" if is_morning else "新收到重要邮件"
     channel = await delivery.send_free(
         s, user, delivery.fit_oa(text, delivery.mp_link("在小程序里看", "pages/chat/index")), "pages/chat/index",
-        {"title": mp_title, "time": now_local(user.timezone).strftime("%Y年%m月%d日 %H:%M"),
+        {"title": mp_title, "time": now_l.strftime("%Y年%m月%d日 %H:%M"),
          "note": delivery.mp_snippet(chosen[0]["subject"]) or f"共 {len(chosen)} 封重要邮件"},
-        actions=[{"type": "email_digest", "emails": chosen[:5]}], record_always=True,
+        actions=msg_actions, record_always=True,
     )
     if channel is None:
         await inbox.put(s, user, text)

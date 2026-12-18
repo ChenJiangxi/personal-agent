@@ -201,6 +201,10 @@
   font-weight: 600;
   line-height: 1.25;
 }
+.me-pill-muted {
+  background: var(--sunk);
+  color: var(--ink-2);
+}
 .me-value { max-width: 280rpx; }
 .quiet-time {
   min-width: 92rpx;

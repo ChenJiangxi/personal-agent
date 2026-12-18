@@ -37,6 +37,8 @@ log = logging.getLogger(__name__)
 
 WINDOW = timedelta(hours=48) - timedelta(minutes=5)  # 留 5 分钟余量
 WINDOW_MAX = 5
+OA_RESERVE_HORIZON = timedelta(hours=18)  # 只为未来 18 小时内的正点提醒预留服务号名额，不因两天后的提醒卡死今天的邮件/早报
+MP_RESERVE_HORIZON = timedelta(hours=24)  # 小程序订阅额度为未来 24 小时内的正点提醒预留
 OA_TEXT_LIMIT = 600  # 一条客服消息里放的字数上限
 OA_BYTE_LIMIT = 1950  # 微信客服文本硬上限 2048 字节（留出末尾追回/提示语余量）
 
@@ -78,18 +80,19 @@ async def oa_allowed(s: AsyncSession, user: User, kind: str, exclude_id: int | N
         return False
     if kind == "ontime":
         return True
-    # 不拿订阅额度来抵：到点提醒走服务号能直接回「好了」，订阅消息不能
-    return left - 1 >= await _ontime_ahead(s, user, user.oa_window_opened_at + WINDOW, exclude_id)
+    # 只为未来 18 小时内的正点提醒预留名额（活跃用户隔天开口会刷新窗口），不因两天后的提醒卡死今天的播报
+    horizon = min(user.oa_window_opened_at + WINDOW, utcnow() + OA_RESERVE_HORIZON)
+    return left - 1 >= await _ontime_ahead(s, user, horizon, exclude_id)
 
 
 async def mp_allowed(s: AsyncSession, user: User, kind: str, exclude_id: int | None = None) -> bool:
-    """小程序订阅额度能不能花在这一类上：到点提醒有就用；别的要给接下来 48 小时里的到点提醒留够。"""
+    """小程序订阅额度能不能花在这一类上：到点提醒有就用；别的要给接下来 24 小时里的到点提醒留够。"""
     credits = await _mp_credits(s, user)
     if credits <= 0:
         return False
     if kind == "ontime":
         return True
-    ahead = await _ontime_ahead(s, user, utcnow() + timedelta(hours=48), exclude_id)
+    ahead = await _ontime_ahead(s, user, utcnow() + MP_RESERVE_HORIZON, exclude_id)
     return credits - 1 >= ahead
 
 

@@ -348,10 +348,17 @@ Page({
       wx.showToast({ title: '提醒模板还没配置', icon: 'none' })
       return
     }
+    const now = Date.now()
+    if (this._creditAt && now - this._creditAt < 1000) return
+    if ((this.data.user && this.data.user.credits || 0) >= 50) {
+      wx.showToast({ title: '已存满 50 次，够用啦', icon: 'none' })
+      return
+    }
+    this._creditAt = now
     subscribe.askBank(tmpl).then((r) => {
       if (r.accepted && typeof r.credits === 'number') {
         this.setData({ 'user.credits': r.credits })
-        wx.showToast({ title: '多存了一次', icon: 'none' })
+        wx.showToast({ title: r.credits >= 50 ? '已存满 50 次' : '多存了一次', icon: 'none' })
       }
     })
   },

@@ -50,6 +50,20 @@
   margin-top: 0;
 }
 
+.cred-banner {
+  background: var(--sky-soft);
+  box-shadow: 0 0 0 1rpx rgba(91, 134, 198, 0.24);
+}
+.cred-banner .mem-banner-dot {
+  background: var(--sky);
+}
+.cred-banner .mem-banner-text {
+  color: var(--sky-ink);
+}
+.cred-banner .mem-banner-cta {
+  background: var(--sky);
+}
+
 /* ---------- 主角卡：紧凑聚焦 ---------- */
 .td-hero {
   padding: 24rpx 28rpx 26rpx;

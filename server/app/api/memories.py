@@ -100,6 +100,9 @@ async def delete_memory(memory_id: int, user: User = Depends(current_user), s: A
     return {"ok": True}
 
 
+MAX_SUBSCRIPTION_CREDITS = 50
+
+
 class SubscriptionIn(BaseModel):
     template_id: str
     accepted: bool
@@ -109,14 +112,14 @@ class SubscriptionIn(BaseModel):
 async def report_subscription(
     body: SubscriptionIn, user: User = Depends(current_user), s: AsyncSession = Depends(get_session)
 ):
-    """前端 wx.requestSubscribeMessage 返回 accept 时上报：额度 +1。"""
+    """前端 wx.requestSubscribeMessage 返回 accept 时上报：额度 +1（单用户封顶 50，避免异常刷高）。"""
     if body.template_id != get_settings().mp_reminder_template_id:
         raise HTTPException(400, "未知的模板")
     row = await users.credit_row(s, user.id, body.template_id)
-    if body.accepted:
+    if body.accepted and row.credits < MAX_SUBSCRIPTION_CREDITS:
         row.credits += 1
     await s.commit()
-    return {"credits": row.credits}
+    return {"credits": row.credits, "max_credits": MAX_SUBSCRIPTION_CREDITS}
 
 
 @router.get("/tasks")

@@ -34,6 +34,19 @@ const SUGGESTIONS = [
   return Object.assign(x, { tone: f.tone, clay: f.clay })
 })
 
+// 输入框上方的常驻轻引导：让老用户不用翻设置页也能一眼发现高频潜力玩法
+const DISCOVER_CHIPS = [
+  { key: 'mail', label: '查邮箱账单', text: '帮我看看最近邮箱里有没有账单或重要通知', clay: '/assets/clay/mail.png' },
+  { key: 'auto', label: '设邮件自动盯', text: '以后只要收到面试或笔试邮件，立刻提醒我', clay: '/assets/clay/auto.png' },
+  { key: 'shot', label: '传图自动记', text: '帮我把图里的待办、截止时间和要点整理出来', clay: '/assets/clay/saved.png', attach: true },
+  { key: 'word', label: '写稿导 Word', text: '帮我起草一份本周工作总结，存成文档方便导出 Word', clay: '/assets/clay/docs.png' },
+  { key: 'family', label: '帮家人设提醒', text: '帮我给妈妈设一个每天早上 8 点吃药的提醒', clay: '/assets/clay/family.png' },
+  { key: 'people', label: '记亲友生日', text: '帮我记下妈妈生日和喜好，生日前一周提醒我', clay: '/assets/clay/people.png' },
+  { key: 'space', label: '搭专属页面', text: '帮我搭一个求职或旅行的专属页面，把待办和提醒放一起', clay: '/assets/clay/spaces.png' },
+  { key: 'rec', label: '录音出纪要', url: '/pages/recorder/index', clay: '/assets/clay/recorder.png' },
+  { key: 'more', label: '全部玩法 →', url: '/pages/intro/index', clay: '/assets/clay/abilities.png', accent: true }
+]
+
 // 聊天里的卡片：头部的图标底和软陶图标按卡片种类来（专属页面按它自己的图标），一眼分得出是哪类东西
 const CARD_FEATURE = {
   proposal: 'remind', task: 'docs', goal: 'goals', doc: 'docs', saved: 'saved',
@@ -737,6 +750,7 @@ Page({
     lowCredits: false,
     memberBanner: null,
     suggestions: SUGGESTIONS,
+    discoverChips: DISCOVER_CHIPS,
     // 空状态上面的「它想到的」前两条
     emptyIdeas: [],
     inputFocused: false,
@@ -1036,6 +1050,18 @@ Page({
     const item = SUGGESTIONS[e.currentTarget.dataset.index]
     if (!item) return
     clearTimeout(this.chipsTimer)
+    this.setData({ input: item.text, hasInput: true, voiceMode: false }, () => this.syncComposer())
+    if (item.attach) this.onPlus()
+  },
+
+  onDiscoverChip(e) {
+    const item = DISCOVER_CHIPS[e.currentTarget.dataset.index]
+    if (!item || this.data.streaming) return
+    clearTimeout(this.chipsTimer)
+    if (item.url) {
+      wx.navigateTo({ url: item.url })
+      return
+    }
     this.setData({ input: item.text, hasInput: true, voiceMode: false }, () => this.syncComposer())
     if (item.attach) this.onPlus()
   },

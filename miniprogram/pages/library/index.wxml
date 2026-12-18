@@ -12,6 +12,19 @@
       <text class="t-caption c-3">搜索提醒、清单、日记、聊过的话</text>
     </view>
 
+    <!-- 玩法指南入口卡：直观展示邮箱账单、自动化、Word 导出等隐藏能力 -->
+    <view class="card hub-guide" hover-class="pressed" hover-stay-time="80" bindtap="openIntro" aria-role="link" aria-label="玩法指南，看看记事柴还能做什么">
+      <view class="cell has-icon hub-guide-cell">
+        <view class="icon-tile tone-amber"><image class="clay" src="/assets/clay/abilities.png" mode="aspectFit" /></view>
+        <view class="grow min0">
+          <view class="cell-title hub-title">玩法指南 · 发掘隐藏能力</view>
+          <view class="cell-sub ellipsis">邮箱账单、邮件自动盯、导 Word 等 6 大场景</view>
+        </view>
+        <text class="hub-guide-cta">去看看</text>
+        <image class="cell-chevron" src="/assets/icons/chevron.svg" mode="aspectFit" />
+      </view>
+    </view>
+
     <view wx:if="{{loading}}">
       <view class="hub-sk-grid">
         <view class="skeleton hub-sk-tile"></view>

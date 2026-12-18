@@ -101,6 +101,10 @@ Page({
     wx.navigateTo({ url: '/pages/search/index' })
   },
 
+  openIntro() {
+    wx.navigateTo({ url: '/pages/intro/index' })
+  },
+
   data: {
     lt: largetitle.metrics(),
     loading: true,

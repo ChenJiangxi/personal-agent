@@ -57,6 +57,22 @@
         <image class="icon-s" src="/assets/icons/close.svg" mode="aspectFit" />
       </view>
     </view>
+    <view
+      wx:elif="{{lowCreditsBanner}}"
+      class="mem-banner mem-banner-board cred-banner"
+      hover-class="pressed-fade"
+      hover-stay-time="80"
+      bindtap="onQuickAddCredit"
+      aria-role="button"
+      aria-label="小程序通知余量不足，点此多存 1 次"
+    >
+      <view class="mem-banner-dot" aria-hidden="true"></view>
+      <text class="grow mem-banner-text ellipsis">小程序通知余量不足（剩 {{creditsCount}} 次），防漏提醒</text>
+      <text class="mem-banner-cta">存 1 次</text>
+      <view class="mem-banner-x" hover-class="pressed-fade" catchtap="onDismissCreditsBanner" aria-role="button" aria-label="暂不提示">
+        <image class="icon-s" src="/assets/icons/close.svg" mode="aspectFit" />
+      </view>
+    </view>
 
     <!-- 顶部周历条：沿用记事柴清爽标题 + 右侧轻量日历入口 + 7 天等宽日期条 -->
     <view class="td-sec-bar rise rise-2">

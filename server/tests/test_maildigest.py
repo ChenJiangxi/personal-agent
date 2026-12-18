@@ -155,3 +155,136 @@ async def test_maildigest_skips_otp_zero_llm_and_sends_important_daytime_batch(s
     assert "刚收到 2 封要关注的邮件：" in sent_payloads[0][0]
     assert sent_payloads[0][1]["title"] == "新收到重要邮件"
     assert not maildigest._is_obvious_noise({"subject": "网易邮箱安全：新设备登录提醒（验证码未通过）"})
+
+
+async def test_maildigest_extracts_sanitized_proposal_and_executes_all_tools(session, clock, user, monkeypatch):
+    import json
+    from sqlalchemy import select
+    from app.models import Bill, Expense, ListItem, Proposal, Reminder
+    from app.services import proposals
+
+    clock.set_local("2026-12-18 15:10")
+    await _add_mail_account(session, user, last_seen_uid=600, last_digest_on="2026-12-18")
+
+    llm_reply = json.dumps({
+        "emails": [
+            {"n": 1, "why": "中行信用卡账单 1280元，12月25日还款"},
+            {"n": 2, "why": "聚宽一面 12月20日 14:00"},
+        ],
+        "actions": [
+            # 合法的 4 种白名单动作
+            {"tool": "create_reminder", "label": "设提醒：12月20日 13:30 聚宽一面",
+             "args": {"title": "聚宽一面", "at": "2026-12-20 13:30"}},
+            {"tool": "add_list_items", "label": "记待办：准备聚宽一面（12月20日）",
+             "args": {"list": "今天", "items": ["准备聚宽一面"], "due": "2026-12-20"}},
+            {"tool": "add_expense", "label": "记一笔：报名费 99 元",
+             "args": {"amount": 99, "category": "学习", "note": "大赛报名费"}},
+            {"tool": "bill_save", "label": "记账单：中行信用卡 12月25日 1280元",
+             "args": {"name": "中行信用卡", "amount": 1280, "cycle": "monthly", "next_due": "2026-12-25", "remind_days_before": 2}},
+            # 非法动作：应被严格过滤
+            {"tool": "create_reminder", "label": "过期提醒",
+             "args": {"title": "过去的", "at": "2026-12-18 10:00"}},
+            {"tool": "mail_send", "label": "非法发信",
+             "args": {"to": "a@b.com", "subject": "hi"}},
+        ],
+    }, ensure_ascii=False)
+
+    async def fake_complete(messages, model=None):
+        return llm_reply
+
+    async def fake_digest(s, u, limit=20):
+        return [
+            {"uid": "601", "from": "中国银行", "subject": "信用卡电子账单", "date": "2026-12-18T14:30", "snippet": "应还1280元，12月25日到期"},
+            {"uid": "602", "from": "聚宽投资", "subject": "面试邀请", "date": "2026-12-18T14:50", "snippet": "12月20日14:00线上初面"},
+        ]
+
+    sent = []
+
+    async def fake_send_free(s, u, oa_text, page, mp_values, **kwargs):
+        sent.append((oa_text, kwargs))
+        return "oa"
+
+    monkeypatch.setattr(maildigest.llm, "complete", fake_complete)
+    monkeypatch.setattr(mail, "digest_new", fake_digest)
+    monkeypatch.setattr(maildigest.delivery, "send_free", fake_send_free)
+
+    out = await maildigest.run(session, user, is_morning=False)
+    assert out == "sent:oa"
+    oa_text, kwargs = sent[0]
+    assert "回「好」我直接办好" in oa_text
+    assert "过期提醒" not in oa_text
+    assert "非法发信" not in oa_text
+
+    action_types = [a["type"] for a in kwargs["actions"]]
+    assert action_types == ["email_digest", "proposal_created"]
+
+    prop = (await session.execute(select(Proposal).where(Proposal.user_id == user.id))).scalar_one()
+    assert len(prop.items) == 4
+    # 时间词列表名「今天」被规范为「待办」
+    assert prop.items[1]["args"]["list"] == "待办"
+
+    # 模拟用户一键确认，全部 4 类工具必须真实落库成功
+    await proposals.decide(session, user, prop, approve=True)
+    assert prop.status == "approved"
+    assert len(prop.results) == 4
+    assert all(r["ok"] for r in prop.results), prop.results
+
+    assert (await session.execute(select(Reminder).where(Reminder.user_id == user.id, Reminder.title == "聚宽一面"))).scalar_one_or_none() is not None
+    assert (await session.execute(select(ListItem).where(ListItem.user_id == user.id, ListItem.content == "准备聚宽一面"))).scalar_one_or_none() is not None
+    assert (await session.execute(select(Expense).where(Expense.user_id == user.id, Expense.note == "大赛报名费"))).scalar_one_or_none() is not None
+    assert (await session.execute(select(Bill).where(Bill.user_id == user.id, Bill.name == "中行信用卡"))).scalar_one_or_none() is not None
+
+
+async def test_oa_reservation_horizon_18h_and_credits_cap_50(session, clock, user, monkeypatch):
+    from app.api.memories import MAX_SUBSCRIPTION_CREDITS, SubscriptionIn, report_subscription
+    from app.config import get_settings
+    from app.models import Reminder
+    from app.reminders import delivery
+    from app.services import users
+
+    clock.set_local("2026-12-18 15:00")
+    now = clock.now
+    user.oa_openid = "oa_test_open"
+    user.oa_subscribed = True
+    user.oa_window_opened_at = now - timedelta(hours=1)
+    user.oa_window_sent = 2  # window_left = 3
+
+    # 1 条在 6 小时内，3 条在 24–40 小时外：18h 预留窗内只计 1 条 → 3 - 1 >= 1 → 允许非到点推送
+    for hrs in (6, 24, 30, 40):
+        session.add(Reminder(
+            user_id=user.id, title=f"r+{hrs}h", kind="notify", status="active",
+            at=now + timedelta(hours=hrs), next_fire_at=now + timedelta(hours=hrs), timezone=user.timezone,
+        ))
+    await session.commit()
+    assert await delivery.oa_allowed(session, user, "other") is True
+
+    # 再加 2 条 18 小时内的提醒（共 3 条在 18h 内）→ 3 - 1 < 3 → 保留给到点提醒
+    for hrs in (10, 14):
+        session.add(Reminder(
+            user_id=user.id, title=f"r+{hrs}h", kind="notify", status="active",
+            at=now + timedelta(hours=hrs), next_fire_at=now + timedelta(hours=hrs), timezone=user.timezone,
+        ))
+    await session.commit()
+    assert await delivery.oa_allowed(session, user, "other") is False
+
+    # 订阅额度封顶 50
+    tmpl = "tmpl_test_cap"
+    monkeypatch.setattr(get_settings(), "mp_reminder_template_id", tmpl)
+    row = await users.credit_row(session, user.id, tmpl)
+    row.credits = MAX_SUBSCRIPTION_CREDITS - 1
+    await session.commit()
+    r1 = await report_subscription(SubscriptionIn(template_id=tmpl, accepted=True), user=user, s=session)
+    assert r1["credits"] == MAX_SUBSCRIPTION_CREDITS
+    r2 = await report_subscription(SubscriptionIn(template_id=tmpl, accepted=True), user=user, s=session)
+    assert r2["credits"] == MAX_SUBSCRIPTION_CREDITS
+
+
+def test_tutorial_discovery_command_aliases(user):
+    from app.services import tutorial
+
+    for alias in ("玩法", "玩法指南", "怎么用", "能做什么", "帮助", "help", "HELP", "?"):
+        reply = tutorial.command(user, alias)
+        assert reply is not None, alias
+        assert "邮箱自动播报" in reply
+        assert "Word" in reply
+    assert tutorial.command(user, "今天吃什么") is None

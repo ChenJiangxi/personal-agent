@@ -48,7 +48,7 @@ async def board(user: User = Depends(current_user), s: AsyncSession = Depends(ge
     from ..services import proposals as proposal_svc
     from ..services import goals as goals_svc
     from ..services import records as records_svc
-    from ..services import usage
+    from ..services import usage, users
     from ..services.tasks import task_out
 
     props = (
@@ -77,6 +77,7 @@ async def board(user: User = Depends(current_user), s: AsyncSession = Depends(ge
         "todo": await records_svc.todo_day(s, user),
         "todo_week": await records_svc.week_counts(s, user),
         "usage": await usage.today(s, user),
+        "credits": await users.credits(s, user.id),
         "weather": await _weather(user),
     }
 

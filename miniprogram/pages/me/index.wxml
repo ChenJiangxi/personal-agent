@@ -77,9 +77,16 @@
           <view class="icon-tile tone-persimmon"><image class="clay" src="/assets/clay/remind.png" mode="aspectFit" /></view>
           <view class="grow min0">
             <view class="cell-title">小程序通知</view>
-            <view class="cell-sub num">还可发 {{user.credits || 0}} 次</view>
+            <view class="cell-sub num ellipsis">还可发 {{user.credits || 0}} 次 · 服务号失效时兜底</view>
           </view>
-          <view class="me-pill-act" hover-class="pressed-fade" hover-stay-time="80" bindtap="onAddCredit" aria-role="button" aria-label="多存一次小程序通知">+ 存 1 次</view>
+          <view
+            class="me-pill-act {{(user.credits || 0) >= 20 ? 'me-pill-muted' : ''}}"
+            hover-class="pressed-fade"
+            hover-stay-time="80"
+            bindtap="onAddCredit"
+            aria-role="button"
+            aria-label="多存一次小程序通知"
+          >{{(user.credits || 0) >= 20 ? '已够用' : '+ 存 1 次'}}</view>
         </view>
         <view class="cell line has-icon me-cell" hover-class="pressed" hover-stay-time="80" bindtap="openMail" aria-role="link" aria-label="邮箱，{{mailText}}">
           <view class="icon-tile tone-sky"><image class="clay" src="/assets/clay/mail.png" mode="aspectFit" /></view>

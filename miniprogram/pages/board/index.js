@@ -287,6 +287,8 @@ Page({
     wSteps: null,
     stepsInvite: false,
     memberBanner: null,
+    lowCreditsBanner: false,
+    creditsCount: 0,
     celebrate: false,
     confetti: []
   },
@@ -316,6 +318,7 @@ Page({
     this.loadWidgets()
     this.loadSteps()
     this.syncMemberBanner()
+    this.syncCreditsBanner()
   },
 
   onHide() {
@@ -385,6 +388,42 @@ Page({
     const b = this.data.memberBanner
     if (b && b.until) member.dismissExpiryBanner(b.until)
     this.setData({ memberBanner: null })
+  },
+
+  syncCreditsBanner(liveCredits) {
+    const g = getApp().globalData
+    const credits = typeof liveCredits === 'number'
+      ? liveCredits
+      : (g.user && typeof g.user.credits === 'number' ? g.user.credits : null)
+    const hasReminders = !!(this.data.hero || (this.data.pending || []).length || (this.data.upcoming || []).length)
+    const show = !this.creditsDismissed && !!templateId() && typeof credits === 'number' && credits < 2 && hasReminders
+    const nextCount = typeof credits === 'number' ? credits : this.data.creditsCount
+    if (show !== this.data.lowCreditsBanner || nextCount !== this.data.creditsCount) {
+      this.setData({ lowCreditsBanner: show, creditsCount: nextCount })
+    }
+  },
+
+  onQuickAddCredit() {
+    const tmpl = templateId()
+    if (!tmpl) {
+      wx.showToast({ title: '提醒模板还没配置', icon: 'none' })
+      return
+    }
+    subscribe.askBank(tmpl).then((r) => {
+      if (r.accepted) {
+        const next = typeof r.credits === 'number' ? r.credits : (this.data.creditsCount + 1)
+        this.syncCreditsBanner(next)
+        this.load()
+        wx.showToast({ title: '多存了一次通知额度', icon: 'none' })
+      } else {
+        wx.showToast({ title: '没允许通知：也可以在服务号发句话保活', icon: 'none' })
+      }
+    })
+  },
+
+  onDismissCreditsBanner() {
+    this.creditsDismissed = true
+    this.setData({ lowCreditsBanner: false })
   },
 
   // 小组件：快到的日子、这个月的钱。和看板分开取，轮询后台任务时不重复取
@@ -612,6 +651,8 @@ Page({
         error: '',
         todayText: todayText(sample ? offsetOf(sample) : null)
       }, usageLine(res.usage)))
+      if (typeof res.credits === 'number') getApp().setCredits(res.credits)
+      this.syncCreditsBanner(res.credits)
       this.syncPoll()
     }).catch((err) => {
       if (this.data.loaded) {
