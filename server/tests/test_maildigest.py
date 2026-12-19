@@ -184,6 +184,8 @@ async def test_maildigest_extracts_sanitized_proposal_and_executes_all_tools(ses
             # 非法动作：应被严格过滤
             {"tool": "create_reminder", "label": "过期提醒",
              "args": {"title": "过去的", "at": "2026-12-18 10:00"}},
+            {"tool": "create_reminder", "label": "相对词标题提醒",
+             "args": {"title": "今晚截止报名", "at": "2026-12-20 10:00"}},
             {"tool": "mail_send", "label": "非法发信",
              "args": {"to": "a@b.com", "subject": "hi"}},
         ],

@@ -216,3 +216,72 @@ async def test_repeat_rule_sets_next_fire_at(session, clock, wechat, user, freq,
     assert r.next_fire_at == local_to_utc(datetime.fromisoformat(expected_next), TZ)
     [occ] = await occurrences(session, r)
     assert occ.scheduled_at == local_to_utc(datetime.fromisoformat(fired_at), TZ)
+
+
+# ---------- 提醒文案相对日期词防矛盾校验 ----------
+
+async def test_reminder_rejects_contradictory_or_relative_date_words(session, clock, user):
+    from app.agent import tools_more
+
+    clock.set_local("2026-12-19 15:00")
+    user.member_until = datetime(2027, 1, 1)
+    at = "2026-12-19 20:00"
+
+    # 1. 标题「今晚截止」+ 备注「明天 20:00 截止」直接拦截
+    with pytest.raises(tools.ToolError, match="互相矛盾"):
+        await tools.create_reminder(session, user, {
+            "title": "上海市青年 OPC 大赛报名今晚截止",
+            "at": at,
+            "note": "明天 20:00 截止，材料发 shqncyjy@188.com",
+        })
+
+    # 2. 一次性普通提醒在标题或备注中使用相对日期词一律拦截
+    with pytest.raises(tools.ToolError, match="相对日期词"):
+        await tools.create_reminder(session, user, {
+            "title": "上海市青年 OPC 大赛报名",
+            "at": "2026-12-20 09:00",
+            "note": "今晚 20:00 就截止",
+        })
+
+    # 3. 改用纯事项名 + 具体月日通过
+    res, _ = await tools.create_reminder(session, user, {
+        "title": "上海市青年 OPC 大赛报名",
+        "at": at,
+        "note": "12月20日 20:00 截止，材料发 shqncyjy@188.com",
+    })
+    assert res["ok"] is True
+
+    # 4. 重复型 agent 提醒（如每日「明日天气」）不受误伤，但互相矛盾仍拦截
+    res_agent, _ = await tools.create_reminder(session, user, {
+        "title": "明日天气",
+        "repeat": {"freq": "daily", "time": "20:00"},
+        "kind": "agent",
+        "prompt": "汇报明天天气",
+    })
+    assert res_agent["ok"] is True
+
+    with pytest.raises(tools.ToolError, match="互相矛盾"):
+        await tools.create_reminder(session, user, {
+            "title": "今晚复盘",
+            "note": "明天再补",
+            "repeat": {"freq": "daily", "time": "21:00"},
+        })
+
+    # 5. update_reminder 修改文案含相对词会被拦且不污染原记录；仅改时间（小程序 retime）不阻塞旧记录
+    legacy = await one_time(session, user, clock.now + timedelta(hours=5), title="旧提醒", note="今晚截止")
+    with pytest.raises(tools.ToolError, match="相对日期词"):
+        await tools.update_reminder(session, user, {"reminder_id": legacy.id, "title": "明天截止"})
+    assert legacy.title == "旧提醒"
+    ok_retime, _ = await tools.update_reminder(session, user, {"reminder_id": legacy.id, "at": "2026-12-20 10:00"})
+    assert ok_retime["ok"] is True
+
+    # 6. propose_actions 在生成确认卡片阶段即校验提醒文案
+    with pytest.raises(tools.ToolError, match="相对日期词"):
+        await tools_more.propose_actions(session, user, {
+            "summary": "帮你设提醒",
+            "actions": [{
+                "tool": "create_reminder",
+                "label": "设提醒：OPC 报名",
+                "args": {"title": "OPC 报名今晚截止", "at": at},
+            }],
+        })

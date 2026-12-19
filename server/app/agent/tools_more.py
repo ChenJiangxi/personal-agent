@@ -502,7 +502,7 @@ async def create_invite(s, user, args):
 
 
 async def propose_actions(s, user, args):
-    from .tools import can_propose
+    from .tools import can_propose, validate_reminder_text
 
     items = []
     for a in args.get("actions") or []:
@@ -511,7 +511,29 @@ async def propose_actions(s, user, args):
             raise ToolError(f"{tool} 不能放进确认卡片")
         if not isinstance(a.get("args"), dict):
             raise ToolError("每一项都要有 args 对象")
-        items.append({"tool": tool, "args": a["args"], "label": (a.get("label") or tool)[:80]})
+        targs = a["args"]
+        if tool == "create_reminder":
+            validate_reminder_text(
+                str(targs.get("title") or "").strip(),
+                str(targs.get("note") or "").strip(),
+                one_time=not bool(targs.get("repeat")),
+                kind=str(targs.get("kind") or "notify"),
+            )
+        elif tool == "update_reminder" and (targs.get("title") is not None or targs.get("note") is not None):
+            rem = None
+            try:
+                if targs.get("reminder_id") is not None:
+                    rem = await s.get(Reminder, int(targs["reminder_id"]))
+                    if rem is not None and rem.user_id != user.id:
+                        rem = None
+            except (TypeError, ValueError):
+                rem = None
+            title = str(targs["title"]).strip() if targs.get("title") is not None else (rem.title if rem else "")
+            note = str(targs["note"]).strip() if targs.get("note") is not None else (rem.note if rem else "")
+            one_time = not bool(targs.get("repeat")) if (targs.get("at") or targs.get("repeat")) else (rem.repeat is None if rem else True)
+            kind = rem.kind if rem else "notify"
+            validate_reminder_text(title, note, one_time=one_time, kind=kind)
+        items.append({"tool": tool, "args": targs, "label": (a.get("label") or tool)[:80]})
     if not items:
         raise ToolError("没有要办的事")
     p = Proposal(user_id=user.id, summary=(args.get("summary") or "要我办这些吗？")[:300], items=items[:8])

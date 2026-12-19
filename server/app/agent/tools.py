@@ -2,6 +2,7 @@
 
 import json
 import logging
+import re
 from datetime import timedelta
 
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -49,10 +50,10 @@ TOOLS = [
         "create_reminder",
         "设一个提醒。一次性提醒填 at，重复提醒填 repeat，二选一。",
         {
-            "title": {"type": "string", "description": "事项，10 字左右，如「上班打卡」"},
+            "title": {"type": "string", "description": "事项本身，10 字左右，如「上班打卡」「OPC 大赛报名」；不要写「今天/今晚/明天/后天」等相对日期词"},
             "at": {"type": "string", "description": "一次性提醒的本地时间，YYYY-MM-DD HH:MM"},
             "repeat": _REPEAT_SCHEMA,
-            "note": {"type": "string", "description": "补充说明，可空"},
+            "note": {"type": "string", "description": "补充说明，可空；涉及截止或活动日期请写具体月日和时刻（如「12月20日 20:00 截止」），不要写「今天/今晚/明天/后天」"},
             "require_confirm": {"type": "boolean", "description": "是否需要用户回执，没回执会追问"},
             "kind": {
                 "type": "string",
@@ -71,10 +72,10 @@ TOOLS = [
         "修改已设好的提醒（改时间、改标题、改是否需要回执）。只传要改的字段；改成一次性就传 at，改成重复就传 repeat。",
         {
             "reminder_id": {"type": "integer", "description": "提醒编号，即 [r12] 里的 12"},
-            "title": {"type": "string"},
+            "title": {"type": "string", "description": "事项本身，不要写「今天/今晚/明天/后天」等相对日期词"},
             "at": {"type": "string", "description": "YYYY-MM-DD HH:MM"},
             "repeat": _REPEAT_SCHEMA,
-            "note": {"type": "string"},
+            "note": {"type": "string", "description": "补充说明；涉及截止或活动日期请写具体月日和时刻，不要写相对日期词"},
             "require_confirm": {"type": "boolean"},
             "prompt": {"type": "string"},
             "remind_before_min": {"type": "integer", "minimum": 0, "maximum": 180,
@@ -122,6 +123,22 @@ TOOLS = [
 
 class ToolError(Exception):
     pass
+
+
+_REL_TODAY = re.compile(r"今天|今晚|今日|今早|今夜|今晨|当天|当晚")
+_REL_TOMORROW = re.compile(r"明天|明晚|明日|明早|次日")
+_REL_AFTER = re.compile(r"后天|后晚|后日|大后天")
+_REL_DAY = re.compile(r"今天|今晚|今日|今早|今夜|今晨|当天|当晚|明天|明晚|明日|明早|次日|后天|后晚|后日|大后天")
+
+
+def validate_reminder_text(title: str, note: str, *, one_time: bool, kind: str = "notify") -> None:
+    """拦截提醒文案里的相对日期冲突，并禁止一次性普通提醒写入相对日期词。"""
+    combined = f"{title}\n{note}"
+    groups = sum(1 for pat in (_REL_TODAY, _REL_TOMORROW, _REL_AFTER) if pat.search(combined))
+    if groups >= 2:
+        raise ToolError("提醒标题和备注里出现了互相矛盾的相对日期词（如「今晚」与「明天」），请改成具体月日和时刻（如「12月20日 20:00 截止」）后重试")
+    if one_time and kind == "notify" and (_REL_DAY.search(title) or _REL_DAY.search(note)):
+        raise ToolError("一次性提醒的 title 和 note 不要写「今天/今晚/明天/后天」等相对日期词（提前提醒或改期时容易语义矛盾），请 title 只写事项本身、note 写具体月日和时刻（如「12月20日 20:00 截止」）后重试")
 
 
 def _when(at: str, tz: str):
@@ -192,6 +209,7 @@ async def create_reminder(s, user, args):
     )
     if r.kind == "agent" and not r.prompt:
         raise ToolError("kind=agent 需要 prompt")
+    validate_reminder_text(r.title, r.note, one_time=not bool(repeat), kind=r.kind)
     _apply_schedule(r, at, repeat)
     _apply_lead(r, args)
     s.add(r)
@@ -208,6 +226,11 @@ async def update_reminder(s, user, args):
     r = await _own(s, Reminder, args.get("reminder_id"), user)
     if r.status == "cancelled":
         raise ToolError("这个提醒已经取消了")
+    if args.get("title") is not None or args.get("note") is not None:
+        next_title = str(args["title"]).strip() if args.get("title") is not None else r.title
+        next_note = str(args["note"]).strip() if args.get("note") is not None else r.note
+        next_one_time = not bool(args.get("repeat")) if (args.get("at") or args.get("repeat")) else (r.repeat is None)
+        validate_reminder_text(next_title, next_note, one_time=next_one_time, kind=r.kind)
     for key in ("title", "note", "prompt"):
         if args.get(key) is not None:
             setattr(r, key, str(args[key]).strip())

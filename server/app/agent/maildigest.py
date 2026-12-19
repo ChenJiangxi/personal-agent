@@ -11,7 +11,7 @@ from ..models import Proposal, User
 from ..reminders import delivery
 from ..services import inbox, mail, money, proposals, records, usage
 from ..timeutil import now_local, parse_local, utcnow
-from . import llm
+from . import llm, tools
 
 log = logging.getLogger(__name__)
 
@@ -48,7 +48,7 @@ PROMPT = """当前用户本地时间：{now_str}。
 
 动作提取规则：
 - 只在邮件里给出了明确具体事项（截止日期、面试/会议时间、明确账单金额与还款日等）时才生成 actions；只是普通进度通知或没给具体金额/时间的，actions 留 []，绝不编造数字或时间。
-- create_reminder 的 at 必须晚于当前时间；add_list_items 不要用「今天/这几天」当 list 名。
+- create_reminder 的 at 必须晚于当前时间，title 和 note 禁止写「今天/今晚/明天/后天」等相对日期词（写纯事项名和具体月日如「12月20日 20:00 截止」）；add_list_items 不要用「今天/这几天」当 list 名。
 - 没有重要邮件时输出 {{"emails": [], "actions": []}}。
 
 {emails}
@@ -110,9 +110,19 @@ def _sanitize_actions(raw_actions: list, user: User) -> list[dict]:
                 continue
             if dt <= now_l:
                 continue
+            note = str(args.get("note") or "").strip()[:200]
+            try:
+                tools.validate_reminder_text(title, "", one_time=True, kind="notify")
+            except tools.ToolError:
+                continue
+            if note:
+                try:
+                    tools.validate_reminder_text(title, note, one_time=True, kind="notify")
+                except tools.ToolError:
+                    note = ""
             clean_args = {"title": title, "at": dt.strftime("%Y-%m-%d %H:%M")}
-            if args.get("note"):
-                clean_args["note"] = str(args["note"]).strip()[:200]
+            if note:
+                clean_args["note"] = note
         elif tool == "add_list_items":
             items = [str(x).strip()[:200] for x in (args.get("items") or []) if str(x or "").strip()]
             if not items:
