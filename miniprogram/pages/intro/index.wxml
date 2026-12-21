@@ -1,119 +1,134 @@
 <view class="page intro">
-  <!-- 顶部品牌与定位卡 -->
-  <view class="card intro-hero rise">
-    <view class="row intro-hero-head">
-      <view class="intro-badge">
-        <image class="intro-mascot" src="{{avatarHappy}}" mode="aspectFit" aria-label="{{agentName}}" />
+  <!-- 顶部品牌定位卡：暖象牙渐层 + 软陶萌柴 + 三步极简认知流 -->
+  <view class="intro-hero rise">
+    <view class="intro-hero-top">
+      <view class="grow min0">
+        <view class="intro-kicker">Foldie {{agentName}}</view>
+        <view class="intro-hero-title">微信里的全能小助理</view>
+        <view class="intro-hero-sub">服务号随口聊 · 小程序看全貌 · 双端互通</view>
       </view>
-      <view class="grow">
-        <view class="t-micro c-accent intro-kicker">Foldie 记事柴</view>
-        <view class="t-heading intro-title">住在微信里的全能助理</view>
+      <view class="intro-hero-art">
+        <image class="intro-hero-mascot" src="{{avatarHappy}}" mode="aspectFit" aria-label="{{agentName}}" />
       </view>
     </view>
-    <view class="t-body c-2 intro-lead">不只是闹钟和备忘。连上邮箱、发句语音、转篇文章或截图——邮件账单、联网调研、导 Word 与家人提醒，都交给{{agentName}}。</view>
-    <view class="intro-pills">
-      <text class="tag tag-accent">服务号随口聊</text>
-      <text class="tag">小程序看全貌</text>
-      <text class="tag">双端自动互通</text>
-    </view>
-  </view>
 
-  <!-- 核心王牌能力（可一键试用或直达配置页） -->
-  <view class="section-head intro-sec-head rise rise-1">
-    <text class="section-title">核心能力</text>
-    <text class="t-caption c-2">点例句直接带进聊天试</text>
-  </view>
-
-  <view
-    wx:for="{{highlights}}"
-    wx:key="key"
-    class="card intro-card {{item.tone}} rise rise-{{index < 4 ? index + 1 : 5}}"
-  >
-    <view class="row intro-card-head">
-      <view class="icon-tile intro-card-tile">
-        <image class="clay" src="/assets/clay/{{item.clay}}.png" mode="aspectFit" />
-      </view>
-      <view class="grow intro-card-meta">
-        <view class="row intro-card-top">
-          <text class="t-title intro-card-title">{{item.title}}</text>
-          <text wx:if="{{item.badge}}" class="tag {{item.badgeAccent ? 'tag-accent' : ''}} intro-card-tag">{{item.badge}}</text>
+    <view class="intro-flow">
+      <view wx:for="{{flow}}" wx:key="num" class="intro-flow-step">
+        <view class="intro-flow-head">
+          <text class="intro-flow-num num">{{item.num}}</text>
+          <text class="intro-flow-title">{{item.title}}</text>
         </view>
-        <view class="t-caption c-2 intro-card-sub">{{item.subtitle}}</view>
-      </view>
-    </view>
-
-    <view class="intro-points">
-      <view wx:for="{{item.points}}" wx:for-item="pt" wx:key="*this" class="intro-point">
-        <view class="intro-dot"></view>
-        <text class="grow t-caption intro-point-text">{{pt}}</text>
-      </view>
-    </view>
-
-    <view
-      wx:if="{{item.prompt}}"
-      class="intro-say row"
-      hover-class="pressed"
-      hover-stay-time="80"
-      data-prompt="{{item.prompt}}"
-      bindtap="onTryPrompt"
-      aria-role="button"
-      aria-label="试试这样说：{{item.prompt}}"
-    >
-      <text class="t-micro c-3 intro-say-k">试试说</text>
-      <text class="grow t-caption intro-say-v ellipsis">“{{item.prompt}}”</text>
-      <text class="t-micro c-accent intro-say-go">去试 ›</text>
-    </view>
-
-    <view wx:if="{{item.actionLabel}}" class="intro-card-foot row">
-      <view class="grow"></view>
-      <button
-        class="btn btn-soft btn-small"
-        hover-class="btn-pressed"
-        data-url="{{item.actionUrl}}"
-        data-tab="{{item.actionTab}}"
-        bindtap="onAction"
-      >{{item.actionLabel}}</button>
-    </view>
-  </view>
-
-  <!-- 安全与边界 -->
-  <view class="card intro-safe">
-    <view class="row intro-safe-head">
-      <view class="icon-tile tone-sage"><image class="clay" src="/assets/clay/activity.png" mode="aspectFit" /></view>
-      <view class="grow intro-safe-body">
-        <view class="t-title">先问再做 · 步步可撤</view>
-        <view class="t-caption c-2">从外部邮件、网页、图片提取到改动或发回信前，都会先弹确认卡等你点「好」；所有动作可在「做过的事」里追溯并一键撤销。</view>
+        <view class="intro-flow-sub">{{item.sub}}</view>
       </view>
     </view>
   </view>
 
-  <!-- 场景图览（横向滑动查看原有 6 张场景示意图，点开看大图） -->
-  <view class="section-head intro-sec-head">
-    <text class="section-title">场景图解</text>
-    <text class="t-caption c-2">左右滑动 · 点图放大</text>
+  <!-- 场景图解画廊：前置呈现，一图看懂核心玩法 -->
+  <view class="intro-sec-head rise rise-1">
+    <text class="intro-sec-title">一图看懂怎么用</text>
+    <text class="t-micro c-3">左滑翻看 · 点图放大</text>
   </view>
-  <scroll-view class="intro-gallery" scroll-x enhanced show-scrollbar="{{false}}">
+  <scroll-view class="intro-gallery rise rise-1" scroll-x enhanced show-scrollbar="{{false}}">
     <view class="intro-gallery-row">
-      <image
+      <view
         wx:for="{{shots}}"
         wx:key="*this"
-        class="intro-shot"
-        src="{{item}}"
-        mode="widthFix"
-        lazy-load
+        class="intro-shot-wrap"
+        hover-class="press-scale"
+        hover-stay-time="80"
         data-src="{{item}}"
         bindtap="onPreview"
+        aria-role="button"
         aria-label="功能介绍场景图第 {{index + 1}} 张，点开查看大图"
-      />
+      >
+        <image class="intro-shot" src="{{item}}" mode="widthFix" lazy-load />
+      </view>
     </view>
   </scroll-view>
 
-  <!-- 底部入口 -->
-  <view class="intro-foot">
-    <button class="btn btn-ink btn-large btn-block" hover-class="btn-pressed" bindtap="goChat">去聊天试试</button>
+  <!-- 6 大核心能力：2×3 精致软陶 Bento 网格 -->
+  <view class="intro-sec-head rise rise-2">
+    <text class="intro-sec-title">核心能力</text>
+    <text class="t-micro c-3">点击卡片直达</text>
+  </view>
+  <view class="intro-bento rise rise-2">
+    <view
+      wx:for="{{bento}}"
+      wx:key="key"
+      class="card intro-tile {{item.tone}}"
+      hover-class="pressed"
+      hover-stay-time="80"
+      data-url="{{item.actionUrl}}"
+      data-tab="{{item.actionTab}}"
+      bindtap="onAction"
+      aria-role="link"
+      aria-label="{{item.title}}，{{item.desc}}"
+    >
+      <view class="intro-tile-top">
+        <view class="icon-tile intro-tile-ico">
+          <image class="clay" src="/assets/clay/{{item.clay}}.png" mode="aspectFit" />
+        </view>
+        <text wx:if="{{item.badge}}" class="intro-tile-badge">{{item.badge}}</text>
+      </view>
+      <view class="intro-tile-title">{{item.title}}</view>
+      <view class="intro-tile-desc">{{item.desc}}</view>
+      <view class="intro-tile-foot">
+        <text class="intro-tile-cta">{{item.actionLabel}}</text>
+        <text class="intro-tile-arrow">›</text>
+      </view>
+    </view>
+  </view>
+
+  <!-- 一句话直接试试：完整例句不截断，点一下带进聊天 -->
+  <view class="intro-sec-head rise rise-3">
+    <text class="intro-sec-title">试试这样说</text>
+    <text class="t-micro c-3">点一句带进聊天</text>
+  </view>
+  <view class="card intro-prompts rise rise-3">
+    <view
+      wx:for="{{prompts}}"
+      wx:key="key"
+      class="cell intro-prompt-row {{index ? 'line' : ''}}"
+      hover-class="pressed"
+      hover-stay-time="80"
+      data-prompt="{{item.text}}"
+      bindtap="onTryPrompt"
+      aria-role="button"
+      aria-label="试试说：{{item.text}}"
+    >
+      <text class="intro-prompt-tag {{item.tone}}">{{item.tag}}</text>
+      <text class="grow intro-prompt-text">“{{item.text}}”</text>
+      <text class="intro-prompt-go">去试</text>
+    </view>
+  </view>
+
+  <!-- 安全与可撤销保障 -->
+  <view
+    class="card intro-safe rise rise-4"
+    hover-class="pressed"
+    hover-stay-time="80"
+    bindtap="openActivity"
+    aria-role="link"
+    aria-label="先问再做，步步可撤，点开查看做过的事"
+  >
+    <view class="row intro-safe-row">
+      <view class="icon-tile tone-sage intro-safe-ico">
+        <image class="clay" src="/assets/clay/activity.png" mode="aspectFit" />
+      </view>
+      <view class="grow min0">
+        <view class="intro-safe-title">先问再做 · 步步可撤</view>
+        <view class="intro-safe-desc">邮件、网页与截图改动均先弹确认卡，所有动作随时可一键撤销</view>
+      </view>
+      <image class="cell-chevron" src="/assets/icons/chevron.svg" mode="aspectFit" />
+    </view>
+  </view>
+
+  <!-- 底部操作区 -->
+  <view class="intro-foot rise rise-5">
+    <button class="btn btn-large btn-block intro-cta-main" hover-class="btn-pressed" bindtap="goChat">开始和{{agentName}}聊聊</button>
     <view class="row intro-foot-sub">
-      <button class="btn btn-soft btn-small grow" hover-class="btn-pressed" bindtap="goMail">去连接邮箱</button>
-      <button class="btn btn-soft btn-small grow" hover-class="btn-pressed" bindtap="goLibrary">浏览全部功能</button>
+      <button class="btn btn-small grow intro-cta-sub" hover-class="btn-pressed" bindtap="goMail">连接邮箱</button>
+      <button class="btn btn-small grow intro-cta-sub" hover-class="btn-pressed" bindtap="goLibrary">浏览全部功能</button>
     </view>
   </view>
 </view>

@@ -1,181 +1,301 @@
+/* 功能介绍（玩法指南）：暖象牙品牌头卡 + 前置场景画廊 + 2×3 软陶 Bento + 完整例句卡 */
 .intro {
-  padding-bottom: calc(64rpx + env(safe-area-inset-bottom));
+  padding-top: 20rpx;
+  padding-bottom: calc(68rpx + env(safe-area-inset-bottom));
 }
+.min0 { min-width: 0; }
 
-/* 顶部品牌与定位 */
+/* ---------- 顶部品牌定位卡（与会员页统一暖象牙渐层体系） ---------- */
 .intro-hero {
-  padding: 28rpx 28rpx 26rpx;
+  padding: 30rpx 30rpx 26rpx;
+  border-radius: var(--radius-xl);
+  background: linear-gradient(155deg, #FFFFFF 0%, #FDF4EB 100%);
+  box-shadow: 0 0 0 1rpx rgba(224, 122, 47, 0.22), 0 12rpx 32rpx rgba(31, 36, 51, 0.05);
+  overflow: hidden;
 }
-.intro-hero-head {
+.intro-hero-top {
+  display: flex;
   align-items: center;
+  gap: 20rpx;
 }
-.intro-badge {
-  width: 108rpx;
-  height: 108rpx;
-  margin-right: 22rpx;
-  flex: none;
-  border-radius: 30rpx;
+.intro-kicker {
+  display: inline-block;
+  padding: 6rpx 16rpx;
+  border-radius: 999rpx;
   background: var(--accent-soft);
+  color: var(--accent-ink);
+  font-size: 22rpx;
+  font-weight: 600;
+  line-height: 1.25;
+}
+.intro-hero-title {
+  margin-top: 14rpx;
+  font-size: 42rpx;
+  font-weight: 600;
+  line-height: 1.22;
+  letter-spacing: -0.01em;
+  color: var(--ink);
+}
+.intro-hero-sub {
+  margin-top: 8rpx;
+  font-size: 23rpx;
+  line-height: 1.45;
+  color: var(--ink-2);
+}
+.intro-hero-art {
+  flex: none;
+  width: 112rpx;
+  height: 112rpx;
+  border-radius: 28rpx;
+  background: rgba(255, 255, 255, 0.82);
+  box-shadow: 0 4rpx 16rpx rgba(224, 122, 47, 0.10);
   display: flex;
   align-items: center;
   justify-content: center;
 }
-.intro-mascot {
-  width: 82rpx;
-  height: 82rpx;
+.intro-hero-mascot {
+  width: 88rpx;
+  height: 88rpx;
 }
-.intro-kicker {
-  font-weight: 600;
-}
-.intro-title {
-  margin-top: 2rpx;
-}
-.intro-lead {
-  margin-top: 18rpx;
-}
-.intro-pills {
-  display: flex;
-  flex-wrap: wrap;
+
+/* 三步流程条 */
+.intro-flow {
+  margin-top: 26rpx;
+  padding-top: 22rpx;
+  border-top: 1rpx solid rgba(31, 36, 51, 0.07);
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 12rpx;
-  margin-top: 18rpx;
 }
-
-.intro-sec-head {
-  margin-top: 36rpx;
-  margin-bottom: 16rpx;
-}
-
-/* 能力卡片 */
-.intro-card {
-  margin-bottom: 20rpx;
-  padding: 26rpx 26rpx 24rpx;
-}
-.intro-card-head {
-  align-items: flex-start;
-}
-.intro-card-tile {
-  width: 84rpx;
-  height: 84rpx;
-  margin-right: 20rpx;
-  border-radius: 24rpx;
-  flex: none;
-}
-.intro-card-tile .clay {
-  width: 58rpx;
-  height: 58rpx;
-}
-.intro-card-meta {
+.intro-flow-step {
   min-width: 0;
 }
-.intro-card-top {
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 10rpx;
-}
-.intro-card-title {
-  line-height: 1.35;
-}
-.intro-card-tag {
-  flex: none;
-}
-.intro-card-sub {
-  margin-top: 4rpx;
-}
-
-.intro-points {
-  margin-top: 18rpx;
-  padding-top: 16rpx;
-  border-top: 1rpx solid var(--line);
-}
-.intro-point {
+.intro-flow-head {
   display: flex;
-  align-items: flex-start;
-  margin-bottom: 10rpx;
+  align-items: baseline;
+  gap: 6rpx;
 }
-.intro-point:last-child {
-  margin-bottom: 0;
+.intro-flow-num {
+  font-size: 20rpx;
+  font-weight: 700;
+  color: var(--accent);
 }
-.intro-dot {
-  width: 10rpx;
-  height: 10rpx;
-  margin: 14rpx 14rpx 0 4rpx;
-  border-radius: 999rpx;
-  background: var(--tone);
-  flex: none;
-}
-.intro-point-text {
-  color: var(--ink);
-  line-height: 1.55;
-}
-
-.intro-say {
-  margin-top: 18rpx;
-  padding: 14rpx 18rpx;
-  border-radius: var(--radius-m);
-  background: var(--paper);
-  gap: 12rpx;
-}
-.intro-say-k {
-  flex: none;
-  font-weight: 500;
-}
-.intro-say-v {
-  color: var(--ink);
-}
-.intro-say-go {
-  flex: none;
+.intro-flow-title {
+  font-size: 24rpx;
   font-weight: 600;
+  color: var(--ink);
+  white-space: nowrap;
+}
+.intro-flow-sub {
+  margin-top: 4rpx;
+  font-size: 20rpx;
+  line-height: 1.35;
+  color: var(--ink-3);
+  white-space: nowrap;
 }
 
-.intro-card-foot {
-  margin-top: 16rpx;
+/* ---------- 分区标题 ---------- */
+.intro-sec-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  margin: 40rpx 6rpx 18rpx;
+}
+.intro-sec-title {
+  font-size: 30rpx;
+  font-weight: 600;
+  color: var(--ink);
 }
 
-/* 安全说明 */
-.intro-safe {
-  margin-top: 8rpx;
-  padding: 24rpx 26rpx;
-}
-.intro-safe-head {
-  align-items: flex-start;
-}
-.intro-safe-body {
-  margin-left: 20rpx;
-}
-.intro-safe-body .t-caption {
-  margin-top: 6rpx;
-  line-height: 1.55;
-}
-
-/* 场景图解横向画廊 */
+/* ---------- 场景图解横向画廊 ---------- */
 .intro-gallery {
   margin: 0 -32rpx;
-  padding: 0 32rpx;
-  box-sizing: border-box;
+  width: calc(100% + 64rpx);
   white-space: nowrap;
 }
 .intro-gallery-row {
   display: inline-flex;
   gap: 20rpx;
-  padding-right: 32rpx;
+  padding: 4rpx 32rpx 14rpx;
+}
+.intro-shot-wrap {
+  flex: none;
+  width: 396rpx;
+  border-radius: 26rpx;
+  overflow: hidden;
+  background: var(--card);
+  box-shadow: 0 0 0 1rpx rgba(31, 36, 51, 0.07), 0 10rpx 26rpx rgba(31, 36, 51, 0.06);
 }
 .intro-shot {
-  width: 440rpx;
-  flex: none;
+  width: 100%;
   display: block;
-  border-radius: var(--radius-l);
-  background: var(--sunk);
-  box-shadow: var(--shadow-1);
 }
 
-/* 底部入口 */
+/* ---------- 2×3 软陶 Bento 能力网格 ---------- */
+.intro-bento {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18rpx;
+}
+.intro-tile {
+  padding: 24rpx 22rpx 20rpx;
+  border-radius: var(--radius-xl);
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  transition: background-color 140ms var(--ease);
+}
+.intro-tile-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10rpx;
+}
+.intro-tile-ico {
+  width: 74rpx;
+  height: 74rpx;
+  border-radius: 22rpx;
+}
+.intro-tile-ico .clay {
+  width: 52rpx;
+  height: 52rpx;
+}
+.intro-tile-badge {
+  flex: none;
+  padding: 4rpx 14rpx;
+  border-radius: 999rpx;
+  background: var(--tone-soft);
+  color: var(--tone-ink);
+  font-size: 20rpx;
+  font-weight: 600;
+  line-height: 1.35;
+}
+.intro-tile-title {
+  margin-top: 20rpx;
+  font-size: 30rpx;
+  font-weight: 600;
+  line-height: 1.3;
+  color: var(--ink);
+}
+.intro-tile-desc {
+  margin-top: 8rpx;
+  font-size: 23rpx;
+  line-height: 1.5;
+  color: var(--ink-2);
+}
+.intro-tile-foot {
+  margin-top: auto;
+  padding-top: 18rpx;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.intro-tile-cta {
+  font-size: 23rpx;
+  font-weight: 600;
+  color: var(--tone-ink);
+}
+.intro-tile-arrow {
+  font-size: 28rpx;
+  line-height: 1;
+  color: var(--tone-ink);
+  opacity: 0.72;
+}
+
+/* ---------- 试试这样说：完整例句卡 ---------- */
+.intro-prompts {
+  border-radius: var(--radius-xl);
+}
+.cell.intro-prompt-row {
+  min-height: 92rpx;
+  padding: 20rpx 24rpx;
+  gap: 14rpx;
+}
+.cell.intro-prompt-row.line::before {
+  left: 24rpx;
+}
+.intro-prompt-tag {
+  flex: none;
+  padding: 4rpx 14rpx;
+  border-radius: 999rpx;
+  background: var(--tone-soft);
+  color: var(--tone-ink);
+  font-size: 21rpx;
+  font-weight: 600;
+  line-height: 1.35;
+}
+.intro-prompt-text {
+  font-size: 26rpx;
+  line-height: 1.45;
+  color: var(--ink);
+}
+.intro-prompt-go {
+  flex: none;
+  padding: 6rpx 16rpx;
+  border-radius: 999rpx;
+  background: var(--accent-soft);
+  color: var(--accent-ink);
+  font-size: 22rpx;
+  font-weight: 600;
+  line-height: 1.3;
+}
+
+/* ---------- 安全可撤保障 ---------- */
+.intro-safe {
+  margin-top: 24rpx;
+  border-radius: var(--radius-xl);
+}
+.intro-safe-row {
+  padding: 22rpx 24rpx;
+  align-items: center;
+  gap: 18rpx;
+}
+.intro-safe-ico {
+  width: 68rpx;
+  height: 68rpx;
+  border-radius: 20rpx;
+}
+.intro-safe-ico .clay {
+  width: 48rpx;
+  height: 48rpx;
+}
+.intro-safe-title {
+  font-size: 28rpx;
+  font-weight: 600;
+  line-height: 1.35;
+  color: var(--ink);
+}
+.intro-safe-desc {
+  margin-top: 4rpx;
+  font-size: 23rpx;
+  line-height: 1.45;
+  color: var(--ink-2);
+}
+
+/* ---------- 底部操作区 ---------- */
 .intro-foot {
-  margin-top: 36rpx;
+  margin-top: 34rpx;
+}
+button.btn.intro-cta-main {
+  height: 96rpx !important;
+  border-radius: 26rpx !important;
+  background: linear-gradient(135deg, #E8843A 0%, #D46522 100%) !important;
+  color: #FFFFFF !important;
+  box-shadow: 0 10rpx 24rpx rgba(224, 122, 47, 0.26);
+  font-size: 32rpx !important;
+  font-weight: 600 !important;
 }
 .intro-foot-sub {
   margin-top: 16rpx;
   gap: 16rpx;
 }
-.intro-foot-sub button.btn {
+button.btn.intro-cta-sub {
   flex: 1;
+  height: 82rpx !important;
+  border-radius: 22rpx !important;
+  background: var(--card) !important;
+  color: var(--ink) !important;
+  box-shadow: var(--shadow-1);
+  font-size: 26rpx !important;
+  font-weight: 600 !important;
 }
