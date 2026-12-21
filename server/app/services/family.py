@@ -99,7 +99,7 @@ async def leave(s: AsyncSession, user: User) -> None:
 async def share_list(s: AsyncSession, user: User, name: str) -> SharedList:
     m = await membership(s, user)
     if m is None:
-        raise FamilyError("还没有家庭。先在小程序「资料 → 家庭」里建一个、把家人拉进来")
+        raise FamilyError("还没有家庭。先在小程序「功能 → 家庭」里建一个、把家人拉进来")
     name = (name or "").strip()[:32]
     if not name:
         raise FamilyError("要说是哪个清单")

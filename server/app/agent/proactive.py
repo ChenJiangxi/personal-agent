@@ -44,20 +44,11 @@ def quiet_end_utc(user: User):
 
 
 async def signals(s: AsyncSession, user: User, since=None) -> list[str]:
-    """since：上次主动检查的时间（check 在改写 last_proactive_at 之前取好传进来）。"""
+    """since：上次主动检查的时间（check 在改写 last_proactive_at 之前取好传进来）。
+    不再重复预告接下来 3 小时内的常规提醒（它们到点会自动发、需要提前叫的走 remind_before_min），避免消耗服务号名额。"""
     now = utcnow()
     since = since or user.last_proactive_at or (now - timedelta(hours=6))
     out = []
-    soon = (
-        await s.execute(
-            select(Reminder).where(Reminder.user_id == user.id, Reminder.status == "active",
-                                   Reminder.kind.in_(("notify", "habit")),
-                                   Reminder.next_fire_at > now, Reminder.next_fire_at <= now + timedelta(hours=3))
-            .order_by(Reminder.next_fire_at).limit(5)
-        )
-    ).scalars().all()
-    if soon:
-        out.append("接下来 3 小时：" + "；".join(f"{human_time(r.next_fire_at, user.timezone)} {r.title}" for r in soon))
     pending = (
         await s.execute(
             select(func.count()).select_from(Occurrence).where(Occurrence.user_id == user.id, Occurrence.status == "missed",
@@ -177,7 +168,7 @@ async def check(s: AsyncSession, user: User, *, only_people: bool = False) -> st
     ok, _reason = await safety.check_ai_output(user, draft, scene=2)
     if not ok:
         return "suppressed"
-    if await delivery.oa_allowed(s, user, "extra") and await delivery.send_oa(s, user, draft):
+    if await delivery.oa_allowed(s, user, "extra") and await delivery.send_oa(s, user, delivery.keep_alive_note(user, draft)):
         s.add(Message(user_id=user.id, role="assistant", text=draft, channel="push"))
         await s.commit()
         return "sent:oa"

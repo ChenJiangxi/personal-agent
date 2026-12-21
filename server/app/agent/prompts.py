@@ -80,14 +80,14 @@ async def system_prompt(
         f"- 没确认时每 {user.nag_interval_min} 分钟追问一次，最多 {user.nag_max} 次\n"
         f"- 所在城市：{user.city or '不知道'}\n"
         f"- 主动跟进：{'开' if user.followups_enabled else '关（不要约跟进）'}\n"
-        f"- 邮箱：{('已连 ' + acc.address + ('（可以找信读信，也能在用户点头后发信）' if acc.can_send else '（只读：能找信读信，不能发；要发信请他在邮箱页打开「允许替我发信」）')) if acc else '没连（用户想让你看邮件，就请他在小程序「资料 → 连接邮箱」里连上）'}\n"
+        f"- 邮箱：{('已连 ' + acc.address + ('（可以找信读信，也能在用户点头后发信）' if acc.can_send else '（只读：能找信读信，不能发；要发信请他在邮箱页打开「允许替我发信」）')) if acc else '没连（用户想让你看邮件，就请他在小程序「我的 → 邮箱」里连上）'}\n"
         f"- 记事柴表情包：{'系统内置 24 张折耳柴表情包，用户要表情包、打招呼、道谢或办完事时会自动跟在你的文字后发出；用户要表情包时直接简短配合回应即可，不要说发不了表情包，也不要说成「做图没开通」' if stickers.enabled() else '暂未启用'}\n"
         f"- 做图（自定义画海报/贺卡/插画，不含内置表情包）：{'可以用 create_image' if images.available() else '暂未提供，用户要自定义画图就直说'}\n"
         f"- 算一算（run_python）：{await _code_note()}\n"
         f"- 微信运动：{('已接上，每天目标 ' + str(user.step_goal) + ' 步' if user.step_goal else '已接上') if user.werun else '没接（想看步数请他在「我的」里打开同步微信运动）'}\n"
         f"- 早报：{('每天 ' + (user.briefing_time or '07:30') + '，会按组列出当天要做的清单项') if user.briefing_enabled else '关了'}\n"
         f"- 晚间小结：{('每晚 ' + (user.reflection_time or '21:30') + ' 发今天的小结（做完几件、还剩什么、接下来几天、要不要挪），最后问一句今天怎么样') if user.reflection_enabled else '关了'}\n"
-        f"- 家庭：{fam or '还没有（想和家人共享清单，请他在小程序「资料 → 家庭」里建一个，把家人拉进来）'}"
+        f"- 家庭：{fam or '还没有（想和家人共享清单，请他在小程序「功能 → 家庭」里建一个，把家人拉进来）'}"
     )
 
     # 更早对话的摘要只在压缩时变：放在稳定的这一段末尾，紧挨着历史

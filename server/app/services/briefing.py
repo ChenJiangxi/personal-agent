@@ -22,7 +22,7 @@ log = logging.getLogger(__name__)
 INTRO_PROMPT = """你是用户的私人助理「{name}」，现在是早上，给用户写早报的开场白：1-2 句、60 字以内，像熟人发微信。
 挑今天最要紧的一两件说具体（重要新邮件、时间、人名、天气），别罗列；没什么事就轻松一点。不用问候语开头（前面已经有「{hello}」），不加表情。
 - 如果有「重要新邮件」，顺嘴先提最要紧的那封；
-- 有「空着的时间」又有「拖了几天的事」：建议在空着的那段先做其中一件，点名是哪件；
+- 只有当下面明确列出「拖了几天的」且有「空着的时间」时，才建议在空档先做其中一件并点名事项；若下面没有列出「拖了几天的」，绝对不要编造「拖了几天的那件」；
 - 降雨概率 50% 以上，提一句带伞；
 - 清单和邮件明细会列在开场白下面，不要再逐条念一遍。
 
@@ -177,6 +177,7 @@ async def build(s: AsyncSession, user: User, *, refresh_topics: bool = True, che
     from . import records
 
     todo = [g for g in await records.todo_day(s, user) if any(not i["done"] for i in g["items"])]
+    stale: list[str] = []
     if todo:
         slides.append({"type": "todo", "title": "今天要做", "groups": todo})
         facts.append("今天要做（按用户的分组）：" + records.render_todo(todo).replace("\n", " "))
@@ -184,9 +185,10 @@ async def build(s: AsyncSession, user: User, *, refresh_topics: bool = True, che
                  if not i["done"] and _late_days(i) >= STALE_DAYS]
         if stale:
             facts.append("拖了几天的：" + "；".join(stale[:3]))
-    gap = _free_gap(sched, local)
-    if gap:
-        facts.append("空着的时间：" + gap)
+    if stale:
+        gap = _free_gap(sched, local)
+        if gap:
+            facts.append("空着的时间：" + gap)
     steps = await _goal_steps(s, user)
     if steps:
         slides.append({"type": "goals", "title": "今天推进一步", "items": steps})
@@ -346,7 +348,7 @@ async def push(s: AsyncSession, user: User, b: Briefing) -> None:
         body = delivery.fit_oa(text, link)
         if body == text:
             body = text + "\n" + link
-        if await delivery.send_oa(s, user, body):
+        if await delivery.send_oa(s, user, delivery.keep_alive_note(user, body)):
             s.add(Message(user_id=user.id, role="assistant", text=text, channel="push", actions=mail_actions))
             user.last_proactive_at = utcnow()  # 刚打完早间招呼，不让 proactive 紧跟着再发一条
             sent = True

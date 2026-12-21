@@ -105,7 +105,7 @@ async def get_account(s: AsyncSession, user: User) -> MailAccount | None:
 async def require(s: AsyncSession, user: User) -> MailAccount:
     acc = await get_account(s, user)
     if acc is None:
-        raise MailError("还没连邮箱。在小程序「资料 → 连接邮箱」里用授权码连上就行")
+        raise MailError("还没连邮箱。在小程序「我的 → 邮箱」里用授权码连上就行")
     return acc
 
 
@@ -421,7 +421,7 @@ async def _run(s: AsyncSession, acc: MailAccount, fn, *args):
         secret = decrypt(acc.secret_enc)
     except Exception as e:  # noqa: BLE001  换过 DATA_KEY / JWT_SECRET
         await _mark(acc.id, "error", "要重新连一次邮箱")
-        raise MailAuthError("邮箱要重新连一次（在「资料 → 连接邮箱」里）") from e
+        raise MailAuthError("邮箱要重新连一次（在「我的 → 邮箱」里）") from e
     try:
         result = await asyncio.to_thread(fn, _snap(acc), secret, *args)
     except MailAuthError as e:
@@ -461,7 +461,7 @@ async def read(s: AsyncSession, user: User, uid: str) -> dict:
 async def send(s: AsyncSession, user: User, to: list[str], subject: str, body: str, reply_uid: str = "") -> None:
     acc = await require(s, user)
     if not acc.can_send:
-        raise MailError("邮箱现在是只读的。要我替你发信，先在小程序「资料 → 邮箱」里打开「允许替我发信」")
+        raise MailError("邮箱现在是只读的。要我替你发信，先在小程序「我的 → 邮箱」里打开「允许替我发信」")
     to = [a for _, a in getaddresses(to) if re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", a or "")]
     if not to:
         raise MailError("收件人地址不对")

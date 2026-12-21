@@ -107,7 +107,7 @@ TOOLS = [
     ),
     _fn(
         "update_settings",
-        "改用户设置：追问间隔和次数、是否主动跟进、所在城市、怎么称呼用户。",
+        "改用户设置：追问间隔和次数、是否主动跟进、所在城市、怎么称呼用户，以及早报、晚间小结、主动消息和免打扰的开关与时间。",
         {
             "nag_interval_min": {"type": "integer", "minimum": 1, "maximum": 240, "description": "没确认时隔几分钟追问"},
             "nag_max": {"type": "integer", "minimum": 0, "maximum": 5, "description": "最多追问几次，0 为不追问"},
@@ -115,6 +115,13 @@ TOOLS = [
             "city": {"type": "string", "description": "用户所在城市，查天气用"},
             "user_title": {"type": "string", "maxLength": 8,
                            "description": "用户希望你怎么称呼他，如「老大」「小王」；用户说别这么叫了就传空字符串"},
+            "briefing": {"type": "boolean", "description": "是否开启每天早报"},
+            "briefing_time": {"type": "string", "description": "早报时间，HH:MM（24 小时制，如 08:00）"},
+            "reflection": {"type": "boolean", "description": "是否开启每晚小结/复盘"},
+            "reflection_time": {"type": "string", "description": "晚间小结时间，HH:MM（24 小时制，如 21:30）"},
+            "proactive": {"type": "boolean", "description": "是否允许平时主动发提示消息"},
+            "quiet_start": {"type": "string", "description": "免打扰开始时间，HH:MM（如 23:00）"},
+            "quiet_end": {"type": "string", "description": "免打扰结束时间，HH:MM（如 08:00）"},
         },
         [],
     ),
@@ -306,6 +313,16 @@ async def snooze_occurrence(s, user, args):
     }
 
 
+_HHMM_RE = re.compile(r"^([01]\d|2[0-3]):[0-5]\d$")
+
+
+def _hhmm(val: str, label: str) -> str:
+    s = str(val).strip()
+    if not _HHMM_RE.match(s):
+        raise ToolError(f"{label}时间格式不对：{s}，要 24 小时制 HH:MM（如 08:00）")
+    return s
+
+
 async def update_settings(s, user, args):
     if args.get("nag_interval_min") is not None:
         user.nag_interval_min = max(1, min(240, int(args["nag_interval_min"])))
@@ -322,9 +339,36 @@ async def update_settings(s, user, args):
             raise ToolError(str(e)) from None
     if args.get("user_title") is not None:
         user.user_title = str(args["user_title"]).strip()[:8] or None
+    if args.get("briefing") is not None:
+        user.briefing_enabled = bool(args["briefing"])
+    if args.get("briefing_time"):
+        user.briefing_time = _hhmm(args["briefing_time"], "早报")
+    if args.get("reflection") is not None:
+        user.reflection_enabled = bool(args["reflection"])
+    if args.get("reflection_time"):
+        user.reflection_time = _hhmm(args["reflection_time"], "晚间小结")
+    if args.get("proactive") is not None:
+        user.proactive_enabled = bool(args["proactive"])
+    if args.get("quiet_start"):
+        user.quiet_start = _hhmm(args["quiet_start"], "免打扰开始")
+    if args.get("quiet_end"):
+        user.quiet_end = _hhmm(args["quiet_end"], "免打扰结束")
     await s.flush()
-    return {"ok": True, "nag_interval_min": user.nag_interval_min, "nag_max": user.nag_max,
-            "followups": user.followups_enabled, "city": user.city, "user_title": user.user_title or ""}, None
+    return {
+        "ok": True,
+        "nag_interval_min": user.nag_interval_min,
+        "nag_max": user.nag_max,
+        "followups": user.followups_enabled,
+        "city": user.city,
+        "user_title": user.user_title or "",
+        "briefing": user.briefing_enabled,
+        "briefing_time": user.briefing_time,
+        "reflection": user.reflection_enabled,
+        "reflection_time": user.reflection_time,
+        "proactive": user.proactive_enabled,
+        "quiet_start": user.quiet_start,
+        "quiet_end": user.quiet_end,
+    }, None
 
 
 _EXECUTORS = {

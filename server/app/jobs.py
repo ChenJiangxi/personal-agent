@@ -620,6 +620,8 @@ async def consolidations() -> None:
             due.append(u.id)
 
     async def go(s, user):
+        from .services import memory
+
         filled = await memory.backfill_embeddings(s, user)  # 配上向量服务以前记的，补算向量
         keyed = await memory.backfill_keywords(s, user)  # 还没有检索词的补上
         await s.commit()
@@ -736,7 +738,7 @@ async def _run_task(task_id: int) -> None:
 
             result, _ = await safety.sanitize_ai_output(user, result, fallback=safety.BLOCKED_OUTPUT, scene=2)
             t.status, t.result, t.finished_at, t.progress = "done", result[:6000], utcnow(), "办完了"
-            # 结果存成一份文档：能在「记录 → 文档」里找回、导出 Word，之后也能接着改
+            # 结果存成一份文档：能在「功能 → 文档」里找回、导出 Word，之后也能接着改
             from .services import docs
 
             if result.strip():
@@ -758,7 +760,7 @@ async def _run_task(task_id: int) -> None:
             if channel is None:
                 from .services import inbox
 
-                await inbox.put(s, user, f"后台任务「{t.goal[:40]}」办完了，结果存成了文档，在「记录 → 文档」里。")
+                await inbox.put(s, user, f"后台任务「{t.goal[:40]}」办完了，结果存成了文档，在「功能 → 文档」里。")
             await s.commit()
     finally:
         _running_tasks.discard(task_id)

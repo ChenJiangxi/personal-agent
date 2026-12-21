@@ -19,8 +19,8 @@ class User(Base):
     oa_subscribed: Mapped[bool] = mapped_column(Boolean, default=False)
 
     timezone: Mapped[str] = mapped_column(String(64), default="Asia/Shanghai")
-    nag_interval_min: Mapped[int] = mapped_column(Integer, default=10)
-    nag_max: Mapped[int] = mapped_column(Integer, default=2)
+    nag_interval_min: Mapped[int] = mapped_column(Integer, default=20)
+    nag_max: Mapped[int] = mapped_column(Integer, default=1)
     city: Mapped[str | None] = mapped_column(String(64))
     lat: Mapped[float | None] = mapped_column(Float)
     lon: Mapped[float | None] = mapped_column(Float)

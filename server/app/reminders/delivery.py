@@ -96,17 +96,18 @@ async def mp_allowed(s: AsyncSession, user: User, kind: str, exclude_id: int | N
     return credits - 1 >= ahead
 
 
-async def _keep_alive(s: AsyncSession, user: User, text: str, exclude_id: int | None) -> str:
-    """这是窗口里最后一个名额、后面一周里还有提醒：请用户回一句，不然后面的到不了服务号（用户回话后名额重新算）。"""
-    if window_left(user) != 1 or "回我一句" in text:
+def keep_alive_note(user: User, text: str) -> str:
+    """这是服务号 48 小时窗口里最后一条主动名额：在末尾附一句轻量提示，避免用户无感断联。"""
+    if window_left(user) != 1 or "推送名额" in text:
         return text
-    n = await _ontime_ahead(s, user, utcnow() + timedelta(days=7), exclude_id)
-    if not n:
-        return text
-    note = f"\n（后面还有 {n} 个提醒，回我一句随便什么，我才能接着在这里叫你）"
+    note = "\n（这是服务号本轮最后一条主动消息，随便回我一句或发个表情，就能续满 5 条推送名额）"
     if len((text + note).encode("utf-8")) > 2048:
         return text
     return text + note
+
+
+async def _keep_alive(s: AsyncSession, user: User, text: str, exclude_id: int | None) -> str:
+    return keep_alive_note(user, text)
 
 
 def open_window(user: User) -> None:
@@ -287,7 +288,7 @@ async def deliver(s: AsyncSession, user: User, r: Reminder, occ: Occurrence, *, 
     token = _net_error.set(False)
     try:
         if await oa_allowed(s, user, kind, exclude_id=r.id) and await send_oa(
-                s, user, await _keep_alive(s, user, oa_text, r.id) if kind == "ontime" else oa_text, ai=False):
+                s, user, keep_alive_note(user, oa_text), ai=False):
             channel = "oa"
         elif await mp_allowed(s, user, kind, exclude_id=r.id) and await send_mp(
                 s, user, _occ_page(occ), compose_mp(r, occ, nag, user)):
@@ -336,7 +337,7 @@ async def send_free(s: AsyncSession, user: User, oa_text: str, page: str, mp_val
     """发一条不属于某次提醒的主动消息（家人状态通知、后台任务结果等），同样先服务号后订阅消息。
     record_always：发不出去也记进聊天记录（小程序里能看到结果卡片）。"""
     channel = None
-    if await oa_allowed(s, user, kind) and await send_oa(s, user, oa_text, ai=ai):
+    if await oa_allowed(s, user, kind) and await send_oa(s, user, keep_alive_note(user, oa_text), ai=ai):
         channel = "oa"
     elif await mp_allowed(s, user, kind) and await send_mp(s, user, page, mp_values):
         channel = "mp"

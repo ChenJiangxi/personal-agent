@@ -219,7 +219,7 @@ async def create(s: AsyncSession, user: User, title: str, trigger: dict, action:
         from . import mail
 
         if await mail.get_account(s, user) is None:
-            raise ValueError("还没连邮箱：请用户先在小程序「资料 → 邮箱」里连上")
+            raise ValueError("还没连邮箱：请用户先在小程序「我的 → 邮箱」里连上")
     a = Automation(user_id=user.id, title=(title or action).strip()[:60], trigger=t, action=action[:1000],
                    tools=_check_tools(tools), enabled=True)
     if t["type"] == "schedule":

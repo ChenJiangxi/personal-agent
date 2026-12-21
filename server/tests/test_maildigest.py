@@ -427,3 +427,93 @@ async def test_user_title_in_reminder_nag_and_evening(session, clock, user):
 
     text, _ = await evening.compose(session, user, ask=True, facts=[], name="柴柴")
     assert text.startswith("老大，今天过得怎么样")
+
+
+async def test_audit_fixes_consolidate_settings_proactive_keepalive_and_briefing(session, clock, user, monkeypatch):
+    import pytest
+    from app.agent import consolidate, proactive, tools
+    from app.models import Message, Reminder
+    from app.reminders import delivery
+    from app.services import briefing, ideas, memory
+
+    # 1. update_settings 支持对话中开关和改时间：早报、晚间小结、主动消息、免打扰
+    res, _ = await tools.update_settings(session, user, {
+        "briefing": False, "briefing_time": "08:15",
+        "reflection": False, "reflection_time": "22:00",
+        "proactive": False, "quiet_start": "23:30", "quiet_end": "07:30",
+    })
+    assert res["ok"] is True
+    assert (user.briefing_enabled, user.briefing_time) == (False, "08:15")
+    assert (user.reflection_enabled, user.reflection_time) == (False, "22:00")
+    assert (user.proactive_enabled, user.quiet_start, user.quiet_end) == (False, "23:30", "07:30")
+    with pytest.raises(tools.ToolError):
+        await tools.update_settings(session, user, {"briefing_time": "25:99"})
+
+    # 2. proactive.signals 不再重复预告未来 3 小时内的常规提醒
+    clock.set_local("2026-12-21 18:20")
+    session.add(Reminder(
+        user_id=user.id, title="挑圣诞装扮", kind="notify", status="active",
+        at=clock.now + timedelta(minutes=40), next_fire_at=clock.now + timedelta(minutes=40), timezone=user.timezone,
+    ))
+    await session.commit()
+    sigs = await proactive.signals(session, user, since=clock.now - timedelta(hours=2))
+    assert not any("挑圣诞装扮" in s for s in sigs)
+
+    # 3. delivery.keep_alive_note 在服务号最后 1 条名额时触发（即使文案本身含「回我一句」）
+    user.oa_openid = "oa-ka"
+    user.oa_subscribed = True
+    user.oa_window_opened_at = clock.now - timedelta(hours=1)
+    user.oa_window_sent = 4  # window_left == 1
+    out_ka = delivery.keep_alive_note(user, "⏰ 吃药\n\n做完回我一句「好了」")
+    assert "续满 5 条推送名额" in out_ka
+    user.oa_window_sent = 2  # window_left == 3
+    assert "续满 5 条推送名额" not in delivery.keep_alive_note(user, "⏰ 吃药")
+
+    # 4. 空待办生成早报时不向模型注入「空着的时间」，避免编造「拖了几天的那件」
+    captured_prompts = []
+
+    async def fake_brief_llm(messages, model=None):
+        captured_prompts.append(messages[0]["content"])
+        return "今天清静，按自己的节奏来。"
+
+    async def fake_ideas(s, u):
+        return []
+
+    monkeypatch.setattr(briefing, "_weather", lambda u: __import__("asyncio").sleep(0, result={
+        "city": "上海", "text": "晴", "low": 2, "high": 9, "rain_chance": 10
+    }))
+    monkeypatch.setattr(maildigest.llm, "complete", fake_brief_llm)
+    monkeypatch.setattr(ideas, "generate", fake_ideas)
+    clock.set_local("2026-12-21 08:05")
+    await briefing.build(session, user, refresh_topics=False, check_mail=False)
+    assert captured_prompts and "- 空着的时间：" not in captured_prompts[0]
+    assert "绝对不要编造" in captured_prompts[0]
+
+    # 5. consolidations 补全 memory 导入后可正常执行不报 NameError
+    clock.set_local("2026-12-22 03:05")
+    session.add(Message(user_id=user.id, role="user", text="hi", channel="oa", created_at=clock.now - timedelta(hours=2)))
+    await session.commit()
+    ran = []
+
+    async def fake_bf_emb(s, u):
+        ran.append("emb")
+        return 0
+
+    async def fake_bf_kw(s, u):
+        ran.append("kw")
+        return 0
+
+    async def fake_cons(s, u):
+        ran.append("cons")
+        return {"merged": 0}
+
+    monkeypatch.setattr(memory, "backfill_embeddings", fake_bf_emb)
+    monkeypatch.setattr(memory, "backfill_keywords", fake_bf_kw)
+    monkeypatch.setattr(consolidate, "consolidate", fake_cons)
+    dispatched_fns = []
+    monkeypatch.setattr(jobs, "_dispatch", lambda uids, fn, kind: dispatched_fns.append((list(uids), fn, kind)))
+    await jobs.consolidations()
+    assert len(dispatched_fns) == 1 and user.id in dispatched_fns[0][0]
+    await dispatched_fns[0][1](session, user)
+    assert ran == ["emb", "kw", "cons"]
+    assert user.last_consolidated_on == "2026-12-22"
