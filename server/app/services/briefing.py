@@ -115,14 +115,15 @@ async def build(s: AsyncSession, user: User, *, refresh_topics: bool = True, che
     local = now_local(tz)
     hour = local.hour
     hello_base = "早上好" if hour < 11 else ("中午好" if hour < 13 else ("下午好" if hour < 17 else "晚上好"))
-    hello = f"{user.user_title}，{hello_base}" if user.user_title else hello_base
+    greet_push = f"{user.user_title}，{hello_base}" if user.user_title else hello_base
     weather = await _weather(user)
     from . import topics, werun
 
     steps_y = await werun.yesterday(s, user) if user.werun else None
     cover: dict = {
         "type": "cover",
-        "hello": hello,
+        "hello": hello_base,  # 小程序封面 .bf-hello 为 96rpx 大字，保持 3 字避免折行溢出
+        "user_title": user.user_title or "",
         "date_text": f"{local.month}月{local.day}日 周{WEEKDAY_CN[local.weekday()]}",
         "weather": weather,
         "steps_yesterday": steps_y,
@@ -217,7 +218,7 @@ async def build(s: AsyncSession, user: User, *, refresh_topics: bool = True, che
     if facts and not await usage.over_limit(s, user, 0.9):
         try:
             intro = (await llm.complete([{"role": "user", "content": INTRO_PROMPT.format(
-                name=agent_name_of(user), hello=hello, facts="\n".join(f"- {f}" for f in facts))}],
+                name=agent_name_of(user), hello=greet_push, facts="\n".join(f"- {f}" for f in facts))}],
                 model=llm.cheap_model()) or "").strip()
             await usage.add(s, user, 1)
         except Exception as e:  # noqa: BLE001
@@ -269,7 +270,10 @@ def _free_gap(sched: list[dict], local: datetime) -> str:
 def push_text(b: Briefing) -> str:
     """推到微信的早报正文：开场白 + 今天要做（⏰ 安排、⬜ 待办）+ 快到的日子和要付的钱。没有的不写。"""
     slides = {x.get("type"): x for x in (b.slides or [])}
-    hello = (slides.get("cover") or {}).get("hello") or "早上好"
+    cover = slides.get("cover") or {}
+    hello_base = cover.get("hello") or "早上好"
+    title = (cover.get("user_title") or "").strip()
+    hello = f"{title}，{hello_base}" if title and not hello_base.startswith(title) else hello_base
     lines = [f"{hello}。{b.intro}".strip()]
     sched = [x for x in (slides.get("schedule") or {}).get("items", []) if x.get("kind") != "followup"]
     items = [i for g in (slides.get("todo") or {}).get("groups", []) for i in g.get("items", [])]

@@ -317,7 +317,7 @@ async def send_heads_up(s: AsyncSession, user: User, r: Reminder) -> str | None:
     text = f"⏳ 还有 {mins} 分钟：{r.title}（{local:%H:%M}）" + (f"\n{r.lead_note}" if r.lead_note else "")
     channel = None
     # 正点那条也算在「后面的到点提醒」里，会给它留名额
-    if await oa_allowed(s, user, "heads_up") and await send_oa(s, user, text, ai=False):
+    if await oa_allowed(s, user, "heads_up") and await send_oa(s, user, keep_alive_note(user, text), ai=False):
         channel = "oa"
     else:
         if await mp_allowed(s, user, "heads_up") and await send_mp(

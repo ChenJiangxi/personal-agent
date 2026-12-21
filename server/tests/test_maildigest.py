@@ -347,6 +347,8 @@ async def test_morning_briefing_checks_mail_and_greets_with_user_title(session, 
     await session.commit()
 
     assert len(wechat.oa_texts) == 1
+    assert b.slides[0]["hello"] == "早上好"
+    assert b.slides[0]["user_title"] == "老大"
     sent_text = wechat.oa_texts[0][1]
     assert sent_text.startswith("老大，早上好。")
     assert "📧 顺手看了眼邮箱（1 封要关注）：" in sent_text

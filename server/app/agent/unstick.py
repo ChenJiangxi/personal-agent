@@ -89,7 +89,7 @@ async def deliver(s: AsyncSession, user: User, goal: Goal, result: AgentResult) 
     actions = [a for a in result.actions if a.get("type") == "proposal_created"]
     s.add(Message(user_id=user.id, role="assistant", text=text, channel="push", actions=actions or None))
     channel = "chat"
-    if await delivery.oa_allowed(s, user, "extra") and await delivery.send_oa(s, user, _oa_text(text, actions)):
+    if await delivery.oa_allowed(s, user, "extra") and await delivery.send_oa(s, user, delivery.keep_alive_note(user, _oa_text(text, actions))):
         channel = "oa"
     goal.last_checkin_at = utcnow()
     await s.commit()

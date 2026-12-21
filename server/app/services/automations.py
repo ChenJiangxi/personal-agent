@@ -621,7 +621,8 @@ async def execute(s: AsyncSession, user: User, run: AutomationRun) -> None:
     from ..wechat import menu_queries
 
     link = delivery.mp_link("看看", f"pages/automation/index?id={a.id}")
-    if in_quiet(user) or not await delivery.oa_allowed(s, user, "digest") or not await delivery.send_oa(s, user, menu_queries._with_link(msg, link)):
+    if (in_quiet(user) or not await delivery.oa_allowed(s, user, "digest")
+            or not await delivery.send_oa(s, user, delivery.keep_alive_note(user, menu_queries._with_link(msg, link)))):
         log.info("用户 %s 免打扰或服务号窗口没开，自动化结果只记进聊天记录", user.id)
     s.add(Message(user_id=user.id, role="assistant", text=msg, channel="push",
                   actions=[{"type": "automation_ran", **out}]))

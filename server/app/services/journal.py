@@ -181,10 +181,9 @@ async def ask(s: AsyncSession, user: User) -> bool:
     text, replaced = await safety.sanitize_ai_output(user, text, fallback="今天过得怎么样？有空聊聊。", scene=2)
     if replaced:
         actions = []
-    out = delivery.fit_oa(text, delivery.mp_link("在小程序里看", "pages/board/index"))
-    if not wrote:
-        out += "\n" + delivery.mp_link("写日记", "pages/journal/index")
-    ok = await delivery.send_oa(s, user, out)
+    suffix = ("\n" + delivery.mp_link("写日记", "pages/journal/index")) if not wrote else ""
+    out = delivery.fit_oa(text, delivery.mp_link("在小程序里看", "pages/board/index"), suffix=suffix)
+    ok = await delivery.send_oa(s, user, delivery.keep_alive_note(user, out))
     if ok:
         if not wrote:
             user.reflection_sent_on = today_str(user)  # 接下来用户说的今天的事记进日记
