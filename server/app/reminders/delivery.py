@@ -21,7 +21,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from ..config import get_settings
 from ..models import Message, Occurrence, Reminder, User
-from ..services.users import credit_row
+from ..services.users import credit_row, credits as user_credits
 from ..timeutil import to_local, utcnow
 from ..wechat import mp, oa
 from ..wechat.client import WeChatAPIError
@@ -66,10 +66,9 @@ async def _ontime_ahead(s: AsyncSession, user: User, until, exclude_id: int | No
 
 
 async def _mp_credits(s: AsyncSession, user: User) -> int:
-    tid = get_settings().mp_reminder_template_id
-    if not (user.mp_openid and tid):
+    if not user.mp_openid:
         return 0
-    return (await credit_row(s, user.id, tid)).credits
+    return await user_credits(s, user.id)
 
 
 async def oa_allowed(s: AsyncSession, user: User, kind: str, exclude_id: int | None = None) -> bool:
@@ -209,15 +208,15 @@ def compose_oa(r: Reminder, occ: Occurrence, nag: bool, *, user_title: str | Non
         body = occ.content or r.title
         return fit_oa(body, mp_link("在小程序里看全文", _occ_page(occ)))
     if r.kind == "habit" and not nag:
-        return f"{prefix}今天的「{r.title}」打卡了吗？做完回我一句「打了」，或{link}"
+        return fit_oa(f"{prefix}今天的「{r.title}」打卡了吗？", "", suffix=f"做完回我一句「打了」，或{link}")
     note = f"\n{r.note}" if r.note else ""
     who = f"（{r.from_label}请我提醒你）" if r.from_label else ""
     if not nag:
         tail = f"\n\n做完回我一句「好了」，或{link}" if r.require_confirm else ""
-        return f"⏰ {r.title}{who}{note}{tail}"
+        return fit_oa(f"⏰ {r.title}{who}{note}", "", suffix=tail)
     if occ.nag_count == 0:
-        return f"{prefix}「{r.title}」还没确认，做完了吗？回我一句就行，或{link}"
-    return f"{prefix}再问一次：「{r.title}」搞定了吗？还要晚点的话，回我「十分钟后再提醒」。"
+        return fit_oa(f"{prefix}「{r.title}」还没确认，做完了吗？", "", suffix=f"回我一句就行，或{link}")
+    return fit_oa(f"{prefix}再问一次：「{r.title}」搞定了吗？还要晚点的话，回我「十分钟后再提醒」。", "")
 
 
 _GREET_PREFIX = re.compile(
@@ -317,7 +316,7 @@ async def send_heads_up(s: AsyncSession, user: User, r: Reminder) -> str | None:
     text = f"⏳ 还有 {mins} 分钟：{r.title}（{local:%H:%M}）" + (f"\n{r.lead_note}" if r.lead_note else "")
     channel = None
     # 正点那条也算在「后面的到点提醒」里，会给它留名额
-    if await oa_allowed(s, user, "heads_up") and await send_oa(s, user, keep_alive_note(user, text), ai=False):
+    if await oa_allowed(s, user, "heads_up") and await send_oa(s, user, keep_alive_note(user, fit_oa(text, "")), ai=False):
         channel = "oa"
     else:
         if await mp_allowed(s, user, "heads_up") and await send_mp(

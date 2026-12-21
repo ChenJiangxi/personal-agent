@@ -66,12 +66,12 @@ async def run_python(s: AsyncSession, user: User, args: dict):
         raise ToolError("没有代码")
     if len(code) > 20000:
         raise ToolError("代码太长了，拆成几步")
+    from .tools import parse_id
+
     inputs = []
     for i in (args.get("attachment_ids") or [])[:5]:
-        try:
-            att = await s.get(Attachment, int(i))
-        except (TypeError, ValueError):
-            att = None
+        pid = parse_id(i, "a")
+        att = await s.get(Attachment, pid) if pid is not None else None
         if att is None or att.user_id != user.id:
             raise ToolError(f"找不到附件 {i}")
         data = media.read_bytes(att)

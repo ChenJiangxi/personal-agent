@@ -142,16 +142,30 @@ async def process(s: AsyncSession, user: User, r: Recording) -> None:
     r.doc_id = d.id
     r.status, r.finished_at, r.error = "done", utcnow(), ""
     actions = []
-    mine = [t for t in summary["todos"] if t["owner"] in ("", "我")]
+    mine = [t for t in summary["todos"] if t["owner"] in ("", "我", "空", "自己")]
     if mine:
+        from . import records as records_svc
+
         items = []
         for t in mine[:8]:
+            due_iso = None
             if t["due"]:
-                items.append({"tool": "create_reminder", "label": f"提醒：{t['due']} {t['title']}",
-                              "args": {"title": t["title"][:30], "at": f"{t['due']} 09:00", "note": f"来自录音「{r.title}」"}})
+                try:
+                    due_iso = records_svc.parse_due(t["due"], user)
+                except ValueError:
+                    due_iso = None
+            if due_iso:
+                items.append({
+                    "tool": "add_list_items",
+                    "label": f"记进待办：{t['title']}（{due_iso}）",
+                    "args": {"list": "待办", "items": [t["title"]], "due": due_iso},
+                })
             else:
-                items.append({"tool": "add_list_items", "label": f"记进待办：{t['title']}",
-                              "args": {"list": "待办", "items": [t["title"]]}})
+                items.append({
+                    "tool": "add_list_items",
+                    "label": f"记进待办：{t['title']}",
+                    "args": {"list": "待办", "items": [t["title"]]},
+                })
         p = Proposal(user_id=user.id, summary=f"录音「{r.title}」里有 {len(items)} 件要你做的事，要我记下吗？", items=items)
         s.add(p)
         await s.flush()

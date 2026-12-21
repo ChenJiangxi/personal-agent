@@ -45,7 +45,7 @@ def features_text(user: User, *, first: bool = False) -> str:
         "📸 转发截图 / 链接 / 账单直接整理\n"
         "把通知海报、支付账单、公众号文章或 PDF 转发给我，自动提取截止日、待办与要点，回复「好」直接落库。\n\n"
         "📧 邮箱自动播报 & 一键记提醒/账单\n"
-        "连上 QQ/163/企业微信邮箱，白天每 3 小时自动挑重点邮件并一键转待办/提醒/账单；也能说「帮我盯着 XX 回信」开启 5 分钟级专盯。\n\n"
+        "连上 QQ/163/企业微信邮箱，早报自动汇总、白天每 30 分钟自动挑重点邮件并一键转待办/提醒/账单；也能说「帮我盯着 XX 回信」开启 5 分钟级专盯。\n\n"
         "⏰ 聪明提醒 & 帮家人设提醒\n"
         "自动跳法定节假日、会前提前叫、没回会追问；还能帮父母/伴侣设提醒，并同步手机日历。\n\n"
         "⚡ 自动化、写稿导 Word 与生活记录\n"
@@ -116,7 +116,7 @@ def after_turn(user: User, *, text: str, actions: list[dict], had_image: bool) -
         return None
     types = {a.get("type") for a in actions or []}
     done = ((step == 1 and "reminder_created" in types)
-            or (step == 2 and had_image)
-            or (step == 3 and "expense_added" in types)
+            or (step == 2 and (had_image or "item_saved" in types or "proposal_created" in types))
+            or (step == 3 and ("expense_added" in types or "list_changed" in types))
             or (step == 4 and "今天" in (text or "")))
     return _advance(user) if done else None

@@ -111,7 +111,12 @@ Page({
   onConnect() {
     if (!this.data.canConnect || this.data.connecting) return
     const f = this.data.form
-    const body = { address: f.address, secret: f.secret, can_send: !!f.can_send }
+    const body = {
+      address: f.address,
+      secret: f.secret,
+      can_send: !!f.can_send,
+      provider: this.data.provider === 'other' ? '' : this.data.provider
+    }
     if (this.data.provider === 'other') {
       Object.assign(body, {
         imap_host: f.imap_host,

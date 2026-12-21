@@ -113,6 +113,20 @@ async def handle(msg: dict[str, str]) -> None:
             except Exception:  # noqa: BLE001
                 pass
 
+            from ..services import membership, stickers, tutorial, usage
+
+            if mtype in ("voice", "image"):
+                if await usage.over_limit(s, user):
+                    await delivery.send_oa(
+                        s, user, "今天我们聊得有点多了，我先歇一下，明天继续。设好的提醒照常会准时叫你。", ai=False
+                    )
+                    await s.commit()
+                    return
+                if await membership.quota_used_up(s, user):
+                    await delivery.send_oa(s, user, membership.limit_text(user), ai=False)
+                    await s.commit()
+                    return
+
             text, atts, hint = None, [], None
             if mtype == "text":
                 text = msg.get("Content", "").strip()
@@ -138,7 +152,6 @@ async def handle(msg: dict[str, str]) -> None:
                 await delivery.send_oa(s, user, hint or "没听清，再说一次？", ai=False)
                 await s.commit()
                 return
-            from ..services import stickers, tutorial
 
             # 上手教程的口令（带柴上岗 / 跳过 / 跳过教程）直接回，不进模型、不算条数
             cmd = tutorial.command(user, text) if mtype == "text" else None
@@ -201,7 +214,7 @@ async def handle(msg: dict[str, str]) -> None:
                 if nxt and await delivery.send_oa(s, user, nxt, ai=False):
                     await s.commit()
                     if before == 4 and user.oa_tutorial == tutorial.DONE:
-                        await stickers.send_oa(s, user, "party")
+                        await stickers.send_oa(s, user, "party", min_left=2)
                         await s.commit()
             except Exception:  # noqa: BLE001  表情、教程都是锦上添花
                 log.exception("服务号回复之后的表情或教程没发出去 user=%s", user.id)
@@ -321,6 +334,7 @@ async def _save_image(s, user, msg: dict[str, str]):
     mime = (ctype or "image/jpeg").split(";")[0]
     ext = {"image/png": ".png", "image/gif": ".gif", "image/webp": ".webp"}.get(mime, ".jpg")
     att = await media.save(s, user.id, f"图片{ext}", data, mime, kind="image", openid=user.mp_openid)
+    await s.commit()  # 先落库释放 SQLite 写锁，避免慢速识图/抽取期间阻塞其他请求
     att.text = await media.extract(att)
     await s.commit()
     return att

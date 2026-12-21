@@ -104,7 +104,7 @@
           </view>
         </block>
         <view wx:else class="hl-none">
-          <view class="t-caption c-3">在「我的」里打开同步微信运动</view>
+          <view class="t-caption c-3">在「我的 → 更多偏好设置」里打开同步微信运动</view>
         </view>
       </view>
     </view>

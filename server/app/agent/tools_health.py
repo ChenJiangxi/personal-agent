@@ -68,10 +68,10 @@ async def health_log(s: AsyncSession, user: User, args: dict):
 
 
 async def _att(s: AsyncSession, user: User, aid) -> Attachment:
-    try:
-        a = await s.get(Attachment, int(aid))
-    except (TypeError, ValueError):
-        a = None
+    from .tools import parse_id
+
+    pid = parse_id(aid, "a")
+    a = await s.get(Attachment, pid) if pid is not None else None
     if a is None or a.user_id != user.id:
         raise ToolError(f"找不到附件 {aid}")
     return a

@@ -67,10 +67,10 @@ async def goal_out(s: AsyncSession, user: User, g: Goal, *, with_steps: bool = T
 
 
 async def get_own(s: AsyncSession, user: User, goal_id) -> Goal:
-    try:
-        g = await s.get(Goal, int(goal_id))
-    except (TypeError, ValueError):
-        g = None
+    from ..agent.tools import parse_id
+
+    gid = parse_id(goal_id, "g")
+    g = await s.get(Goal, gid) if gid is not None else None
     if g is None or g.user_id != user.id:
         raise LookupError("找不到这个目标")
     return g

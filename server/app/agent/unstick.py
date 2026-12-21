@@ -33,7 +33,7 @@ async def _detail(s: AsyncSession, user: User, goal: Goal) -> str:
     from ..services import goals
 
     steps = await goals.steps_of(s, goal.id)
-    lines = []
+    lines = [f"目标编号：[g{goal.id}]（goal_id={goal.id}）"]
     if goal.why:
         lines.append(f"为什么要做：{goal.why}")
     if goal.target_date:

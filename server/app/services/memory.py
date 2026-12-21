@@ -84,8 +84,9 @@ def apply_ops(text: str, operations: list[dict]) -> str:
         new = (op.get("text") or "").strip()
         old = (op.get("old") or "").strip()
         if kind == "add" and new:
-            if new not in lines:
-                lines.append(new if new.startswith("- ") else f"- {new}")
+            line = new if new.startswith("- ") else f"- {new}"
+            if line not in lines:
+                lines.append(line)
         elif kind in ("replace", "remove"):
             idx = next((i for i, ln in enumerate(lines) if old and old in ln), None)
             if idx is None:
@@ -536,7 +537,7 @@ async def backfill_keywords(s: AsyncSession, user: User, limit: int = 100) -> in
             if kw:
                 m.keywords = kw
                 n += 1
-        await s.flush()
+        await s.commit()
     return n
 
 
@@ -555,7 +556,7 @@ async def backfill_embeddings(s: AsyncSession, user: User, limit: int = 200) -> 
         for m, v in zip(batch, vecs):
             m.embedding = v
             n += 1
-        await s.flush()
+        await s.commit()
     return n
 
 

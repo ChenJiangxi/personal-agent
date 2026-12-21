@@ -175,8 +175,21 @@ def _apply_schedule(r: Reminder, at: str | None, repeat: dict | None) -> None:
     r.status = "active"
 
 
+def parse_id(val, prefix: str = "") -> int | None:
+    """把模型传入的整数或带前缀字符串（如 'a12'、'[r12]'、'l5'）安全解析为正整数，失败返回 None。"""
+    if isinstance(val, bool) or val is None:
+        return None
+    if isinstance(val, int):
+        return val if val > 0 else None
+    s = str(val).strip().strip("[]")
+    if prefix:
+        s = s.lstrip(prefix.lower() + prefix.upper())
+    return int(s) if s.isdigit() and int(s) > 0 else None
+
+
 async def _own(s: AsyncSession, model, obj_id, user: User):
-    obj = await s.get(model, int(obj_id)) if obj_id is not None else None
+    pid = parse_id(obj_id, "ro")
+    obj = await s.get(model, pid) if pid is not None else None
     if obj is None or obj.user_id != user.id:
         raise ToolError(f"找不到编号 {obj_id}")
     return obj
@@ -240,7 +253,8 @@ async def update_reminder(s, user, args):
         validate_reminder_text(next_title, next_note, one_time=next_one_time, kind=r.kind)
     for key in ("title", "note", "prompt"):
         if args.get(key) is not None:
-            setattr(r, key, str(args[key]).strip())
+            val = str(args[key]).strip()
+            setattr(r, key, val[:100] if key == "title" else val)
     if args.get("require_confirm") is not None:
         r.require_confirm = bool(args["require_confirm"])
     if args.get("at") or args.get("repeat"):
@@ -254,9 +268,16 @@ async def update_reminder(s, user, args):
 
 
 async def cancel_reminder(s, user, args):
+    from sqlalchemy import update
+
     r = await _own(s, Reminder, args.get("reminder_id"), user)
     r.status = "cancelled"
     r.next_fire_at = None
+    await s.execute(
+        update(Occurrence)
+        .where(Occurrence.reminder_id == r.id, Occurrence.status.in_(("pending", "sent")))
+        .values(status="cancelled", next_nag_at=None)
+    )
     await s.flush()
     return {"ok": True}, {"type": "reminder_cancelled", "reminder": reminder_out(r)}
 

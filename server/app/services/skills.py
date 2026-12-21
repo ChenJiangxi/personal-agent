@@ -37,7 +37,9 @@ async def _row(s: AsyncSession, user: User, name: str) -> UserSkill | None:
 
 
 async def catalog(s: AsyncSession, user: User) -> list[dict]:
-    rows = {r.name: r for r in (await s.execute(select(UserSkill).where(UserSkill.user_id == user.id))).scalars()}
+    rows = {r.name: r for r in (await s.execute(
+        select(UserSkill).where(UserSkill.user_id == user.id).order_by(UserSkill.id)
+    )).scalars()}
     out = []
     for name, b in builtins().items():
         r = rows.get(name)

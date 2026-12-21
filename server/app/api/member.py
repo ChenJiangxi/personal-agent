@@ -68,7 +68,6 @@ async def check_order(out_trade_no: str, user: User = Depends(current_user), s: 
             status = await membership.check_order(s, order)
         except Exception:  # noqa: BLE001  微信接口出错或超时：先按没到账，后台还会接着查
             await s.rollback()
-            status = order.status
     await s.refresh(user)
     out = await membership.status_out(s, user)
     out["order_status"] = status

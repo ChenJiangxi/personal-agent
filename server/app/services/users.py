@@ -44,6 +44,9 @@ async def get_or_create_mp(s: AsyncSession, openid: str, unionid: str | None, pr
         other = await _by(s, unionid=unionid)
         if other:
             other.mp_openid = openid
+            if privacy_version and not other.privacy_version:
+                other.privacy_version = privacy_version
+                other.privacy_accepted_at = utcnow()
             await s.flush()
             return other
     if not privacy_version:
@@ -141,8 +144,12 @@ async def merge(s: AsyncSession, primary: User, secondary: User) -> User:
         "unionid": secondary.unionid,
         "mp_openid": secondary.mp_openid,
         "oa_openid": secondary.oa_openid,
+        "ref_code": secondary.ref_code,
     }
     window = (secondary.oa_window_opened_at, secondary.oa_window_sent, secondary.oa_subscribed)
+    sec_referral = (secondary.referred_by, secondary.referral_rewarded, secondary.referral_count or 0)
+    if primary.referred_by == secondary.id:
+        primary.referred_by = None
     profile_carry = {
         "onboarded": secondary.onboarded,
         "privacy_version": secondary.privacy_version,
@@ -154,6 +161,10 @@ async def merge(s: AsyncSession, primary: User, secondary: User) -> User:
         "city": secondary.city,
         "lat": secondary.lat,
         "lon": secondary.lon,
+        "timezone": secondary.timezone,
+        "nag_interval_min": secondary.nag_interval_min,
+        "nag_max": secondary.nag_max,
+        "weekly_preview": secondary.weekly_preview,
         "quiet_start": secondary.quiet_start,
         "quiet_end": secondary.quiet_end,
         "briefing_time": secondary.briefing_time,
@@ -163,13 +174,21 @@ async def merge(s: AsyncSession, primary: User, secondary: User) -> User:
         "werun": secondary.werun,
     }
     # 先清掉 secondary 的唯一字段并删除，再写到 primary，避免唯一约束冲突
-    secondary.unionid = secondary.mp_openid = secondary.oa_openid = None
+    secondary.unionid = secondary.mp_openid = secondary.oa_openid = secondary.ref_code = None
     await s.flush()
     await s.delete(secondary)
     await s.flush()
     for k, v in fields.items():
         if v and not getattr(primary, k):
             setattr(primary, k, v)
+    sec_referred_by, sec_rewarded, sec_ref_count = sec_referral
+    primary.referral_count = (primary.referral_count or 0) + sec_ref_count
+    if not primary.referred_by and sec_referred_by and sec_referred_by != primary.id:
+        primary.referred_by = sec_referred_by
+        if sec_rewarded:
+            primary.referral_rewarded = True
+    elif sec_rewarded and not primary.referral_rewarded:
+        primary.referral_rewarded = True
     if fields["oa_openid"] and primary.oa_openid == fields["oa_openid"]:
         primary.oa_window_opened_at, primary.oa_window_sent, primary.oa_subscribed = window
     if profile_carry["onboarded"] and not primary.onboarded:
@@ -187,6 +206,14 @@ async def merge(s: AsyncSession, primary: User, secondary: User) -> User:
         primary.agent_style = profile_carry["agent_style"]
     if profile_carry["city"] and not primary.city:
         primary.city, primary.lat, primary.lon = profile_carry["city"], profile_carry["lat"], profile_carry["lon"]
+    if profile_carry["timezone"] and profile_carry["timezone"] != "Asia/Shanghai" and primary.timezone == "Asia/Shanghai":
+        primary.timezone = profile_carry["timezone"]
+    if profile_carry["nag_interval_min"] and profile_carry["nag_interval_min"] != 20 and primary.nag_interval_min == 20:
+        primary.nag_interval_min = profile_carry["nag_interval_min"]
+    if profile_carry["nag_max"] is not None and profile_carry["nag_max"] != 1 and primary.nag_max == 1:
+        primary.nag_max = profile_carry["nag_max"]
+    if profile_carry["weekly_preview"] and not primary.weekly_preview:
+        primary.weekly_preview = True
     if profile_carry["quiet_start"] and profile_carry["quiet_start"] != "23:00" and primary.quiet_start == "23:00":
         primary.quiet_start = profile_carry["quiet_start"]
     if profile_carry["quiet_end"] and profile_carry["quiet_end"] != "08:00" and primary.quiet_end == "08:00":
@@ -238,7 +265,9 @@ async def _merge_later_tables(s: AsyncSession, primary: User, secondary: User) -
                 u.user_id = primary.id
     await s.execute(update(ProductEvent).where(ProductEvent.user_id == secondary.id).values(user_id=primary.id))
     await s.execute(update(LoginEvent).where(LoginEvent.user_id == secondary.id).values(user_id=primary.id))
-    await s.execute(update(User).where(User.referred_by == secondary.id).values(referred_by=primary.id))
+    await s.execute(
+        update(User).where(User.referred_by == secondary.id, User.id != primary.id).values(referred_by=primary.id)
+    )
     # 聊天去重编号也随账号走；两边碰巧同号时保留主账号记录，避免重试再次执行。
     request_ids = set((await s.execute(select(ChatRequest.client_request_id).where(
         ChatRequest.user_id == primary.id))).scalars())

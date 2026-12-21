@@ -133,11 +133,17 @@ async def connect(s: AsyncSession, user: User, address: str, secret: str, *, ima
     if not secret.isascii():
         raise MailError("授权码只会是字母和数字，检查一下有没有输错")
     acc = await get_account(s, user) or MailAccount(user_id=user.id)
+    changed = bool(acc.id and (address[:200] != acc.address or ih[:100] != acc.imap_host))
     acc.address, acc.provider = address[:200], prov["id"] if prov else ""
     acc.imap_host, acc.imap_port = ih[:100], ports["imap"]
     acc.smtp_host, acc.smtp_port = sh[:100], ports["smtp"]
     acc.secret_enc = encrypt(secret)
     await asyncio.to_thread(_login_test, _snap(acc), secret)
+    if changed:
+        acc.last_seen_uid = 0
+        acc.auto_seen_uid = 0
+        acc.last_digest_on = None
+        acc.auto_checked_at = None
     acc.status, acc.last_error, acc.last_checked_at = "ok", "", datetime.now(UTC).replace(tzinfo=None)
     s.add(acc)
     await s.flush()
@@ -260,11 +266,25 @@ def _headers(conn, uids: list[bytes]) -> list[dict]:
 
 
 def _fetch(conn, uid: str, limit: int = 400_000):
-    typ, data = conn.uid("FETCH", uid.encode(), f"(BODY.PEEK[]<0.{limit}>)")
+    if not str(uid).isdigit():
+        raise MailError("邮件编号不对")
+    typ, data = conn.uid("FETCH", str(uid).encode(), f"(BODY.PEEK[]<0.{limit}>)")
     raw = next((it[1] for it in data or [] if isinstance(it, tuple)), None)
     if not raw:
         raise MailError("找不到这封邮件，可能已经被删了")
     return email.message_from_bytes(raw)
+
+
+def _max_uid_sync(acc: MailAccount, secret: str) -> int:
+    """返回收件箱当前最大 UID；整个收件箱为空时返回 -1（供自动化首次初始化水位，避免误扫历史旧信）。"""
+    conn = _open(acc, secret)
+    try:
+        typ, data = conn.uid("SEARCH", None, "UID", "*")
+        raw = (data[0] or b"").split() if typ == "OK" and data else []
+        uids = [int(u) for u in raw if u.isdigit()]
+        return max(uids) if uids else -1
+    finally:
+        _close(conn)
 
 
 def _search_sync(acc: MailAccount, secret: str, words: list[str], sender: str, days: int, unread_only: bool,
@@ -477,10 +497,11 @@ async def digest_new(s: AsyncSession, user: User, limit: int = 20) -> list[dict]
     """上次检查之后新到的邮件（不限已读/未读，按 UID 增量拉取，避免在手机点开一眼就漏报）。"""
     acc = await require(s, user)
     if acc.last_seen_uid and acc.last_seen_uid > 0:
-        fresh = await _run(s, acc, _new_since_sync, acc.last_seen_uid, max(limit, 30))
-        if fresh:
-            acc.last_seen_uid = max(acc.last_seen_uid, max(int(h["uid"]) for h in fresh))
-        return [mail_out(h, user.timezone) for h in fresh[:limit]]
+        fresh = await _run(s, acc, _new_since_sync, acc.last_seen_uid, limit)
+        batch = fresh[:limit]
+        if batch:
+            acc.last_seen_uid = max(acc.last_seen_uid, max(int(h["uid"]) for h in batch))
+        return [mail_out(h, user.timezone) for h in batch]
     # 首次整理还没有 UID 水位：只取最近两天的新邮件并初始化水位
     found = await _run(s, acc, _search_sync, [], "", 2, False, 60)
     if found:

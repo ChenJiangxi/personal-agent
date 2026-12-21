@@ -261,11 +261,16 @@ async def _media_id(key: str) -> str:
 async def send_now(user: User, key: str) -> None:
     """关注、点菜单这类事件之后的短时窗口里发一张，不占 48 小时窗口的条数。出错就算了。"""
     from ..wechat import oa
+    from ..wechat.client import WeChatAPIError
 
     if not enabled() or key not in KEYS:
         return
     try:
         await oa.send_image(user.oa_openid, await _media_id(key))
+    except WeChatAPIError as e:
+        log.info("服务号表情没发出去 user=%s key=%s：%s", user.id, key, e)
+        if e.errcode not in oa.WINDOW_ERRORS:
+            _media.pop(key, None)
     except Exception as e:  # noqa: BLE001
         log.info("服务号表情没发出去 user=%s key=%s：%s", user.id, key, e)
         _media.pop(key, None)
@@ -275,11 +280,22 @@ async def send_oa(s: AsyncSession, user: User, key: str, *, min_left: int = 4) -
     """在服务号里发一张表情。窗口里少于 min_left 条余量（默认 4：发完还剩 3 条给提醒和追问）、或出任何错，都只是不发。"""
     from ..reminders import delivery
     from ..wechat import oa
+    from ..wechat.client import WeChatAPIError
 
     if key not in KEYS or delivery.window_left(user) < min_left:
         return False
     try:
         await oa.send_image(user.oa_openid, await _media_id(key))
+    except WeChatAPIError as e:
+        log.info("服务号表情没发出去 user=%s key=%s：%s", user.id, key, e)
+        if e.errcode in oa.WINDOW_ERRORS:
+            user.oa_window_sent = delivery.WINDOW_MAX
+            if e.errcode == oa.ERR_NOT_FOLLOWING:
+                user.oa_subscribed = False
+            await s.flush()
+        else:
+            _media.pop(key, None)  # 可能是素材过期，下次重新上传
+        return False
     except Exception as e:  # noqa: BLE001  表情发不出去不影响正事
         log.info("服务号表情没发出去 user=%s key=%s：%s", user.id, key, e)
         _media.pop(key, None)  # 可能是素材过期，下次重新上传

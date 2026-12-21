@@ -390,7 +390,11 @@ async def on_refund_notify(s: AsyncSession, msg: dict) -> bool:
         fee = int(msg.get("RefundFee") or 0)
     except (TypeError, ValueError):
         fee = 0
-    await mark_refunded(s, order, fee or None)
+    if not await mark_refunded(s, order, fee or None) and order.status == "created":
+        order.status = "refunded"
+        order.refunded_at = utcnow()
+        if fee:
+            order.refund_fee = fee
     await s.commit()
     return True
 
@@ -452,11 +456,16 @@ async def check_order(s: AsyncSession, order: PayOrder) -> str:
             # 已付款但还没标发货（推送没成功）：手动标成已发货，免得微信那边一直挂着
             try:
                 await _xpay_post("/xpay/notify_provide_goods", {"order_id": order.out_trade_no, "env": order.env},
-                                 order.env, signed=False)
+                                 order.env)
             except Exception as e:  # noqa: BLE001  天数已经加上，标发货失败只记日志
                 log.warning("标记已发货失败 order=%s：%s", order.out_trade_no, e)
     elif status in REFUNDED_STATUSES:
-        await mark_refunded(s, order, int(info.get("refund_fee") or 0) or None)
+        rfee = int(info.get("refund_fee") or 0) or None
+        if not await mark_refunded(s, order, rfee) and order.status == "created":
+            order.status = "refunded"
+            order.refunded_at = now
+            if rfee:
+                order.refund_fee = rfee
     elif status in CLOSED_STATUSES and order.status == "created":
         order.status = "closed"
     await s.commit()
@@ -466,17 +475,20 @@ async def check_order(s: AsyncSession, order: PayOrder) -> str:
 
 async def reconcile(s: AsyncSession) -> int:
     """后台作业：2 天内还没到账的订单，每 2 分钟查一次（前 10 分钟），之后每 30 分钟。"""
+    from sqlalchemy import and_
+
     now = utcnow()
     rows = (await s.execute(select(PayOrder).where(
-        PayOrder.status == "created", PayOrder.created_at >= now - timedelta(days=2),
-        or_(PayOrder.checked_at.is_(None), PayOrder.checked_at < now - timedelta(minutes=2)),
+        PayOrder.status == "created",
+        PayOrder.created_at >= now - timedelta(days=2),
+        or_(
+            PayOrder.checked_at.is_(None),
+            and_(PayOrder.created_at >= now - timedelta(minutes=10), PayOrder.checked_at < now - timedelta(minutes=2)),
+            PayOrder.checked_at < now - timedelta(minutes=30),
+        ),
     ).order_by(PayOrder.checked_at.is_not(None), PayOrder.checked_at).limit(50))).scalars().all()
     n = 0
     for o in rows:
-        young = now - o.created_at < timedelta(minutes=10)
-        gap = timedelta(minutes=2 if young else 30)
-        if o.checked_at and now - o.checked_at < gap:
-            continue
         try:
             await check_order(s, o)
             n += 1

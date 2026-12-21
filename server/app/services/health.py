@@ -182,6 +182,7 @@ def _json(raw: str):
 
 
 async def import_report(s: AsyncSession, user: User, att: Attachment, title: str = "") -> LabReport:
+    import httpx
     from .. import media
     from ..agent import llm, vision
     from . import usage
@@ -192,14 +193,22 @@ async def import_report(s: AsyncSession, user: User, att: Attachment, title: str
     if att.kind == "image":
         if not vision.available():
             raise HealthError("还没配置看图模型，读不了图片里的体检单")
-        raw = await vision.ask(data, att.mime or "image/jpeg", REPORT_PROMPT, timeout=120)
+        try:
+            raw = await vision.ask(data, att.mime or "image/jpeg", REPORT_PROMPT, timeout=120)
+        except (RuntimeError, httpx.HTTPError, llm.LLMError) as e:
+            log.warning("体检单识图失败：%s", e.__class__.__name__)
+            raise HealthError("图片识别暂时失败，请稍后再试") from None
     else:
         text = att.text or ""
         if not text and (att.name or "").lower().endswith(".pdf"):
             text = media._pdf_text(data)
         if len(text.strip()) < 20:
             raise HealthError("这个文件里没读出文字（扫描件请拍照发图）")
-        raw = await llm.complete([{"role": "user", "content": REPORT_PROMPT + "\n\n单子的文字：\n" + text[:12000]}])
+        try:
+            raw = await llm.complete([{"role": "user", "content": REPORT_PROMPT + "\n\n单子的文字：\n" + text[:12000]}])
+        except (RuntimeError, httpx.HTTPError, llm.LLMError) as e:
+            log.warning("体检单文本解析失败：%s", e.__class__.__name__)
+            raise HealthError("报告解析暂时失败，请稍后再试") from None
     await usage.add(s, user, 1)
     got = _json(raw)
     if not isinstance(got, dict) or not isinstance(got.get("items"), list) or not got["items"]:
@@ -242,6 +251,7 @@ async def import_report(s: AsyncSession, user: User, att: Attachment, title: str
 
 async def log_meal(s: AsyncSession, user: User, *, text: str = "", att: Attachment | None = None, meal: str = "",
                    at: str | None = None) -> Meal:
+    import httpx
     from .. import media
     from ..agent import llm, vision
     from . import usage
@@ -251,9 +261,17 @@ async def log_meal(s: AsyncSession, user: User, *, text: str = "", att: Attachme
         data = media.read_bytes(att)
         if data is None:
             raise HealthError("照片已经过了保留期")
-        raw = await vision.ask(data, att.mime or "image/jpeg", MEAL_PROMPT.replace("{extra}", extra), timeout=90)
+        try:
+            raw = await vision.ask(data, att.mime or "image/jpeg", MEAL_PROMPT.replace("{extra}", extra), timeout=90)
+        except (RuntimeError, httpx.HTTPError, llm.LLMError) as e:
+            log.warning("饮食照片识别失败：%s", e.__class__.__name__)
+            raise HealthError("图片识别暂时失败，请稍后再试") from None
     elif text:
-        raw = await llm.complete([{"role": "user", "content": MEAL_PROMPT.replace("{extra}", extra)}], model=llm.cheap_model())
+        try:
+            raw = await llm.complete([{"role": "user", "content": MEAL_PROMPT.replace("{extra}", extra)}], model=llm.cheap_model())
+        except (RuntimeError, httpx.HTTPError, llm.LLMError) as e:
+            log.warning("饮食文字估算失败：%s", e.__class__.__name__)
+            raise HealthError("饮食识别暂时失败，请稍后再试") from None
     else:
         raise HealthError("说说吃了什么，或者拍张照")
     await usage.add(s, user, 1)

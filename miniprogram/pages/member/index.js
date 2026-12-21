@@ -71,14 +71,16 @@ function payErrorText(code, rawMsg, platform) {
   return detail ? base + '\n（' + detail + '）' : base
 }
 
-function reportPayFail(outTradeNo, code, rawMsg) {
+function reportPayFail(outTradeNo, code, rawMsg, cancelled) {
   const info = deviceEnv()
   const payload = Object.assign({
     err_code: code !== undefined && code !== null ? String(code) : '',
     err_msg: String(rawMsg || '').slice(0, 380)
   }, info)
-  console.error('virtualPayment fail', outTradeNo, payload)
-  if (rtlog) rtlog.error('virtualPayment fail', JSON.stringify({ order: outTradeNo, ...payload }))
+  if (!cancelled) {
+    console.error('virtualPayment fail', outTradeNo, payload)
+    if (rtlog) rtlog.error('virtualPayment fail', JSON.stringify({ order: outTradeNo, ...payload }))
+  }
   if (!outTradeNo) return
   api.post('/api/member/orders/' + encodeURIComponent(outTradeNo) + '/fail', payload).catch(() => {})
 }
@@ -97,7 +99,7 @@ function pay(order) {
         const rawMsg = (e && e.errMsg) || ''
         const cancelled = Number(rawCode) === -2 || /cancel/i.test(rawMsg)
         const info = deviceEnv()
-        if (!cancelled) reportPayFail(order.out_trade_no, rawCode, rawMsg)
+        reportPayFail(order.out_trade_no, rawCode, rawMsg, cancelled)
         const err = new Error(cancelled ? '已取消支付' : payErrorText(rawCode, rawMsg, info.platform))
         err.cancelled = cancelled
         err.code = rawCode

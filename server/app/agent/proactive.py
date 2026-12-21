@@ -9,12 +9,13 @@
 """
 
 import logging
+import re
 from datetime import timedelta
 
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from ..models import ConversationSummary, Memory, Message, Occurrence, Reminder, User
+from ..models import Budget, ConversationSummary, Memory, Message, Occurrence, Reminder, User
 from ..reminders import delivery
 from ..services import goals, inbox, money, people
 from ..timeutil import human_time, to_local, utcnow
@@ -22,6 +23,7 @@ from . import llm
 from .runner import generate_push
 
 log = logging.getLogger(__name__)
+_SECTION_HEAD = re.compile(r"^(?:##?\s|[\u4e00-\u9fff]{2,10}：)")
 
 
 def in_quiet(user: User, when=None) -> bool:
@@ -82,9 +84,21 @@ async def signals(s: AsyncSession, user: User, since=None) -> list[str]:
         out.append(text)
     summary = await s.get(ConversationSummary, user.id)
     if summary and "还欠用户的回复：" in summary.summary:
-        owed = summary.summary.split("还欠用户的回复：", 1)[1].split("\n", 1)[0].strip()
-        if owed and owed not in ("无", "无。"):
-            out.append(f"还欠用户的回复：{owed}")
+        rest = summary.summary.split("还欠用户的回复：", 1)[1]
+        owed_lines = []
+        for idx, line in enumerate(rest.splitlines()):
+            st = line.strip()
+            if idx > 0 and _SECTION_HEAD.match(st):
+                break
+            if not st:
+                if owed_lines:
+                    break
+                continue
+            cleaned = st.lstrip("-•· ").strip()
+            if cleaned and cleaned not in ("无", "无。"):
+                owed_lines.append(cleaned)
+        if owed_lines:
+            out.append("还欠用户的回复：" + "；".join(owed_lines)[:200])
     return out
 
 
@@ -110,9 +124,10 @@ async def _unstick_goal(s: AsyncSession, user: User) -> str:
         await s.rollback()
         await s.refresh(user)  # 回滚后对象过期，下面还要用 user
         ch = "error"
-    # 这几个目标这次都算看过了：checkin_days 天内不再拿来推或问
-    await goals.mark_checked_in(s, user, [g for g, _ in stale])
-    await s.commit()
+    # 只在本次确实推进并给出结果时，才标记当前推进的这个目标已跟进；其余卡住目标留到下次，失败/空结果也不吞掉
+    if ch not in ("empty", "error"):
+        await goals.mark_checked_in(s, user, [gid])
+        await s.commit()
     return f"goal:{ch}"
 
 
@@ -123,7 +138,8 @@ async def check(s: AsyncSession, user: User, *, only_people: bool = False) -> st
     since = user.last_proactive_at or (utcnow() - timedelta(hours=6))
     user.last_proactive_at = utcnow()
     await s.commit()
-    sig = [text for _, _, text in await people.signals(s, user)] if only_people else await signals(s, user, since)
+    people_sigs = await people.signals(s, user)
+    sig = [text for _, _, text in people_sigs] if only_people else await signals(s, user, since)
     if not sig:
         return "skipped"
     # 会员的目标卡住了：不只问一句，自己往前推一步（查资料、拆小步、出确认卡片），这一轮就只办这件
@@ -131,15 +147,8 @@ async def check(s: AsyncSession, user: User, *, only_people: bool = False) -> st
         done = await _unstick_goal(s, user)
         if done:
             return done
-    # 很久没进展的目标这次拿去起草了，不管发没发，checkin_days 天内都不再拿它起草
-    if not only_people:
-        await goals.mark_checked_in(s, user, [gid for gid, _ in await goals.stale(s, user)])
-    # 日子一次只标最急的那个：起草时「一次只说一件」，没说到的下次检查再提
-    await people.mark_reminded(s, user, (await people.signals(s, user))[:1])
-    if not only_people:
-        for b, key, _ in await money.budget_signals(s, user):
-            b.alerted = key  # 预算提醒每个月每档只提一次
-    await s.commit()
+    stale_gids = [gid for gid, _ in await goals.stale(s, user)] if not only_people else []
+    budget_keys = [(b.id, key) for b, key, _ in await money.budget_signals(s, user)] if not only_people else []
     draft = await generate_push(
         s, user,
         "主动检查：下面是代码发现的情况。判断此刻有没有一件值得主动跟用户说的事（提醒他准备、问一个欠着的问题、告诉他盯着的事的变化、"
@@ -168,17 +177,34 @@ async def check(s: AsyncSession, user: User, *, only_people: bool = False) -> st
     ok, _reason = await safety.check_ai_output(user, draft, scene=2)
     if not ok:
         return "suppressed"
-    if await delivery.oa_allowed(s, user, "extra") and await delivery.send_oa(s, user, delivery.keep_alive_note(user, draft)):
+
+    async def _mark_consumed() -> None:
+        if stale_gids:
+            await goals.mark_checked_in(s, user, stale_gids)
+        if people_sigs:
+            await people.mark_reminded(s, user, people_sigs[:1])
+        for bid, key in budget_keys:
+            b = await s.get(Budget, bid)
+            if b is not None:
+                b.alerted = key
+
+    oa_body = delivery.fit_oa(draft, delivery.mp_link("在小程序里看", "pages/chat/index"))
+    if await delivery.oa_allowed(s, user, "extra") and await delivery.send_oa(s, user, delivery.keep_alive_note(user, oa_body)):
         s.add(Message(user_id=user.id, role="assistant", text=draft, channel="push"))
+        await _mark_consumed()
         await s.commit()
         return "sent:oa"
-    if await delivery.send_mp(s, user, "pages/chat/index",
-                              {"title": "有件事想跟你说", "time": f"{to_local(utcnow(), user.timezone):%Y年%m月%d日 %H:%M}",
-                               "note": delivery.mp_snippet(draft) or "点开查看"}):
+    if await delivery.mp_allowed(s, user, "extra") and await delivery.send_mp(
+        s, user, "pages/chat/index",
+        {"title": "有件事想跟你说", "time": f"{to_local(utcnow(), user.timezone):%Y年%m月%d日 %H:%M}",
+         "note": delivery.mp_snippet(draft) or "点开查看"},
+    ):
         s.add(Message(user_id=user.id, role="assistant", text=draft, channel="push"))
+        await _mark_consumed()
         await s.commit()
         return "sent:mp"
     await inbox.put(s, user, draft)
+    await _mark_consumed()
     await s.commit()
     return "inbox"
 

@@ -1,5 +1,6 @@
 // 早报：像手机上的「快拍」一页页翻。点右边下一页、点左边上一页、按住暂停，每页自动翻。
 const api = require('../../utils/api')
+const member = require('../../utils/member')
 const { weatherView, formatMoney } = require('../../utils/format')
 const { skyOf } = require('../../utils/tones')
 const { identity } = require('../../utils/avatar')
@@ -103,6 +104,7 @@ Page({
     loading: true,
     error: '',
     empty: false,
+    memberOnly: false,
     slides: [],
     cur: 0,
     paused: false,
@@ -136,6 +138,10 @@ Page({
 
   load() {
     api.get('/api/briefing/today').then((res) => {
+      if (res && res.member_only) {
+        this.setData({ loading: false, memberOnly: true })
+        return
+      }
       const b = res && res.briefing
       if (!b || !(b.slides || []).length) {
         this.setData({ loading: false, empty: true })
@@ -217,6 +223,10 @@ Page({
     const pages = getCurrentPages()
     if (pages.length > 1) wx.navigateBack()
     else wx.switchTab({ url: '/pages/board/index' })
+  },
+
+  openMember() {
+    member.open()
   },
 
   // ---------- 点子：按钮用 catchtap，不触发翻页 ----------

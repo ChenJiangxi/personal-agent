@@ -12,7 +12,7 @@ const TABS = [
   { key: 'habits', label: '习惯' },
   { key: 'docs', label: '文档' }
 ]
-const CATEGORIES = ['餐饮', '交通', '购物', '日用', '娱乐', '医疗', '其他']
+const CATEGORIES = ['餐饮', '交通', '购物', '日用', '住房', '娱乐', '医疗', '学习', '人情', '其他']
 
 function templateId() {
   const cfg = getApp().globalData.config
@@ -292,7 +292,7 @@ Page({
 
   onDraft(e) {
     const name = e.currentTarget.dataset.list
-    this.setData({ ['drafts.' + name]: e.detail.value })
+    this.setData({ drafts: Object.assign({}, this.data.drafts, { [name]: e.detail.value }) })
   },
 
   onAddItem(e) {
@@ -304,7 +304,7 @@ Page({
     const temp = { id: 'tmp' + Date.now(), list: name, content, done: false }
     this.setData({
       ['lists[' + li + '].open']: this.data.lists[li].open.concat([temp]),
-      ['drafts.' + name]: ''
+      drafts: Object.assign({}, this.data.drafts, { [name]: '' })
     })
     api.post('/api/lists/items', { list: name, content }).then((item) => {
       const found = this.findItem(temp.id)
@@ -313,7 +313,10 @@ Page({
       const found = this.findItem(temp.id)
       if (found) {
         const arr = this.data.lists[found.li][found.field].filter((i) => i.id !== temp.id)
-        this.setData({ ['lists[' + found.li + '].' + found.field]: arr, ['drafts.' + name]: content })
+        this.setData({
+          ['lists[' + found.li + '].' + found.field]: arr,
+          drafts: Object.assign({}, this.data.drafts, { [name]: content })
+        })
       }
       wx.showToast({ title: err.message, icon: 'none' })
     })
@@ -574,7 +577,9 @@ Page({
     }
     this.setData({ saving: true })
     api.post('/api/habits', { name, remind_time: f.remind ? f.time : null }).then((h) => {
-      this.setData({ saving: false, sheet: '', habits: this.data.habits.concat([decorateHabit(h)]) })
+      const next = decorateHabit(h)
+      const list = this.data.habits.filter((x) => x.id !== next.id).concat([next])
+      this.setData({ saving: false, sheet: '', habits: list })
       wx.showToast({ title: '开始打卡吧', icon: 'none' })
     }).catch((err) => {
       this.setData({ saving: false })

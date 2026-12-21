@@ -116,17 +116,16 @@ async def _heads_up_one(rid: int) -> None:
             now = utcnow()
             if r.status != "active" or not r.next_fire_at or r.next_fire_at <= now or r.lead_sent_for == r.next_fire_at:
                 return
-            # 先记下「这一次叫过了」：提前那声只试一次，出错也不重试，免得每轮都发
+            # 先记下「这一次叫过了」并落库释放写锁：提前那声只试一次，出错也不重试，也不在 HTTP 期间锁库
             r.lead_sent_for = r.next_fire_at
+            await s.commit()
             user = await s.get(User, r.user_id)
             try:
                 await delivery.send_heads_up(s, user, r)
             except Exception:  # noqa: BLE001
                 log.exception("提前提醒发送出错 reminder=%s", rid)
                 await s.rollback()
-                r = await s.get(Reminder, rid)
-                if r is not None and r.next_fire_at:
-                    r.lead_sent_for = r.next_fire_at
+                return
             await s.commit()
 
 
@@ -261,7 +260,11 @@ async def _deliver_one(occ_id: int, *, nag: bool) -> None:
                         await s.commit()
 
 
-async def _first(s, user: User, r: Reminder, occ: Occurrence, now) -> None:
+async def _first(s, user: User, r: Reminder | None, occ: Occurrence, now) -> None:
+    if r is None or r.status == "cancelled":
+        occ.status = "cancelled"
+        occ.next_nag_at = None
+        return
     if now - occ.scheduled_at > STALE_AFTER:
         occ.status = "missed"
         return
@@ -328,7 +331,15 @@ async def _first(s, user: User, r: Reminder, occ: Occurrence, now) -> None:
         occ.status = "done"
 
 
-async def _nag(s, user: User, r: Reminder, occ: Occurrence, now) -> None:
+async def _nag(s, user: User, r: Reminder | None, occ: Occurrence, now) -> None:
+    if r is None or r.status == "cancelled":
+        occ.status = "cancelled"
+        occ.next_nag_at = None
+        return
+    if now - occ.scheduled_at > STALE_AFTER:
+        occ.status = "missed"
+        occ.next_nag_at = None
+        return
     if occ.nag_count >= user.nag_max:
         occ.status = "missed"
         occ.next_nag_at = None
@@ -370,17 +381,22 @@ async def _watch(s, user: User, r: Reminder, occ: Occurrence, now) -> None:
         occ.status = "done"
         return
     r.watch_checked_at = now
-    occ.content = text
     if not notify:
+        occ.content = text
         r.watch_state = text[:500]
         occ.status = "done"  # 没变化，不打扰
         return
+    from ..services import safety
+
+    text, _ = await safety.sanitize_ai_output(user, text, fallback=f"盯着的「{r.title}」有变化，打开小程序查看。", scene=2)
+    occ.content = text
     r.watch_state = f"已通知：{text}"[:500]
     if r.stop_after_notify:
         r.status, r.next_fire_at = "finished", None
     if in_quiet(user):
         occ.scheduled_at = quiet_end_utc(user)  # 内容已存进 occ.content，早上发
         return
+    await s.commit()  # 先把检查结果落库，避免推送网络调用期间占着写锁
     channel = await delivery.deliver(s, user, r, occ, nag=False)
     occ.status = "done" if channel else "undelivered"
     occ.sent_at, occ.last_channel = (now, channel) if channel else (None, None)

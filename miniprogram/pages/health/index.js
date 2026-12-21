@@ -69,11 +69,12 @@ function decorateMetric(def, m) {
 
 function decorateReport(r) {
   const n = r.abnormal_count || 0
+  const u = r.unknown_count || 0
   return {
     id: r.id,
     title: r.title || '体检报告',
     dateText: r.date || '',
-    flagText: n ? n + ' 项异常' : '都在参考范围内',
+    flagText: n ? n + ' 项异常' : (u ? u + ' 项无法判断' : '都在参考范围内'),
     abnormal: n > 0
   }
 }

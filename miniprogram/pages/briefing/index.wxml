@@ -24,6 +24,13 @@
     <view class="t-caption c-2">在翻今天的事…</view>
   </view>
 
+  <view wx:elif="{{memberOnly}}" class="bf-state">
+    <image class="bf-state-face" src="{{avatar}}" mode="aspectFit" />
+    <view class="state-title">早报是会员功能</view>
+    <view class="state-text">开通会员后，每天早上为你汇总天气、日程、邮件与待办</view>
+    <button class="btn btn-ink btn-small" hover-class="btn-pressed" bindtap="openMember">去开通会员</button>
+  </view>
+
   <view wx:elif="{{error || empty}}" class="bf-state">
     <image class="bf-state-face" src="{{avatar}}" mode="aspectFit" />
     <view class="state-title">{{error ? '没加载出来' : '早报还没准备好'}}</view>

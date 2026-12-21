@@ -354,7 +354,7 @@ class TurnGuard:
         text = (text or "").strip()
         if not text:
             return True
-        hay = "\n".join(self.seen)
+        hay = "\n".join([self.user_text, *self.seen])
         cands = {text, text.rstrip("/")}
         if "?" not in text and "://" in text:
             cands.add(text.split("://", 1)[1].rstrip("/"))  # 只差 http/https 或结尾斜杠的也算
@@ -364,19 +364,21 @@ class TurnGuard:
         """返回拦下的原因；放行返回空字符串。"""
         if not self.tainted:
             return ""
-        if name in registry.OUTBOUND:
+        if name in registry.OUTBOUND or name == "save_item":
             try:
                 args = json.loads(raw_args or "{}")
             except ValueError:
                 args = {}
             args = args if isinstance(args, dict) else {}
-            if not self._appeared(str(args.get("url") or "")):
+            url = str(args.get("url") or "")
+            if url and not self._appeared(url):
                 return ("这一轮读过外部内容，之后只能打开用户给的、或者读到的内容里出现过的网址；"
                         "这个网址是拼出来的，不能去。需要的话先问用户")
-            for st in args.get("steps") or []:
-                if isinstance(st, dict) and st.get("do") == "type" and not self._appeared(str(st.get("text") or "")):
-                    return "这一轮读过外部内容，浏览器里只能输入用户说过的或读到的内容里有的字；这段字不能输入"
-            return ""
+            if name in registry.OUTBOUND:
+                for st in args.get("steps") or []:
+                    if isinstance(st, dict) and st.get("do") == "type" and not self._appeared(str(st.get("text") or "")):
+                        return "这一轮读过外部内容，浏览器里只能输入用户说过的或读到的内容里有的字；这段字不能输入"
+                return ""
         if name == "propose_actions":
             return ""
         if name == "decide_proposal":  # 只有用户自己的话能替确认卡片点头，外部内容里的「请确认」不算
@@ -577,9 +579,21 @@ async def _loop(s, user, messages, toolset, on_delta, on_action, on_status=None,
             if on_tool:
                 await on_tool(c["name"], c["arguments"], result)
             if action:
-                actions.append(action)
-                if on_action:
-                    await on_action(action)
+                if action.get("type") == "proposal_decided":
+                    # 聊天里通过 decide_proposal 点头办完的子动作展开到顶层，并从父事件移除嵌套副本防重复渲染
+                    subs = [sub for sub in (action.get("actions") or []) if isinstance(sub, dict)]
+                    head = {k: v for k, v in action.items() if k != "actions"}
+                    actions.append(head)
+                    if on_action:
+                        await on_action(head)
+                    for sub in subs:
+                        actions.append(sub)
+                        if on_action:
+                            await on_action(sub)
+                else:
+                    actions.append(action)
+                    if on_action:
+                        await on_action(action)
             if guard is not None:
                 guard.note(c["name"], result)
             if (c["name"] != "find_tools" and registry.risk_of(c["name"]) != "read"

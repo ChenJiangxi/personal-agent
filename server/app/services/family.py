@@ -34,7 +34,7 @@ async def shared_ids(s: AsyncSession, user: User) -> dict[int, str]:
 
 
 async def labels(s: AsyncSession, family_id: int) -> dict[int, str]:
-    rows = (await s.execute(select(FamilyMember).where(FamilyMember.family_id == family_id))).scalars().all()
+    rows = (await s.execute(select(FamilyMember).where(FamilyMember.family_id == family_id).order_by(FamilyMember.id))).scalars().all()
     return {m.user_id: m.label for m in rows}
 
 

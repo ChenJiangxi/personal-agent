@@ -53,6 +53,7 @@ SUMMARY_PROMPT = """把下面这段较早的对话压缩成摘要，给助理以
 下一步：
 
 要求：
+- 总字数控制在 2000 字以内，优先保留仍在进行的事项、约束偏好与还欠用户的回复，避免超长被截断。
 - 人名和称呼、日期、金额、地点、用户纠正过的说法（写成「原来说 A，后来改成 B」）、你答应过的事和设过的提醒，照原样写，不要概括掉。
 - 对话里每句话前面标了日期，「明天」「下周三」换成具体日期再写。
 - 只写对话里真有的；助理说的建议，用户没接受的，不要写成用户的打算。
@@ -113,12 +114,12 @@ async def review(s: AsyncSession, user: User) -> None:
     src_token = memory.current_source.set({"source": "review", "text": ""})  # 回顾里记的：原话由 memory_add 的 quote 给
     try:
         await _loop(s, user, messages, tools.REVIEW_TOOLS, None, None, max_steps=8, model=llm.cheap_model())
-    finally:
-        memory.current_source.reset(src_token)
         await s.refresh(user)
         user.last_review_msg_id = rows[-1].id
         user.last_review_at = utcnow()
         await s.commit()
+    finally:
+        memory.current_source.reset(src_token)
     await compact(s, user)
 
 
@@ -130,7 +131,8 @@ async def compact(s: AsyncSession, user: User) -> None:
     covered = summary.covered_until_id if summary else 0
     rows = (
         await s.execute(
-            select(Message).where(Message.user_id == user.id, Message.id > covered).order_by(Message.id)
+            select(Message).where(Message.user_id == user.id, Message.id > covered)
+            .order_by(Message.id).limit(120)
         )
     ).scalars().all()
     if len(rows) < 30:

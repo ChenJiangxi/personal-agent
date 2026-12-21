@@ -123,21 +123,24 @@ async def save_item(s, user, args):
     try:
         if url:
             it, created = await saved.save_link(s, user, url, note)
+        elif args.get("attachment_id") is not None and str(args.get("attachment_id")).strip():
+            from .tools import parse_id
+
+            aid = parse_id(args.get("attachment_id"), "a")
+            att = await s.get(Attachment, aid) if aid is not None else None
+            if att is None or att.user_id != user.id:
+                raise ValueError("找不到这个附件")
+            it, created = await saved.save_attachment(s, user, att, note or text, title), True
         elif text and args.get("kind") in (None, "", "note"):
             it, created = await saved.save_note(s, user, text, title), True
         else:
-            att = None
-            aid = str(args.get("attachment_id") or "").lstrip("aA")
-            if aid.isdigit():
-                att = await s.get(Attachment, int(aid))
-            if att is None or att.user_id != user.id:
-                att = (
-                    await s.execute(
-                        select(Attachment).where(Attachment.user_id == user.id,
-                                                 Attachment.created_at >= utcnow() - timedelta(hours=24))
-                        .order_by(Attachment.id.desc()).limit(1)
-                    )
-                ).scalar_one_or_none()
+            att = (
+                await s.execute(
+                    select(Attachment).where(Attachment.user_id == user.id,
+                                             Attachment.created_at >= utcnow() - timedelta(hours=24))
+                    .order_by(Attachment.id.desc()).limit(1)
+                )
+            ).scalar_one_or_none()
             if att is None:
                 raise ValueError("没找到要存的东西：给链接、文字，或者先发图片和文件")
             it, created = await saved.save_attachment(s, user, att, note, title), True
@@ -247,7 +250,10 @@ async def email_attachment(s, user, args):
         raise ToolError(str(e)) from None
     except LookupError as e:
         raise ToolError(str(e)) from None
-    att = await media.save(s, user.id, name, data, mime)
+    try:
+        att = await media.save(s, user.id, name, data, mime)
+    except media.MediaSafetyError as e:
+        raise ToolError(str(e)) from None
     att.text = await media.extract(att) if att.kind == "image" or name.lower().endswith((".pdf", ".docx", ".txt", ".csv")) else ""
     await s.flush()
     return {"ok": True, "attachment_id": att.id, "name": name, "size": len(data), "text": (att.text or "")[:3000]}, None

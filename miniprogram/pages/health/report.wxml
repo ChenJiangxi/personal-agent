@@ -27,7 +27,7 @@
         <view class="hr-val c-warn num">{{item.value}}<text class="hr-arrow">{{item.arrow}}</text></view>
       </view>
       <view wx:if="{{!abnormal.length}}" class="cell">
-        <text class="t-body c-2">都在参考范围内</text>
+        <text class="t-body c-2">{{r.unknownCount ? '未见明确异常，但有 ' + r.unknownCount + ' 项缺少参考范围无法判断' : '都在参考范围内'}}</text>
       </view>
     </view>
 

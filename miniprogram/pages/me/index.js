@@ -359,6 +359,8 @@ Page({
       if (r.accepted && typeof r.credits === 'number') {
         this.setData({ 'user.credits': r.credits })
         wx.showToast({ title: r.credits >= 50 ? '已存满 50 次' : '多存了一次', icon: 'none' })
+      } else if (!r.accepted) {
+        wx.showToast({ title: '没开启订阅通知：可在右上角设置里打开，或在服务号发句话保活', icon: 'none', duration: 2800 })
       }
     })
   },

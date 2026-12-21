@@ -4,7 +4,7 @@
 """
 
 from ..services import family, money, records, spaces
-from .tools import ToolError, _fn
+from .tools import ToolError, _fn, parse_id
 
 _BLOCK = {
     "type": "object",
@@ -118,7 +118,7 @@ async def space_create(s, user, args):
         raise ToolError(str(e)) from None
     out = await spaces.space_out(s, user, sp)
     return {"ok": True, "space": out, "structure": spaces.describe(sp),
-            "hint": "页面搭好了，回复一两句说里面有什么、可以钉到「资料」页上"}, {"type": "space_created", "space": out}
+            "hint": "页面搭好了，回复一两句说里面有什么、可以钉到「功能」页上"}, {"type": "space_created", "space": out}
 
 
 async def space_update(s, user, args):
@@ -196,10 +196,8 @@ async def bill_import(s, user, args):
     from ..models import Attachment
     from ..services import billimport
 
-    try:
-        att = await s.get(Attachment, int(args.get("attachment_id") or 0))
-    except (TypeError, ValueError):
-        att = None
+    att_id = parse_id(args.get("attachment_id"), "a")
+    att = await s.get(Attachment, att_id) if att_id else None
     if att is None or att.user_id != user.id:
         raise ToolError("找不到这个文件")
     data = media.read_bytes(att)

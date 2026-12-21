@@ -80,7 +80,8 @@ def _parse(raw: str) -> dict:
     return out if isinstance(out, dict) else {}
 
 
-async def compose(s: AsyncSession, user: User, *, ask: bool, facts: list[str], name: str) -> tuple[str, list[dict]]:
+async def compose(s: AsyncSession, user: User, *, ask: bool, facts: list[str], name: str,
+                  create_proposal: bool = True) -> tuple[str, list[dict]]:
     """返回（要发的文字, 要附的 action）。今天、之后都没什么事时只返回问话（ask=False 时返回空）。"""
     from ..agent import llm
     from . import usage
@@ -185,6 +186,7 @@ async def compose(s: AsyncSession, user: User, *, ask: bool, facts: list[str], n
                 facts="\n".join(f"- {f}" for f in facts) or "（没什么）")}],
                 model=llm.cheap_model())
             await usage.add(s, user, 1)
+            await s.commit()
             out = _parse(raw)
         except Exception as e:  # noqa: BLE001  模型出错就只发程序列的部分
             log.warning("用户 %s 晚间小结没写成：%s", user.id, e.__class__.__name__)
@@ -215,12 +217,16 @@ async def compose(s: AsyncSession, user: User, *, ask: bool, facts: list[str], n
     if moves:
         items = [{"tool": "set_list_items_due", "label": f"挪到{_day_text(to, today)}：{c}",
                   "args": {"items": [c], "list": g, "due": to.isoformat()}} for (g, c), to in moves]
-        p = Proposal(user_id=user.id, summary=f"把 {len(items)} 件挪到后面几天？", items=items)
-        s.add(p)
-        await s.flush()
-        from . import proposals
+        summary = f"把 {len(items)} 件挪到后面几天？"
+        if create_proposal:
+            p = Proposal(user_id=user.id, summary=summary, items=items)
+            s.add(p)
+            await s.flush()
+            from . import proposals
 
-        actions.append({"type": "proposal_created", "proposal": proposals.proposal_out(p, tz)})
+            actions.append({"type": "proposal_created", "proposal": proposals.proposal_out(p, tz)})
+        else:
+            actions.append({"type": "_proposal_spec", "summary": summary, "items": items})
         days = "、".join(sorted({_day_text(to, today) for _, to in moves}))
         advice = (advice + "\n" if advice else "") + f"要挪的话回「好」，我就把这 {len(items)} 件挪到{days}。"
 

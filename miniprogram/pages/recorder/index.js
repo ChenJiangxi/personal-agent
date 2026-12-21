@@ -138,6 +138,7 @@ Page({
   },
 
   markPaused() {
+    if (this.data.phase !== 'recording') return
     this.segAccum += Date.now() - this.segStart
     this.stopTick()
     this.setData({ phase: 'paused' })
@@ -291,6 +292,12 @@ Page({
     this.setData({ phase: 'saving' })
     const id = this.recId
     this.uploads.then(() => {
+      if (!this.parts.length) {
+        if (id) api.del('/api/recordings/' + id).catch(() => {})
+        this.resetRecorder()
+        wx.showToast({ title: '录音时间太短，未保存', icon: 'none' })
+        return null
+      }
       const failed = this.parts.filter((p) => p.status !== 'done').length
       if (failed) {
         this.setData({ saveError: '还有 ' + failed + ' 段没传上去。请补传后再完成，录音仍保留在本页。' })

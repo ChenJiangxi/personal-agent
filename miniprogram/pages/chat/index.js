@@ -165,6 +165,21 @@ function processOf(actions, prev) {
   }
 }
 
+function expandServerActions(list) {
+  const flat = []
+  ;(list || []).forEach((a) => {
+    if (!a) return
+    flat.push(a)
+    // 兼容历史消息里嵌套在 proposal_decided.actions 下的子动作
+    if (a.type === 'proposal_decided' && Array.isArray(a.actions)) {
+      a.actions.forEach((sub) => {
+        if (sub && sub.type !== 'proposal_created' && sub.type !== 'proposal_decided') flat.push(sub)
+      })
+    }
+  })
+  return flat.map(actionChip).filter(Boolean)
+}
+
 function fromServer(m) {
   const out = {
     key: 'm' + m.id,
@@ -178,7 +193,7 @@ function fromServer(m) {
     status: 'done',
     errorText: '',
     // 服务端若在消息里存了当时的工具结果（和流式 action 事件同形），重新加载后小条和卡片还在
-    actions: (m.actions || []).map(actionChip).filter(Boolean)
+    actions: expandServerActions(m.actions)
   }
   out.process = processOf(out.actions)
   return out
@@ -512,7 +527,7 @@ function reportCard(r) {
   if (!r || !r.id) return null
   const lines = String(r.summary || '').split(/\n+/).filter(Boolean)
   return { kind: 'report', id: r.id, title: r.title || '检查报告', date: r.date || '',
-    abnormal: r.abnormal_count || 0, summary: lines.slice(0, 2).join(' ') }
+    abnormal: r.abnormal_count || 0, unknown: r.unknown_count || 0, summary: lines.slice(0, 2).join(' ') }
 }
 
 function mealCard(m) {
@@ -1198,7 +1213,6 @@ Page({
     const atts = prev.attachments || []
     const requestId = prev.clientRequestId || requestKey()
     messages.splice(index - 1, 2)
-    this.refreshLatest() // 原任务若已写完，服务端回复到达时也会以最新消息为准
     this.setData({ messages: decorateList(messages, this.offset) }, () => this.startStream(text, atts, requestId))
   },
 
@@ -1278,6 +1292,11 @@ Page({
       if (loc) {
         this.updateProposal(loc.msg, loc.act, a.proposal)
         this.actionsChanged = true
+        if (Array.isArray(a.actions)) {
+          a.actions.forEach((sub) => {
+            if (sub && sub.type !== 'proposal_created' && sub.type !== 'proposal_decided') this.addAction(sub)
+          })
+        }
         return
       }
     }
@@ -1327,7 +1346,7 @@ Page({
     this.renderStatus()
     if (payload && payload.pending) {
       wx.showToast({ title: '原请求仍在处理，没有重复发送', icon: 'none' })
-      this.refreshLatest()
+      this.waitForReply(this.sinceId || 0)
     } else if (payload && payload.lost) {
       this.waitForReply(this.sinceId || 0)
     }
@@ -1345,7 +1364,10 @@ Page({
       return
     }
     subscribe.askBank(this.data.templateId).then((r) => {
-      if (!r.accepted) return
+      if (!r.accepted) {
+        wx.showToast({ title: '没开启订阅通知：可在右上角设置里打开，或在服务号发句话保活', icon: 'none', duration: 2800 })
+        return
+      }
       const credits = getApp().globalData.user ? getApp().globalData.user.credits : 0
       this.setData({
         ['messages[' + msg + '].actions[' + act + '].notified']: true,
@@ -1468,11 +1490,10 @@ Page({
   onMailPick(e) {
     const { n, subject } = e.currentTarget.dataset
     if (this.data.streaming || !n) return
+    subscribe.silentBank(this.data.templateId)
     const text = '看看第 ' + n + ' 封：' + clip(subject || '', 20)
-    this.setData({ input: text, hasInput: true, voiceMode: false }, () => {
-      this.syncComposer()
-      this.onSend()
-    })
+    if (this.data.voiceMode) this.setData({ voiceMode: false })
+    this.startStream(text, [])
   },
 
   // 后台任务结果卡片：展开全文
@@ -1966,13 +1987,17 @@ Page({
       this.endRecording()
       return
     }
+    const action = this.recFinalAction || (this.data.rec && this.data.rec.action) || 'send'
+    if (action === 'cancel') {
+      this.endRecording()
+      return
+    }
     const duration = (res && res.duration) || (this.recStartedAt ? Date.now() - this.recStartedAt : 0)
     if (duration < MIN_RECORD_MS || !res || !res.tempFilePath) {
       this.endRecording()
       wx.showToast({ title: '说话时间太短', icon: 'none' })
       return
     }
-    const action = this.recFinalAction || 'send'
     this.recUploading = true
     if (this.data.rec.phase !== 'recognizing') {
       this.setData({ 'rec.phase': 'recognizing', 'rec.action': action })
@@ -2060,12 +2085,14 @@ Page({
     const { msg, act } = e.currentTarget.dataset
     const card = this.proposalAt(msg, act)
     if (!card || card.status !== 'pending' || card.busy) return
-    const base = 'messages[' + msg + '].actions[' + act + ']'
-    this.setData({ [base + '.busy']: true })
-    api.post('/api/proposals/' + card.id + '/reject').then((res) => {
-      this.updateProposal(msg, act, res && res.proposal)
+    const cardId = card.id
+    this.setData({ ['messages[' + msg + '].actions[' + act + '].busy']: true })
+    api.post('/api/proposals/' + cardId + '/reject').then((res) => {
+      const loc = this.locateProposal(cardId)
+      if (loc) this.updateProposal(loc.msg, loc.act, res && res.proposal)
     }).catch((err) => {
-      this.setData({ [base + '.busy']: false })
+      const loc = this.locateProposal(cardId)
+      if (loc) this.setData({ ['messages[' + loc.msg + '].actions[' + loc.act + '].busy']: false })
       wx.showToast({ title: err.message, icon: 'none' })
     })
   },
@@ -2080,21 +2107,25 @@ Page({
       wx.showToast({ title: '至少勾一项', icon: 'none' })
       return
     }
-    const base = 'messages[' + msg + '].actions[' + act + ']'
-    this.setData({ [base + '.busy']: true })
-    api.post('/api/proposals/' + card.id + '/approve', { indexes }).then((res) => {
-      this.updateProposal(msg, act, res && res.proposal)
-      // 办完的结果（设了提醒、记了账……）跟在卡片下面
-      const chips = ((res && res.actions) || []).map(actionChip).filter((c) => c && c.kind !== 'proposal')
-      chips.forEach((c) => { if (c.goalSync) this.syncGoalCards(c.goalSync) })
-      if (chips.length) {
-        const actions = this.data.messages[msg].actions.slice()
-        actions.splice(act + 1, 0, ...chips)
-        this.setData({ ['messages[' + msg + '].actions']: actions })
+    const cardId = card.id
+    this.setData({ ['messages[' + msg + '].actions[' + act + '].busy']: true })
+    api.post('/api/proposals/' + cardId + '/approve', { indexes }).then((res) => {
+      const loc = this.locateProposal(cardId)
+      if (loc) {
+        this.updateProposal(loc.msg, loc.act, res && res.proposal)
+        // 办完的结果（设了提醒、记了账……）跟在卡片下面
+        const chips = ((res && res.actions) || []).map(actionChip).filter((c) => c && c.kind !== 'proposal')
+        chips.forEach((c) => { if (c.goalSync) this.syncGoalCards(c.goalSync) })
+        if (chips.length) {
+          const actions = this.data.messages[loc.msg].actions.slice()
+          actions.splice(loc.act + 1, 0, ...chips)
+          this.setData({ ['messages[' + loc.msg + '].actions']: actions })
+        }
       }
       this.loadNext()
     }).catch((err) => {
-      this.setData({ [base + '.busy']: false })
+      const loc = this.locateProposal(cardId)
+      if (loc) this.setData({ ['messages[' + loc.msg + '].actions[' + loc.act + '].busy']: false })
       wx.showToast({ title: err.message, icon: 'none' })
     })
   },

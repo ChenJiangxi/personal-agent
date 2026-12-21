@@ -227,13 +227,23 @@ def _list_action(name, added=(), done=(), removed=(), added_ids=(), done_ids=(),
     return act
 
 
+def _items_list(val) -> list:
+    if val is None:
+        return []
+    if isinstance(val, str):
+        return [val] if val.strip() else []
+    if isinstance(val, (list, tuple)):
+        return list(val)
+    return []
+
+
 async def add_list_items(s, user, args):
     raw_name = (args.get("list") or "待办").strip()
     try:
         due = records.parse_due(args.get("due"), user)
     except ValueError as e:
         raise ToolError(str(e)) from None
-    created, reused, possible_dupes = await records.add_items_ex(s, user, raw_name, args.get("items") or [], due=due)
+    created, reused, possible_dupes = await records.add_items_ex(s, user, raw_name, _items_list(args.get("items")), due=due)
     if not created and not reused:
         raise ToolError("没有要加的东西")
     actual_list = (created[0] if created else reused[0]).list_name
@@ -262,7 +272,7 @@ async def set_list_items_due(s, user, args):
     except ValueError as e:
         raise ToolError(str(e)) from None
     hits = await records.find_items(
-        s, user, args.get("list"), args.get("items") or [], item_ids=args.get("item_ids"),
+        s, user, args.get("list"), _items_list(args.get("items")), item_ids=args.get("item_ids"),
     )
     if not hits:
         raise ToolError("清单里没找到这些（做完的不能改日子）")
@@ -274,10 +284,11 @@ async def set_list_items_due(s, user, args):
 
 
 async def update_list_item(s, user, args):
-    try:
-        item_id = int(args.get("item_id"))
-    except (TypeError, ValueError):
-        raise ToolError("缺少有效的 item_id") from None
+    from .tools import parse_id
+
+    item_id = parse_id(args.get("item_id"), "l")
+    if item_id is None:
+        raise ToolError("缺少有效的 item_id")
     kwargs: dict = {}
     if "content" in args and args.get("content") is not None:
         kwargs["content"] = str(args["content"])
@@ -328,7 +339,7 @@ async def merge_list_items(s, user, args):
 
 async def check_list_items(s, user, args):
     hits = await records.find_items(
-        s, user, args.get("list"), args.get("items") or [], item_ids=args.get("item_ids"),
+        s, user, args.get("list"), _items_list(args.get("items")), item_ids=args.get("item_ids"),
     )
     if not hits:
         raise ToolError("清单里没找到这些")
@@ -342,7 +353,7 @@ async def check_list_items(s, user, args):
 
 async def remove_list_items(s, user, args):
     hits = await records.find_items(
-        s, user, args.get("list"), args.get("items") or [], open_only=False,
+        s, user, args.get("list"), _items_list(args.get("items")), open_only=False,
         item_ids=args.get("item_ids"),
     )
     if not hits:
@@ -404,7 +415,10 @@ async def expense_summary(s, user, args):
 
 
 async def delete_expense(s, user, args):
-    e = await s.get(Expense, int(args.get("expense_id") or 0))
+    from .tools import parse_id
+
+    eid = parse_id(args.get("expense_id"), "e")
+    e = await s.get(Expense, eid) if eid is not None else None
     if e is None or e.user_id != user.id:
         raise ToolError("找不到这笔账")
     await s.delete(e)
@@ -545,7 +559,10 @@ async def propose_actions(s, user, args):
 
 
 async def decide_proposal(s, user, args):
-    p = await s.get(Proposal, int(args.get("proposal_id") or 0))
+    from .tools import parse_id
+
+    pid = parse_id(args.get("proposal_id"), "p")
+    p = await s.get(Proposal, pid) if pid is not None else None
     if p is None or p.user_id != user.id:
         raise ToolError("找不到这张确认卡片")
     try:

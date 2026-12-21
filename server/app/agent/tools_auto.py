@@ -70,7 +70,7 @@ async def automation_create(s: AsyncSession, user: User, args: dict):
     except ValueError as e:
         raise ToolError(str(e)) from None
     out = auto.automation_out(a, user.timezone)
-    hint = "建好了。告诉用户：以后" + out["trigger_text"] + "，你会自己办，办完发消息给他；在「我的 → 自动化」里能暂停"
+    hint = "建好了。告诉用户：以后" + out["trigger_text"] + "，你会自己办，办完发消息给他；在「功能 → 自动化」里能暂停"
     return {"ok": True, "automation_id": a.id, "trigger": out["trigger_text"], "hint": hint}, {
         "type": "automation_created", "automation": out}
 

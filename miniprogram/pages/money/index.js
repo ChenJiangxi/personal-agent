@@ -3,7 +3,7 @@ const cal = require('../../utils/calendar')
 const { decorateBudget, decorateBill, formatMoney } = require('../../utils/format')
 const navtint = require('../../utils/navtint')
 
-const CATEGORIES = ['餐饮', '交通', '购物', '日用', '住房', '娱乐', '医疗', '教育', '其他']
+const CATEGORIES = ['餐饮', '交通', '购物', '日用', '住房', '娱乐', '医疗', '学习', '人情', '其他']
 const CYCLES = [{ key: 'monthly', label: '每月' }, { key: 'yearly', label: '每年' }, { key: 'weekly', label: '每周' }]
 const REMIND = [{ days: 0, label: '当天' }, { days: 1, label: '提前 1 天' }, { days: 3, label: '提前 3 天' }, { days: 7, label: '提前 7 天' }]
 

@@ -619,6 +619,7 @@ Page({
         tasks: visibleTasks(res.tasks, this.data.tasks)
       })
       const goals = (res.goals || []).slice(0, GOALS_SHOWN).map(decorateGoal)
+      this._todoWeek = res.todo_week || []
       // 选过的日子已经不在这一周里（比如跨过了午夜），回到今天
       if (this.data.todoDay && !(res.todo_week || []).some((d) => d.day === this.data.todoDay)) {
         this.setData({ todoDay: '', todoDayText: '今天' })
@@ -678,7 +679,16 @@ Page({
     const asks = openProposals(next.proposals).length
     const todayItems = next.upcoming.filter((r) => r.today).map((r) => Object.assign({}, r, { dotTone: DOT_TONE[r.kind] || 'tone-persimmon' }))
     const hero = heroOf(next.pending, todayItems)
-    this.setData(Object.assign(next, {
+    const extra = {}
+    if (!this.data.onToday && this.data.todoDay) {
+      extra.pickedReminders = remindersForDay(next.upcoming, this.data.todoDay)
+    }
+    if (this._todoWeek) {
+      const week = decorateDays(this._todoWeek, this.data.todoDay, next.upcoming)
+      extra.week = week
+      extra.weekAny = week.some((d) => d.count)
+    }
+    this.setData(Object.assign(next, extra, {
       todayItems,
       hero,
       pendingRest: hero && hero.kind === 'pending' ? next.pending.slice(1) : next.pending,

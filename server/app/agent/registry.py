@@ -256,13 +256,22 @@ def _available(gid: str) -> tuple[bool, str]:
     return True, ""
 
 
+_GROUP_RANK = {g.id: i for i, g in enumerate(GROUPS)}
+
+
+def _canonical_groups(groups: list[str]) -> list[str]:
+    """按固定顺序排列工具组（内置组按 GROUPS 索引，MCP 组按字母序），避免 MRU 时间戳变动打断模型前缀缓存。"""
+    uniq = list(dict.fromkeys(groups))
+    return sorted(uniq, key=lambda gid: (0, _GROUP_RANK[gid]) if gid in _GROUP_RANK else (1, gid))
+
+
 def defs_for(groups: list[str]) -> list[dict]:
-    """这些组的工具说明（按组的顺序，组内按定义顺序），加上 find_tools。"""
+    """这些组的工具说明（按规范稳定顺序排列以命中前缀缓存），加上 find_tools。"""
     from . import mcp_tools
 
     allx = _all_defs()
     out, seen = [], set()
-    for gid in groups:
+    for gid in _canonical_groups(groups):
         if gid.startswith("mcp:"):
             server = gid[4:]
             names = [n for n in allx if n.startswith("mcp_") and mcp_tools.server_of(n) == server]

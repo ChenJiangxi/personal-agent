@@ -123,16 +123,25 @@ async def moods(s: AsyncSession, user: User, start: str, end: str) -> dict[str, 
 # ---------- 晚间复盘 ----------
 
 
+def _active_window_day(user: User) -> str | None:
+    """若当前处于晚间复盘 2 小时窗口内（支持 22:01 及之后跨午夜），返回该轮所属的当地日期。"""
+    local = now_local(user.timezone)
+    hh, mm = (int(x) for x in (user.reflection_time or "21:30").split(":"))
+    start_today = local.replace(hour=hh, minute=mm, second=0, microsecond=0)
+    for start in (start_today, start_today - timedelta(days=1)):
+        if start <= local < start + WINDOW:
+            return start.strftime("%Y-%m-%d")
+    return None
+
+
 def due(user: User) -> bool:
-    """到复盘时间了没有（之后 2 小时内），今天问过没有。"""
+    """到复盘时间了没有（之后 2 小时内，支持跨午夜），这一轮问过没有。"""
     if not user.reflection_enabled:
         return False
-    local = now_local(user.timezone)
-    if user.last_reflection_on == local.strftime("%Y-%m-%d"):
+    win_day = _active_window_day(user)
+    if win_day is None:
         return False
-    hh, mm = (int(x) for x in (user.reflection_time or "21:30").split(":"))
-    start = local.replace(hour=hh, minute=mm, second=0, microsecond=0)
-    return start <= local < start + WINDOW
+    return user.last_reflection_on != win_day
 
 
 async def _facts(s: AsyncSession, user: User) -> list[str]:
@@ -162,36 +171,46 @@ async def _facts(s: AsyncSession, user: User) -> list[str]:
 
 async def ask(s: AsyncSession, user: User) -> bool:
     """晚间小结：今天做完几件、还剩什么、接下来几天、快到的截止、要不要挪，最后问一句今天过得怎么样（见 services/evening）。
-    今天已经写过日记就不问心情，只发小结；什么事都没有就只问心情。发出去了返回 True。无论发没发，今天都不再发。"""
+    今天已经写过日记就不问心情，只发小结；什么事都没有就只问心情。发出去了返回 True。无论发没发，本轮都不再发。"""
+    from ..models import Proposal
     from ..reminders import delivery
     from ..schemas import agent_name_of
-    from . import evening
+    from . import evening, proposals
 
-    user.last_reflection_on = today_str(user)
+    ref_day = _active_window_day(user) or today_str(user)
+    user.last_reflection_on = ref_day
     await s.commit()
     if not await delivery.oa_allowed(s, user, "digest"):
         return False  # 服务号名额要留给后面的到点提醒；也不占小程序额度
     e = await get_day(s, user, today_str(user))
     wrote = e is not None and bool(e.text or e.mood)
-    text, actions = await evening.compose(s, user, ask=not wrote, facts=await _facts(s, user), name=agent_name_of(user))
+    text, raw_actions = await evening.compose(
+        s, user, ask=not wrote, facts=await _facts(s, user), name=agent_name_of(user), create_proposal=False
+    )
     if not text:
         return False
     from . import safety
 
     text, replaced = await safety.sanitize_ai_output(user, text, fallback="今天过得怎么样？有空聊聊。", scene=2)
     if replaced:
-        actions = []
+        raw_actions = []
     suffix = ("\n" + delivery.mp_link("写日记", "pages/journal/index")) if not wrote else ""
     out = delivery.fit_oa(text, delivery.mp_link("在小程序里看", "pages/board/index"), suffix=suffix)
     ok = await delivery.send_oa(s, user, delivery.keep_alive_note(user, out))
     if ok:
+        actions: list[dict] = []
+        for a in raw_actions:
+            if a.get("type") == "_proposal_spec":
+                p = Proposal(user_id=user.id, summary=a["summary"], items=a["items"])
+                s.add(p)
+                await s.flush()
+                actions.append({"type": "proposal_created", "proposal": proposals.proposal_out(p, user.timezone)})
+            else:
+                actions.append(a)
         if not wrote:
             user.reflection_sent_on = today_str(user)  # 接下来用户说的今天的事记进日记
         s.add(Message(user_id=user.id, role="assistant", text=text, channel="push", actions=actions or None))
-    else:
-        await s.rollback()  # 没发出去：刚建的挪日程卡片也不要
-        await s.refresh(user)
-        user.last_reflection_on = today_str(user)
+    # 发送失败时 send_oa 可能已标记 oa_window_sent=WINDOW_MAX / oa_subscribed=False，直接 commit 保留且无孤儿 Proposal
     await s.commit()
     return ok
 

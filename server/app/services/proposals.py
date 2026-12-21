@@ -41,7 +41,15 @@ async def decide(s: AsyncSession, user: User, p: Proposal, approve: bool, indexe
         await s.flush()
         return []
     items = list(p.items or [])
-    chosen = set(range(len(items))) if not indexes else {i for i in indexes if 0 <= i < len(items)}
+    if indexes is None:
+        chosen = set(range(len(items)))
+    else:
+        try:
+            chosen = {int(i) for i in indexes if 0 <= int(i) < len(items)}
+        except (TypeError, ValueError) as e:
+            raise ValueError("indexes 必须是整数列表") from e
+        if not chosen:
+            raise ValueError("没有选到有效的项目")
     results, actions = [], []
     for i, it in enumerate(items):
         if i not in chosen:

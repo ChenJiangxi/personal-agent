@@ -91,15 +91,17 @@ Page({
   },
 
   patch(body, okText) {
-    if (this.data.busy) return Promise.resolve()
+    if (this.data.busy) return Promise.resolve(false)
     this.setData({ busy: true })
     return api.patch('/api/people/' + this.data.id, body).then((raw) => {
       this.setData({ busy: false })
       this.apply(raw)
       if (okText) wx.showToast({ title: okText, icon: 'none' })
+      return true
     }).catch((err) => {
       this.setData({ busy: false })
       wx.showToast({ title: err.message, icon: 'none' })
+      return false
     })
   },
 
@@ -128,7 +130,9 @@ Page({
   onNoteAdd() {
     const text = (this.data.noteDraft || '').trim()
     if (!text || !this.raw) return
-    this.patch({ notes: (this.raw.notes || []).concat([text]) }).then(() => this.setData({ noteDraft: '' }))
+    this.patch({ notes: (this.raw.notes || []).concat([text]) }).then((ok) => {
+      if (ok) this.setData({ noteDraft: '' })
+    })
   },
 
   onNoteRemove(e) {
@@ -195,7 +199,9 @@ Page({
     const f = this.data.form
     const dates = plainDates(this.raw && this.raw.dates)
     dates.push({ label: f.label, date: toDate(f.month, f.day, f.year), lunar: f.lunar })
-    this.patch({ dates }, '记下了').then(() => this.setData({ sheet: false }))
+    this.patch({ dates }, '记下了').then((ok) => {
+      if (ok) this.setData({ sheet: false })
+    })
   },
 
   onDateTap(e) {

@@ -31,7 +31,11 @@ Page({
     this.setData({ saving: true })
     api.post('/api/referral/code', { code: this.data.code }).then((st) => {
       this.setData({ st, saving: false, code: '' })
-      wx.showToast({ title: '填好了，完成首次设置后到账', icon: 'none' })
+      const onboarded = !!(getApp().globalData.user && getApp().globalData.user.onboarded)
+      wx.showToast({ title: onboarded ? '填好了，会员天数已到账' : '填好了，完成首次设置后到账', icon: 'none' })
+      if (onboarded) {
+        api.get('/api/me').then((u) => getApp().setUser(u)).catch(() => {})
+      }
     }).catch((err) => {
       this.setData({ saving: false })
       wx.showToast({ title: err.message, icon: 'none' })

@@ -54,6 +54,7 @@ Page({
           date: r.date || '',
           summary: r.summary || '',
           abnormalCount: r.abnormal_count || 0,
+          unknownCount: r.unknown_count || 0,
           attachment: r.attachment || null
         },
         abnormal: items.filter((x) => x.abnormal),

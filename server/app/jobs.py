@@ -358,7 +358,7 @@ async def reflections() -> None:
             sent = await journal.ask(s, user)
             log.info("用户 %s 晚间小结%s", user.id, "已发" if sent else "跳过（服务号窗口没开或没什么可说）")
 
-    _dispatch(due[:20], go, "reflection")
+    _dispatch(_pick_ready(due, "reflection", 20), go, "reflection")
 
 
 async def mail_digests() -> None:
@@ -402,7 +402,7 @@ async def mail_digests() -> None:
         outcome = await maildigest.run(s, user, is_morning=user.id in due_morning)
         log.info("用户 %s 邮箱整理：%s", user.id, outcome)
 
-    _dispatch(due[:5], go, "maildigest")
+    _dispatch(_pick_ready(due, "maildigest", 5), go, "maildigest")
 
 
 async def briefings() -> None:
@@ -438,7 +438,7 @@ async def briefings() -> None:
         await s.commit()
         log.info("用户 %s 早报已推送", user.id)
 
-    _dispatch(due[:30], go, "briefing")
+    _dispatch(_pick_ready(due, "briefing", 30), go, "briefing")
 
 
 async def bill_checks() -> None:
@@ -449,12 +449,20 @@ async def bill_checks() -> None:
     async with db.session() as s:
         rows = (await s.execute(select(Bill.id, Bill.user_id, Bill.next_due, Bill.remind_days_before,
                                        Bill.last_reminded))).all()
-        tzs = dict((await s.execute(select(User.id, User.timezone))).all()) if rows else {}
+        user_map = {}
+        if rows:
+            uids = {uid for _bid, uid, *_ in rows}
+            user_map = {u.id: u for u in (await s.execute(select(User).where(User.id.in_(uids)))).scalars().all()}
     due_users = set()
+    now_utc = utcnow()
     for _bid, uid, next_due, before, reminded in rows:
-        local = to_local(utcnow(), tzs.get(uid, "Asia/Shanghai"))
+        u = user_map.get(uid)
+        tz = (u.timezone if u else None) or "Asia/Shanghai"
+        local = to_local(now_utc, tz)
         left = (date.fromisoformat(next_due) - local.date()).days
-        if left < 0 or (local.hour >= 9 and left <= before and reminded != next_due):
+        if left < 0:
+            due_users.add(uid)  # 已过期顺延静默处理，不受免打扰限制
+        elif local.hour >= 9 and left <= before and reminded != next_due and (u is None or not proactive.in_quiet(u, now_utc)):
             due_users.add(uid)
 
     async def go(s, user):
@@ -544,6 +552,22 @@ _inflight: set[tuple[str, int]] = set()
 _cooldown: dict[tuple[str, int], float] = {}
 
 
+def _pick_ready(uids, kind: str, limit: int) -> list[int]:
+    """按上限挑选本轮可派发的用户：先跳过在途、冷却中或正被锁住的用户，避免队头拥堵饿死后面的人。"""
+    import time
+
+    now = time.monotonic()
+    picked: list[int] = []
+    for uid in uids:
+        key = (kind, uid)
+        if key in _inflight or _cooldown.get(key, 0) > now or user_lock(uid).locked():
+            continue
+        picked.append(uid)
+        if len(picked) >= limit:
+            break
+    return picked
+
+
 def _dispatch(uids, fn, kind: str) -> None:
     import time
 
@@ -599,8 +623,8 @@ async def reviews() -> None:
                 .group_by(Message.user_id)
             )
         ).all()
-    due = [uid for uid, n, last in rows if n >= st.review_every_msgs or (n >= 2 and last and now - last > timedelta(hours=2))]
-    _dispatch(due[:10], review.review, "review")
+    due = [uid for uid, n, last in rows if n >= st.review_every_msgs or (n >= 1 and last and now - last > timedelta(hours=2))]
+    _dispatch(_pick_ready(due, "review", 10), review.review, "review")
 
 
 async def consolidations() -> None:
@@ -634,7 +658,7 @@ async def consolidations() -> None:
         await s.commit()
         log.info("用户 %s 夜间整理：%s", user.id, done)
 
-    _dispatch(due[:10], go, "consolidate")
+    _dispatch(_pick_ready(due, "consolidate", 10), go, "consolidate")
 
 
 async def proactive_checks() -> None:
@@ -683,7 +707,7 @@ async def proactive_checks() -> None:
         if outcome != "skipped":
             log.info("用户 %s 主动检查：%s", user.id, outcome)
 
-    _dispatch(due[:20], go, "proactive")
+    _dispatch(_pick_ready(due, "proactive", 20), go, "proactive")
 
 
 async def tasks() -> None:

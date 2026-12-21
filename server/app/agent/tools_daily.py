@@ -61,7 +61,7 @@ READONLY = {"steps_stats", "journal_read", "topic_list", "handoff"}
 
 async def steps_stats(s: AsyncSession, user: User, args: dict):
     if not user.werun:
-        return {"ok": True, "hint": "用户还没接上微信运动；请他在小程序「我的」里打开「同步微信运动」"}, None
+        return {"ok": True, "hint": "用户还没接上微信运动；请他在小程序「我的 → 更多偏好设置」里打开「同步微信运动」"}, None
     out = await werun.steps_out(s, user)
     return {"ok": True, **out, "note": "步数只在用户打开小程序时同步，synced_at_text 是上次同步的时间"}, None
 

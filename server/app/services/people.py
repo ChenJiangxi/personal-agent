@@ -189,7 +189,12 @@ async def upsert(s: AsyncSession, user: User, name: str, *, relation: str | None
     notes = _notes(p)
     for rm in remove_notes or []:
         rm = (rm or "").strip()
+        if not rm:
+            continue
+        before = len(notes)
         notes = [n for n in notes if rm not in n]
+        if len(notes) < before:
+            changes.append(f"删掉备注「{rm}」")
     for add in add_notes or []:
         add = (add or "").strip()[:100]
         if add and add not in notes:

@@ -2,7 +2,7 @@ from datetime import timedelta
 
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
-from sqlalchemy import select
+from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ..agent import tools
@@ -193,5 +193,10 @@ async def cancel_reminder(
         raise HTTPException(404, "找不到这个提醒")
     r.status = "cancelled"
     r.next_fire_at = None
+    await s.execute(
+        update(Occurrence)
+        .where(Occurrence.reminder_id == r.id, Occurrence.status.in_(("pending", "sent")))
+        .values(status="cancelled", next_nag_at=None)
+    )
     await s.commit()
     return {"ok": True}

@@ -62,25 +62,27 @@ def _is_obvious_noise(m: dict) -> bool:
     return bool(_OTP_NOISE_RE.search(subj) and not _SECURITY_KEEP_RE.search(subj))
 
 
-def _parse_response(raw: str) -> tuple[list, list]:
+def _parse_response(raw: str) -> tuple[list, list, bool]:
     text = (raw or "").strip()
-    m_obj = re.search(r"\{.*\}", text, re.S)
-    if m_obj:
+    dec = json.JSONDecoder()
+    for idx, ch in enumerate(text):
+        if ch not in "{[":
+            continue
         try:
-            obj = json.loads(m_obj.group(0))
-            if isinstance(obj, dict):
-                return obj.get("emails") or [], obj.get("actions") or []
+            obj, _ = dec.raw_decode(text, idx)
         except ValueError:
-            pass
-    m_arr = re.search(r"\[.*\]", text, re.S)
-    if m_arr:
-        try:
-            arr = json.loads(m_arr.group(0))
-            if isinstance(arr, list):
-                return arr, []
-        except ValueError:
-            pass
-    return [], []
+            continue
+        if isinstance(obj, dict):
+            emails = obj.get("emails")
+            actions = obj.get("actions")
+            return (
+                emails if isinstance(emails, list) else [],
+                actions if isinstance(actions, list) else [],
+                True,
+            )
+        if isinstance(obj, list):
+            return obj, [], True
+    return [], [], False
 
 
 def _sanitize_actions(raw_actions: list, user: User) -> list[dict]:
@@ -124,15 +126,19 @@ def _sanitize_actions(raw_actions: list, user: User) -> list[dict]:
             if note:
                 clean_args["note"] = note
         elif tool == "add_list_items":
-            items = [str(x).strip()[:200] for x in (args.get("items") or []) if str(x or "").strip()]
+            raw_items = args.get("items")
+            if not isinstance(raw_items, list):
+                continue
+            items = [str(x).strip()[:200] for x in raw_items if str(x or "").strip()]
             if not items:
                 continue
             due_raw = str(args.get("due") or "").strip()
             clean_args = {"list": records.normalize_list_name(str(args.get("list") or "待办")), "items": items[:3]}
             if due_raw:
                 try:
-                    date.fromisoformat(due_raw[:10])
-                    clean_args["due"] = due_raw[:10]
+                    parsed_due = records.parse_due(due_raw, user)
+                    if parsed_due:
+                        clean_args["due"] = parsed_due
                 except ValueError:
                     pass
         elif tool == "add_expense":
@@ -140,11 +146,12 @@ def _sanitize_actions(raw_actions: list, user: User) -> list[dict]:
                 amt = float(args.get("amount"))
             except (TypeError, ValueError):
                 continue
-            if not (0 < amt <= 1_000_000):
+            amt = round(amt, 2)
+            if not (0.01 <= amt <= 1_000_000):
                 continue
             cat = str(args.get("category") or "其他").strip()
             clean_args = {
-                "amount": round(amt, 2),
+                "amount": amt,
                 "category": cat if cat in records.CATEGORIES else "其他",
                 "note": str(args.get("note") or "").strip()[:120],
             }
@@ -152,16 +159,16 @@ def _sanitize_actions(raw_actions: list, user: User) -> list[dict]:
             name = str(args.get("name") or "").strip()[:40]
             next_due = str(args.get("next_due") or "").strip()[:10]
             try:
-                amt = float(args.get("amount"))
+                amt = round(float(args.get("amount")), 2)
                 date.fromisoformat(next_due)
             except (TypeError, ValueError):
                 continue
-            if not name or not (0 < amt <= 1_000_000):
+            if not name or not (0.01 <= amt <= 1_000_000):
                 continue
             cycle = str(args.get("cycle") or "monthly").strip()
             if cycle not in money.CYCLES:
                 cycle = "monthly"
-            clean_args = {"name": name, "amount": round(amt, 2), "cycle": cycle, "next_due": next_due}
+            clean_args = {"name": name, "amount": amt, "cycle": cycle, "next_due": next_due}
             if args.get("category") in records.CATEGORIES:
                 clean_args["category"] = args["category"]
             if args.get("remind_days_before") is not None:
@@ -222,8 +229,15 @@ async def scan_new(s: AsyncSession, user: User) -> dict:
         [{"role": "user", "content": PROMPT.format(now_str=now_l.strftime("%Y-%m-%d %H:%M"), emails=listing)}],
         model=llm.cheap_model(),
     )
+    picks, raw_actions, parsed_ok = _parse_response(raw)
+    if not parsed_ok:
+        log.warning("用户 %s 邮箱整理返回无法解析的 JSON，保留 UID 水位以便重试", user.id)
+        await s.rollback()
+        await s.refresh(user)
+        await usage.add(s, user, 1)
+        await s.commit()
+        return {"status": "error", "checked": False, "emails": [], "prop_items": [], "actions": []}
     await usage.add(s, user, 1)
-    picks, raw_actions = _parse_response(raw)
     chosen = []
     for p in picks if isinstance(picks, list) else []:
         try:

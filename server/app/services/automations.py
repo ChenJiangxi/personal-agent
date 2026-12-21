@@ -386,9 +386,8 @@ async def poll_email(s: AsyncSession, user: User) -> int:
     acc.auto_checked_at = utcnow()
     await s.commit()
     if not acc.auto_seen_uid:
-        # 第一次（或刚重新打开）：只记位置。最近两天一封信都没有时记 -1，之后看到的都算新信
-        found = await mail._run(s, acc, mail._search_sync, [], "", 2, False, 60)
-        acc.auto_seen_uid = max((int(h["uid"]) for h in found), default=-1)
+        # 第一次（或刚重新打开）：直接记录收件箱当前最大 UID，避免安静邮箱误设 -1 导致下次重放全量旧信
+        acc.auto_seen_uid = await mail._run(s, acc, mail._max_uid_sync)
         await s.commit()
         return 0
     # 按 UID 从上次的位置往后取，每轮最多 20 封；没看完的下一轮接着看

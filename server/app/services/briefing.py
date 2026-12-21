@@ -221,6 +221,7 @@ async def build(s: AsyncSession, user: User, *, refresh_topics: bool = True, che
                 name=agent_name_of(user), hello=greet_push, facts="\n".join(f"- {f}" for f in facts))}],
                 model=llm.cheap_model()) or "").strip()
             await usage.add(s, user, 1)
+            await s.commit()  # 落库用量后再调安全审核，避免慢速审核期间占着写锁
         except Exception as e:  # noqa: BLE001
             log.warning("用户 %s 早报开场白没写成：%s", user.id, e.__class__.__name__)
             intro = ""
@@ -349,9 +350,7 @@ async def push(s: AsyncSession, user: User, b: Briefing) -> None:
     if b.read_at is None and await delivery.oa_allowed(s, user, "digest"):
         text = push_text(b)
         link = delivery.mp_link("翻翻今天的早报", "pages/briefing/index")
-        body = delivery.fit_oa(text, link)
-        if body == text:
-            body = text + "\n" + link
+        body = delivery.fit_oa(text, "", suffix="\n" + link)
         if await delivery.send_oa(s, user, delivery.keep_alive_note(user, body)):
             s.add(Message(user_id=user.id, role="assistant", text=text, channel="push", actions=mail_actions))
             user.last_proactive_at = utcnow()  # 刚打完早间招呼，不让 proactive 紧跟着再发一条

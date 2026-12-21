@@ -258,7 +258,9 @@ async def find_items(
         q = q.where(ListItem.done.is_(False))
     hits: list[ListItem] = []
     if item_ids:
-        id_set = [int(x) for x in item_ids if isinstance(x, int) or (isinstance(x, str) and x.isdigit())]
+        from ..agent.tools import parse_id
+
+        id_set = [pid for x in item_ids if (pid := parse_id(x, "l")) is not None]
         if id_set:
             by_id = {
                 i.id: i
@@ -325,7 +327,9 @@ async def merge_items(
     due=_UNSET,
 ) -> tuple[ListItem, list[ListItem]]:
     """把多条重复清单项合并为一条，保留最早的未完成项与最早有效日期，并迁移专注记录引用。"""
-    clean_ids = list(dict.fromkeys(int(x) for x in item_ids if isinstance(x, int) or (isinstance(x, str) and x.isdigit())))
+    from ..agent.tools import parse_id
+
+    clean_ids = list(dict.fromkeys(pid for x in item_ids if (pid := parse_id(x, "l")) is not None))
     if len(clean_ids) < 2:
         raise ValueError("至少需要 2 条任务才能合并；改单条请用 update_list_item")
     c = (content or "").strip()[:200]
@@ -357,7 +361,7 @@ async def merge_items(
         keep.due = parse_due(due, user)
     else:
         dues = sorted(i.due for i in editable if i.due)
-        if not keep.due and dues:
+        if dues:
             keep.due = dues[0]
     if any(not i.done for i in editable):
         keep.done = False

@@ -60,4 +60,7 @@ async def ask(data: bytes, mime: str, prompt: str, timeout: float = 90.0) -> str
     if resp.status_code != 200:
         raise RuntimeError(f"看图模型 HTTP {resp.status_code}: {resp.text[:300]}")
     data = resp.json()
-    return (data["choices"][0]["message"].get("content") or "").strip()
+    choices = data.get("choices") or []
+    if not choices or not isinstance(choices[0], dict):
+        raise RuntimeError("看图模型未返回有效结果")
+    return ((choices[0].get("message") or {}).get("content") or "").strip()

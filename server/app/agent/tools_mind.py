@@ -174,7 +174,10 @@ async def memory_add(s, user, args):
 
 
 async def memory_forget(s, user, args):
-    m = await s.get(Memory, int(args.get("memory_id") or 0))
+    from .tools import parse_id
+
+    mid = parse_id(args.get("memory_id"), "m")
+    m = await s.get(Memory, mid) if mid is not None else None
     if m is None or m.user_id != user.id:
         raise ToolError("找不到这条记忆")
     out = memory.memory_out(m, user.timezone)
@@ -219,7 +222,10 @@ async def create_standing_intent(s, user, args):
 
 
 async def cancel_standing_intent(s, user, args):
-    i = await s.get(StandingIntent, int(args.get("intent_id") or 0))
+    from .tools import parse_id
+
+    iid = parse_id(args.get("intent_id"), "i")
+    i = await s.get(StandingIntent, iid) if iid is not None else None
     if i is None or i.user_id != user.id:
         raise ToolError("找不到这个约定")
     i.state = "cancelled"

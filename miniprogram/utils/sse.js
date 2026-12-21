@@ -64,6 +64,7 @@ function streamChat(text, handlers, attachmentIds, clientRequestId) {
   }
 
   function start(token, retried) {
+    if (aborted || finished) return
     const decoder = createDecoder()
     let buffer = ''
     let statusCode = 0

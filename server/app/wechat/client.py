@@ -97,15 +97,21 @@ class App:
         raise WeChatAPIError(-1, "unreachable", path)
 
     async def get_bytes(self, path: str, params: dict) -> tuple[bytes, str]:
-        """下载素材类接口，返回 (内容, Content-Type)。"""
-        q = dict(params)
-        q["access_token"] = await self.token()
-        resp = await http().get(path, params=q)
-        ctype = resp.headers.get("content-type", "")
-        if "json" in ctype or "text/plain" in ctype:
-            data = _json(resp)
-            raise WeChatAPIError(int(data.get("errcode", -1)), data.get("errmsg", ""), path)
-        return resp.content, ctype
+        """下载素材类接口，返回 (内容, Content-Type)。access_token 过期时自动刷新重试一次。"""
+        for attempt in (0, 1):
+            q = dict(params)
+            q["access_token"] = await self.token(force=attempt == 1)
+            resp = await http().get(path, params=q)
+            ctype = resp.headers.get("content-type", "")
+            if "json" in ctype or "text/plain" in ctype:
+                data = _json(resp)
+                code = int(data.get("errcode", -1) or -1)
+                if code in _TOKEN_ERRORS and attempt == 0:
+                    log.warning("access_token 失效，刷新后重试下载 %s", path)
+                    continue
+                raise WeChatAPIError(code, data.get("errmsg", ""), path)
+            return resp.content, ctype
+        raise WeChatAPIError(-1, "unreachable", path)
 
 
 def _dumps(body: dict) -> bytes:

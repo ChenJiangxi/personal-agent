@@ -888,7 +888,7 @@
                 data-id="{{act.id}}"
                 bindtap="onReportOpen"
                 aria-role="button"
-                aria-label="体检单：{{act.title}}，{{act.abnormal ? act.abnormal + ' 项超出参考范围' : '都在参考范围内'}}，点开看"
+                aria-label="体检单：{{act.title}}，{{act.abnormal ? act.abnormal + ' 项超出参考范围' : (act.unknown ? act.unknown + ' 项无法判断' : '都在参考范围内')}}，点开看"
               >
                 <view class="row cardx-head">
                   <view class="icon-tile cardx-tile"><image class="clay" src="{{act.lookClay}}" mode="aspectFit" /></view>
@@ -897,7 +897,7 @@
                   <text wx:if="{{act.date}}" class="t-micro c-3 num">{{act.date}}</text>
                 </view>
                 <view class="t-title break repc-title">{{act.title}}</view>
-                <view class="t-caption num repc-flag {{act.abnormal ? 'c-warn' : 'c-ok'}}">{{act.abnormal ? act.abnormal + ' 项超出参考范围' : '指标都在参考范围内'}}</view>
+                <view class="t-caption num repc-flag {{act.abnormal ? 'c-warn' : (act.unknown ? 'c-2' : 'c-ok')}}">{{act.abnormal ? act.abnormal + ' 项超出参考范围' : (act.unknown ? '有 ' + act.unknown + ' 项无法判断（缺参考范围）' : '指标都在参考范围内')}}</view>
                 <view wx:if="{{act.summary}}" class="t-caption c-2 repc-summary">{{act.summary}}</view>
                 <view class="row repc-foot">
                   <text class="grow t-micro c-3">记录和参考，不能代替医生</text>
