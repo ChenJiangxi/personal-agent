@@ -156,7 +156,7 @@ Page({
       const steps = st && st.today !== null && st.today !== undefined ? {
         figure: thousands(st.today),
         goalText: st.goal ? '目标 ' + thousands(st.goal) : '',
-        bars: bars((st.days || []).map((d) => ({ value: d.steps })), null, 7)
+        bars: bars((st.days || []).map((d) => ({ value: d.steps })))
       } : null
       const meals = ((o.meals_today && o.meals_today.items) || []).map(decorateMeal)
       const meds = (o.medications || []).map(decorateMed)

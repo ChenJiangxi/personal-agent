@@ -1,21 +1,26 @@
 /* 回顾（第十批）：一份有图表的小报告。图表全是 CSS；颜色只用 app.wxss 的变量和 tone-*。 */
 
 /* ---------- 头部 ---------- */
-.ins-hero {
-  padding: 32rpx 40rpx 40rpx;
+.ins { padding-top: 20rpx; }
+.min0 { min-width: 0; }
+.ins-hero-card {
+  padding: 28rpx 28rpx 26rpx;
+  border-radius: var(--radius-xl);
+  background: linear-gradient(155deg, #FFFFFF 0%, #FDF4EB 100%);
+  box-shadow: 0 0 0 1rpx rgba(224, 122, 47, 0.22), 0 12rpx 32rpx rgba(31, 36, 51, 0.05);
 }
 .ins-seg {
   display: inline-flex;
   padding: 6rpx;
   border-radius: 999rpx;
-  background: rgba(31, 28, 24, 0.06);
+  background: rgba(31, 36, 51, 0.06);
 }
 .ins-seg-item {
-  min-width: 128rpx;
-  height: 60rpx;
+  min-width: 120rpx;
+  height: 56rpx;
   padding: 0 24rpx;
   border-radius: 999rpx;
-  font-size: 26rpx;
+  font-size: 25rpx;
   font-weight: 600;
   color: var(--ink-2);
   display: flex;
@@ -30,25 +35,44 @@
 }
 .ins-hero-row {
   display: flex;
-  align-items: flex-end;
-  margin-top: 36rpx;
+  align-items: center;
+  gap: 18rpx;
+  margin-top: 24rpx;
+}
+.ins-period {
+  display: inline-block;
+  padding: 4rpx 14rpx;
+  border-radius: 999rpx;
+  background: var(--accent-soft);
+  color: var(--accent-ink);
+  font-size: 21rpx;
+  font-weight: 600;
 }
 .ins-highlight {
   margin-top: 12rpx;
-  font-size: 42rpx;
-  font-weight: 700;
-  line-height: 1.35;
+  font-size: 38rpx;
+  font-weight: 600;
+  line-height: 1.32;
   letter-spacing: -0.01em;
+  color: var(--ink);
+}
+.ins-mascot-wrap {
+  flex: none;
+  width: 112rpx;
+  height: 112rpx;
+  border-radius: 28rpx;
+  background: rgba(255, 255, 255, 0.82);
+  box-shadow: 0 4rpx 16rpx rgba(224, 122, 47, 0.10);
+  display: flex;
+  align-items: center;
+  justify-content: center;
 }
 .ins-mascot {
-  flex: none;
-  width: 152rpx;
-  height: 152rpx;
-  margin-left: 16rpx;
-  margin-bottom: -12rpx;
+  width: 88rpx;
+  height: 88rpx;
 }
 
-.ins-page { padding-top: 8rpx; }
+.ins-body { padding-top: 0; }
 .ins-sk { height: 520rpx; border-radius: var(--radius-xl); margin-top: 24rpx; }
 .ins-sk-2 { height: 360rpx; }
 
@@ -267,7 +291,7 @@
 .ins-rem-center { flex-direction: column; }
 .ins-pct { font-size: 22rpx; margin-left: 2rpx; }
 .ins-tags { margin-top: 14rpx; display: flex; flex-wrap: wrap; gap: 8rpx; position: relative; z-index: 1; }
-.ins-tag { background: var(--card); }
+.ins-tag { background: var(--tone-soft); }
 .ins-art { width: 128rpx; height: 128rpx; right: -16rpx; bottom: -16rpx; opacity: 0.9; }
 
 /* ---------- 它替你做的：横条 ---------- */
@@ -308,7 +332,7 @@
    ====================================================================== */
 .ins-head .icon-tile .icon-m { width: 40rpx; height: 40rpx; }
 /* 步数的目标线：叠在柱子区上（柱子区高 240rpx，和 .ins-col-track 一样） */
-.ins-step-bars { position: relative; }
+.ins-step-bars { position: relative; padding-right: 0; }
 .ins-goal-zone { position: absolute; left: 0; right: 0; top: 0; height: 240rpx; pointer-events: none; z-index: 1; }
 .ins-goal-line {
   position: absolute;
@@ -324,6 +348,9 @@
   position: absolute;
   right: 0;
   top: -34rpx;
+  padding: 2rpx 8rpx;
+  border-radius: 8rpx;
+  background: rgba(255, 255, 255, 0.92);
   font-size: 20rpx;
   color: var(--tone-ink);
 }

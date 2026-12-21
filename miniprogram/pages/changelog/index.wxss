@@ -1,5 +1,112 @@
-.cl-entry { margin-bottom: 48rpx; }
-.cl-title { margin: 4rpx 0 16rpx; }
-.cl-card { padding: 20rpx 32rpx; }
-.cl-line { align-items: flex-start; gap: 16rpx; padding: 10rpx 0; }
-.cl-dot { flex: none; width: 10rpx; height: 10rpx; margin-top: 20rpx; border-radius: 999rpx; background: var(--accent); }
+/* 更新日志：暖象牙头卡 + 日期胶囊 + 32rpx 清晰条目卡 */
+.cl { padding-top: 20rpx; padding-bottom: calc(64rpx + env(safe-area-inset-bottom)); }
+.min0 { min-width: 0; }
+
+.cl-hero {
+  display: flex;
+  align-items: center;
+  gap: 20rpx;
+  padding: 28rpx 30rpx;
+  border-radius: var(--radius-xl);
+  background: linear-gradient(155deg, #FFFFFF 0%, #FDF4EB 100%);
+  box-shadow: 0 0 0 1rpx rgba(224, 122, 47, 0.22), 0 12rpx 32rpx rgba(31, 36, 51, 0.05);
+}
+.cl-kicker {
+  display: inline-block;
+  padding: 6rpx 16rpx;
+  border-radius: 999rpx;
+  background: var(--accent-soft);
+  color: var(--accent-ink);
+  font-size: 22rpx;
+  font-weight: 600;
+  line-height: 1.25;
+}
+.cl-hero-title {
+  margin-top: 12rpx;
+  font-size: 38rpx;
+  font-weight: 600;
+  line-height: 1.25;
+  color: var(--ink);
+}
+.cl-hero-sub {
+  margin-top: 6rpx;
+  font-size: 23rpx;
+  color: var(--ink-2);
+}
+.cl-hero-art {
+  flex: none;
+  width: 104rpx;
+  height: 104rpx;
+  border-radius: 26rpx;
+  background: rgba(255, 255, 255, 0.82);
+  box-shadow: 0 4rpx 16rpx rgba(224, 122, 47, 0.10);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.cl-hero-mascot { width: 80rpx; height: 80rpx; }
+
+.cl-list { margin-top: 36rpx; }
+.cl-entry { margin-bottom: 36rpx; }
+.cl-head {
+  display: flex;
+  align-items: center;
+  gap: 12rpx;
+  margin: 0 6rpx 14rpx;
+}
+.cl-date {
+  padding: 6rpx 16rpx;
+  border-radius: 999rpx;
+  background: var(--sunk);
+  color: var(--ink-2);
+  font-size: 22rpx;
+  font-weight: 600;
+  line-height: 1.25;
+}
+.cl-date-latest {
+  background: var(--ink);
+  color: #FFFFFF;
+}
+.cl-new {
+  padding: 4rpx 12rpx;
+  border-radius: 999rpx;
+  background: var(--accent-soft);
+  color: var(--accent-ink);
+  font-size: 20rpx;
+  font-weight: 600;
+}
+
+.cl-card {
+  padding: 28rpx 30rpx 24rpx;
+  border-radius: var(--radius-xl);
+}
+.cl-card-title {
+  font-size: 34rpx;
+  font-weight: 600;
+  line-height: 1.35;
+  color: var(--ink);
+  padding-bottom: 20rpx;
+  border-bottom: 1rpx solid var(--line);
+}
+.cl-items {
+  margin-top: 16rpx;
+}
+.cl-line {
+  display: flex;
+  align-items: flex-start;
+  gap: 16rpx;
+  padding: 12rpx 0;
+}
+.cl-dot {
+  flex: none;
+  width: 10rpx;
+  height: 10rpx;
+  margin-top: 18rpx;
+  border-radius: 999rpx;
+  background: var(--accent);
+}
+.cl-text {
+  font-size: 28rpx;
+  line-height: 1.6;
+  color: var(--ink);
+}

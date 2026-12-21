@@ -9,6 +9,7 @@
 
   <view wx:elif="{{error}}" class="page">
     <view class="state">
+      <shiba key="sorry" />
       <view class="state-title">没加载出来</view>
       <view class="state-text">{{error}}</view>
       <button class="btn btn-soft btn-small" hover-class="btn-pressed" bindtap="onRetry">重试</button>
@@ -37,11 +38,11 @@
         </view>
         <view class="tile tile-tint tone-sage rise rise-3" aria-label="成功率 {{stats.okRate}}%">
           <view class="tile-head"><text class="tile-label">一次就办成</text></view>
-          <view class="tile-body row ab-ok">
-            <view class="ring ab-ring" style="--p: {{stats.okRate}}; --ring-bg: var(--tone-soft)">
+          <view class="tile-body ab-ok">
+            <view class="ring ab-ring" style="--p: {{stats.okRate}}; --ring-bg: var(--card)">
               <view class="ring-center"><text class="figure figure-s">{{stats.okRate}}</text><text class="ab-pct">%</text></view>
             </view>
-            <view class="tile-meta ab-ok-meta">工具没出错的比例</view>
+            <view class="tile-meta ab-ok-meta">工具执行成功率</view>
           </view>
         </view>
       </view>
@@ -74,10 +75,12 @@
         <view class="row ab-group-head">
           <view class="icon-tile"><image class="clay" src="{{item.clay}}" mode="aspectFit" /></view>
           <view class="grow ab-group-info">
-            <view class="ab-group-title">{{item.title}}</view>
+            <view class="row ab-group-title-row">
+              <view class="grow ab-group-title">{{item.title}}</view>
+              <text wx:if="{{item.used}}" class="t-micro c-tone num ab-used">用了 {{item.used}} 次</text>
+            </view>
             <view class="t-caption c-2 ab-group-desc">{{item.desc}}</view>
           </view>
-          <text wx:if="{{item.used}}" class="t-micro c-tone num ab-used">用了 {{item.used}} 次</text>
         </view>
         <view class="ab-tools">
           <view wx:for="{{item.tools}}" wx:for-item="t" wx:key="name" class="ab-tool" aria-label="{{t.title}}，{{t.riskLabel}}">
@@ -92,11 +95,13 @@
         <view class="row ab-group-head">
           <view class="icon-tile"><image class="clay" src="{{item.clay}}" mode="aspectFit" /></view>
           <view class="grow ab-group-info">
-            <view class="ab-group-title">{{item.title}}</view>
+            <view class="row ab-group-title-row">
+              <view class="grow ab-group-title">{{item.title}}</view>
+              <text wx:if="{{!item.available}}" class="tag ab-na">没开通</text>
+              <text wx:elif="{{item.used}}" class="t-micro c-tone num ab-used">用了 {{item.used}} 次</text>
+            </view>
             <view class="t-caption c-2 ab-group-desc">{{item.desc}}</view>
           </view>
-          <text wx:if="{{!item.available}}" class="tag ab-na">没开通</text>
-          <text wx:elif="{{item.used}}" class="t-micro c-tone num ab-used">用了 {{item.used}} 次</text>
         </view>
         <view wx:if="{{item.tools.length}}" class="ab-tools">
           <view wx:for="{{item.tools}}" wx:for-item="t" wx:key="name" class="ab-tool" aria-label="{{t.title}}，{{t.riskLabel}}">

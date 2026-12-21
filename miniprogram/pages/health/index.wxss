@@ -7,13 +7,20 @@
 .hl-actions button.btn.hl-act {
   flex: 1;
   width: 0 !important;
-  height: 84rpx;
+  height: 86rpx;
+  border-radius: 24rpx !important;
   font-size: 28rpx !important;
   background: var(--card) !important;
   box-shadow: var(--shadow-1);
 }
-.hl-actions button.btn.hl-act + button.btn.hl-act { margin-left: 20rpx !important; }
+.hl-actions button.btn.hl-act-accent {
+  background: linear-gradient(135deg, #E8843A 0%, #D46522 100%) !important;
+  color: #FFFFFF !important;
+  box-shadow: 0 8rpx 20rpx rgba(224, 122, 47, 0.24);
+}
+.hl-actions button.btn.hl-act + button.btn.hl-act { margin-left: 18rpx !important; }
 .hl-act-icon { margin-right: 10rpx; opacity: 0.8; }
+.hl-act-icon-light { opacity: 1; filter: brightness(0) invert(1); }
 
 /* 开头的说明：只在什么都没记的时候出现 */
 .hl-intro { margin-top: 32rpx; padding: 32rpx 32rpx 16rpx; }
@@ -36,7 +43,8 @@
 .hl-tile {
   position: relative;
   min-height: 248rpx;
-  padding: 28rpx 28rpx 24rpx;
+  padding: 26rpx 26rpx 22rpx;
+  border-radius: var(--radius-xl);
   box-sizing: border-box;
   display: flex;
   flex-direction: column;
@@ -63,16 +71,16 @@
   background: var(--sunk);
 }
 .hl-bar:last-child { margin-right: 0; }
-.hl-bar-last { background: var(--ink); }
+.hl-bar-last { background: var(--accent); }
 
-/* 列表行开头的线条图标：和功能图标同大小的浅底方块 */
+/* 列表行开头的图标：对齐全局 19rpx 圆角浅色方块 */
 .hl-lead {
   flex: none;
   width: 64rpx;
   height: 64rpx;
   margin-right: 24rpx;
-  border-radius: 15rpx;
-  background: var(--sunk);
+  border-radius: 19rpx;
+  background: var(--accent-soft);
   display: flex;
   align-items: center;
   justify-content: center;

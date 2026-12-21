@@ -1,6 +1,6 @@
-// 隐私与数据（第十二批）：导出我的数据、注销账号。
+// 隐私与数据：导出我的数据、注销账号。
 // 导出：先下载打包好的 zip，再让用户点一下发到聊天里保存（转发文件必须是用户亲手点的，所以分两步）。
-// 注销：说清楚会删掉什么，建议先导出；输入「注销」两个字才能点，点了再确认一次。
+// 注销：说明删除范围并建议先导出；点「申请注销账号」弹出底部确认抽屉，输入「注销」再二次确认。
 const api = require('../../utils/api')
 const config = require('../../config')
 
@@ -16,12 +16,18 @@ function stamp() {
   return d.getFullYear() + pad(d.getMonth() + 1) + pad(d.getDate())
 }
 
+const EXPORT_SCOPES = ['对话与记忆', '提醒与日程', '清单与账本', '习惯与目标', '文档与收藏', '亲友与日记', '自动化与步数', '保留期内附件']
+const DELETE_SCOPES = ['对话、记忆与画像', '提醒、清单与账本', '文档、收藏与日记', '图片与附件原文件', '退出或移交家庭', '停止所有推送提醒']
+
 Page({
   data: {
-    agentName: '',
+    agentName: '记事柴',
+    exportScopes: EXPORT_SCOPES,
+    deleteScopes: DELETE_SCOPES,
     exporting: false,
     exportPath: '',
     exportSize: '',
+    deleteSheet: false,
     confirmText: '',
     canDelete: false,
     deleting: false
@@ -88,6 +94,17 @@ Page({
 
   // ---------- 注销 ----------
 
+  openDeleteSheet() {
+    this.setData({ deleteSheet: true, confirmText: '', canDelete: false })
+  },
+
+  closeDeleteSheet() {
+    if (this.data.deleting) return
+    this.setData({ deleteSheet: false, confirmText: '', canDelete: false })
+  },
+
+  noop() {},
+
   onConfirmInput(e) {
     const v = (e.detail.value || '').trim()
     this.setData({ confirmText: v, canDelete: v === '注销' })
@@ -109,11 +126,10 @@ Page({
         if (!m.confirm) return
         this.setData({ deleting: true })
         api.post('/api/me/delete', { confirm: '注销' }).then(() => {
-          // 本地存的登录信息、草稿、缓存都属于这个账号，一起清掉
           const app = getApp()
           app.globalData.token = ''
           app.globalData.user = null
-          try { wx.clearStorageSync() } catch (e) { /* 清不掉也不影响：token 在服务端已经失效 */ }
+          try { wx.clearStorageSync() } catch (e) { /* token 在服务端已失效 */ }
           wx.showToast({ title: '已注销', icon: 'none' })
           setTimeout(() => wx.reLaunch({ url: '/pages/onboarding/index' }), 600)
         }).catch((err) => {

@@ -6,14 +6,15 @@
     </view>
 
     <view wx:elif="{{error}}" class="state">
+      <shiba key="sorry" />
       <view class="state-title">没加载出来</view>
       <view class="state-text">{{error}}</view>
       <button class="btn btn-soft btn-small" hover-class="btn-pressed" bindtap="load">重试</button>
     </view>
 
     <block wx:else>
-      <!-- 本月花费与总预算：大数字只保留在这一处 -->
-      <view class="page-head mn-hero tone-mint">
+      <!-- 本月花费与总预算：32rpx 卡片承托进度环，消除白洞 -->
+      <view class="card mn-hero tone-mint rise">
         <view class="row mn-hero-row">
           <view class="grow">
             <view class="tile-label">{{monthText}}花了</view>
@@ -101,7 +102,8 @@
               <text class="t-body ellipsis mn-bill-name">{{item.name}}</text>
               <text wx:if="{{item.auto_renew}}" class="chip-tone tone-mint mn-tag">自动续费</text>
             </view>
-            <view class="t-micro c-3 num ellipsis">{{item.cycleText}} · 下次 {{item.next_due_text}}{{item.monthlyText ? ' · ' + item.monthlyText : ''}}</view>
+            <view class="t-micro c-3 num ellipsis">{{item.cycleText}} · 下次 {{item.next_due_text}}</view>
+            <view wx:if="{{item.monthlyText}}" class="t-micro c-3 num">{{item.monthlyText}}</view>
           </view>
           <view class="mn-bill-right">
             <view class="figure figure-s">¥{{item.amountText}}</view>

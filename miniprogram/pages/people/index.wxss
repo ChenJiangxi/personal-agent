@@ -38,7 +38,8 @@
   width: 64rpx;
   height: 64rpx;
   font-size: 28rpx;
-  background: var(--card);
+  background: var(--tone-soft);
+  color: var(--tone-ink);
 }
 .pp-day-num {
   align-items: baseline;

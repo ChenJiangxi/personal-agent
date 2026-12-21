@@ -1,6 +1,6 @@
 <view class="page sr-page">
   <view class="sr-box row">
-    <image class="icon-m sr-icon" src="/assets/icons/search.svg" mode="aspectFit" />
+    <image class="icon-s sr-icon" src="/assets/icons/search.svg" mode="aspectFit" />
     <input
       class="grow sr-input"
       value="{{q}}"
@@ -17,26 +17,81 @@
     </view>
   </view>
 
-  <view wx:if="{{searching && !groups.length}}" class="sr-hint t-caption c-3">正在找…</view>
+  <!-- 初始发现态：常见搜索词 + 可检索范围直达 -->
+  <block wx:if="{{!q && !searching && !groups.length && !error}}">
+    <view class="sr-sec-head rise">
+      <text class="sr-sec-title">试试搜这些</text>
+      <text class="t-micro c-3">点一下直接找</text>
+    </view>
+    <view class="sr-chips rise">
+      <view
+        wx:for="{{suggestions}}"
+        wx:key="*this"
+        class="sr-chip"
+        hover-class="pressed"
+        hover-stay-time="80"
+        data-q="{{item}}"
+        bindtap="onPickSuggestion"
+        aria-role="button"
+      >{{item}}</view>
+    </view>
+
+    <view class="sr-sec-head rise rise-1">
+      <text class="sr-sec-title">可搜索范围</text>
+      <text class="t-micro c-3">点开直接浏览</text>
+    </view>
+    <view class="sr-scopes rise rise-1">
+      <view
+        wx:for="{{scopes}}"
+        wx:key="key"
+        class="card sr-scope {{item.tone}}"
+        hover-class="pressed"
+        hover-stay-time="80"
+        data-url="{{item.url}}"
+        data-tab="{{item.tab}}"
+        bindtap="onScopeTap"
+        aria-role="link"
+      >
+        <view class="icon-tile sr-scope-ico">
+          <image class="clay" src="/assets/clay/{{item.clay}}.png" mode="aspectFit" />
+        </view>
+        <text class="sr-scope-label">{{item.label}}</text>
+      </view>
+    </view>
+    <view class="sr-tip t-micro c-3">想找邮件内容，直接在聊天里问就行</view>
+  </block>
+
+  <view wx:elif="{{searching && !groups.length}}" class="sr-sk-wrap">
+    <view class="skeleton sr-sk"></view>
+    <view class="skeleton sr-sk sr-sk-2"></view>
+  </view>
 
   <view wx:elif="{{error}}" class="state">
+    <shiba key="sorry" />
+    <view class="state-title">没搜出来</view>
     <view class="state-text">{{error}}</view>
+    <button class="btn btn-soft btn-small" hover-class="btn-pressed" bindtap="onConfirm">重试</button>
   </view>
 
   <view wx:elif="{{searched && !groups.length}}" class="state">
+    <shiba key="search" />
     <view class="state-title">没找到「{{searched}}」</view>
-    <button class="btn btn-soft btn-small sr-ask" hover-class="btn-pressed" bindtap="onAsk">在聊天里让它找找</button>
+    <view class="state-text">换个关键词，或者让记事柴帮你翻聊天和邮箱</view>
+    <button class="btn btn-ink btn-small sr-ask" hover-class="btn-pressed" bindtap="onAsk">在聊天里让它找找</button>
   </view>
 
   <block wx:for="{{groups}}" wx:for-item="g" wx:for-index="gi" wx:key="source">
-    <view class="group-label">{{g.label}}</view>
-    <view class="card">
+    <view class="sr-sec-head">
+      <text class="sr-sec-title">{{g.label}}</text>
+      <text class="t-micro c-3 num">{{g.items.length}} 条</text>
+    </view>
+    <view class="card sr-card">
       <view
         wx:for="{{g.items}}"
         wx:for-item="it"
         wx:for-index="ii"
         wx:key="key"
-        class="cell sr-cell {{ii ? 'line' : ''}}"
+        class="cell has-icon sr-cell {{ii ? 'line' : ''}}"
         hover-class="pressed"
         hover-stay-time="80"
         data-gi="{{gi}}"
@@ -45,6 +100,9 @@
         aria-role="link"
         aria-label="{{g.label}}：{{it.title}}"
       >
+        <view class="icon-tile {{g.tone}} sr-res-ico">
+          <image class="clay" src="/assets/clay/{{g.clay}}.png" mode="aspectFit" />
+        </view>
         <view class="grow sr-body">
           <view class="row sr-head">
             <text class="grow cell-title ellipsis">{{it.title}}</text>
@@ -52,6 +110,7 @@
           </view>
           <view wx:if="{{it.snippet && it.snippet !== it.title}}" class="cell-sub sr-snippet">{{it.snippet}}</view>
         </view>
+        <image class="cell-chevron" src="/assets/icons/chevron.svg" mode="aspectFit" />
       </view>
     </view>
   </block>

@@ -6,14 +6,14 @@ const { formatMoney } = require('../../utils/format')
 const navtint = require('../../utils/navtint')
 
 const HOWTO = [
-  { key: 'wechat', title: '微信账单怎么导出', steps: [
+  { key: 'wechat', badge: '微信', tone: 'tone-sage', title: '微信账单怎么导出', steps: [
     '微信「我 → 服务 → 钱包 → 账单」，右上角「常见问题」',
     '选「下载账单 → 用于个人对账」，选时间范围（建议最近 3 个月），发到邮箱',
     '在微信里打开那封邮件的附件，「转发」给自己或文件传输助手',
     '回到这里点「选择账单文件」，从聊天记录里选它',
     '解压密码在「微信支付」服务通知里'
   ] },
-  { key: 'alipay', title: '支付宝账单怎么导出', steps: [
+  { key: 'alipay', badge: '支付宝', tone: 'tone-sky', title: '支付宝账单怎么导出', steps: [
     '支付宝「我的 → 账单」，右上角「…」',
     '选「开具交易流水证明 → 用于个人对账」，发到邮箱',
     '用微信打开邮件附件转给自己，再从这里选',
@@ -50,8 +50,9 @@ Page({
 
   data: {
     howto: HOWTO.map((h) => Object.assign({}, h, { open: false })),
-    file: null, // { path, name, sizeText }
+    file: null, // { path, name, sizeText, isZip }
     password: '',
+    showPwd: false,
     busy: false,
     error: '',
     result: null,
@@ -78,8 +79,12 @@ Page({
       extension: ['csv', 'xlsx', 'xls', 'zip'],
       success: (res) => {
         const f = res.tempFiles[0]
+        const name = f.name || '账单'
+        const isZip = /\.zip$/i.test(name)
         this.setData({
-          file: { path: f.path, name: f.name || '账单', sizeText: formatSize(f.size) },
+          file: { path: f.path, name, sizeText: formatSize(f.size), isZip },
+          showPwd: isZip,
+          password: isZip ? this.data.password : '',
           error: '',
           result: null,
           candidates: []

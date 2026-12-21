@@ -128,7 +128,8 @@ function stepsView(st, range) {
   const days = st.days || []
   const goal = Number(st.goal) || 0
   const maxVal = days.reduce((m, d) => Math.max(m, Number(d.steps) || 0), 0)
-  const top = niceMax(Math.max(maxVal, goal))
+  const peak = Math.max(maxVal, goal)
+  const top = peak > 0 ? Math.ceil((peak * 1.18) / 1000) * 1000 : 10000
   return {
     avgText: thousands(st.avg),
     goalText: goal ? thousands(goal) : '',

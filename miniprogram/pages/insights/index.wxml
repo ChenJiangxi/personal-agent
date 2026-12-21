@@ -1,6 +1,6 @@
-<view class="ins">
-  <!-- 头部：周 / 月切换，一句话总结，笑眼记事柴 -->
-  <view class="ins-hero sky-tone tone-lilac">
+<view class="page ins">
+  <!-- 头部：暖象牙 32rpx 卡片包裹周 / 月切换、总结与笑眼记事柴 -->
+  <view class="ins-hero-card rise">
     <view class="ins-seg" role="tablist">
       <view
         wx:for="{{ranges}}"
@@ -14,15 +14,17 @@
       >{{item.label}}</view>
     </view>
     <view class="ins-hero-row">
-      <view class="grow">
-        <view class="t-micro c-tone num">{{view ? view.label : ' '}}</view>
+      <view class="grow min0">
+        <view class="ins-period num">{{view ? view.label : (range === 'month' ? '本月回顾' : '本周回顾')}}</view>
         <view class="ins-highlight break">{{view && view.highlight ? view.highlight : (range === 'month' ? '这个月过得怎么样' : '这一周过得怎么样')}}</view>
       </view>
-      <image class="ins-mascot" src="{{avatarHappy}}" mode="aspectFit" />
+      <view class="ins-mascot-wrap">
+        <image class="ins-mascot" src="{{avatarHappy}}" mode="aspectFit" />
+      </view>
     </view>
   </view>
 
-  <view class="page ins-page">
+  <view class="ins-body">
     <view wx:if="{{loading}}">
       <view class="skeleton ins-sk"></view>
       <view class="skeleton ins-sk ins-sk-2"></view>
@@ -236,7 +238,7 @@
         </view>
       </view>
 
-      <!-- 提醒 + 收藏 + 人：拼块 -->
+      <!-- 提醒 + 专注 + 收藏/亲友：对齐无空洞的 Bento 网格 -->
       <view class="bento ins-bento rise rise-3">
         <view class="tile tile-tint tone-persimmon span-2 ins-rem">
           <view class="grow">
@@ -252,12 +254,21 @@
               </view>
             </view>
           </view>
-          <view class="ring ins-rem-ring" style="--p: {{view.reminders.rate}}; --ring-bg: var(--tone-soft)">
+          <view class="ring ins-rem-ring" style="--p: {{view.reminders.rate}}; --ring-bg: var(--card)">
             <view class="ring-center ins-rem-center">
               <text class="figure figure-s">{{view.reminders.rate}}<text class="ins-pct">%</text></text>
               <text class="t-micro c-2">按时</text>
             </view>
           </view>
+        </view>
+
+        <view class="tile tile-tint tone-sky span-2">
+          <view class="tile-label">专注</view>
+          <view class="tile-body">
+            <text class="figure figure-l">{{view.focus.minutes}}</text><text class="figure-unit">分钟</text>
+            <view class="tile-meta">{{view.focus.count ? view.focus.count + ' 次' : '在「今天要做」里点计时开始'}}</view>
+          </view>
+          <image class="tile-art ins-art" src="/assets/clay/focus.png" mode="aspectFit" />
         </view>
 
         <view class="tile tile-tint tone-amber" hover-class="press-scale" bindtap="onSaved" aria-role="link" aria-label="收藏">
@@ -269,15 +280,6 @@
             </view>
           </view>
           <image class="tile-art ins-art" src="/assets/clay/saved.png" mode="aspectFit" />
-        </view>
-
-        <view class="tile tile-tint tone-sky span-2">
-          <view class="tile-label">专注</view>
-          <view class="tile-body">
-            <text class="figure figure-l">{{view.focus.minutes}}</text><text class="figure-unit">分钟</text>
-            <view class="tile-meta">{{view.focus.count ? view.focus.count + ' 次' : '在「今天要做」里点计时开始'}}</view>
-          </view>
-          <image class="tile-art ins-art" src="/assets/clay/focus.png" mode="aspectFit" />
         </view>
 
         <view class="tile tile-tint tone-coral" hover-class="press-scale" bindtap="onPeople" aria-role="link" aria-label="身边的人">

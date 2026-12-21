@@ -6,6 +6,7 @@
   </view>
 
   <view wx:elif="{{error}}" class="state">
+    <shiba key="sorry" />
     <view class="state-title">没加载出来</view>
     <view class="state-text">{{error}}</view>
     <button class="btn btn-soft btn-small" hover-class="btn-pressed" bindtap="load">重试</button>
@@ -50,24 +51,32 @@
 
   <!-- ========== 记着的 ========== -->
   <block wx:else>
-    <view class="page-head">
-      <view class="t-large">它了解的你</view>
-      <view class="page-sub num">记着 {{total}} 件事。每一条都来自你说过的话、发过的东西，随时可以改、可以删。</view>
+    <view class="mem-hero rise">
+      <view class="grow min0">
+        <view class="mem-kicker num">已记住 {{total}} 件事</view>
+        <view class="mem-hero-title">它了解的你</view>
+        <view class="mem-hero-sub">每条均标注来源，随时可修改或忘掉</view>
+      </view>
+      <view class="mem-hero-art">
+        <image class="mem-hero-clay" src="/assets/clay/memory.png" mode="aspectFit" />
+      </view>
     </view>
 
     <!-- 画像：每次聊天都会带上 -->
     <view class="group-label">每次聊天都会带上</view>
-    <view class="card pcard">
+    <view class="card pcard rise rise-1">
       <view class="row pcard-head">
+        <view class="icon-tile tone-persimmon pcard-ico"><image class="clay" src="/assets/clay/abilities.png" mode="aspectFit" /></view>
         <text class="grow pcard-title">你的要求</text>
-        <button class="btn btn-text btn-small" hover-class="btn-pressed" data-section="directives" bindtap="onEdit" aria-label="改：你的要求">改</button>
+        <button class="btn btn-text btn-small" hover-class="btn-pressed" data-section="directives" bindtap="onEdit" aria-label="改：你的要求">修改</button>
       </view>
       <text wx:if="{{profile.directives}}" class="t-body pcard-text" user-select="{{true}}" space="nbsp">{{profile.directives}}</text>
-      <view wx:else class="t-caption c-3 pcard-empty">还没写。点「改」直接告诉它，或者在聊天里说「以后提醒要说具体时间」。</view>
+      <view wx:else class="t-caption c-3 pcard-empty">还没写。点「修改」直接告诉它，或在聊天里说「以后提醒要说具体时间」。</view>
       <view class="pcard-line"></view>
       <view class="row pcard-head">
+        <view class="icon-tile tone-sky pcard-ico"><image class="clay" src="/assets/clay/people.png" mode="aspectFit" /></view>
         <text class="grow pcard-title">关于你</text>
-        <button class="btn btn-text btn-small" hover-class="btn-pressed" data-section="core" bindtap="onEdit" aria-label="改：关于你">改</button>
+        <button class="btn btn-text btn-small" hover-class="btn-pressed" data-section="core" bindtap="onEdit" aria-label="改：关于你">修改</button>
       </view>
       <text wx:if="{{profile.core}}" class="t-body pcard-text" user-select="{{true}}" space="nbsp">{{profile.core}}</text>
       <view wx:else class="t-caption c-3 pcard-empty">还没写。聊天里说过的长期信息，它会自己整理到这里。</view>
@@ -88,11 +97,14 @@
           <text class="grow">{{g.key === 'general' ? '记住的事' : g.title}}</text>
           <text class="num c-3">{{g.items.length}}</text>
         </view>
-        <view class="card">
+        <view class="card mem-list-card">
           <view wx:for="{{g.items}}" wx:key="id" class="cell mem {{index ? 'line' : ''}}">
-            <view class="grow">
+            <view class="grow min0">
               <view class="mem-text break">{{item.content}}</view>
-              <view class="t-micro c-3 num mem-meta">{{item.kindLabel}} · {{item.sourceLine}}{{item.untilText ? ' · ' + item.untilText : ''}}</view>
+              <view class="row mem-meta">
+                <text class="mem-kind {{item.kindTone}}">{{item.kindLabel}}</text>
+                <text class="t-micro c-3 num ellipsis">{{item.sourceLine}}{{item.untilText ? ' · ' + item.untilText : ''}}</text>
+              </view>
               <view wx:if="{{item.quote}}" class="mem-quote t-caption c-2 break">「{{item.quote}}」</view>
               <view wx:if="{{item.useLine}}" class="row t-micro num mem-use">
                 <view class="mem-use-dot"></view>

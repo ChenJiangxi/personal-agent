@@ -61,14 +61,16 @@
     <scroll-view class="ob-scroll" scroll-y>
       <!-- 0. 隐私说明先于首次登录 -->
       <view wx:if="{{step === 0}}" class="ob-page ob-consent">
-        <view class="row ob-brand">
-          <view class="ob-brand-badge"><image class="ob-brand-img" src="{{avatarHappy}}" mode="aspectFit" /></view>
-          <view class="grow">
-            <view class="t-micro c-2">Foldie 记事柴</view>
-            <view class="t-heading">先了解，再开始</view>
+        <view class="ob-hero-card">
+          <view class="row ob-brand">
+            <view class="grow min0">
+              <view class="ob-kicker">Foldie 记事柴</view>
+              <view class="t-heading ob-hero-title">先了解，再开始</view>
+              <view class="t-caption c-2 ob-hero-sub">查天气、设提醒、理截图与记账；重要改动先等你点头。</view>
+            </view>
+            <view class="ob-brand-badge"><image class="ob-brand-img" src="{{avatarHappy}}" mode="aspectFit" /></view>
           </view>
         </view>
-        <view class="t-body c-2 ob-lead">可以帮你查天气、设提醒、整理截图与记账；AI 回复供参考，重要操作会先等你确认。</view>
         <view class="card ob-policy">
           <view class="ob-policy-row"><text class="ob-policy-k">你主动提供</text><text class="grow">聊天、图片、文件、录音，以及你保存的提醒、日记和账单。</text></view>
           <view class="ob-policy-row"><text class="ob-policy-k">用于提供服务</text><text class="grow">模型服务商会处理当前任务需要的内容；搜索和天气服务会收到对应查询。</text></view>
@@ -86,7 +88,10 @@
         </view>
         <view class="card ob-agree {{agreed ? 'ob-agree-on' : ''}}" hover-class="pressed" bindtap="onToggleAgreement" aria-role="checkbox" aria-checked="{{agreed}}" aria-label="同意使用与隐私说明">
           <view class="check {{agreed ? 'check-on' : ''}}"><view class="check-ring"></view></view>
-          <text class="grow t-caption">我已阅读并同意以上说明（未同意前不会创建账号）</text>
+          <view class="grow">
+            <view class="ob-agree-title">我已阅读并同意以上说明</view>
+            <view class="t-micro c-3">未同意前不会创建账号或读取记录</view>
+          </view>
         </view>
       </view>
 
@@ -213,8 +218,8 @@
     </scroll-view>
 
     <view wx:if="{{step <= 3}}" class="ob-foot">
-      <button wx:if="{{step === 0}}" class="btn btn-ink btn-large btn-block" hover-class="btn-pressed" disabled="{{!agreed}}" bindtap="onAccept">同意并继续</button>
-      <button wx:else class="btn btn-ink btn-large btn-block" hover-class="btn-pressed" disabled="{{saving}}" bindtap="onNext">{{saving ? '保存中…' : nextText}}</button>
+      <button wx:if="{{step === 0}}" class="btn btn-large btn-block ob-cta-accent" hover-class="btn-pressed" disabled="{{!agreed}}" bindtap="onAccept">同意并继续</button>
+      <button wx:else class="btn btn-large btn-block ob-cta-accent" hover-class="btn-pressed" disabled="{{saving}}" bindtap="onNext">{{saving ? '保存中…' : nextText}}</button>
       <view wx:if="{{step === 0}}" class="ob-foot-links">
         <button class="btn btn-muted" hover-class="btn-pressed" bindtap="onDecline">暂不同意，退出</button>
       </view>

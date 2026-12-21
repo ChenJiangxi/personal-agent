@@ -1,21 +1,22 @@
-<view class="page">
+<view class="page rec">
   <view class="page-head">
     <view class="t-large">录音纪要</view>
-    <view class="page-sub">开会、上课、和人谈事时录下来，它整理成要点、定下来的事和待办。</view>
+    <view class="page-sub">开会、上课、访谈直接录，自动整理要点、结论与待办</view>
   </view>
 
-  <!-- 录音台：大圆按钮、时长；录着的时候外圈轻轻呼吸 -->
-  <view class="card rec-panel">
+  <!-- 录音台：暖象牙渐层卡片 + 柔和光晕主按钮 -->
+  <view class="rec-panel rise">
     <view class="rec-clock figure num {{phase === 'idle' ? 'rec-clock-idle' : ''}}">{{clockText}}</view>
-    <view class="t-caption c-3 rec-state">
+    <view wx:if="{{phase !== 'idle'}}" class="t-caption c-2 rec-state">
       <text wx:if="{{phase === 'starting'}}">准备中…</text>
       <text wx:elif="{{phase === 'recording'}}">正在录{{segText ? ' · ' + segText : ''}}</text>
-      <text wx:elif="{{phase === 'paused'}}">暂停了{{segText ? ' · ' + segText : ''}}</text>
+      <text wx:elif="{{phase === 'paused'}}">已暂停{{segText ? ' · ' + segText : ''}}</text>
       <text wx:elif="{{phase === 'saving'}}">正在保存最后一段…</text>
     </view>
 
     <view class="rec-stage">
       <view wx:if="{{phase === 'recording'}}" class="rec-pulse" aria-hidden="true"></view>
+      <view wx:elif="{{phase === 'idle' || phase === 'paused'}}" class="rec-halo" aria-hidden="true"></view>
       <view
         wx:if="{{phase === 'idle' || phase === 'starting'}}"
         class="rec-btn rec-btn-go"
@@ -53,9 +54,9 @@
     </view>
 
     <view class="row rec-actions">
-      <text wx:if="{{phase === 'idle'}}" class="t-caption c-3">点一下开始，能一直录，每 10 分钟自动分一段</text>
-      <text wx:elif="{{phase === 'recording'}}" class="t-caption c-3">点圆按钮暂停</text>
-      <text wx:elif="{{phase === 'paused'}}" class="t-caption c-3">点圆按钮继续</text>
+      <text wx:if="{{phase === 'idle'}}" class="t-caption c-2">点击开始长录 · 每 10 分钟自动分段保存</text>
+      <text wx:elif="{{phase === 'recording'}}" class="t-caption c-2">点圆按钮暂停</text>
+      <text wx:elif="{{phase === 'paused'}}" class="t-caption c-2">点圆按钮继续</text>
       <button
         wx:if="{{phase === 'recording' || phase === 'paused'}}"
         class="btn btn-ink btn-small rec-done"
@@ -76,7 +77,7 @@
     <text class="grow">之前的录音</text>
     <text class="num c-3">{{items.length}}</text>
   </view>
-  <view wx:if="{{items.length}}" class="card">
+  <view wx:if="{{items.length}}" class="card rec-list">
     <block wx:for="{{items}}" wx:key="id">
       <view
         class="cell rec-row {{index ? 'line' : ''}}"
@@ -87,7 +88,10 @@
         aria-role="button"
         aria-label="{{item.title}}，{{item.duration_text}}，{{item.statusText}}"
       >
-        <view class="grow">
+        <view class="icon-tile tone-amber rec-row-ico">
+          <image class="clay" src="/assets/clay/recorder.png" mode="aspectFit" />
+        </view>
+        <view class="grow min0">
           <view class="cell-title ellipsis">{{item.title}}</view>
           <view class="cell-sub num">{{item.dayText}} · {{item.duration_text}}</view>
           <view wx:if="{{item.status === 'failed' && item.error}}" class="t-micro c-warn rec-err">{{item.error}}</view>
@@ -117,13 +121,13 @@
         <view wx:if="{{item.decisions.length}}" class="rec-sec">
           <view class="rec-sec-title">定下来的事</view>
           <view wx:for="{{item.decisions}}" wx:for-item="d" wx:for-index="di" wx:key="di" class="row rec-li">
-            <view class="rec-dot"></view><text class="grow t-body break">{{d}}</text>
+            <view class="rec-dot rec-dot-ok"></view><text class="grow t-body break">{{d}}</text>
           </view>
         </view>
         <view wx:if="{{item.todos.length}}" class="rec-sec">
           <view class="rec-sec-title">待办</view>
           <view wx:for="{{item.todos}}" wx:for-item="t" wx:for-index="ti" wx:key="ti" class="row rec-li rec-todo">
-            <view class="rec-box"></view>
+            <view class="rec-dot rec-dot-accent"></view>
             <view class="grow">
               <text class="t-body break">{{t.title}}</text>
               <view wx:if="{{t.due || t.owner}}" class="t-micro c-3 num">{{t.due}}{{t.due && t.owner ? ' · ' : ''}}{{t.owner}}</view>
@@ -142,5 +146,21 @@
     </block>
   </view>
 
-  <view wx:elif="{{!loading}}" class="t-caption c-3 rec-empty">还没有录过。录完后整理好的纪要会出现在这里，也会存进「文档」。</view>
+  <!-- 空态引导卡 -->
+  <view wx:elif="{{!loading}}" class="card rec-empty-card rise rise-1">
+    <view class="row rec-empty-head">
+      <view class="icon-tile tone-amber rec-empty-ico">
+        <image class="clay" src="/assets/clay/recorder.png" mode="aspectFit" />
+      </view>
+      <view class="grow min0">
+        <view class="rec-empty-title">录完自动出纪要并存进文档</view>
+        <view class="rec-empty-sub">支持导出 Word，待办可在聊天卡片一键确认</view>
+      </view>
+    </view>
+    <view class="rec-scenes">
+      <text class="rec-scene">会议纪要</text>
+      <text class="rec-scene">课堂笔记</text>
+      <text class="rec-scene">访谈整理</text>
+    </view>
+  </view>
 </view>

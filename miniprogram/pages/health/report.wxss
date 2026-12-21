@@ -1,11 +1,70 @@
-/* 体检报告（第十四批） */
-.hr-sk-head { height: 140rpx; margin: 24rpx 8rpx 32rpx; width: 60%; }
-.hr-sk-card { height: 480rpx; }
+/* 体检报告：概览头卡 + 异常标红胶囊 + 暖象牙解读卡 */
+.hr { padding-bottom: calc(64rpx + env(safe-area-inset-bottom)); }
+.min0 { min-width: 0; }
+.hr-sk-head { height: 200rpx; border-radius: var(--radius-xl); }
+.hr-sk-card { height: 480rpx; margin-top: 24rpx; border-radius: var(--radius-xl); }
+
+.hr-hero {
+  padding: 28rpx 28rpx 24rpx;
+  border-radius: var(--radius-xl);
+}
+.hr-hero-top { align-items: center; gap: 18rpx; }
+.hr-hero-ico { width: 76rpx; height: 76rpx; border-radius: 22rpx; }
+.hr-hero-ico .clay { width: 52rpx; height: 52rpx; }
+.hr-title { font-size: 34rpx; font-weight: 600; line-height: 1.3; color: var(--ink); }
+.hr-meta { margin-top: 4rpx; }
+.hr-orig-btn {
+  flex: none;
+  padding: 10rpx 20rpx;
+  border-radius: 999rpx;
+  background: var(--sunk);
+  color: var(--ink);
+  font-size: 23rpx;
+  font-weight: 600;
+}
+.hr-badges { margin-top: 20rpx; padding-top: 18rpx; border-top: 1rpx solid var(--line); }
+.hr-badge {
+  display: inline-block;
+  padding: 6rpx 18rpx;
+  border-radius: 999rpx;
+  font-size: 23rpx;
+  font-weight: 600;
+}
+.hr-badge-warn { background: var(--warn-soft); color: var(--warn); }
+.hr-badge-ok { background: var(--ok-soft); color: var(--ok); }
+.hr-badge-muted { background: var(--sunk); color: var(--ink-2); }
+
+.hr-card { border-radius: var(--radius-xl); }
 .hr-row { align-items: center; }
-.hr-row-compact { min-height: 96rpx; padding-top: 18rpx; padding-bottom: 18rpx; }
+.hr-row-compact { min-height: 92rpx; padding-top: 18rpx; padding-bottom: 18rpx; }
 .hr-val { flex: none; margin-left: 24rpx; font-size: 30rpx; font-weight: 600; text-align: right; }
+.hr-val-pill {
+  flex: none;
+  margin-left: 16rpx;
+  padding: 6rpx 16rpx;
+  border-radius: 999rpx;
+  font-size: 27rpx;
+  font-weight: 600;
+}
+.hr-val-warn { background: var(--warn-soft); color: var(--warn); }
 .hr-arrow { margin-left: 6rpx; font-weight: 700; }
-.hr-summary { padding: 28rpx 32rpx; }
-.hr-summary-text { white-space: pre-wrap; }
-.hr-note { margin-top: 16rpx; }
-.hr-actions { margin-top: 48rpx; }
+
+.hr-summary {
+  padding: 28rpx 30rpx;
+  border-radius: var(--radius-xl);
+  background: linear-gradient(155deg, #FFFFFF 0%, #FDF4EB 100%);
+  box-shadow: 0 0 0 1rpx rgba(224, 122, 47, 0.22), 0 8rpx 24rpx rgba(31, 36, 51, 0.04);
+}
+.hr-summary-text { white-space: pre-wrap; line-height: 1.65; }
+.hr-note { margin-top: 16rpx; line-height: 1.5; }
+
+.hr-del-wrap { margin-top: 40rpx; }
+button.btn.hr-del-btn {
+  height: 86rpx !important;
+  border-radius: 22rpx !important;
+  background: var(--card) !important;
+  color: var(--warn) !important;
+  box-shadow: var(--shadow-1);
+  font-size: 28rpx !important;
+  font-weight: 600 !important;
+}

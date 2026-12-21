@@ -28,20 +28,22 @@
     </view>
   </view>
 
-  <!-- 类型筛选 -->
-  <view class="sv-pills" role="tablist">
-    <view
-      wx:for="{{kinds}}"
-      wx:key="key"
-      class="sv-pill {{kind === item.key ? 'sv-pill-on' : ''}}"
-      hover-class="{{kind === item.key ? 'none' : 'pressed-fade'}}"
-      hover-stay-time="80"
-      data-kind="{{item.key}}"
-      bindtap="onKind"
-      aria-role="tab"
-      aria-selected="{{kind === item.key}}"
-    >{{item.label}}</view>
-  </view>
+  <!-- 类型筛选：支持横向滚动防窄屏裁切 -->
+  <scroll-view class="sv-pills-scroll" scroll-x enhanced show-scrollbar="{{false}}">
+    <view class="sv-pills" role="tablist">
+      <view
+        wx:for="{{kinds}}"
+        wx:key="key"
+        class="sv-pill {{kind === item.key ? 'sv-pill-on' : ''}}"
+        hover-class="{{kind === item.key ? 'none' : 'pressed-fade'}}"
+        hover-stay-time="80"
+        data-kind="{{item.key}}"
+        bindtap="onKind"
+        aria-role="tab"
+        aria-selected="{{kind === item.key}}"
+      >{{item.label}}</view>
+    </view>
+  </scroll-view>
 
   <view wx:if="{{loading}}">
     <view class="skeleton sv-sk"></view>
@@ -49,6 +51,7 @@
   </view>
 
   <view wx:elif="{{error}}" class="state">
+    <shiba key="sorry" />
     <view class="state-title">没加载出来</view>
     <view class="state-text">{{error}}</view>
     <button class="btn btn-soft btn-small" hover-class="btn-pressed" bindtap="load">重试</button>
@@ -63,7 +66,7 @@
 
   <view wx:elif="{{!items.length}}" class="t-caption c-2 sv-none">没找到相关的</view>
 
-  <view wx:else class="card">
+  <view wx:else class="card sv-list">
     <view
       wx:for="{{items}}"
       wx:key="id"

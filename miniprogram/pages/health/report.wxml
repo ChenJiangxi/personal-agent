@@ -5,46 +5,61 @@
   </view>
 
   <view wx:elif="{{error}}" class="state">
+    <shiba key="sorry" />
     <view class="state-title">没加载出来</view>
     <view class="state-text">{{error}}</view>
     <button class="btn btn-soft btn-small" hover-class="btn-pressed" bindtap="onRetry">重试</button>
   </view>
 
   <block wx:else>
-    <view class="page-head">
-      <view class="t-large">{{r.title}}</view>
-      <view class="page-sub num">{{r.date}}<text wx:if="{{items.length}}"> · {{items.length}} 项指标</text></view>
+    <!-- 报告概览头卡 -->
+    <view class="card hr-hero rise">
+      <view class="row hr-hero-top">
+        <view class="icon-tile {{abnormal.length ? 'tone-coral' : 'tone-sage'}} hr-hero-ico">
+          <image class="clay" src="/assets/clay/health.png" mode="aspectFit" />
+        </view>
+        <view class="grow min0">
+          <view class="hr-title break">{{r.title}}</view>
+          <view class="t-caption c-2 num hr-meta">{{r.date}}<text wx:if="{{items.length}}"> · 共 {{items.length}} 项指标</text></view>
+        </view>
+        <view wx:if="{{r.attachment}}" class="hr-orig-btn" hover-class="pressed" bindtap="openOriginal" aria-role="button">看原件</view>
+      </view>
+      <view class="hr-badges">
+        <text wx:if="{{abnormal.length}}" class="hr-badge hr-badge-warn num">{{abnormal.length}} 项超出参考范围</text>
+        <text wx:elif="{{r.unknownCount}}" class="hr-badge hr-badge-muted num">{{r.unknownCount}} 项缺参考范围无法判断</text>
+        <text wx:else class="hr-badge hr-badge-ok">指标均在参考范围内</text>
+      </view>
     </view>
 
     <!-- 需要留意的：不在参考范围里的 -->
     <view class="group-label">{{abnormal.length ? '需要留意 · ' + abnormal.length + ' 项' : '需要留意'}}</view>
-    <view class="card">
+    <view class="card hr-card rise rise-1">
       <view wx:for="{{abnormal}}" wx:key="key" class="cell hr-row {{index ? 'line' : ''}}" aria-label="{{item.name}} {{item.value}}，{{item.flagText}}，{{item.ref}}">
-        <view class="grow">
+        <view class="grow min0">
           <view class="cell-title">{{item.name}}</view>
-          <view class="cell-sub num">{{item.ref}}</view>
+          <view class="cell-sub num">{{item.ref || '参考范围：—'}}</view>
         </view>
-        <view class="hr-val c-warn num">{{item.value}}<text class="hr-arrow">{{item.arrow}}</text></view>
+        <view class="hr-val-pill hr-val-warn num">{{item.value}}<text class="hr-arrow">{{item.arrow}}</text></view>
       </view>
       <view wx:if="{{!abnormal.length}}" class="cell">
-        <text class="t-body c-2">{{r.unknownCount ? '未见明确异常，但有 ' + r.unknownCount + ' 项缺少参考范围无法判断' : '都在参考范围内'}}</text>
+        <text class="t-body c-2">{{r.unknownCount ? '未见明确异常，但有 ' + r.unknownCount + ' 项缺少参考范围无法判断' : '单子上的指标都在参考范围内'}}</text>
       </view>
     </view>
 
-    <!-- 它的解读 -->
+    <!-- 它的解读：暖象牙品牌卡 -->
     <block wx:if="{{r.summary}}">
-      <view class="group-label">它的解读</view>
-      <view class="card hr-summary">
+      <view class="group-label">参考解读</view>
+      <view class="hr-summary rise rise-2">
         <view class="t-body hr-summary-text">{{r.summary}}</view>
-        <view class="t-caption c-3 hr-note">只是帮你看懂报告，不是诊断；拿不准的问医生。</view>
+        <view class="t-micro c-3 hr-note">记录和参考，不能代替医生；拿不准的指标请咨询医生。</view>
       </view>
     </block>
 
     <!-- 全部指标 -->
     <view class="group-label">全部指标</view>
-    <view class="card">
+    <view class="card hr-card rise rise-3">
       <view wx:for="{{items}}" wx:key="key" class="cell hr-row hr-row-compact {{index ? 'line' : ''}}">
-        <view class="grow">
+        <view class="grow min0">
           <view class="cell-title">{{item.name}}</view>
           <view wx:if="{{item.ref}}" class="cell-sub num">{{item.ref}}</view>
         </view>
@@ -53,16 +68,9 @@
       <view wx:if="{{!items.length}}" class="cell"><text class="t-body c-2">没抄出指标</text></view>
     </view>
 
-    <!-- 原件、删除 -->
-    <view class="card hr-actions">
-      <view wx:if="{{r.attachment}}" class="cell" hover-class="pressed" hover-stay-time="80" bindtap="openOriginal" aria-role="button">
-        <text class="grow cell-title">看原件</text>
-        <text class="cell-value">{{r.attachment.kind === 'image' ? '图片' : 'PDF'}}</text>
-        <image class="cell-chevron" src="/assets/icons/chevron.svg" mode="aspectFit" />
-      </view>
-      <view class="cell {{r.attachment ? 'line' : ''}}" hover-class="pressed" hover-stay-time="80" bindtap="onDelete" aria-role="button">
-        <text class="grow cell-title c-warn">删掉这份报告</text>
-      </view>
+    <!-- 删除报告 -->
+    <view class="hr-del-wrap">
+      <button class="btn btn-block hr-del-btn" hover-class="btn-pressed" bindtap="onDelete">删掉这份报告</button>
     </view>
   </block>
 </view>

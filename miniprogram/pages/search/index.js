@@ -4,6 +4,28 @@ const api = require('../../utils/api')
 
 const DEBOUNCE_MS = 300
 
+const SOURCE_LOOK = {
+  reminders: { clay: 'remind', tone: 'tone-persimmon' },
+  lists: { clay: 'lists', tone: 'tone-berry' },
+  memory: { clay: 'memory', tone: 'tone-lilac' },
+  people: { clay: 'people', tone: 'tone-coral' },
+  saved: { clay: 'saved', tone: 'tone-amber' },
+  docs: { clay: 'docs', tone: 'tone-sky' },
+  journal: { clay: 'journal', tone: 'tone-sage' },
+  chat: { clay: 'abilities', tone: 'tone-mint' }
+}
+
+const SCOPES = [
+  { key: 'reminders', label: '提醒', clay: 'remind', tone: 'tone-persimmon', tab: '/pages/board/index' },
+  { key: 'lists', label: '清单', clay: 'lists', tone: 'tone-berry', url: '/pages/records/index?tab=lists' },
+  { key: 'saved', label: '收藏', clay: 'saved', tone: 'tone-amber', url: '/pages/saved/index' },
+  { key: 'people', label: '亲友', clay: 'people', tone: 'tone-coral', url: '/pages/people/index' },
+  { key: 'docs', label: '文档', clay: 'docs', tone: 'tone-sky', url: '/pages/records/index?tab=docs' },
+  { key: 'memory', label: '记忆', clay: 'memory', tone: 'tone-lilac', url: '/pages/memory/index' }
+]
+
+const SUGGESTIONS = ['房租', '生日', '账单', '面试', '请假条', '体检']
+
 // 每一类点了去哪
 function target(source, ref) {
   ref = ref || {}
@@ -25,7 +47,9 @@ Page({
     searching: false,
     searched: '',
     groups: [],
-    error: ''
+    error: '',
+    scopes: SCOPES,
+    suggestions: SUGGESTIONS
   },
 
   // 别的页面可以带着词进来：/pages/search/index?q=房租
@@ -59,14 +83,31 @@ Page({
     this.setData({ q: '', groups: [], searched: '', error: '', searching: false })
   },
 
+  onPickSuggestion(e) {
+    const q = e.currentTarget.dataset.q || ''
+    if (!q) return
+    clearTimeout(this.timer)
+    this.setData({ q })
+    this.run(q)
+  },
+
+  onScopeTap(e) {
+    const { url, tab } = e.currentTarget.dataset
+    if (tab) wx.switchTab({ url: tab })
+    else if (url) wx.navigateTo({ url })
+  },
+
   run(q) {
     const seq = ++this.seq // 打字快时只认最后一次的结果
     this.setData({ searching: true, error: '' })
     api.get('/api/search', { q }).then((res) => {
       if (seq !== this.seq) return
-      const groups = (res.groups || []).map((g) => Object.assign({}, g, {
-        items: (g.items || []).map((it, i) => Object.assign({ key: g.source + i }, it))
-      }))
+      const groups = (res.groups || []).map((g) => {
+        const look = SOURCE_LOOK[g.source] || SOURCE_LOOK.chat
+        return Object.assign({}, g, look, {
+          items: (g.items || []).map((it, i) => Object.assign({ key: g.source + i }, it))
+        })
+      })
       this.setData({ groups, searched: q, searching: false })
     }).catch((err) => {
       if (seq !== this.seq) return

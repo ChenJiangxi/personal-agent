@@ -1,44 +1,135 @@
-/* 导入账单（第十四批） */
-.bi-howto { margin-top: 32rpx; }
-.bi-chev { transition: transform 200ms var(--ease); }
+/* 导入账单：暖象牙上传主卡 + 折叠式导出指南 + 清晰结果卡 */
+.bi { padding-bottom: calc(64rpx + env(safe-area-inset-bottom)); }
+.min0 { min-width: 0; }
+.bi-head { margin-bottom: 24rpx; }
+
+.bi-hero {
+  padding: 28rpx 28rpx 26rpx;
+  border-radius: var(--radius-xl);
+  background: linear-gradient(155deg, #FFFFFF 0%, #FDF4EB 100%);
+  box-shadow: 0 0 0 1rpx rgba(224, 122, 47, 0.22), 0 12rpx 32rpx rgba(31, 36, 51, 0.05);
+}
+.bi-hero-top { align-items: center; gap: 20rpx; }
+.bi-hero-ico { width: 76rpx; height: 76rpx; border-radius: 22rpx; }
+.bi-hero-ico .clay { width: 52rpx; height: 52rpx; }
+.bi-formats { display: flex; gap: 10rpx; margin-top: 8rpx; }
+.bi-fmt {
+  padding: 3rpx 12rpx;
+  border-radius: 999rpx;
+  background: rgba(224, 122, 47, 0.12);
+  color: var(--accent-ink);
+  font-size: 20rpx;
+  font-weight: 600;
+}
+
+.bi-drop {
+  margin-top: 24rpx;
+  padding: 22rpx 22rpx;
+  border-radius: 22rpx;
+  background: rgba(255, 255, 255, 0.88);
+  border: 2rpx dashed rgba(224, 122, 47, 0.34);
+  display: flex;
+  align-items: center;
+  gap: 18rpx;
+}
+.bi-drop-ready {
+  border-style: solid;
+  border-color: rgba(52, 118, 90, 0.3);
+  background: #FFFFFF;
+}
+.bi-drop-ico { width: 64rpx; height: 64rpx; border-radius: 18rpx; }
+.bi-drop-svg { width: 34rpx; height: 34rpx; }
+.bi-drop-title { font-size: 28rpx; font-weight: 600; color: var(--ink); }
+.bi-drop-sub { margin-top: 4rpx; font-size: 22rpx; color: var(--ink-2); }
+.bi-drop-act {
+  flex: none;
+  padding: 8rpx 18rpx;
+  border-radius: 999rpx;
+  background: var(--accent-soft);
+  color: var(--accent-ink);
+  font-size: 22rpx;
+  font-weight: 600;
+}
+
+.bi-pwd-box {
+  margin-top: 16rpx;
+  height: 82rpx;
+  padding: 0 22rpx;
+  border-radius: 18rpx;
+  background: rgba(255, 255, 255, 0.9);
+  box-shadow: var(--shadow-1);
+  gap: 14rpx;
+}
+.bi-pwd-ico { opacity: 0.55; }
+.bi-input { height: 56rpx; font-size: 28rpx; }
+.bi-ph { color: var(--ink-3); }
+.bi-error { margin: 16rpx 4rpx 0; }
+
+button.btn.bi-start {
+  margin-top: 24rpx !important;
+  height: 92rpx !important;
+  border-radius: 24rpx !important;
+  background: var(--sunk) !important;
+  color: var(--ink-3) !important;
+  font-size: 30rpx !important;
+  font-weight: 600 !important;
+}
+button.btn.bi-start-on {
+  background: linear-gradient(135deg, #E8843A 0%, #D46522 100%) !important;
+  color: #FFFFFF !important;
+  box-shadow: 0 10rpx 22rpx rgba(224, 122, 47, 0.24);
+}
+button.btn.bi-start[disabled] { opacity: 0.65; }
+
+.bi-privacy {
+  margin-top: 16rpx;
+  justify-content: center;
+  gap: 8rpx;
+}
+.bi-privacy-ico { width: 24rpx; height: 24rpx; opacity: 0.45; }
+
+.bi-sec-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  margin: 40rpx 6rpx 16rpx;
+}
+.bi-sec-title { font-size: 30rpx; font-weight: 600; color: var(--ink); }
+
+.bi-howto { border-radius: var(--radius-xl); }
+.bi-howto-row { gap: 16rpx; }
+.bi-plat {
+  flex: none;
+  padding: 6rpx 14rpx;
+  border-radius: 999rpx;
+  background: var(--tone-soft);
+  color: var(--tone-ink);
+  font-size: 21rpx;
+  font-weight: 600;
+  line-height: 1.3;
+}
+.bi-chev { opacity: 0.55; transition: transform 200ms var(--ease); }
 .bi-chev-open { transform: rotate(90deg); }
-.bi-steps { padding: 0 32rpx 24rpx; }
+.bi-steps { padding: 4rpx 30rpx 24rpx; }
 .bi-step { align-items: flex-start; padding: 8rpx 0; }
 .bi-step-n {
   flex: none;
   width: 36rpx;
   height: 36rpx;
-  margin: 4rpx 16rpx 0 0;
+  margin: 2rpx 16rpx 0 0;
   border-radius: 50%;
-  background: var(--sunk);
+  background: var(--accent-soft);
   font-size: 22rpx;
   font-weight: 600;
   line-height: 36rpx;
   text-align: center;
-  color: var(--ink-2);
+  color: var(--accent-ink);
 }
 
-.bi-lead {
-  flex: none;
-  width: 64rpx;
-  height: 64rpx;
-  margin-right: 24rpx;
-  border-radius: 15rpx;
-  background: var(--sunk);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-.bi-lead .icon-m { width: 36rpx; height: 36rpx; }
-.bi-input { height: 56rpx; font-size: 30rpx; }
-.bi-ph { color: var(--ink-3); }
-.bi-error { margin: 16rpx 8rpx 0; }
-button.btn.bi-start { margin-top: 32rpx !important; }
-.bi-privacy { margin-top: 16rpx; text-align: center; }
-
-.bi-sum { margin-top: 48rpx; padding: 32rpx; }
+.bi-sum { margin-top: 40rpx; padding: 30rpx; border-radius: var(--radius-xl); }
 .bi-sum-row { margin-top: 12rpx; }
 .bi-sum-fig { align-items: baseline; margin-bottom: 6rpx; }
+.bi-res-card { border-radius: var(--radius-xl); }
 
 .bi-cand { align-items: flex-start; }
 .bi-cand .check { margin-top: -10rpx; }
@@ -59,3 +150,4 @@ button.btn.bi-start { margin-top: 32rpx !important; }
   box-shadow: 0 -1rpx 0 var(--line);
   z-index: 5;
 }
+.bi-bar button.btn.bi-start { margin-top: 0 !important; }

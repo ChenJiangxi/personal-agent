@@ -7,12 +7,13 @@
   margin-top: 40rpx;
 }
 
-/* ---------- 本月：与全局 page-head 对齐 ---------- */
+/* ---------- 本月总览卡 ---------- */
 .mn-hero {
   margin: 0;
-  padding-bottom: 32rpx;
+  padding: 32rpx 32rpx 28rpx;
+  border-radius: var(--radius-xl);
 }
-.mn-hero .figure-xl { font-size: 96rpx; }
+.mn-hero .figure-xl { font-size: 92rpx; }
 .mn-hero-row {
   align-items: center;
 }

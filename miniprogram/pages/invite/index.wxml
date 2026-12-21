@@ -6,7 +6,7 @@
   </view>
 
   <view wx:elif="{{error}}" class="state">
-    <image class="state-mascot" src="{{avatar}}" mode="aspectFit" />
+    <shiba key="sorry" />
     <view class="state-title">打不开这个邀请</view>
     <view class="state-text">{{error}}</view>
     <button wx:if="{{token}}" class="btn btn-soft btn-small" hover-class="btn-pressed" bindtap="load">重试</button>
@@ -30,7 +30,7 @@
       </view>
       <!-- 从服务号链接进来的发起人在这里转发 -->
       <view wx:if="{{invite.status === 'pending'}}" class="inv-share">
-        <button class="btn btn-ink btn-large btn-block" hover-class="btn-pressed" open-type="share">发给{{invite.for_label}}</button>
+        <button class="btn btn-large btn-block inv-cta-accent" hover-class="btn-pressed" open-type="share">发给{{invite.for_label}}</button>
       </view>
     </view>
 
@@ -64,7 +64,7 @@
       </view>
       <view class="inv-actions">
         <button
-          class="btn btn-ink btn-large btn-block"
+          class="btn btn-large btn-block inv-cta-accent"
           hover-class="btn-pressed"
           disabled="{{accepting}}"
           bindtap="onAccept"

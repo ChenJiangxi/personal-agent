@@ -52,7 +52,7 @@ Page({
   load() {
     return api.get('/api/topics').then((res) => {
       this.apply(res.items || [], res.examples)
-      navtint.tint(this, 'tone-sky')
+      navtint.tint(this, null)
     }).catch((err) => {
       if (this.data.items.length) return
       this.setData({ loading: false, error: (err && err.message) || '网络不太好，请稍后再试' })

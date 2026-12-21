@@ -7,10 +7,11 @@
   margin-top: 48rpx;
 }
 
-/* ---------- 页头：与全局 page-head 对齐，只保留底部间距 ---------- */
+/* ---------- 页头卡片 ---------- */
 .gp-hero {
   margin: 0;
-  padding-bottom: 32rpx;
+  padding: 30rpx 30rpx 28rpx;
+  border-radius: var(--radius-xl);
 }
 .gp-hero-row {
   align-items: center;
@@ -35,12 +36,13 @@
   margin-top: 20rpx;
 }
 
-/* 最近进展：功能色浅底的一块 */
+/* 最近进展 */
 .gp-note {
-  margin-top: 24rpx;
+  margin-top: 20rpx;
   padding: 24rpx 28rpx;
-  border-radius: var(--radius-l);
-  background: var(--sunk);
+  border-radius: var(--radius-xl);
+  background: var(--card);
+  box-shadow: var(--shadow-1);
 }
 
 /* ---------- 步骤 ---------- */

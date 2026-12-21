@@ -1,25 +1,29 @@
-<view class="tp">
-  <!-- 头部：关注了几个，每天早上查一次 -->
-  <view class="tp-hero sky-tone tone-sky">
-    <view class="row">
-      <view class="grow">
+<view class="page tp">
+  <!-- 头部：32rpx 卡片包裹话题数与软陶地球 -->
+  <view class="tp-hero-card tone-sky rise">
+    <view class="row tp-hero-row">
+      <view class="grow min0">
+        <view class="tp-kicker">每日早报自动查</view>
         <view class="row tp-hero-fig">
-          <text class="figure figure-xl">{{loading ? '–' : items.length}}</text>
-          <text class="figure-unit">个话题</text>
+          <text class="figure figure-l">{{loading ? '–' : items.length}}</text>
+          <text class="figure-unit">个关注话题</text>
         </view>
-        <view class="t-caption c-2 num tp-hero-meta">{{items.length ? '每天早上替你查一次，放进早报' : '告诉它你关心什么，每天早上查好给你'}}</view>
+        <view class="t-caption c-2 tp-hero-meta">{{items.length ? '每天早上自动检索最新动态并放进早报' : '告诉它你关心什么，每天早上查好给你'}}</view>
       </view>
-      <image class="clay clay-xl tp-hero-art" src="/assets/clay/web.png" mode="aspectFit" />
+      <view class="tp-hero-art-box">
+        <image class="tp-hero-art" src="/assets/clay/web.png" mode="aspectFit" />
+      </view>
     </view>
   </view>
 
-  <view class="page tp-page">
+  <view class="tp-page">
     <view wx:if="{{loading}}">
       <view class="skeleton tp-sk"></view>
       <view class="skeleton tp-sk"></view>
     </view>
 
     <view wx:elif="{{error}}" class="state">
+      <shiba key="sorry" />
       <view class="state-title">没加载出来</view>
       <view class="state-text">{{error}}</view>
       <button class="btn btn-soft btn-small" hover-class="btn-pressed" bindtap="onRetry">重试</button>
@@ -40,7 +44,7 @@
         class="card tp-card tone-sky {{item.enabled ? '' : 'tp-off'}} rise rise-{{index < 5 ? index + 1 : 6}}"
       >
         <view class="row tp-top">
-          <view class="icon-tile tp-lead"><image class="icon-m" src="/assets/icons/globe.svg" mode="aspectFit" /></view>
+          <view class="icon-tile tp-lead"><image class="clay" src="/assets/clay/web.png" mode="aspectFit" /></view>
           <view class="grow tp-head">
             <view class="tp-title ellipsis">{{item.title}}</view>
             <view wx:if="{{item.queryText}}" class="t-micro c-3 ellipsis tp-query">搜：{{item.queryText}}</view>

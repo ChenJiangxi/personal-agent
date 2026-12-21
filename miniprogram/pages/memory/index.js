@@ -10,6 +10,7 @@ const SECTIONS = {
   core: { title: '关于你', limit: 2000, placeholder: '比如：在上海工作，工作日 9 点上班；对芒果过敏' }
 }
 const KIND_LABEL = { preference: '偏好', fact: '事实', plan: '计划', event: '事情' }
+const KIND_TONE = { preference: 'tone-persimmon', fact: 'tone-sky', plan: 'tone-amber', event: 'tone-sage' }
 const SOURCE_LABEL = {
   chat: '聊天里说的', review: '聊天里说的', page: '你自己写的', email: '来自邮件', saved: '来自收藏',
   doc: '来自文档', journal: '来自日记', photo: '来自你发的图', import: '导入的'
@@ -20,6 +21,7 @@ function decorate(m) {
   const quote = (m.source_text || '').trim()
   return Object.assign({}, m, {
     kindLabel: KIND_LABEL[m.kind] || '事实',
+    kindTone: KIND_TONE[m.kind] || 'tone-sky',
     sourceLine: source + (m.source_at_text ? ' · ' + m.source_at_text : ''),
     quote: quote.length > 60 ? quote.slice(0, 60) + '…' : quote,
     useLine: m.use_count ? '回答时用过 ' + m.use_count + ' 次' + (m.last_used_text ? ' · 上次 ' + m.last_used_text : '') : '',

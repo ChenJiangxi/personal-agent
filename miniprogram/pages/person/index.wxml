@@ -5,14 +5,15 @@
   </view>
 
   <view wx:elif="{{error}}" class="state">
+    <shiba key="sorry" />
     <view class="state-title">打不开</view>
     <view class="state-text">{{error}}</view>
     <button wx:if="{{id}}" class="btn btn-soft btn-small" hover-class="btn-pressed" bindtap="load">重试</button>
   </view>
 
   <block wx:elif="{{p}}">
-    <!-- 页头：头像、名字和关系 -->
-    <view class="page-head ps-hero {{tone}}">
+    <!-- 页头：32rpx 卡片承载头像、名字和关系 -->
+    <view class="card ps-hero {{tone}} rise">
       <view class="row ps-head">
         <view class="avatar-letter ps-avatar {{tone}}">{{p.initial}}</view>
         <view class="grow">

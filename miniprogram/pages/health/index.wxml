@@ -10,6 +10,7 @@
   </view>
 
   <view wx:elif="{{error}}" class="state">
+    <shiba key="sorry" />
     <view class="state-title">没加载出来</view>
     <view class="state-text">{{error}}</view>
     <button class="btn btn-soft btn-small" hover-class="btn-pressed" bindtap="onRetry">重试</button>
@@ -24,8 +25,8 @@
       <button class="btn btn-soft hl-act" hover-class="btn-pressed" bindtap="onAdd" aria-label="记一笔体重、血压等">
         <image class="icon-s hl-act-icon" src="/assets/icons/plus.svg" mode="aspectFit" />记一笔
       </button>
-      <button class="btn btn-soft hl-act" hover-class="btn-pressed" disabled="{{reading}}" bindtap="onUpload" aria-label="上传体检单">
-        <image class="icon-s hl-act-icon" src="/assets/icons/report.svg" mode="aspectFit" />上传体检单
+      <button class="btn hl-act hl-act-accent" hover-class="btn-pressed" disabled="{{reading}}" bindtap="onUpload" aria-label="上传体检单">
+        <image class="icon-s hl-act-icon hl-act-icon-light" src="/assets/icons/report.svg" mode="aspectFit" />上传体检单
       </button>
     </view>
 

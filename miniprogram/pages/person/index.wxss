@@ -10,18 +10,19 @@
   font-weight: 600;
 }
 
-/* ---------- 页头：与全局 page-head 对齐 ---------- */
+/* ---------- 页头卡片 ---------- */
 .ps-hero {
   margin: 0;
-  padding-bottom: 32rpx;
+  padding: 28rpx 28rpx;
+  border-radius: var(--radius-xl);
 }
 .ps-avatar {
-  width: 112rpx;
-  height: 112rpx;
+  width: 108rpx;
+  height: 108rpx;
   margin-right: 24rpx;
-  font-size: 44rpx;
-  background: var(--card);
-  box-shadow: var(--shadow-1);
+  font-size: 42rpx;
+  background: var(--tone-soft);
+  color: var(--tone-ink);
 }
 .ps-sub {
   margin-top: 8rpx;
@@ -32,14 +33,18 @@
 
 /* ---------- 帮忙按钮 ---------- */
 .ps-help {
-  margin-top: 32rpx;
+  margin-top: 20rpx;
 }
 .ps-help button.btn.ps-help-btn {
   flex: 1;
   width: 0 !important;
   height: 88rpx;
   padding: 0 20rpx !important;
-  font-size: 28rpx !important;
+  border-radius: 24rpx !important;
+  background: var(--card) !important;
+  box-shadow: var(--shadow-1);
+  color: var(--ink) !important;
+  font-size: 27rpx !important;
 }
 .ps-help button.btn.ps-help-btn + button.btn.ps-help-btn {
   margin-left: 16rpx !important;
@@ -50,7 +55,7 @@
 
 /* ---------- 日子、记着的事 ---------- */
 .ps-icon {
-  margin-right: 24rpx;
+  margin-right: 20rpx;
 }
 .ps-plus {
   margin: 0 40rpx 0 16rpx;
@@ -164,14 +169,14 @@
 
 /* ---------- 联系方式（第十二批） ---------- */
 .ps-contact { align-items: center; }
-.ps-contact-v { margin-top: 2rpx; line-height: 1.4; }
+.ps-contact-v { margin-top: 2rpx; font-size: 28rpx; line-height: 1.45; }
 .ps-act {
   flex: none;
   display: flex;
   align-items: center;
   height: 64rpx;
   margin-left: 16rpx;
-  padding: 0 24rpx;
+  padding: 0 20rpx;
   border-radius: 999rpx;
   background: var(--tone-soft);
   color: var(--tone-ink);

@@ -5,14 +5,15 @@
   </view>
 
   <view wx:elif="{{error}}" class="state">
+    <shiba key="sorry" />
     <view class="state-title">打不开这个目标</view>
     <view class="state-text">{{error}}</view>
     <button wx:if="{{id}}" class="btn btn-soft btn-small" hover-class="btn-pressed" bindtap="onRetry">重试</button>
   </view>
 
   <block wx:elif="{{goal}}">
-    <!-- 页头：标题与进度环，和正文共用对齐与留白 -->
-    <view class="page-head gp-hero tone-sage">
+    <!-- 页头：32rpx 卡片承托目标与进度环 -->
+    <view class="card gp-hero tone-sage rise">
       <view class="row gp-hero-row">
         <view class="grow">
           <view class="row gp-kicker">

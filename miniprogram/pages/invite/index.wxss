@@ -22,10 +22,22 @@
 }
 .inv-card {
   width: 100%;
-  margin-top: 48rpx;
+  margin-top: 40rpx;
   padding: 32rpx;
+  border-radius: var(--radius-xl);
+  background: linear-gradient(155deg, #FFFFFF 0%, #FDF4EB 100%);
+  box-shadow: 0 0 0 1rpx rgba(224, 122, 47, 0.22), 0 10rpx 28rpx rgba(31, 36, 51, 0.05);
   box-sizing: border-box;
   text-align: left;
+}
+button.btn.inv-cta-accent {
+  height: 94rpx !important;
+  border-radius: 26rpx !important;
+  background: linear-gradient(135deg, #E8843A 0%, #D46522 100%) !important;
+  color: #FFFFFF !important;
+  box-shadow: 0 10rpx 22rpx rgba(224, 122, 47, 0.24);
+  font-size: 30rpx !important;
+  font-weight: 600 !important;
 }
 .inv-card-title {
   margin-top: 8rpx;

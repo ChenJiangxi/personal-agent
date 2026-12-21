@@ -1,50 +1,77 @@
-.fj-box {
+/* 加入家庭：暖象牙邀请卡 + 软陶家庭图标 + 品牌橙加入主按钮 */
+.fj { padding-top: 32rpx; padding-bottom: calc(64rpx + env(safe-area-inset-bottom)); }
+
+.fj-card {
+  padding: 44rpx 32rpx 34rpx;
+  border-radius: var(--radius-xl);
+  background: linear-gradient(155deg, #FFFFFF 0%, #FDF4EB 100%);
+  box-shadow: 0 0 0 1rpx rgba(224, 122, 47, 0.22), 0 12rpx 32rpx rgba(31, 36, 51, 0.05);
   display: flex;
   flex-direction: column;
-  align-items: stretch;
-  padding: 80rpx 24rpx 0;
+  align-items: center;
   text-align: center;
 }
-.fj-icon {
-  align-self: center;
-  width: 144rpx;
-  height: 144rpx;
-  border-radius: 44rpx;
-  background: var(--card);
-  box-shadow: var(--shadow-1);
+.fj-art {
+  width: 132rpx;
+  height: 132rpx;
+  border-radius: 34rpx;
+  background: rgba(255, 255, 255, 0.85);
+  box-shadow: 0 6rpx 18rpx rgba(224, 122, 47, 0.12);
   display: flex;
   align-items: center;
   justify-content: center;
 }
-.fj-img {
-  width: 72rpx;
-  height: 72rpx;
+.fj-clay { width: 96rpx; height: 96rpx; }
+.fj-badge {
+  margin-top: 24rpx;
+  padding: 6rpx 18rpx;
+  border-radius: 999rpx;
+  background: var(--accent-soft);
+  color: var(--accent-ink);
+  font-size: 22rpx;
+  font-weight: 600;
 }
 .fj-title {
-  margin-top: 40rpx;
+  margin-top: 16rpx;
+  font-size: 40rpx;
+  font-weight: 600;
+  line-height: 1.25;
+  color: var(--ink);
 }
 .fj-text {
-  margin-top: 16rpx;
+  margin-top: 12rpx;
+  line-height: 1.55;
 }
-.fj-label {
-  margin: 56rpx 0 12rpx;
+.fj-field {
+  width: 100%;
+  margin-top: 34rpx;
   text-align: left;
+}
+.fj-label { margin-bottom: 10rpx; }
+.fj-input-wrap {
+  height: 88rpx;
+  padding: 0 24rpx;
+  border-radius: 20rpx;
+  background: #FFFFFF;
+  box-shadow: var(--shadow-1);
+  display: flex;
+  align-items: center;
 }
 .fj-input {
-  height: 96rpx;
-  padding: 0 28rpx;
-  border-radius: var(--radius-m);
-  background: var(--card);
-  box-shadow: var(--shadow-1);
+  width: 100%;
   font-size: 30rpx;
-  text-align: left;
+  color: var(--ink);
 }
-.fj-ph {
-  color: var(--ink-3);
+.fj-ph { color: var(--ink-3); }
+
+button.btn.fj-btn-accent {
+  margin-top: 28rpx !important;
+  height: 92rpx !important;
+  border-radius: 24rpx !important;
+  background: linear-gradient(135deg, #E8843A 0%, #D46522 100%) !important;
+  color: #FFFFFF !important;
+  box-shadow: 0 10rpx 22rpx rgba(224, 122, 47, 0.24);
+  font-size: 30rpx !important;
+  font-weight: 600 !important;
 }
-.fj-btn {
-  margin-top: 40rpx !important;
-}
-.fj-btn2 {
-  margin-top: 16rpx !important;
-}
+.fj-btn2 { margin-top: 12rpx !important; }

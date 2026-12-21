@@ -4,14 +4,23 @@ const api = require('../../utils/api')
 const { identity } = require('../../utils/avatar')
 
 Page({
-  data: { loading: true, error: '', st: null, code: '', saving: false, agentName: '记事柴' },
+  data: {
+    loading: true,
+    error: '',
+    st: null,
+    code: '',
+    saving: false,
+    agentName: '记事柴',
+    avatarHappy: '/assets/avatars/shiba-happy.png'
+  },
 
   onShow() {
-    this.setData({ agentName: identity().agentName })
+    this.setData(identity())
     this.load()
   },
 
   load() {
+    if (!this.data.st) this.setData({ loading: true, error: '' })
     return getApp().ensureLogin().then(() => api.get('/api/referral')).then((st) => {
       this.setData({ st, loading: false, error: '' })
     }).catch((err) => this.setData({ loading: false, error: err.message }))

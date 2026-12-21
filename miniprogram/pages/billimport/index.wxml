@@ -1,14 +1,79 @@
 <view class="page bi">
-  <view class="page-head">
+  <view class="page-head bi-head">
     <view class="t-large">导入账单</view>
-    <view class="page-sub">把每月自动扣钱的会员和订阅找出来，到期前提醒你</view>
+    <view class="page-sub">自动找出每月悄悄扣费的会员与订阅，到期前提醒你</view>
   </view>
 
-  <!-- 怎么导出：点开看步骤 -->
-  <view class="card bi-howto">
+  <!-- 核心上传卡：暖象牙渐层 + 文件选择区 + 仅 zip 时显示密码框 -->
+  <view class="bi-hero rise">
+    <view class="row bi-hero-top">
+      <view class="icon-tile tone-amber bi-hero-ico">
+        <image class="clay" src="/assets/clay/money.png" mode="aspectFit" />
+      </view>
+      <view class="grow min0">
+        <view class="t-title">从聊天记录导入对账单</view>
+        <view class="bi-formats">
+          <text class="bi-fmt">CSV</text>
+          <text class="bi-fmt">XLSX</text>
+          <text class="bi-fmt">ZIP</text>
+        </view>
+      </view>
+    </view>
+
+    <view
+      class="bi-drop {{file ? 'bi-drop-ready' : ''}}"
+      hover-class="pressed"
+      hover-stay-time="80"
+      bindtap="pickFile"
+      aria-role="button"
+    >
+      <view class="icon-tile {{file ? 'tone-sage' : 'tone-persimmon'}} bi-drop-ico">
+        <image class="icon-m bi-drop-svg" src="/assets/icons/file.svg" mode="aspectFit" />
+      </view>
+      <view class="grow min0">
+        <view class="bi-drop-title ellipsis">{{file ? file.name : '点击选择账单文件'}}</view>
+        <view class="bi-drop-sub">{{file ? file.sizeText + ' · 点击更换文件' : '支持微信 / 支付宝导出的个人对账单'}}</view>
+      </view>
+      <text class="bi-drop-act">{{file ? '更换' : '去选'}}</text>
+    </view>
+
+    <view wx:if="{{showPwd}}" class="bi-pwd-box row">
+      <image class="icon-s bi-pwd-ico" src="/assets/icons/lock.svg" mode="aspectFit" />
+      <input
+        class="grow bi-input"
+        value="{{password}}"
+        password
+        placeholder="输入 zip 解压密码（微信支付通知或支付宝短信）"
+        placeholder-class="bi-ph"
+        bindinput="onPassword"
+        aria-label="解压密码"
+      />
+    </view>
+
+    <view wx:if="{{error}}" class="t-caption c-warn bi-error">{{error}}</view>
+
+    <button
+      class="btn btn-large btn-block bi-start {{file ? 'bi-start-on' : ''}}"
+      hover-class="btn-pressed"
+      disabled="{{!file || busy}}"
+      bindtap="onStart"
+    >{{busy ? '正在识别账单…' : '开始识别周期扣费'}}</button>
+
+    <view class="row bi-privacy">
+      <image class="icon-s bi-privacy-ico" src="/assets/icons/lock.svg" mode="aspectFit" />
+      <text class="t-micro c-3">仅用于识别周期扣费，账单原文件分析完立即删除</text>
+    </view>
+  </view>
+
+  <!-- 导出指南 -->
+  <view class="bi-sec-head rise rise-1">
+    <text class="bi-sec-title">账单怎么导出</text>
+    <text class="t-micro c-3">点开看步骤</text>
+  </view>
+  <view class="card bi-howto rise rise-1">
     <block wx:for="{{howto}}" wx:key="key">
       <view
-        class="cell {{index ? 'line' : ''}}"
+        class="cell bi-howto-row {{index ? 'line' : ''}}"
         hover-class="pressed"
         hover-stay-time="80"
         data-index="{{index}}"
@@ -16,6 +81,7 @@
         aria-role="button"
         aria-expanded="{{item.open}}"
       >
+        <text class="bi-plat {{item.tone}}">{{item.badge}}</text>
         <text class="grow cell-title">{{item.title}}</text>
         <image class="cell-chevron bi-chev {{item.open ? 'bi-chev-open' : ''}}" src="/assets/icons/chevron.svg" mode="aspectFit" />
       </view>
@@ -27,32 +93,6 @@
       </view>
     </block>
   </view>
-
-  <!-- 选文件、填密码 -->
-  <view class="group-label">账单文件</view>
-  <view class="card">
-    <view class="cell" hover-class="pressed" hover-stay-time="80" bindtap="pickFile" aria-role="button">
-      <view class="bi-lead"><image class="icon-m" src="/assets/icons/file.svg" mode="aspectFit" /></view>
-      <view class="grow">
-        <view class="cell-title ellipsis">{{file ? file.name : '选择账单文件'}}</view>
-        <view class="cell-sub">{{file ? file.sizeText : '从聊天记录里选：csv、xlsx 或 zip'}}</view>
-      </view>
-      <text wx:if="{{file}}" class="cell-value">换一个</text>
-      <image class="cell-chevron" src="/assets/icons/chevron.svg" mode="aspectFit" />
-    </view>
-    <view class="cell line">
-      <view class="bi-lead"><image class="icon-m" src="/assets/icons/lock.svg" mode="aspectFit" /></view>
-      <input class="grow bi-input" value="{{password}}" password placeholder="解压密码（zip 才需要）" placeholder-class="bi-ph" bindinput="onPassword" aria-label="解压密码" />
-    </view>
-  </view>
-  <view wx:if="{{error}}" class="t-caption c-warn bi-error">{{error}}</view>
-  <button
-    class="btn btn-ink btn-large btn-block bi-start"
-    hover-class="btn-pressed"
-    disabled="{{!file || busy}}"
-    bindtap="onStart"
-  >{{busy ? '正在识别…' : '开始识别'}}</button>
-  <view class="t-micro c-3 bi-privacy">只用来找周期扣费，账单文件识别完就删</view>
 
   <!-- 结果 -->
   <block wx:if="{{result}}">
@@ -70,7 +110,7 @@
     </view>
 
     <view class="group-label">找到的自动续费 · {{candidates.length}} 项</view>
-    <view class="card">
+    <view class="card bi-res-card">
       <view
         wx:for="{{candidates}}"
         wx:key="key"
@@ -99,7 +139,7 @@
 
     <block wx:if="{{result.top.length}}">
       <view class="group-label">钱主要花在</view>
-      <view class="card">
+      <view class="card bi-res-card">
         <view wx:for="{{result.top}}" wx:key="key" class="cell {{index ? 'line' : ''}}">
           <text class="grow cell-title ellipsis">{{item.name}}</text>
           <text class="cell-value num">{{item.countText}}</text>
@@ -113,8 +153,8 @@
 
   <!-- 确认：固定在底部 -->
   <view wx:if="{{result && pickedCount}}" class="bi-bar">
-    <button class="btn btn-ink btn-large btn-block" hover-class="btn-pressed" disabled="{{saving}}" bindtap="onConfirm">
-      {{saving ? '加着…' : '加进固定支出，到期前提醒我（' + pickedCount + ' 项）'}}
+    <button class="btn btn-large btn-block bi-start bi-start-on" hover-class="btn-pressed" disabled="{{saving}}" bindtap="onConfirm">
+      {{saving ? '正在添加…' : '加进固定支出，到期前提醒我（' + pickedCount + ' 项）'}}
     </button>
   </view>
 </view>

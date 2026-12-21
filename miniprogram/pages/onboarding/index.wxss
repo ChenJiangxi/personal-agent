@@ -33,31 +33,49 @@
 .ob-lead { margin-top: 12rpx; font-size: 28rpx; line-height: 1.6; }
 
 /* 使用与隐私说明 */
-.ob-brand { align-items: center; margin-top: 8rpx; }
+.min0 { min-width: 0; }
+.ob-hero-card {
+  padding: 26rpx 28rpx;
+  border-radius: var(--radius-xl);
+  background: linear-gradient(155deg, #FFFFFF 0%, #FDF4EB 100%);
+  box-shadow: 0 0 0 1rpx rgba(224, 122, 47, 0.22), 0 10rpx 28rpx rgba(31, 36, 51, 0.05);
+}
+.ob-brand { align-items: center; gap: 18rpx; }
+.ob-kicker {
+  display: inline-block;
+  padding: 5rpx 14rpx;
+  border-radius: 999rpx;
+  background: var(--accent-soft);
+  color: var(--accent-ink);
+  font-size: 21rpx;
+  font-weight: 600;
+}
+.ob-hero-title { margin-top: 10rpx; }
+.ob-hero-sub { margin-top: 6rpx; line-height: 1.45; }
 .ob-brand-badge {
   flex: none;
-  width: 96rpx;
-  height: 96rpx;
-  margin-right: 20rpx;
-  border-radius: 28rpx;
-  background: var(--card);
-  box-shadow: var(--shadow-2);
+  width: 104rpx;
+  height: 104rpx;
+  border-radius: 26rpx;
+  background: rgba(255, 255, 255, 0.85);
+  box-shadow: 0 4rpx 14rpx rgba(224, 122, 47, 0.10);
   display: flex;
   align-items: center;
   justify-content: center;
 }
-.ob-brand-img { width: 72rpx; height: 72rpx; }
-.ob-policy { margin-top: 28rpx; padding: 4rpx 28rpx; text-align: left; }
-.ob-policy-row { display: flex; align-items: flex-start; padding: 18rpx 0; font-size: 26rpx; line-height: 1.55; }
+.ob-brand-img { width: 80rpx; height: 80rpx; }
+.ob-policy { margin-top: 22rpx; padding: 6rpx 28rpx; border-radius: var(--radius-xl); text-align: left; }
+.ob-policy-row { display: flex; align-items: flex-start; padding: 18rpx 0; font-size: 25rpx; line-height: 1.55; color: var(--ink-2); }
 .ob-policy-row + .ob-policy-row { border-top: 1rpx solid var(--line); }
-.ob-policy-k { flex: none; width: 164rpx; margin-right: 16rpx; color: var(--ink); font-weight: 600; }
+.ob-policy-k { flex: none; width: 168rpx; margin-right: 20rpx; color: var(--ink); font-weight: 600; }
 .ob-policy-more { padding: 16rpx 8rpx 0; text-align: left; }
 .ob-policy-more view + view { margin-top: 12rpx; }
 .ob-policy-link-wrap { display: flex; justify-content: center; margin-top: 8rpx; }
 button.btn.ob-policy-toggle { display: inline-flex !important; height: 72rpx; font-size: 26rpx !important; }
-.ob-agree { display: flex; align-items: center; margin-top: 12rpx; padding: 18rpx 24rpx; text-align: left; transition: box-shadow 160ms var(--ease); }
+.ob-agree { display: flex; align-items: center; margin-top: 10rpx; padding: 18rpx 24rpx; border-radius: var(--radius-xl); text-align: left; transition: box-shadow 160ms var(--ease); }
 .ob-agree .check { margin: -8rpx 12rpx -8rpx -12rpx; }
-.ob-agree-on { box-shadow: inset 0 0 0 2rpx var(--ink), var(--shadow-1); }
+.ob-agree-title { font-size: 26rpx; font-weight: 600; color: var(--ink); }
+.ob-agree-on { box-shadow: inset 0 0 0 2rpx var(--accent), var(--shadow-1); background: #FFFBF7; }
 
 /* 身份选择 */
 .ob-id-head { display: flex; align-items: center; margin-bottom: 12rpx; }
@@ -141,6 +159,19 @@ button.btn.ob-start-self { margin-top: 20rpx !important; }
   padding: 20rpx 32rpx calc(28rpx + env(safe-area-inset-bottom));
   background: var(--paper);
   border-top: 1rpx solid var(--line);
+}
+button.btn.ob-cta-accent {
+  height: 94rpx !important;
+  border-radius: 24rpx !important;
+  background: linear-gradient(135deg, #E8843A 0%, #D46522 100%) !important;
+  color: #FFFFFF !important;
+  box-shadow: 0 10rpx 22rpx rgba(224, 122, 47, 0.24);
+}
+button.btn.ob-cta-accent[disabled] {
+  background: var(--sunk) !important;
+  color: var(--ink-3) !important;
+  box-shadow: none;
+  opacity: 1;
 }
 .ob-foot-links { display: flex; align-items: center; justify-content: center; margin-top: 8rpx; }
 .ob-foot-links button.btn { height: 72rpx; font-size: 26rpx !important; }

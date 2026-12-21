@@ -1,20 +1,72 @@
 /* 它了解的你（第四版 + 第十四批）：纸色底、白卡片；每条记忆写清从哪来、用过几次，引用的原话用一条细竖线带出来 */
 
+/* ---------- 顶部头卡 ---------- */
+.min0 { min-width: 0; }
+.mem-hero {
+  display: flex;
+  align-items: center;
+  gap: 20rpx;
+  padding: 28rpx 30rpx;
+  border-radius: var(--radius-xl);
+  background: linear-gradient(155deg, #FFFFFF 0%, #FDF4EB 100%);
+  box-shadow: 0 0 0 1rpx rgba(224, 122, 47, 0.22), 0 12rpx 32rpx rgba(31, 36, 51, 0.05);
+}
+.mem-kicker {
+  display: inline-block;
+  padding: 5rpx 14rpx;
+  border-radius: 999rpx;
+  background: var(--accent-soft);
+  color: var(--accent-ink);
+  font-size: 21rpx;
+  font-weight: 600;
+}
+.mem-hero-title {
+  margin-top: 10rpx;
+  font-size: 40rpx;
+  font-weight: 600;
+  line-height: 1.25;
+  color: var(--ink);
+}
+.mem-hero-sub {
+  margin-top: 6rpx;
+  font-size: 23rpx;
+  color: var(--ink-2);
+}
+.mem-hero-art {
+  flex: none;
+  width: 104rpx;
+  height: 104rpx;
+  border-radius: 26rpx;
+  background: rgba(255, 255, 255, 0.85);
+  box-shadow: 0 4rpx 14rpx rgba(224, 122, 47, 0.10);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.mem-hero-clay { width: 72rpx; height: 72rpx; }
+
 /* ---------- 画像：一张卡片里两段，中间一条细线 ---------- */
 .pcard {
-  padding: 8rpx 32rpx 24rpx;
+  padding: 14rpx 28rpx 26rpx;
+  border-radius: var(--radius-xl);
 }
 .pcard-head {
   min-height: 80rpx;
 }
+.pcard-ico {
+  width: 56rpx;
+  height: 56rpx;
+  border-radius: 16rpx;
+  margin-right: 14rpx;
+}
+.pcard-ico .clay { width: 40rpx; height: 40rpx; }
 .pcard-head button.btn {
   margin-right: -16rpx !important;
 }
 .pcard-title {
-  font-size: 26rpx;
+  font-size: 28rpx;
   font-weight: 600;
-  color: var(--ink-2);
-  letter-spacing: 0.02em;
+  color: var(--ink);
 }
 .pcard-text {
   display: block;
@@ -34,13 +86,14 @@
 }
 
 /* ---------- 记住的事 ---------- */
+.mem-list-card { border-radius: var(--radius-xl); }
 .mem-group {
   align-items: baseline;
 }
 .mem {
   align-items: flex-start;
-  padding-top: 28rpx;
-  padding-bottom: 28rpx;
+  padding-top: 26rpx;
+  padding-bottom: 26rpx;
 }
 .mem-text {
   font-size: 30rpx;
@@ -50,7 +103,18 @@
   color: var(--ink-2);
 }
 .mem-meta {
-  margin-top: 8rpx;
+  margin-top: 10rpx;
+  gap: 10rpx;
+}
+.mem-kind {
+  flex: none;
+  padding: 2rpx 12rpx;
+  border-radius: 999rpx;
+  background: var(--tone-soft);
+  color: var(--tone-ink);
+  font-size: 20rpx;
+  font-weight: 600;
+  line-height: 1.4;
 }
 /* 依据的原话：左边一条细竖线，像引用 */
 .mem-quote {
