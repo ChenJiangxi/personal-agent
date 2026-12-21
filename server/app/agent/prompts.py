@@ -6,9 +6,9 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from ..models import ConversationSummary, Habit, Occurrence, Proposal, Reminder, User
 from ..schemas import agent_name_of
-from ..services import family, goals, images, mail, memory, money, people, records, saved, skills, spaces, stickers
+from ..services import family, goals, images, mail, memory, money, people, proposals, records, saved, skills, spaces, stickers
 from ..reminders.schedule import repeat_text
-from ..timeutil import describe_now, human_time
+from ..timeutil import describe_now, human_time, utcnow
 from . import mcp_tools
 
 _PERSONA = (Path(__file__).parent / "persona.md").read_text(encoding="utf-8")
@@ -137,8 +137,11 @@ async def system_prompt(
 
     props = (
         await s.execute(
-            select(Proposal).where(Proposal.user_id == user.id, Proposal.status == "pending")
-            .order_by(Proposal.id.desc()).limit(3)
+            select(Proposal).where(
+                Proposal.user_id == user.id,
+                Proposal.status == "pending",
+                Proposal.created_at >= utcnow() - proposals.EXPIRE_AFTER,
+            ).order_by(Proposal.id.desc()).limit(3)
         )
     ).scalars().all()
     if props:
@@ -228,8 +231,9 @@ async def system_prompt(
 
 def _title_rule(user: User) -> str:
     if user.user_title:
-        return (f"- 用户希望你叫他「{user.user_title}」。像熟人一样在打招呼、催事、办完事或关心他时自然用上"
-                f"（如「{user.user_title}，记好了」），一轮最多一次，不要每句都叫。"
+        return (f"- 用户希望你叫他「{user.user_title}」。像熟人助理一样在回复里自然带一声「{user.user_title}」"
+                f"（如「{user.user_title}，记好了」「{user.user_title}，明天有两件事…」），"
+                "新一天的对话、打招呼、催事、办完事或每 2–3 轮对话用一次，一轮最多一次，不要每句都堆。"
                 "他说想换个叫法，用 update_settings 改 user_title。")
     return "- 用户没说过想被怎么称呼，就不加称呼。他说了（「叫我老大」「叫我小王就行」），用 update_settings 存进 user_title。"
 

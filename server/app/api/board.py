@@ -53,7 +53,11 @@ async def board(user: User = Depends(current_user), s: AsyncSession = Depends(ge
 
     props = (
         await s.execute(
-            select(Proposal).where(Proposal.user_id == user.id, Proposal.status == "pending").order_by(Proposal.id.desc())
+            select(Proposal).where(
+                Proposal.user_id == user.id,
+                Proposal.status == "pending",
+                Proposal.created_at >= utcnow() - proposal_svc.EXPIRE_AFTER,
+            ).order_by(Proposal.id.desc())
         )
     ).scalars().all()
     props = [proposal_svc.proposal_out(p, tz) for p in props]

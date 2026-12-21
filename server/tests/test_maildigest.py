@@ -517,3 +517,20 @@ async def test_audit_fixes_consolidate_settings_proactive_keepalive_and_briefing
     await dispatched_fns[0][1](session, user)
     assert ran == ["emb", "kw", "cons"]
     assert user.last_consolidated_on == "2026-12-22"
+
+    # 6. system_prompt 不再注入超过 3 天已过期的 pending 确认卡片
+    from app.agent import prompts
+    from app.models import Proposal
+
+    session.add(Proposal(
+        user_id=user.id, summary="六天前过期卡片", items=[{"tool": "add_list_items", "label": "旧项", "args": {}}],
+        created_at=clock.now - timedelta(days=6),
+    ))
+    session.add(Proposal(
+        user_id=user.id, summary="今天的新卡片", items=[{"tool": "add_list_items", "label": "新项", "args": {}}],
+        created_at=clock.now - timedelta(hours=2),
+    ))
+    await session.commit()
+    sp = await prompts.system_prompt(session, user, "oa")
+    assert "今天的新卡片" in sp
+    assert "六天前过期卡片" not in sp
