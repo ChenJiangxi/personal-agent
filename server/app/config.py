@@ -110,6 +110,7 @@ class Settings(BaseSettings):
     image_daily_max: int = 10
     proactive_every_hours: int = 8
     mail_digest_every_hours: int = 3
+    mail_digest_every_min: int = 30  # 白天查新邮件间隔（分钟）；无新邮件或仅验证码时 0 模型调用
     task_concurrency: int = 2
 
     # 算一算（模型写 Python 跑）：docker 一次性容器（正式部署用这个）| local 本机子进程，尽力隔离 | off 不提供

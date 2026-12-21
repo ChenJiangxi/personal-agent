@@ -282,8 +282,9 @@ async def _first(s, user: User, r: Reminder, occ: Occurrence, now) -> None:
             return
         from ..services import membership
 
+        prefix = f"{user.user_title}，" if user.user_title else ""
         if not membership.is_member(user):
-            occ.content = f"上次说的「{r.title}」，怎么样了？"  # 免费用户不花模型，用固定的一句
+            occ.content = f"{prefix}上次说的「{r.title}」，怎么样了？"  # 免费用户不花模型，用固定的一句
         else:
             try:
                 occ.content = await runner.generate_push(
@@ -293,7 +294,7 @@ async def _first(s, user: User, r: Reminder, occ: Occurrence, now) -> None:
                 )
             except Exception:  # noqa: BLE001
                 log.exception("生成跟进问题失败 reminder=%s", r.id)
-                occ.content = f"上次说的「{r.title}」，怎么样了？"
+                occ.content = f"{prefix}上次说的「{r.title}」，怎么样了？"
     if r.kind == "agent" and not occ.content:
         from ..services import membership
 

@@ -149,9 +149,18 @@ async def merge(s: AsyncSession, primary: User, secondary: User) -> User:
         "privacy_accepted_at": secondary.privacy_accepted_at,
         "oa_tutorial": secondary.oa_tutorial,
         "agent_name": secondary.agent_name,
+        "user_title": secondary.user_title,
+        "agent_style": secondary.agent_style,
         "city": secondary.city,
         "lat": secondary.lat,
         "lon": secondary.lon,
+        "quiet_start": secondary.quiet_start,
+        "quiet_end": secondary.quiet_end,
+        "briefing_time": secondary.briefing_time,
+        "reflection_enabled": secondary.reflection_enabled,
+        "reflection_time": secondary.reflection_time,
+        "step_goal": secondary.step_goal,
+        "werun": secondary.werun,
     }
     # 先清掉 secondary 的唯一字段并删除，再写到 primary，避免唯一约束冲突
     secondary.unionid = secondary.mp_openid = secondary.oa_openid = None
@@ -172,8 +181,26 @@ async def merge(s: AsyncSession, primary: User, secondary: User) -> User:
         primary.oa_tutorial = profile_carry["oa_tutorial"]
     if profile_carry["agent_name"] and not primary.agent_name:
         primary.agent_name = profile_carry["agent_name"]
+    if profile_carry["user_title"] and not primary.user_title:
+        primary.user_title = profile_carry["user_title"]
+    if profile_carry["agent_style"] and profile_carry["agent_style"] != "gentle" and primary.agent_style == "gentle":
+        primary.agent_style = profile_carry["agent_style"]
     if profile_carry["city"] and not primary.city:
         primary.city, primary.lat, primary.lon = profile_carry["city"], profile_carry["lat"], profile_carry["lon"]
+    if profile_carry["quiet_start"] and profile_carry["quiet_start"] != "23:00" and primary.quiet_start == "23:00":
+        primary.quiet_start = profile_carry["quiet_start"]
+    if profile_carry["quiet_end"] and profile_carry["quiet_end"] != "08:00" and primary.quiet_end == "08:00":
+        primary.quiet_end = profile_carry["quiet_end"]
+    if profile_carry["briefing_time"] and profile_carry["briefing_time"] != "07:30" and primary.briefing_time == "07:30":
+        primary.briefing_time = profile_carry["briefing_time"]
+    if profile_carry["reflection_enabled"] and not primary.reflection_enabled:
+        primary.reflection_enabled = True
+    if profile_carry["reflection_time"] and profile_carry["reflection_time"] != "21:30" and primary.reflection_time == "21:30":
+        primary.reflection_time = profile_carry["reflection_time"]
+    if profile_carry["step_goal"] and not primary.step_goal:
+        primary.step_goal = profile_carry["step_goal"]
+    if profile_carry["werun"] and not primary.werun:
+        primary.werun = True
     await s.flush()
     return primary
 

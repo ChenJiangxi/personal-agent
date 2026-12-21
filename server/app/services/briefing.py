@@ -20,10 +20,11 @@ from ..timeutil import WEEKDAY_CN, iso_local, local_to_utc, now_local, to_local,
 log = logging.getLogger(__name__)
 
 INTRO_PROMPT = """你是用户的私人助理「{name}」，现在是早上，给用户写早报的开场白：1-2 句、60 字以内，像熟人发微信。
-挑今天最要紧的一两件说具体（时间、人名、天气），别罗列；没什么事就轻松一点。不用问候语开头（页面上已经有「早上好」），不加表情。
+挑今天最要紧的一两件说具体（重要新邮件、时间、人名、天气），别罗列；没什么事就轻松一点。不用问候语开头（前面已经有「{hello}」），不加表情。
+- 如果有「重要新邮件」，顺嘴先提最要紧的那封；
 - 有「空着的时间」又有「拖了几天的事」：建议在空着的那段先做其中一件，点名是哪件；
 - 降雨概率 50% 以上，提一句带伞；
-- 清单会列在开场白下面，不要再把每件事念一遍。
+- 清单和邮件明细会列在开场白下面，不要再逐条念一遍。
 
 今天的情况：
 {facts}
@@ -101,24 +102,58 @@ async def _goal_steps(s: AsyncSession, user: User) -> list[dict]:
     return out
 
 
-async def build(s: AsyncSession, user: User, *, refresh_topics: bool = True) -> Briefing:
-    """生成（或重新生成）今天的早报。refresh_topics=False：用户打开时当场生成，不去搜话题（要等太久），只用已有结果。"""
-    from ..agent import llm
+async def build(s: AsyncSession, user: User, *, refresh_topics: bool = True, check_mail: bool = False) -> Briefing:
+    """生成（或重新生成）今天的早报。
+    - refresh_topics=False：用户打开时当场生成，不去搜话题（要等太久），只用已有结果。
+    - check_mail=True：早间定时打招呼时顺手检查邮箱，有重要新信直接汇入早报，不拆两条消息刷屏。
+    """
+    from ..agent import llm, maildigest
     from ..schemas import agent_name_of
     from . import ideas, money, people, usage
 
     tz = user.timezone
     local = now_local(tz)
     hour = local.hour
-    hello = "早上好" if hour < 11 else ("中午好" if hour < 13 else ("下午好" if hour < 17 else "晚上好"))
+    hello_base = "早上好" if hour < 11 else ("中午好" if hour < 13 else ("下午好" if hour < 17 else "晚上好"))
+    hello = f"{user.user_title}，{hello_base}" if user.user_title else hello_base
     weather = await _weather(user)
     from . import topics, werun
 
     steps_y = await werun.yesterday(s, user) if user.werun else None
-    slides: list[dict] = [{"type": "cover", "hello": hello,
-                           "date_text": f"{local.month}月{local.day}日 周{WEEKDAY_CN[local.weekday()]}", "weather": weather,
-                           "steps_yesterday": steps_y}]
+    cover: dict = {
+        "type": "cover",
+        "hello": hello,
+        "date_text": f"{local.month}月{local.day}日 周{WEEKDAY_CN[local.weekday()]}",
+        "weather": weather,
+        "steps_yesterday": steps_y,
+    }
+    slides: list[dict] = [cover]
     facts = []
+    mail_actions: list[dict] = []
+    if check_mail:
+        try:
+            mail_res = await maildigest.scan_new(s, user)
+        except Exception as e:  # noqa: BLE001  邮箱出错不影响早报发送
+            log.warning("用户 %s 早报顺手查邮箱失败：%s", user.id, e.__class__.__name__)
+            await s.rollback()
+            await s.refresh(user)
+            mail_res = {"status": "error", "checked": False, "emails": [], "prop_items": [], "actions": []}
+        if mail_res["status"] == "found":
+            chosen = mail_res["emails"]
+            cover["mail"] = [
+                {"from": c["from"], "subject": c["subject"][:30], "why": c.get("why") or ""}
+                for c in chosen[:5]
+            ]
+            if mail_res["prop_items"]:
+                cover["mail_props"] = [it["label"] for it in mail_res["prop_items"]]
+            mail_actions = mail_res["actions"]
+            facts.append(
+                "重要新邮件："
+                + "；".join(f"{c['from']}「{c['subject'][:24]}」" + (f"（{c['why']}）" if c.get("why") else "") for c in chosen[:3])
+            )
+        elif mail_res.get("checked"):
+            cover["mail_checked"] = True
+            facts.append("顺手查过邮箱，昨晚到今早没有需要处理的要紧新邮件")
     if weather:
         facts.append(f"天气：{weather['city']} {weather['text']}，{weather['low']}–{weather['high']}°，降雨概率 {weather['rain_chance']}%")
     sched = await _schedule(s, user)
@@ -180,7 +215,8 @@ async def build(s: AsyncSession, user: User, *, refresh_topics: bool = True) -> 
     if facts and not await usage.over_limit(s, user, 0.9):
         try:
             intro = (await llm.complete([{"role": "user", "content": INTRO_PROMPT.format(
-                name=agent_name_of(user), facts="\n".join(f"- {f}" for f in facts))}], model=llm.cheap_model()) or "").strip()
+                name=agent_name_of(user), hello=hello, facts="\n".join(f"- {f}" for f in facts))}],
+                model=llm.cheap_model()) or "").strip()
             await usage.add(s, user, 1)
         except Exception as e:  # noqa: BLE001
             log.warning("用户 %s 早报开场白没写成：%s", user.id, e.__class__.__name__)
@@ -198,6 +234,7 @@ async def build(s: AsyncSession, user: User, *, refresh_topics: bool = True) -> 
         b = Briefing(user_id=user.id, day=day)
         s.add(b)
     b.intro, b.slides = intro[:300], slides
+    b._mail_actions = mail_actions
     await s.flush()
     return b
 
@@ -252,6 +289,34 @@ def push_text(b: Briefing) -> str:
             extra.append(f"{bill['name']} {bill['amount']:g} 元，{bill['next_due_text']}要付")
     if extra:
         lines += [""] + extra
+    cover = slides.get("cover") or {}
+    mail_items = cover.get("mail") or []
+    if mail_items:
+        lines += ["", f"📧 顺手看了眼邮箱（{len(mail_items)} 封要关注）："]
+        for i, c in enumerate(mail_items[:5]):
+            why = f"——{c['why']}" if c.get("why") else ""
+            lines.append(f"{i + 1}. {c['from']}：{c['subject']}{why}")
+        mail_props = cover.get("mail_props") or []
+        if mail_props:
+            lines += ["可顺手帮你记下：", *(f"- {lbl}" for lbl in mail_props), "回「好」我直接办好，也可以在小程序里勾选。"]
+    elif cover.get("mail_checked"):
+        lines += ["", "📧 顺手看过了邮箱，暂无要紧新信。"]
+    return "\n".join(lines)
+
+
+def _mail_fallback_text(b: Briefing, user: User) -> str:
+    cover = next((x for x in (b.slides or []) if x.get("type") == "cover"), None) or {}
+    mail_items = cover.get("mail") or []
+    if not mail_items:
+        return ""
+    prefix = f"{user.user_title}，" if user.user_title else ""
+    lines = [f"{prefix}今天早报顺手查到 {len(mail_items)} 封要关注的邮件："]
+    for i, c in enumerate(mail_items[:5]):
+        why = f"——{c['why']}" if c.get("why") else ""
+        lines.append(f"{i + 1}. {c['from']}：{c['subject']}{why}")
+    mail_props = cover.get("mail_props") or []
+    if mail_props:
+        lines += ["", "可顺手帮你记下：", *(f"- {lbl}" for lbl in mail_props), "回「好」我直接办好，也可以在小程序里勾选。"]
     return "\n".join(lines)
 
 
@@ -268,19 +333,28 @@ async def today(s: AsyncSession, user: User) -> Briefing | None:
 
 async def push(s: AsyncSession, user: User, b: Briefing) -> None:
     """推一条「今天的早报」：只在服务号窗口里还剩 2 条以上时发，不用小程序订阅额度（那是留给提醒的）。
-    发不了就算了，用户打开「今天」页会看到早报入口。已经看过的不推。"""
+    发不了时如果查到了重要新邮件，仍写入聊天记录与「你不在时」，不漏邮件。"""
+    from ..models import Message
     from ..reminders import delivery
+    from . import inbox
 
+    mail_actions = getattr(b, "_mail_actions", None) or None
+    sent = False
     if b.read_at is None and await delivery.oa_allowed(s, user, "digest"):
-        from ..models import Message
-
         text = push_text(b)
         link = delivery.mp_link("翻翻今天的早报", "pages/briefing/index")
         body = delivery.fit_oa(text, link)
         if body == text:
             body = text + "\n" + link
         if await delivery.send_oa(s, user, body):
-            s.add(Message(user_id=user.id, role="assistant", text=text, channel="push"))  # 小程序聊天里也翻得到
+            s.add(Message(user_id=user.id, role="assistant", text=text, channel="push", actions=mail_actions))
+            user.last_proactive_at = utcnow()  # 刚打完早间招呼，不让 proactive 紧跟着再发一条
+            sent = True
+    if not sent:
+        fb = _mail_fallback_text(b, user)
+        if fb:
+            s.add(Message(user_id=user.id, role="assistant", text=fb, channel="push", actions=mail_actions))
+            await inbox.put(s, user, fb)
     b.pushed = True
     await s.flush()
 

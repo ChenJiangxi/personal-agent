@@ -61,22 +61,22 @@ async def test_mail_digests_schedule_morning_3h_and_quiet_hours(session, clock, 
     await jobs.mail_digests()
     assert dispatched == [user.id]
 
-    # 模拟早间整理完成后：10:00 未满 3 小时，不跑
+    # 模拟早间整理完成后：08:50 未满 30 分钟，不跑
     dispatched.clear()
     acc.last_digest_on = "2026-12-18"
     acc.last_checked_at = clock.now
     await session.commit()
 
-    clock.set_local("2026-12-18 10:00")
+    clock.set_local("2026-12-18 08:50")
     await jobs.mail_digests()
     assert dispatched == []
 
-    # 11:40 距 08:35 已超 3 小时：触发白天合批检查
-    clock.set_local("2026-12-18 11:40")
+    # 09:10 距 08:35 已超 30 分钟：触发白天检查
+    clock.set_local("2026-12-18 09:10")
     await jobs.mail_digests()
     assert dispatched == [user.id]
 
-    # 23:10 进入免打扰（即使距离上次检查已超 3 小时）：不打扰
+    # 23:10 进入免打扰（即使距离上次检查已超 30 分钟）：不打扰
     dispatched.clear()
     clock.set_local("2026-12-18 23:10")
     await jobs.mail_digests()
@@ -290,3 +290,140 @@ def test_tutorial_discovery_command_aliases(user):
         assert "邮箱自动播报" in reply
         assert "Word" in reply
     assert tutorial.command(user, "今天吃什么") is None
+
+
+async def test_morning_briefing_checks_mail_and_greets_with_user_title(session, clock, user, wechat, monkeypatch):
+    import json
+    from sqlalchemy import select
+    from app.models import Message
+    from app.services import briefing, ideas
+
+    clock.set_local("2026-12-21 08:05")
+    user.user_title = "老大"
+    user.member_until = datetime(2027, 1, 1)
+    user.oa_openid = "oa-open-brief"
+    user.oa_subscribed = True
+    user.oa_window_opened_at = clock.now - timedelta(hours=1)
+    user.oa_window_sent = 0
+    user.briefing_enabled = True
+    user.briefing_time = "07:30"
+    user.quiet_start = "23:00"
+    user.quiet_end = "08:00"
+    session.add(Message(user_id=user.id, role="user", text="你好", channel="oa"))
+    acc = await _add_mail_account(session, user, last_seen_uid=700, last_digest_on="2026-12-20")
+
+    # 早报推送窗内，proactive_checks 和 mail_digests 均礼让早报
+    pro_uids, mail_uids = [], []
+    monkeypatch.setattr(jobs, "_dispatch", lambda uids, fn, kind: (pro_uids if kind == "proactive" else mail_uids).extend(uids))
+    await jobs.proactive_checks()
+    await jobs.mail_digests()
+    assert pro_uids == []
+    assert mail_uids == []
+
+    # 1. 有重要邮件：早报顺手查出并合进同一条晨间打招呼消息，不拆两条
+    async def fake_digest(s, u, limit=20):
+        return [{"uid": "701", "from": "阿里云", "subject": "阿里云备案订单处理通知",
+                 "date": "2026-12-21T07:30", "snippet": "请于12月22日18:00前补充材料"}]
+
+    async def fake_complete(messages, model=None):
+        prompt = messages[0]["content"]
+        if "新收到的邮件" in prompt:
+            return json.dumps({
+                "emails": [{"n": 1, "why": "备案订单需补充材料"}],
+                "actions": [{"tool": "create_reminder", "label": "设提醒：12月22日 10:00 补充备案材料",
+                             "args": {"title": "补充阿里云备案材料", "at": "2026-12-22 10:00"}}],
+            }, ensure_ascii=False)
+        return "阿里云发来备案订单处理通知，记得看一眼。"
+
+    async def fake_ideas(s, u):
+        return []
+
+    monkeypatch.setattr(mail, "digest_new", fake_digest)
+    monkeypatch.setattr(maildigest.llm, "complete", fake_complete)
+    monkeypatch.setattr(ideas, "generate", fake_ideas)
+
+    b = await briefing.build(session, user, refresh_topics=False, check_mail=True)
+    await briefing.push(session, user, b)
+    await session.commit()
+
+    assert len(wechat.oa_texts) == 1
+    sent_text = wechat.oa_texts[0][1]
+    assert sent_text.startswith("老大，早上好。")
+    assert "📧 顺手看了眼邮箱（1 封要关注）：" in sent_text
+    assert "阿里云备案订单处理通知" in sent_text
+    assert "回「好」我直接办好" in sent_text
+    assert user.last_proactive_at is not None
+    await session.refresh(acc)
+    assert acc.last_digest_on == "2026-12-21"
+
+    # 聊天记录里保留了 email_digest + proposal_created 卡片
+    saved_msg = (await session.execute(
+        select(Message).where(Message.user_id == user.id, Message.channel == "push").order_by(Message.id.desc())
+    )).scalars().first()
+    assert saved_msg is not None
+    assert [a["type"] for a in (saved_msg.actions or [])] == ["email_digest", "proposal_created"]
+
+    # 2. 没有新邮件时，早报顺手带一句安心提示
+    async def fake_digest_empty(s, u, limit=20):
+        return []
+
+    monkeypatch.setattr(mail, "digest_new", fake_digest_empty)
+    b2 = await briefing.build(session, user, refresh_topics=False, check_mail=True)
+    text2 = briefing.push_text(b2)
+    assert text2.startswith("老大，早上好。")
+    assert "📧 顺手看过了邮箱，暂无要紧新信。" in text2
+
+
+async def test_user_merge_preserves_user_title_and_preferences(session, new_user):
+    from app.services import users
+
+    # 模拟先关注服务号（primary，无称呼/默认配置）+ 后在小程序引导设了称呼与偏好（secondary）
+    primary = await new_user(oa_openid="oa-merge-1", mp_openid=None, user_title=None, agent_name=None, agent_style="gentle")
+    secondary = await new_user(
+        oa_openid=None,
+        mp_openid="mp-merge-2",
+        unionid="u-merge-123",
+        user_title="老大",
+        agent_name="柴柴",
+        agent_style="witty",
+        briefing_time="08:00",
+        reflection_enabled=True,
+        reflection_time="22:00",
+        quiet_start="23:30",
+        quiet_end="07:30",
+        step_goal=8000,
+    )
+    merged = await users.merge(session, primary, secondary)
+    await session.commit()
+    assert merged.id == primary.id
+    assert merged.user_title == "老大"
+    assert merged.agent_name == "柴柴"
+    assert merged.agent_style == "witty"
+    assert merged.briefing_time == "08:00"
+    assert merged.reflection_enabled is True
+    assert merged.reflection_time == "22:00"
+    assert merged.quiet_start == "23:30"
+    assert merged.quiet_end == "07:30"
+    assert merged.step_goal == 8000
+
+
+async def test_user_title_in_reminder_nag_and_evening(session, clock, user):
+    from app.models import Occurrence, Reminder
+    from app.reminders import delivery
+    from app.services import evening
+
+    clock.set_local("2026-12-21 21:30")
+    user.user_title = "老大"
+    r = Reminder(user_id=user.id, title="交材料", kind="notify", at=clock.now, next_fire_at=clock.now, timezone=user.timezone)
+    session.add(r)
+    await session.flush()
+    occ = Occurrence(reminder_id=r.id, user_id=user.id, scheduled_at=clock.now, nag_count=0)
+    session.add(occ)
+    await session.flush()
+
+    assert delivery.compose_oa(r, occ, True, user_title=user.user_title).startswith("老大，「交材料」还没确认")
+    occ.nag_count = 1
+    assert delivery.compose_oa(r, occ, True, user_title=user.user_title).startswith("老大，再问一次：")
+
+    text, _ = await evening.compose(session, user, ask=True, facts=[], name="柴柴")
+    assert text.startswith("老大，今天过得怎么样")

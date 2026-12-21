@@ -199,23 +199,24 @@ def _occ_page(occ: Occurrence) -> str:
     return f"pages/occurrence/index?id={occ.id}"
 
 
-def compose_oa(r: Reminder, occ: Occurrence, nag: bool) -> str:
+def compose_oa(r: Reminder, occ: Occurrence, nag: bool, *, user_title: str | None = None) -> str:
     link = mp_link("点这里确认", _occ_page(occ))
+    prefix = f"{user_title}，" if user_title else ""
     if r.kind == "watch":
         return fit_oa(f"👀 盯到了「{r.title}」：{occ.content}", mp_link("在小程序里看", "pages/board/index"))
     if r.kind in ("agent", "followup"):
         body = occ.content or r.title
         return fit_oa(body, mp_link("在小程序里看全文", _occ_page(occ)))
     if r.kind == "habit" and not nag:
-        return f"今天的「{r.title}」打卡了吗？做完回我一句「打了」，或{link}"
+        return f"{prefix}今天的「{r.title}」打卡了吗？做完回我一句「打了」，或{link}"
     note = f"\n{r.note}" if r.note else ""
     who = f"（{r.from_label}请我提醒你）" if r.from_label else ""
     if not nag:
         tail = f"\n\n做完回我一句「好了」，或{link}" if r.require_confirm else ""
         return f"⏰ {r.title}{who}{note}{tail}"
     if occ.nag_count == 0:
-        return f"「{r.title}」还没确认，做完了吗？回我一句就行，或{link}"
-    return f"再问一次：「{r.title}」搞定了吗？还要晚点的话，回我「十分钟后再提醒」。"
+        return f"{prefix}「{r.title}」还没确认，做完了吗？回我一句就行，或{link}"
+    return f"{prefix}再问一次：「{r.title}」搞定了吗？还要晚点的话，回我「十分钟后再提醒」。"
 
 
 _GREET_PREFIX = re.compile(
@@ -280,7 +281,7 @@ def compose_mp(r: Reminder, occ: Occurrence, nag: bool, user: User) -> dict[str,
 
 async def deliver(s: AsyncSession, user: User, r: Reminder, occ: Occurrence, *, nag: bool) -> str | None:
     """发出提醒或追问，返回用的通道（oa / mp）或 None。发出去的内容记进聊天记录。"""
-    oa_text = compose_oa(r, occ, nag)
+    oa_text = compose_oa(r, occ, nag, user_title=user.user_title)
     kind = "nag" if nag else ("extra" if r.kind == "followup" else "ontime")
     channel = None
     token = _net_error.set(False)

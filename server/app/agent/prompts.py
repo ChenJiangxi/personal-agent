@@ -75,6 +75,7 @@ async def system_prompt(
     fam = await family.prompt_note(s, user)
     parts.append(
         "## 用户设置\n\n"
+        f"- 怎么称呼用户：{user.user_title or '不加称呼'}\n"
         f"- 用户时区：{tz}\n"
         f"- 没确认时每 {user.nag_interval_min} 分钟追问一次，最多 {user.nag_max} 次\n"
         f"- 所在城市：{user.city or '不知道'}\n"
@@ -227,7 +228,8 @@ async def system_prompt(
 
 def _title_rule(user: User) -> str:
     if user.user_title:
-        return (f"- 用户希望你叫他「{user.user_title}」。打招呼、催事、办完事时用，一轮最多一次，不要每句都叫。"
+        return (f"- 用户希望你叫他「{user.user_title}」。像熟人一样在打招呼、催事、办完事或关心他时自然用上"
+                f"（如「{user.user_title}，记好了」），一轮最多一次，不要每句都叫。"
                 "他说想换个叫法，用 update_settings 改 user_title。")
     return "- 用户没说过想被怎么称呼，就不加称呼。他说了（「叫我老大」「叫我小王就行」），用 update_settings 存进 user_title。"
 

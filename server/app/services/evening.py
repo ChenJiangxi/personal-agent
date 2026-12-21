@@ -37,6 +37,7 @@ PROMPT = """你是用户的私人助理「{name}」，现在是晚上，要给�
   "ask": "问今天过得怎么样的一句，30 字以内"}}
 
 规则：
+- {title_rule}
 - 只在今天没做完的还有 4 件以上，或者明天已经有 3 件以上时才建议挪；挪的只能是下面「今天还没做」里的，最多 {max_moves} 件，挪到之后 7 天里事少的日子（看每天件数），不挪到今天。
 - 有快到的生日纪念日，advice 里可以顺口问一句要不要帮着想礼物、写祝福；花销超预算了提一句。
 - 不忙、也没有这些就 move 为空数组、advice 为空。不说教，不加表情，像熟人发微信。
@@ -124,8 +125,9 @@ async def compose(s: AsyncSession, user: User, *, ask: bool, facts: list[str], n
             today_spent = float(m.group(1))
     budget = next((money.budget_out(b, spent) for b in await money.budgets(s, user) if b.category == money.TOTAL), None)
 
+    ask_default = f"{user.user_title}，{ASK_DEFAULT}" if user.user_title else ASK_DEFAULT
     if not total and not rems and not soon and not dates and not bills_due:
-        return (ASK_DEFAULT if ask else ""), []
+        return (ask_default if ask else ""), []
 
     # ---------- 程序列的部分 ----------
     lines = []
@@ -170,12 +172,17 @@ async def compose(s: AsyncSession, user: User, *, ask: bool, facts: list[str], n
     upcoming_text = "\n".join(f"- {human_time(r.next_fire_at, tz)} {r.title}" for r in rems[:8]) or "（没有）"
     deadline_text = "\n".join(f"- {it.content}：{it.due}" for it in soon) or "（没有）"
     dates_text = "\n".join(f"- {x}" for x in date_lines) or "（没有）"
+    title_rule = (
+        f"称呼用户「{user.user_title}」，在 open 里自然叫一次即可（如「{user.user_title}，今天……」），不要每句都叫。"
+        if user.user_title else "不额外加称呼。"
+    )
     out: dict = {}
     if not await usage.over_limit(s, user, 0.9):
         try:
             raw = await llm.complete([{"role": "user", "content": PROMPT.format(
-                name=name, max_moves=MAX_MOVES, today=today_text, week=week_line, upcoming=upcoming_text,
-                deadlines=deadline_text, dates=dates_text, facts="\n".join(f"- {f}" for f in facts) or "（没什么）")}],
+                name=name, title_rule=title_rule, max_moves=MAX_MOVES, today=today_text, week=week_line,
+                upcoming=upcoming_text, deadlines=deadline_text, dates=dates_text,
+                facts="\n".join(f"- {f}" for f in facts) or "（没什么）")}],
                 model=llm.cheap_model())
             await usage.add(s, user, 1)
             out = _parse(raw)
@@ -186,7 +193,7 @@ async def compose(s: AsyncSession, user: User, *, ask: bool, facts: list[str], n
     advice = str(out.get("advice") or "").strip()[:120]
     ask_line = str(out.get("ask") or "").strip()[:40] if ask else ""
     if ask and not (4 <= len(ask_line) <= 40):
-        ask_line = ASK_DEFAULT
+        ask_line = ask_default
 
     # 挪日程：只认「今天还没做」里原样有的、挪到之后 7 天的
     by_text = {(g, i["content"]): i for g, i in remaining}

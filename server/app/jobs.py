@@ -54,9 +54,9 @@ async def run(stop: asyncio.Event) -> None:
     except Exception:  # noqa: BLE001
         log.exception("整理上次中断的自动化出错")
     while not stop.is_set():
-        for step in (reviews, consolidations, tasks, automation_jobs, web_checks, recording_jobs, proactive_checks,
-                     topic_refreshes, briefings, reflections, mail_digests, bill_checks, member_expiry_checks,
-                     mcp_tools.refresh, holiday_refresh, pay_checks, prune):
+        for step in (reviews, consolidations, tasks, automation_jobs, web_checks, recording_jobs,
+                     topic_refreshes, briefings, proactive_checks, reflections, mail_digests, bill_checks,
+                     member_expiry_checks, mcp_tools.refresh, holiday_refresh, pay_checks, prune):
             try:
                 await step()
             except Exception:  # noqa: BLE001
@@ -362,16 +362,21 @@ async def reflections() -> None:
 
 
 async def mail_digests() -> None:
-    from .models import MailAccount
+    from .models import Briefing, MailAccount
+    from .services import briefing
 
     st = get_settings()
     now = utcnow()
-    interval = timedelta(hours=max(1, st.mail_digest_every_hours))
+    interval = timedelta(minutes=max(5, st.mail_digest_every_min))
     async with db.session() as s:
         rows = (
             await s.execute(select(MailAccount, User).join(User, User.id == MailAccount.user_id)
                             .where(MailAccount.digest.is_(True)))
         ).all()
+        pushed_today = set((await s.execute(select(Briefing.user_id, Briefing.day).where(
+            Briefing.pushed.is_(True), Briefing.day >= (now - timedelta(days=2)).strftime("%Y-%m-%d")))).all())
+        briefing_active = set((await s.execute(select(Message.user_id).where(
+            Message.role == "user", Message.created_at >= now - timedelta(days=14)).distinct())).scalars().all())
     due_morning: set[int] = set()
     due: list[int] = []
     for acc, u in rows:
@@ -381,9 +386,13 @@ async def mail_digests() -> None:
         today_s = local.strftime("%Y-%m-%d")
         hhmm = local.strftime("%H:%M")
         digest_time = acc.digest_time or "08:30"
-        if hhmm < digest_time:
+        # 今日早报即将发出（14 天内活跃且开启了早报、处于早报窗口尚未推送）：交给早报一并检查，避免连发两条
+        if (u.briefing_enabled and u.id in briefing_active and briefing.in_push_window(u)
+                and (u.id, today_s) not in pushed_today):
             continue
         if acc.last_digest_on != today_s:
+            if hhmm < digest_time:
+                continue
             due_morning.add(u.id)
             due.append(u.id)
         elif acc.last_checked_at is None or now - acc.last_checked_at >= interval:
@@ -423,7 +432,7 @@ async def briefings() -> None:
         if b is not None and b.pushed:
             return
         if b is None or not b.slides:
-            b = await briefing.build(s, user)
+            b = await briefing.build(s, user, check_mail=True)
             await s.commit()  # 先存早报，再推送
         await briefing.push(s, user, b)
         await s.commit()
@@ -627,6 +636,8 @@ async def consolidations() -> None:
 
 
 async def proactive_checks() -> None:
+    from .services import briefing
+
     st = get_settings()
     now = utcnow()
     async with db.session() as s:
@@ -649,6 +660,9 @@ async def proactive_checks() -> None:
         if u.last_proactive_at and now - u.last_proactive_at < timedelta(hours=st.proactive_every_hours):
             continue
         if proactive.in_quiet(u):
+            continue
+        # 早报推送窗口内礼让早报，避免早上刚醒连发两条重复提醒
+        if u.briefing_enabled and membership.is_member(u) and briefing.in_push_window(u):
             continue
         due.append(u.id)
 

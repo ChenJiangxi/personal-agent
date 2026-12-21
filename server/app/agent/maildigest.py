@@ -180,27 +180,40 @@ def _sanitize_actions(raw_actions: list, user: User) -> list[dict]:
     return out
 
 
-async def run(s: AsyncSession, user: User, *, is_morning: bool = False) -> str:
+def format_digest_body(chosen: list[dict], prop_items: list[dict], *, head: str) -> str:
+    lines = [
+        f"{i + 1}. {c['from']}：{c['subject'][:30]}" + (f"——{c['why']}" if c.get("why") else "")
+        for i, c in enumerate(chosen[:5])
+    ]
+    text = head + "\n".join(lines)
+    if prop_items:
+        prop_lines = [f"- {it['label']}" for it in prop_items]
+        text += "\n\n可以顺手帮你记下：\n" + "\n".join(prop_lines) + "\n回「好」我直接办好，也可以在小程序里勾选。"
+    return text
+
+
+async def scan_new(s: AsyncSession, user: User) -> dict:
+    """拉取并筛选新邮件，返回统一结构；早报与白天定时巡检共用，避免重复拉取与重复扣费。"""
     acc = await mail.get_account(s, user)
     if acc is None or not acc.digest:
-        return "skipped"
+        return {"status": "skipped", "checked": False, "emails": [], "prop_items": [], "actions": []}
     now = utcnow()
     now_l = now_local(user.timezone)
     acc.last_checked_at = now  # 先记下检查时间与日期，出错也不在短时间内反复重试
     acc.last_digest_on = now_l.strftime("%Y-%m-%d")
     await s.commit()
     if await usage.over_limit(s, user, 0.8):
-        return "over_limit"
+        return {"status": "over_limit", "checked": False, "emails": [], "prop_items": [], "actions": []}
     try:
         emails = await mail.digest_new(s, user, limit=20)
     except mail.MailError as e:
         await s.commit()
         log.info("用户 %s 邮箱整理失败：%s", user.id, e)
-        return "error"
+        return {"status": "error", "checked": False, "emails": [], "prop_items": [], "actions": []}
     emails = [m for m in emails if not _is_obvious_noise(m)]
     if not emails:
         await s.commit()
-        return "empty"
+        return {"status": "empty", "checked": True, "emails": [], "prop_items": [], "actions": []}
     listing = "\n".join(
         f"{i + 1}. 发件人：{m['from']}｜标题：{m['subject']}｜时间：{m.get('date') or ''}｜摘要：{m['snippet']}"
         for i, m in enumerate(emails)
@@ -221,13 +234,9 @@ async def run(s: AsyncSession, user: User, *, is_morning: bool = False) -> str:
             chosen.append({**emails[n - 1], "why": str(p.get("why") or "")[:40]})
     if not chosen:
         await s.commit()
-        return "nothing"
+        return {"status": "nothing", "checked": True, "emails": [], "prop_items": [], "actions": []}
 
-    lines = [f"{i + 1}. {c['from']}：{c['subject'][:30]}" + (f"——{c['why']}" if c["why"] else "") for i, c in enumerate(chosen[:5])]
-    head = f"今天邮箱里要看的 {len(chosen)} 封：\n" if is_morning else f"刚收到 {len(chosen)} 封要关注的邮件：\n"
-    text = head + "\n".join(lines)
     msg_actions: list[dict] = [{"type": "email_digest", "emails": chosen[:5]}]
-
     prop_items = _sanitize_actions(raw_actions, user)
     if prop_items:
         prop = Proposal(
@@ -238,9 +247,30 @@ async def run(s: AsyncSession, user: User, *, is_morning: bool = False) -> str:
         s.add(prop)
         await s.flush()
         msg_actions.append({"type": "proposal_created", "proposal": proposals.proposal_out(prop, user.timezone)})
-        prop_lines = [f"- {it['label']}" for it in prop_items]
-        text += "\n\n可以顺手帮你记下：\n" + "\n".join(prop_lines) + "\n回「好」我直接办好，也可以在小程序里勾选。"
+    await s.commit()
+    return {
+        "status": "found",
+        "checked": True,
+        "emails": chosen[:5],
+        "prop_items": prop_items,
+        "actions": msg_actions,
+    }
 
+
+async def run(s: AsyncSession, user: User, *, is_morning: bool = False) -> str:
+    res = await scan_new(s, user)
+    if res["status"] != "found":
+        return res["status"]
+    now_l = now_local(user.timezone)
+    chosen = res["emails"]
+    prop_items = res["prop_items"]
+    msg_actions = res["actions"]
+    prefix = f"{user.user_title}，" if user.user_title else ""
+    head = (
+        f"{prefix}今天邮箱里要看的 {len(chosen)} 封：\n"
+        if is_morning else f"{prefix}刚收到 {len(chosen)} 封要关注的邮件：\n"
+    )
+    text = format_digest_body(chosen, prop_items, head=head)
     mp_title = "今天要看的邮件" if is_morning else "新收到重要邮件"
     channel = await delivery.send_free(
         s, user, delivery.fit_oa(text, delivery.mp_link("在小程序里看", "pages/chat/index")), "pages/chat/index",
