@@ -81,7 +81,7 @@ function decorate(a) {
   const last = a.last_run ? decorateRun(a.last_run) : null
   return {
     id: a.id,
-    title: a.title || '',
+    title: a.title || a.name || a.action || '',
     tone: f.tone,
     clay: f.clay,
     triggerType: (a.trigger && a.trigger.type) || '',
@@ -95,7 +95,7 @@ function decorate(a) {
     enabled: !!a.enabled,
     runs: a.runs || 0,
     last,
-    nextText: a.next_text || ''
+    nextText: String(a.next_text || '').replace(/^下次\s*/, '')
   }
 }
 

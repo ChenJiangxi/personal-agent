@@ -111,7 +111,7 @@
             <view class="icon-tile {{item.tone}} au-ex-lead"><image class="clay" src="{{item.clay}}" mode="aspectFit" /></view>
             <view class="grow">
               <view class="t-body ellipsis">{{item.title}}</view>
-              <view class="t-caption c-2 au-ex-rule">当{{item.triggerText}}，就{{item.actionText}}</view>
+              <view wx:if="{{item.triggerText || item.actionText || item.prompt}}" class="t-caption c-2 au-ex-rule">{{(item.triggerText || item.actionText) ? ('当' + item.triggerText + '，就' + item.actionText) : item.prompt}}</view>
             </view>
             <image class="icon-s au-ex-go" src="/assets/icons/chevron.svg" mode="aspectFit" />
           </view>

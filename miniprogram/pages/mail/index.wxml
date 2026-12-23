@@ -44,7 +44,7 @@
       <view class="cell">
         <view class="grow">
           <view class="t-body">挑出要处理的邮件</view>
-          <view class="t-caption c-2">账单、要回复的、有截止日期的，发到聊天里</view>
+          <view class="t-caption c-2">账单、待回复和截止邮件发到聊天里</view>
         </view>
         <switch class="ml-switch" checked="{{account.digest}}" color="#1F2433" disabled="{{saving}}" bindchange="onDigest" aria-label="每天整理邮件" />
       </view>

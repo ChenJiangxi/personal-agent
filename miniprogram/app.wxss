@@ -593,7 +593,7 @@ button.btn[disabled] { opacity: 0.4; }
   left: 0;
   right: 0;
   z-index: 50;
-  background: rgba(242, 244, 246, 0.96);
+  background: var(--paper);
   box-shadow: 0 1rpx 0 var(--line);
   opacity: 0;
   pointer-events: none;
