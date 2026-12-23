@@ -369,7 +369,7 @@ Page({
     const u = this.data.user
     const cfg = this.data.config || {}
     if (u && u.has_oa && !cfg.oa_username) {
-      wx.showToast({ title: '已关注「' + (cfg.oa_name || '服务号') + '」，在微信里可直接对话', icon: 'none' })
+      wx.showToast({ title: '已关注「' + (cfg.oa_name || '服务号') + '」，建议右上角「…」置顶不漏提醒', icon: 'none', duration: 2800 })
       return
     }
     oa.openProfile({

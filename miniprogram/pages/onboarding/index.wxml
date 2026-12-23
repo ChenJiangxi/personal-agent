@@ -180,7 +180,7 @@
             <view class="icon-tile tone-sage"><image class="clay" src="/assets/clay/activity.png" mode="aspectFit" /></view>
             <view class="grow">
               <view class="t-title">{{hasOa ? '服务号已连接' : '关注「' + oaName + '」'}}</view>
-              <view class="t-micro c-2">{{hasOa ? '聊天与提醒已和微信服务号打通' : (oaUsername ? '点击直达服务号主页关注，关注后自动打通可直接聊天' : '微信搜服务号关注后自动打通，可直接聊天')}}</view>
+              <view class="t-micro c-2">{{hasOa ? '聊天与提醒已打通，建议点服务号右上角「…」置顶' : (oaUsername ? '点击直达关注，建议顺手点右上角「…」置顶服务号' : '微信搜服务号关注后自动打通，建议置顶不漏提醒')}}</view>
             </view>
           </view>
           <view wx:if="{{!hasOa}}" class="row ob-oa-actions ob-choice-actions">

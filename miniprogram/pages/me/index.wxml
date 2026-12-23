@@ -69,7 +69,10 @@
       <view class="card me-card me-block rise rise-1">
         <view class="cell has-icon me-cell" hover-class="pressed" hover-stay-time="80" bindtap="onOaTap" aria-role="link" aria-label="{{user.has_oa ? '已关注' : '关注'}}{{config.oa_name || '服务号'}}">
           <view class="icon-tile tone-sage"><image class="clay" src="/assets/clay/activity.png" mode="aspectFit" /></view>
-          <text class="grow cell-title ellipsis">{{config.oa_name || '服务号'}}</text>
+          <view class="grow min0">
+            <view class="cell-title ellipsis">{{config.oa_name || '服务号'}}</view>
+            <view class="cell-sub ellipsis">{{user.has_oa ? '点右上角「…」置顶，提醒不漏看' : '关注并置顶，随时聊天收提醒'}}</view>
+          </view>
           <text class="cell-value {{user.has_oa ? 'c-ok' : ''}}">{{user.has_oa ? '已连接' : '去关注'}}</text>
           <image wx:if="{{!user.has_oa || config.oa_username}}" class="cell-chevron" src="/assets/icons/chevron.svg" mode="aspectFit" />
         </view>

@@ -9,6 +9,7 @@
 """
 
 import logging
+import re
 from datetime import datetime, timedelta
 
 from sqlalchemy import select
@@ -268,6 +269,30 @@ def _free_gap(sched: list[dict], local: datetime) -> str:
     return f"现在到 {later[0]['time']}（{later[0]['title']}）之前" if gap >= 120 else ""
 
 
+_GREET_WORDS = ("早上好", "上午好", "中午好", "下午好", "晚上好", "早安", "早")
+_PUNCT_STRIP = " ，,。！!、:：；;\n\r\t"
+
+
+def _strip_leading_greeting(intro: str, title: str, hello_base: str) -> str:
+    """剥离模型开场白开头重复的称呼/问候语（如「老大，早上好。」），避免与前缀拼接成双份打招呼。"""
+    s = (intro or "").strip()
+    if not s:
+        return ""
+    tokens: list[str] = []
+    if title:
+        tokens.append(re.escape(title))
+    if hello_base and hello_base not in _GREET_WORDS:
+        tokens.append(re.escape(hello_base))
+    tokens.extend(re.escape(w) for w in _GREET_WORDS)
+    pat = re.compile(rf"^(?:{'|'.join(tokens)})(?=[{_PUNCT_STRIP}]|$)[{_PUNCT_STRIP}]*")
+    while s:
+        m = pat.match(s)
+        if not m or m.end() == 0:
+            break
+        s = s[m.end():].lstrip(_PUNCT_STRIP)
+    return s
+
+
 def push_text(b: Briefing) -> str:
     """推到微信的早报正文：开场白 + 今天要做（⏰ 安排、⬜ 待办）+ 快到的日子和要付的钱。没有的不写。"""
     slides = {x.get("type"): x for x in (b.slides or [])}
@@ -275,7 +300,8 @@ def push_text(b: Briefing) -> str:
     hello_base = cover.get("hello") or "早上好"
     title = (cover.get("user_title") or "").strip()
     hello = f"{title}，{hello_base}" if title and not hello_base.startswith(title) else hello_base
-    lines = [f"{hello}。{b.intro}".strip()]
+    intro = _strip_leading_greeting(b.intro or "", title, hello_base)
+    lines = [f"{hello}。{intro}".strip() if intro else f"{hello}。"]
     sched = [x for x in (slides.get("schedule") or {}).get("items", []) if x.get("kind") != "followup"]
     items = [i for g in (slides.get("todo") or {}).get("groups", []) for i in g.get("items", [])]
     total = len(sched) + len(items)
@@ -338,9 +364,9 @@ async def today(s: AsyncSession, user: User) -> Briefing | None:
     )).scalar_one_or_none()
 
 
-async def push(s: AsyncSession, user: User, b: Briefing) -> None:
+async def push(s: AsyncSession, user: User, b: Briefing) -> bool:
     """推一条「今天的早报」：只在服务号窗口里还剩 2 条以上时发，不用小程序订阅额度（那是留给提醒的）。
-    发不了时如果查到了重要新邮件，仍写入聊天记录与「你不在时」，不漏邮件。"""
+    发不了时如果查到了重要新邮件，仍写入聊天记录与「你不在时」，不漏邮件。返回是否实际推送到微信。"""
     from ..models import Message
     from ..reminders import delivery
     from . import inbox
@@ -362,6 +388,7 @@ async def push(s: AsyncSession, user: User, b: Briefing) -> None:
             await inbox.put(s, user, fb)
     b.pushed = True
     await s.flush()
+    return sent
 
 
 def mark_read(b: Briefing) -> None:

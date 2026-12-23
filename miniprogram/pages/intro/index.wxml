@@ -5,7 +5,7 @@
       <view class="grow min0">
         <view class="intro-kicker">Foldie {{agentName}}</view>
         <view class="intro-hero-title">微信里的全能小助理</view>
-        <view class="intro-hero-sub">服务号随口聊 · 小程序看全貌 · 双端互通</view>
+        <view class="intro-hero-sub">服务号置顶随口聊 · 小程序看全貌 · 双端互通</view>
       </view>
       <view class="intro-hero-art">
         <image class="intro-hero-mascot" src="{{avatarHappy}}" mode="aspectFit" aria-label="{{agentName}}" />

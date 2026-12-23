@@ -434,9 +434,9 @@ async def briefings() -> None:
         if b is None or not b.slides:
             b = await briefing.build(s, user, check_mail=True)
             await s.commit()  # 先存早报，再推送
-        await briefing.push(s, user, b)
+        sent = await briefing.push(s, user, b)
         await s.commit()
-        log.info("用户 %s 早报已推送", user.id)
+        log.info("用户 %s 早报%s", user.id, "已推送" if sent else "已生成（未推送）")
 
     _dispatch(_pick_ready(due, "briefing", 30), go, "briefing")
 

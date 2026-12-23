@@ -31,6 +31,7 @@ PROMPT = """你在夜里帮一个私人助理整理它对用户的记忆和未�
 规则：
 - 记忆只合并说的是同一件事的条目；保留更新、更具体的说法。
 - 已经过去且以后用不上的计划、事件可以 remove；和别的条目矛盾、且明显旧的用 supersede。
+- 单次最多改动总条数的 1/4（优先清理最旧、已过期的一次性事件或计划），其余留待后续夜晚继续整理。
 - 未完成待办清单只在多条明显是同一件事（如重复记录、大小写差异或同一任务的更具体说法）时放入 merge_todos；保留更具体、更新的说法；日期保留最具体/最早的有效 YYYY-MM-DD（无日期则省略 due）；清单名不要用「今天 / 这几天」等时间词；不同事或不同阶段的任务不要合并。
 - 画像在当前为空但记忆条目里已有明确长期事实/偏好（如所在城市、职业方向、明确做事要求）时，可提炼写入；已有内容时只在明显冗长、重复或过时时精简；给就给完整的一段，每行以「- 」开头，directives ≤1500 字，core ≤2000 字。
 - 拿不准的不动。没什么要整理的就输出 {{}}。
@@ -119,9 +120,35 @@ async def consolidate(s: AsyncSession, user: User) -> dict:
     for g in merges:
         touched |= {i for x in (g.get("ids") or []) if (i := _int_id(x)) in by_id}
     touched |= {i for o in supersedes + removes if (i := _int_id(o.get("id"))) in by_id}
-    if rows and len(touched) > max(2, int(len(rows) * MAX_CHANGE_RATIO)):
-        log.warning("用户 %s 夜间整理想改 %s/%s 条，超过上限，跳过条目整理", user.id, len(touched), len(rows))
-        merges, supersedes, removes = [], [], []
+    limit = max(2, int(len(rows) * MAX_CHANGE_RATIO))
+    if rows and len(touched) > limit:
+        kept_ids: set[int] = set()
+        kept_removes: list[dict] = []
+        kept_supersedes: list[dict] = []
+        kept_merges: list[dict] = []
+        # 优先清理最旧的 remove / supersede，再执行可完整装入预算的 merge，避免存量超限后永久死锁
+        def _age_key(o: dict):
+            i = _int_id(o.get("id"))
+            m = by_id.get(i) if i is not None else None
+            return (m.observed_at if (m and m.observed_at) else utcnow(), i or 0)
+
+        for o in sorted(removes, key=_age_key):
+            i = _int_id(o.get("id"))
+            if i in by_id and i not in kept_ids and len(kept_ids) + 1 <= limit:
+                kept_ids.add(i)
+                kept_removes.append(o)
+        for o in sorted(supersedes, key=_age_key):
+            i = _int_id(o.get("id"))
+            if i in by_id and i not in kept_ids and len(kept_ids) + 1 <= limit:
+                kept_ids.add(i)
+                kept_supersedes.append(o)
+        for g in merges:
+            gids = list(dict.fromkeys(i for x in (g.get("ids") or []) if (i := _int_id(x)) in by_id and i not in kept_ids))
+            if len(gids) >= 2 and len(kept_ids) + len(gids) <= limit:
+                kept_ids.update(gids)
+                kept_merges.append(g)
+        log.info("用户 %s 夜间整理想改 %s/%s 条，按单次上限截取 %s 条执行", user.id, len(touched), len(rows), len(kept_ids))
+        merges, supersedes, removes = kept_merges, kept_supersedes, kept_removes
     for g in merges:
         ids = [i for x in (g.get("ids") or []) if (i := _int_id(x)) in by_id and by_id[i].status == "active"]
         content = (g.get("content") or "").strip()
