@@ -51,7 +51,7 @@
       <view class="group-label">参考解读</view>
       <view class="hr-summary rise rise-2">
         <view class="t-body hr-summary-text">{{r.summary}}</view>
-        <view class="t-micro c-3 hr-note">记录和参考，不能代替医生；拿不准的指标请咨询医生。</view>
+        <view class="ai-footnote"><text class="ai-badge">AI 生成</text><text class="grow">本解读由人工智能生成，仅供参考，不能代替就医</text></view>
       </view>
     </block>
 

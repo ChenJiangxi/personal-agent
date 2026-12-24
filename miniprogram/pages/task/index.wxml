@@ -45,7 +45,7 @@
     <view class="page tk-page">
       <!-- 结果：办完后放最上面 -->
       <block wx:if="{{task.hasResult && !task.live}}">
-        <view class="section-head rise"><text class="section-title">{{task.failed ? '没办成' : '它交出的'}}</text></view>
+        <view class="section-head rise"><text class="section-title">{{task.failed ? '没办成' : '它交出的'}}</text><text wx:if="{{!task.failed}}" class="ai-badge">AI 生成</text></view>
         <view class="card tk-result rise rise-1 {{task.failed ? 'tk-result-failed' : ''}}">
           <block wx:for="{{task.blocks}}" wx:for-item="b" wx:for-index="bi" wx:key="bi">
             <view wx:if="{{b.type === 'hr'}}" class="md-hr"></view>
@@ -63,6 +63,7 @@
             </view>
             <text wx:else class="md-{{b.type}}" user-select="{{true}}"><block wx:for="{{b.spans}}" wx:for-item="s" wx:for-index="si" wx:key="si"><text class="{{s.bold ? 'md-b' : ''}}">{{s.text}}</text></block></text>
           </block>
+          <view wx:if="{{!task.failed}}" class="ai-footnote"><text class="ai-badge">AI 生成</text><text class="grow">以上整理内容由人工智能生成，仅供参考</text></view>
         </view>
         <view class="row tk-actions rise rise-2">
           <block wx:if="{{task.docId}}">

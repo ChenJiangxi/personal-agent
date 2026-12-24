@@ -23,6 +23,10 @@
   background: var(--card);
   box-shadow: var(--shadow-1);
 }
+.dp-meta {
+  flex-wrap: wrap;
+  gap: 10rpx;
+}
 .dp-title {
   margin-top: 8rpx;
 }

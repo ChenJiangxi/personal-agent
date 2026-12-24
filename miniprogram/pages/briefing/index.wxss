@@ -275,3 +275,12 @@ page { background: var(--paper); }
 .bf-todo-group { padding: 16rpx 0 4rpx; font-weight: 500; }
 .bf-todo-row { gap: 16rpx; padding: 8rpx 0; align-items: flex-start; }
 .bf-todo-dot { flex: none; width: 12rpx; height: 12rpx; margin-top: 18rpx; border-radius: 999rpx; background: var(--tone); }
+.bf-ai-note {
+  display: flex;
+  align-items: center;
+  gap: 10rpx;
+  margin-top: 14rpx;
+  padding-left: 8rpx;
+  font-size: 21rpx;
+  color: var(--ink-2);
+}

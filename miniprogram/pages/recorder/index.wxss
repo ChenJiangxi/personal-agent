@@ -147,7 +147,8 @@ button.btn.rec-done { margin-left: 24rpx !important; }
 .rec-dot-ok { background: var(--ok); }
 .rec-dot-accent { background: var(--accent); }
 .rec-hint { margin-top: 8rpx; }
-button.btn.rec-doc { margin-top: 28rpx !important; }
+.rec-ai-foot { margin-top: 20rpx; }
+button.btn.rec-doc { margin-top: 22rpx !important; }
 
 /* ---------- 空态引导卡 ---------- */
 .rec-empty-card {

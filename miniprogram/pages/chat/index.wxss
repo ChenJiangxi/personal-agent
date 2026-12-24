@@ -123,6 +123,12 @@ page {
   flex-direction: column;
   align-items: flex-start;
 }
+.bot-ai-tag {
+  margin: 6rpx 0 0 8rpx;
+  font-size: 20rpx;
+  line-height: 1.3;
+  color: var(--ink-3);
+}
 
 .bubble {
   max-width: 100%;
@@ -439,8 +445,16 @@ button.btn.invite-btn {
   flex: none;
   position: relative;
   z-index: 20;
-  padding: 8rpx 20rpx max(16rpx, calc(env(safe-area-inset-bottom) - 6rpx));
+  padding: 8rpx 20rpx max(10rpx, calc(env(safe-area-inset-bottom) - 10rpx));
   background: var(--paper);
+}
+.ai-composer-note {
+  margin-top: 8rpx;
+  text-align: center;
+  font-size: 21rpx;
+  line-height: 1.35;
+  color: var(--ink-2);
+  opacity: 0.76;
 }
 .cw-kb {
   padding-top: 8rpx;

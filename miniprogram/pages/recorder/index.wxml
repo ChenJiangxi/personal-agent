@@ -135,6 +135,7 @@
           </view>
           <view class="t-micro c-3 rec-hint">要设成提醒的，在聊天里那张确认卡片上勾选</view>
         </view>
+        <view class="ai-footnote rec-ai-foot"><text class="ai-badge">AI 生成</text><text class="grow">录音转写与纪要由人工智能生成，仅供参考</text></view>
         <button
           wx:if="{{item.doc_id}}"
           class="btn btn-soft btn-small rec-doc"
@@ -154,7 +155,7 @@
       </view>
       <view class="grow min0">
         <view class="rec-empty-title">录完自动出纪要并存进文档</view>
-        <view class="rec-empty-sub">支持导出 Word，待办可在聊天卡片一键确认</view>
+        <view class="rec-empty-sub">由 AI 自动转写并生成纪要，支持导出 Word</view>
       </view>
     </view>
     <view class="rec-scenes">

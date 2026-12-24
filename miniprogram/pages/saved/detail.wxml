@@ -46,6 +46,7 @@
             <view class="svd-dot"></view>
             <text class="grow svd-li-text" user-select="{{true}}">{{pt}}</text>
           </view>
+          <view class="ai-footnote"><text class="ai-badge">AI 生成</text><text class="grow">以上要点由人工智能提炼生成</text></view>
         </view>
       </block>
 

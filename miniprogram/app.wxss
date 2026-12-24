@@ -605,6 +605,31 @@ button.btn[disabled] { opacity: 0.4; }
 /* 页签页：底部给悬浮页签栏留位置 */
 .tab-page { box-sizing: border-box; padding-bottom: var(--tabbar-space); }
 
+/* AI 生成内容显著标识（《人工智能生成合成内容标识办法》合规） */
+.ai-badge {
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+  padding: 2rpx 12rpx;
+  border-radius: 999rpx;
+  background: var(--accent-soft);
+  color: var(--accent-ink);
+  font-size: 20rpx;
+  font-weight: 600;
+  line-height: 1.4;
+}
+.ai-footnote {
+  display: flex;
+  align-items: center;
+  gap: 10rpx;
+  margin-top: 24rpx;
+  padding-top: 18rpx;
+  border-top: 1rpx solid var(--line);
+  font-size: 22rpx;
+  line-height: 1.45;
+  color: var(--ink-2);
+}
+
 /* 会员到期前 1 天轻量顶部横幅（聊天页顶栏下、今天页正文顶共用） */
 .mem-banner {
   flex: none;

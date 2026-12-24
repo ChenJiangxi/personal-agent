@@ -17,7 +17,10 @@
         <view class="dp-head row">
           <view class="icon-tile icon-tile-l dp-icon"><image class="clay" src="/assets/clay/docs.png" mode="aspectFit" /></view>
           <view class="grow">
-            <view class="t-micro c-tone num">{{doc.kindText}}{{doc.wordsText ? ' · ' + doc.wordsText : ''}} · {{doc.timeText}}</view>
+            <view class="row dp-meta">
+              <text class="ai-badge dp-ai-badge">AI 生成</text>
+              <text class="t-micro c-tone num">{{doc.kindText}}{{doc.wordsText ? ' · ' + doc.wordsText : ''}} · {{doc.timeText}}</text>
+            </view>
             <view class="t-heading break dp-title">{{doc.title}}</view>
           </view>
           <view class="icon-btn dp-more" hover-class="pressed" hover-stay-time="80" bindtap="onMore" aria-role="button" aria-label="更多操作">
@@ -47,6 +50,7 @@
 
           <text wx:else class="md-{{b.type}}" user-select="{{true}}"><block wx:for="{{b.spans}}" wx:for-item="s" wx:for-index="si" wx:key="si"><text class="{{s.bold ? 'md-b' : ''}}">{{s.text}}</text></block></text>
         </block>
+        <view class="ai-footnote"><text class="ai-badge">AI 生成</text><text class="grow">本文内容由人工智能生成，仅供参考</text></view>
       </view>
     </block>
   </view>

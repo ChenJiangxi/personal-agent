@@ -122,7 +122,7 @@
     </view>
 
     <block wx:else>
-      <view class="ai-note t-micro c-3">回复由 AI 生成</view>
+      <view class="ai-note t-micro c-2">以下回复由人工智能（AI）生成，仅供参考</view>
       <view wx:if="{{loadingMore}}" class="more t-micro c-3">加载中…</view>
 
       <block wx:for="{{messages}}" wx:key="key">
@@ -222,6 +222,7 @@
                   <view class="typing-dot"></view>
                 </view>
               </view>
+              <view wx:if="{{item.text && item.status !== 'streaming'}}" class="bot-ai-tag">内容由 AI 生成</view>
 
               <!-- 过程：搜了几次、读了几个网页，点开看来源 -->
               <view wx:if="{{item.process}}" class="proc {{item.process.open ? 'proc-open' : ''}}">
@@ -1149,6 +1150,8 @@
         <image class="plus-icon" src="/assets/icons/plus.svg" mode="aspectFit" />
       </view>
     </view>
+
+    <view class="ai-composer-note">内容由 AI 生成，仅供参考</view>
 
     <!-- 输入框为空时的常驻玩法引导条：固定置于 composer 之后并以绝对定位浮于其上，既无需聚焦即可发现潜力功能，又避免 iOS textarea 失焦 -->
     <view
