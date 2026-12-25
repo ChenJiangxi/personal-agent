@@ -140,7 +140,19 @@ button.btn.ob-policy-toggle { display: inline-flex !important; height: 72rpx; fo
   justify-content: center;
 }
 .ob-done-avatar { width: 100rpx; height: 100rpx; }
-.ob-samples { margin-top: 28rpx; text-align: left; }
+.ob-ai-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10rpx;
+  margin-top: 16rpx;
+  padding: 8rpx 18rpx 8rpx 10rpx;
+  border-radius: 999rpx;
+  background: var(--card);
+  box-shadow: var(--shadow-1);
+}
+.ob-ai-pill-text { font-size: 22rpx; line-height: 1.35; color: var(--ink-2); }
+.ob-samples { margin-top: 24rpx; text-align: left; }
 .ob-sample { display: flex; align-items: center; min-height: 92rpx; margin-bottom: 14rpx; padding: 22rpx 24rpx; box-sizing: border-box; font-size: 29rpx; line-height: 1.45; }
 .ob-sample .icon-s { margin-left: 16rpx; opacity: 0.45; }
 .ob-sample-tip { margin-top: 4rpx; text-align: left; line-height: 1.55; }

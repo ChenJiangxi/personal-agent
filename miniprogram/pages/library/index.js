@@ -125,7 +125,13 @@ Page({
 
   onShow() {
     tabbar.select(this, 2)
-    getApp().guardOnboarding()
+    const app = getApp()
+    if (app.needsConsent()) {
+      this.setData({ loading: false, error: '' })
+      app.openConsent()
+      return
+    }
+    app.guardOnboarding()
     this.setData(identity())
     this.load()
   },
@@ -168,6 +174,10 @@ Page({
   },
 
   onRetry() {
+    if (getApp().needsConsent()) {
+      getApp().openConsent()
+      return
+    }
     this.load()
   },
 

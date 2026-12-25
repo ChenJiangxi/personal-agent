@@ -32,7 +32,10 @@
         <view class="td-brief-face-bg"><image class="td-brief-face" src="{{avatarHappy}}" mode="aspectFit" /></view>
       </view>
       <view class="grow min0 td-brief-text">
-        <view class="td-brief-title">今天的早报</view>
+        <view class="row td-brief-head">
+          <view class="td-brief-title">今天的早报</view>
+          <text class="ai-badge td-ai-badge">AI 生成</text>
+        </view>
         <view class="t-micro c-2 ellipsis">{{brief.intro}}</view>
       </view>
       <view class="td-brief-pages t-micro c-3 num">{{brief.count}} 页</view>
@@ -436,7 +439,10 @@
 
           <block wx:if="{{ideas.length}}">
             <view class="section-head">
-              <text class="section-title">它想到的</text>
+              <view class="row td-idea-sec">
+                <text class="section-title">它想到的</text>
+                <text class="ai-badge td-ai-badge">AI 生成</text>
+              </view>
               <text class="section-link" hover-class="pressed-fade" bindtap="onIdeasRefresh" aria-role="button">{{ideasBusy ? '在想…' : '换一批'}}</text>
             </view>
             <scroll-view class="td-ideas" scroll-x enhanced show-scrollbar="{{false}}">

@@ -76,7 +76,13 @@ Page({
 
   onShow() {
     tabbar.select(this, 3)
-    getApp().guardOnboarding()
+    const app = getApp()
+    if (app.needsConsent()) {
+      this.setData({ loading: false, error: '' })
+      app.openConsent()
+      return
+    }
+    app.guardOnboarding()
     this.setData(Object.assign(identity(), { logNew: changelog.hasNew() }))
     subscribe.refresh()
     this.loadMe()
@@ -296,6 +302,10 @@ Page({
   },
 
   onRetry() {
+    if (getApp().needsConsent()) {
+      getApp().openConsent()
+      return
+    }
     this.loadMe()
     this.loadMember()
     this.loadBadge()

@@ -258,7 +258,7 @@
       </view>
 
       <view class="me-ai-foot">
-        <text>{{agentName}}的回复由 AI 生成，仅供参考</text>
+        <view class="me-ai-line"><text class="ai-badge">AI 生成</text><text>{{agentName}}的回复与内容由人工智能生成，仅供参考</text></view>
         <view wx:if="{{aiNotice}}" class="me-ai-model">所用模型：{{aiNotice}}</view>
       </view>
     </block>

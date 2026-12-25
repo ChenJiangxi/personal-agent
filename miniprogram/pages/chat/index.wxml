@@ -64,6 +64,17 @@
       <view class="sk-row"><view class="skeleton sk-avatar"></view><view class="skeleton sk-bubble sk-tall"></view></view>
     </view>
 
+    <view wx:elif="{{needConsent}}" class="state consent-state">
+      <view class="welcome-badge"><image class="welcome-mascot" src="{{avatar}}" mode="aspectFit" aria-label="{{agentName}}" /></view>
+      <view class="state-title consent-title">开始前请先阅读使用说明</view>
+      <view class="state-text">同意使用与隐私说明后即可开始对话。</view>
+      <view class="welcome-ai">
+        <text class="ai-badge">AI 生成</text>
+        <text class="welcome-ai-text">回复由人工智能生成，仅供参考</text>
+      </view>
+      <button class="btn btn-ink btn-small consent-btn" hover-class="btn-pressed" bindtap="onOpenConsent">去阅读并同意</button>
+    </view>
+
     <view wx:elif="{{loadError}}" class="state">
       <view class="state-title">没加载出来</view>
       <view class="state-text">{{loadError}}</view>
@@ -74,6 +85,10 @@
       <view class="welcome-badge rise"><image class="welcome-mascot" src="{{avatar}}" mode="aspectFit" aria-label="{{agentName}}" /></view>
       <view class="welcome-title rise rise-1">我是{{agentName}}</view>
       <view class="t-body c-2 welcome-text rise rise-2">提醒、邮件账单、自动化、收藏文档与生活琐事，直接跟我说。</view>
+      <view class="welcome-ai rise rise-2">
+        <text class="ai-badge">AI 生成</text>
+        <text class="welcome-ai-text">回复与整理内容均由人工智能生成，仅供参考</text>
+      </view>
       <view wx:if="{{emptyIdeas.length}}" class="welcome-thought rise rise-3">
         <view class="t-micro c-2 welcome-thought-head">我想到可以先帮你做这些</view>
         <view
@@ -122,7 +137,10 @@
     </view>
 
     <block wx:else>
-      <view class="ai-note t-micro c-2">以下回复由人工智能（AI）生成，仅供参考</view>
+      <view class="ai-note">
+        <text class="ai-badge">AI 生成</text>
+        <text class="ai-note-text">以下回复由人工智能生成，仅供参考</text>
+      </view>
       <view wx:if="{{loadingMore}}" class="more t-micro c-3">加载中…</view>
 
       <block wx:for="{{messages}}" wx:key="key">
@@ -222,7 +240,7 @@
                   <view class="typing-dot"></view>
                 </view>
               </view>
-              <view wx:if="{{item.text && item.status !== 'streaming'}}" class="bot-ai-tag">内容由 AI 生成</view>
+              <view wx:if="{{item.text && item.status !== 'streaming'}}" class="bot-ai-tag">内容由 AI 生成 · 仅供参考</view>
 
               <!-- 过程：搜了几次、读了几个网页，点开看来源 -->
               <view wx:if="{{item.process}}" class="proc {{item.process.open ? 'proc-open' : ''}}">
@@ -1151,7 +1169,7 @@
       </view>
     </view>
 
-    <view class="ai-composer-note">内容由 AI 生成，仅供参考</view>
+    <view class="ai-composer-note">内容由人工智能（AI）生成，仅供参考</view>
 
     <!-- 输入框为空时的常驻玩法引导条：固定置于 composer 之后并以绝对定位浮于其上，既无需聚焦即可发现潜力功能，又避免 iOS textarea 失焦 -->
     <view

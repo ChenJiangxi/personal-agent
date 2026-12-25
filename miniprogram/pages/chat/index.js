@@ -743,6 +743,7 @@ Page({
   data: {
     messages: [],
     retimeRange: retime.range().range,
+    needConsent: false,
     loading: true,
     loadError: '',
     hasMore: false,
@@ -790,9 +791,10 @@ Page({
     this.idle = null
     this._onKb = (res) => this.applyKeyboardHeight(res && res.height)
     if (wx.onKeyboardHeightChange) wx.onKeyboardHeightChange(this._onKb)
-    this.setData(Object.assign(headerBox(), identity()))
+    const needConsent = getApp().needsConsent()
+    this.setData(Object.assign(headerBox(), identity(), needConsent ? { needConsent: true, loading: false, loadError: '' } : {}))
     this.renderStatus()
-    this.loadLatest()
+    if (!needConsent) this.loadLatest()
   },
 
   onReady() {
@@ -802,13 +804,28 @@ Page({
   onShow() {
     tabbar.select(this, 0)
     tabbar.hide(this, true)
-    this.setData({ boardBadge: getApp().globalData.boardBadge || '' })
-    getApp().guardOnboarding()
+    const app = getApp()
+    this.setData({ boardBadge: app.globalData.boardBadge || '' })
+    if (app.needsConsent()) {
+      if (!this.data.needConsent || this.data.loading || this.data.loadError) {
+        this.setData({ needConsent: true, loading: false, loadError: '' })
+      }
+      app.openConsent()
+      return
+    }
+    const resumedConsent = this.data.needConsent
+    if (resumedConsent) this.setData({ needConsent: false, loadError: '' })
+    app.guardOnboarding()
     subscribe.refresh()
     this.syncConfig()
     this.loadNext()
     this.takeDraft()
     this.prefetchRecordPerm()
+    if (resumedConsent) {
+      this.skipNextShowRefresh = false
+      this.loadLatest()
+      return
+    }
     if (this.skipNextShowRefresh) {
       this.skipNextShowRefresh = false
       return
@@ -979,7 +996,15 @@ Page({
     })
   },
 
+  onOpenConsent() {
+    getApp().openConsent()
+  },
+
   onReload() {
+    if (getApp().needsConsent()) {
+      getApp().openConsent()
+      return
+    }
     this.loadLatest()
     this.syncConfig()
     this.loadNext()
@@ -1178,6 +1203,10 @@ Page({
   },
 
   onSend() {
+    if (getApp().needsConsent()) {
+      getApp().openConsent()
+      return
+    }
     subscribe.silentBank(this.data.templateId) // 必须在点击处理的第一步同步调用
     const text = (this.data.input || '').trim()
     const ready = this.data.pending.filter((p) => p.status === 'done')

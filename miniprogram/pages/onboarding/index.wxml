@@ -72,6 +72,7 @@
           </view>
         </view>
         <view class="card ob-policy">
+          <view class="ob-policy-row"><text class="ob-policy-k">AI 生成说明</text><text class="grow">对话、早报、文档与纪要均由人工智能（AI）生成，仅供参考。</text></view>
           <view class="ob-policy-row"><text class="ob-policy-k">你主动提供</text><text class="grow">聊天、图片、文件、录音，以及你保存的提醒、日记和账单。</text></view>
           <view class="ob-policy-row"><text class="ob-policy-k">用于提供服务</text><text class="grow">模型服务商会处理当前任务需要的内容；搜索和天气服务会收到对应查询。</text></view>
           <view class="ob-policy-row"><text class="ob-policy-k">由你控制</text><text class="grow">可以忘掉记忆、断开连接、导出数据或注销账号。</text></view>
@@ -197,6 +198,10 @@
         <view class="ob-done-badge"><image class="ob-done-avatar" src="{{avatarHappy}}" mode="aspectFit" aria-label="{{savedName}}" /></view>
         <view class="t-heading">好，我是{{savedName}}</view>
         <view class="t-body c-2 ob-lead">挑一句带入聊天；你确认并发送后才开始处理。</view>
+        <view class="ob-ai-pill">
+          <text class="ai-badge">AI 生成</text>
+          <text class="ob-ai-pill-text">回复与整理内容均由人工智能生成，仅供参考</text>
+        </view>
         <view class="ob-samples">
           <view wx:for="{{samples}}" wx:key="*this" class="card ob-sample" hover-class="pressed" data-text="{{item}}" bindtap="onSample" aria-role="button" aria-label="填入聊天：{{item}}">
             <text class="grow">{{item}}</text><image class="icon-s" src="/assets/icons/chevron.svg" mode="aspectFit" />

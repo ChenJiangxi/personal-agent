@@ -78,7 +78,18 @@ page {
   flex: 1;
   height: 0;
 }
-.ai-note,
+.ai-note {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10rpx;
+  padding: 20rpx 32rpx 6rpx;
+}
+.ai-note-text {
+  font-size: 22rpx;
+  line-height: 1.4;
+  color: var(--ink-2);
+}
 .more {
   text-align: center;
   padding: 20rpx 0 4rpx;
@@ -124,10 +135,10 @@ page {
   align-items: flex-start;
 }
 .bot-ai-tag {
-  margin: 6rpx 0 0 8rpx;
-  font-size: 20rpx;
-  line-height: 1.3;
-  color: var(--ink-3);
+  margin: 8rpx 0 0 8rpx;
+  font-size: 21rpx;
+  line-height: 1.35;
+  color: var(--ink-2);
 }
 
 .bubble {
@@ -354,6 +365,31 @@ button.btn.invite-btn {
 .welcome-text {
   margin-top: 6rpx;
 }
+.welcome-ai {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10rpx;
+  margin-top: 14rpx;
+  padding: 8rpx 18rpx 8rpx 10rpx;
+  border-radius: 999rpx;
+  background: var(--card);
+  box-shadow: var(--shadow-1);
+}
+.welcome-ai-text {
+  font-size: 22rpx;
+  line-height: 1.35;
+  color: var(--ink-2);
+}
+.consent-state {
+  padding-top: 84rpx;
+}
+.consent-title {
+  margin-top: 20rpx;
+}
+button.btn.consent-btn {
+  margin-top: 28rpx !important;
+}
 .welcome-ideas {
   width: 100%;
   margin-top: 20rpx;
@@ -451,10 +487,10 @@ button.btn.invite-btn {
 .ai-composer-note {
   margin-top: 8rpx;
   text-align: center;
-  font-size: 21rpx;
+  font-size: 22rpx;
+  font-weight: 500;
   line-height: 1.35;
   color: var(--ink-2);
-  opacity: 0.76;
 }
 .cw-kb {
   padding-top: 8rpx;

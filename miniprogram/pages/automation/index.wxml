@@ -72,7 +72,10 @@
 
       <!-- 办过的：每次被触发后做了什么 -->
       <view class="section-head rise rise-1">
-        <text class="section-title">办过的</text>
+        <view class="row ad-sec-left">
+          <text class="section-title">办过的</text>
+          <text wx:if="{{runs.length}}" class="ai-badge">AI 生成</text>
+        </view>
         <text wx:if="{{runs.length}}" class="t-caption c-2 num">最近 {{runs.length}} 次</text>
       </view>
       <view wx:if="{{!runs.length}}" class="card ad-none rise rise-2">

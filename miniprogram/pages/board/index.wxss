@@ -881,3 +881,12 @@ button.btn.td-steps-btn { flex: none; margin: 0 0 0 16rpx !important; }
   justify-content: center;
   opacity: 0.6;
 }
+.td-brief-head,
+.td-idea-sec {
+  align-items: center;
+  gap: 10rpx;
+}
+.td-ai-badge {
+  padding: 2rpx 10rpx;
+  font-size: 19rpx;
+}

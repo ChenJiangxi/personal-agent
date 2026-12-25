@@ -307,7 +307,13 @@ Page({
 
   onShow() {
     tabbar.select(this, 1)
-    getApp().guardOnboarding()
+    const app = getApp()
+    if (app.needsConsent()) {
+      this.setData({ loading: false, error: '' })
+      app.openConsent()
+      return
+    }
+    app.guardOnboarding()
     subscribe.refresh()
     this.visible = true
     // 这次打开页面期间点过的确认卡片留着看结果，下次进来再收掉
@@ -815,6 +821,10 @@ Page({
   // ---------- 其他 ----------
 
   onRetry() {
+    if (getApp().needsConsent()) {
+      getApp().openConsent()
+      return
+    }
     this.load()
   },
 

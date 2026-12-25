@@ -231,10 +231,18 @@
   text-align: center;
   font-size: 22rpx;
   line-height: 1.6;
-  color: var(--ink-3);
+  color: var(--ink-2);
+}
+.me-ai-line {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 8rpx;
 }
 .me-ai-model {
-  margin-top: 4rpx;
+  margin-top: 6rpx;
+  color: var(--ink-3);
 }
 
 /* ---------- 加载骨架 ---------- */

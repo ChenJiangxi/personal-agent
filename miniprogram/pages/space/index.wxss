@@ -242,3 +242,6 @@
 .sp-count-text {
   margin-left: 12rpx;
 }
+.sp-ai-foot {
+  margin: 12rpx 8rpx 24rpx;
+}

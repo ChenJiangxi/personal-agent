@@ -610,13 +610,14 @@ button.btn[disabled] { opacity: 0.4; }
   display: inline-flex;
   align-items: center;
   flex: none;
-  padding: 2rpx 12rpx;
+  padding: 4rpx 14rpx;
   border-radius: 999rpx;
   background: var(--accent-soft);
+  box-shadow: inset 0 0 0 1rpx rgba(224, 122, 47, 0.24);
   color: var(--accent-ink);
-  font-size: 20rpx;
+  font-size: 21rpx;
   font-weight: 600;
-  line-height: 1.4;
+  line-height: 1.35;
 }
 .ai-footnote {
   display: flex;

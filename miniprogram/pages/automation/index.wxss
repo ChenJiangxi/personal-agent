@@ -106,6 +106,7 @@
 .ad-run-state { height: 40rpx; padding: 0 16rpx; font-size: 22rpx; margin-left: 12rpx; }
 .ad-run-trigger { margin-top: 4rpx; }
 .ad-run-summary { margin-top: 10rpx; font-size: 29rpx; line-height: 1.55; }
+.ad-sec-left { align-items: center; gap: 10rpx; }
 .ad-run-acts { margin-top: 14rpx; }
 .ad-act {
   display: flex;

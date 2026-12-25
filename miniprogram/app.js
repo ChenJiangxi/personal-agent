@@ -40,15 +40,9 @@ App({
     this.keepRef(options)
     this.globalData.token = wx.getStorageSync(TOKEN_KEY) || ''
     // 新用户和需要重新确认隐私版本的用户：先展示说明，未同意前不创建账号。
+    // 不在 onLaunch 中直接调用 wx.reLaunch，避免与首页挂载竞态导致跳转被忽略；统一交由页面 onShow 触发跳转。
     if (this.needsConsent()) {
       this.ready = Promise.resolve(this.globalData)
-      if (!options || options.path !== 'pages/onboarding/index') {
-        this._onboardingOpen = true
-        wx.reLaunch({
-          url: '/pages/onboarding/index?consent=1',
-          complete: () => { this._onboardingOpen = false }
-        })
-      }
     } else {
       // 每次启动都重新登录一次，拿到最新的用户信息和配置。失败时页面自己重试。
       this.ready = this.login().catch(() => null)
@@ -133,31 +127,42 @@ App({
     if (cfg) this.globalData.config = cfg
   },
 
+  openOnboarding(consent) {
+    const pages = getCurrentPages()
+    const top = pages[pages.length - 1]
+    if (top && top.route === 'pages/onboarding/index') return
+    if (this._onboardingOpen) return
+    this._onboardingOpen = true
+    const url = consent ? '/pages/onboarding/index?consent=1' : '/pages/onboarding/index'
+    const done = () => {
+      clearTimeout(this._onboardingTimer)
+      this._onboardingTimer = setTimeout(() => { this._onboardingOpen = false }, 300)
+    }
+    clearTimeout(this._onboardingTimer)
+    this._onboardingTimer = setTimeout(() => { this._onboardingOpen = false }, 2000)
+    wx.reLaunch({
+      url,
+      success: done,
+      fail: () => {
+        wx.navigateTo({ url, complete: done })
+      }
+    })
+  },
+
+  openConsent() {
+    this.openOnboarding(true)
+  },
+
   // 还没同意使用说明或走完首次设置的，先去引导页。tab 页的 onShow 里调用。
   guardOnboarding() {
     if (this.needsConsent()) {
-      // 冷启动时 onLaunch 已经跳过一次；当前已在引导页或正在跳，就不再重开（重开会丢掉页面上的状态）
-      const pages = getCurrentPages()
-      const top = pages[pages.length - 1]
-      if (!this._onboardingOpen && !(top && top.route === 'pages/onboarding/index')) {
-        this._onboardingOpen = true
-        wx.reLaunch({
-          url: '/pages/onboarding/index?consent=1',
-          complete: () => { this._onboardingOpen = false }
-        })
-      }
+      this.openConsent()
       return Promise.resolve(true)
     }
     return this.ensureLogin().then((g) => {
       const u = g.user
       if (!u || u.onboarded !== false) return false
-      if (!this._onboardingOpen) {
-        this._onboardingOpen = true
-        wx.reLaunch({
-          url: '/pages/onboarding/index',
-          complete: () => { this._onboardingOpen = false }
-        })
-      }
+      this.openOnboarding(false)
       return true
     }).catch(() => false)
   },

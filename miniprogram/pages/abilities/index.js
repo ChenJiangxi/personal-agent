@@ -60,15 +60,19 @@ Page({
 
   load() {
     return api.get('/api/capabilities').then((res) => {
-      const groups = (res.groups || []).map(decorateGroup)
+      // 未开通的做图能力不在前端展示，避免误导用户或触及未选类目
+      const groups = (res.groups || [])
+        .filter((g) => !(g.id === 'image' && g.available === false))
+        .map(decorateGroup)
       const st = res.stats || {}
       const top = st.top || []
       const max = Math.max(1, ...top.map((t) => t.count || 0))
+      const toolCount = groups.reduce((n, g) => n + g.tools.length, 0)
       this.setData({
         loading: false,
         error: '',
         stats: {
-          tools: st.tools || groups.reduce((n, g) => n + g.tools.length, 0),
+          tools: toolCount || st.tools || 0,
           always: st.always || 0,
           calls: st.calls_7d || 0,
           perDay: Math.round((st.calls_7d || 0) / 7),

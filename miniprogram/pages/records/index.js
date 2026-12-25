@@ -164,7 +164,12 @@ Page({
   },
 
   onShow() {
-    getApp().guardOnboarding()
+    const app = getApp()
+    if (app.needsConsent()) {
+      app.openConsent()
+      return
+    }
+    app.guardOnboarding()
     this.setData({ avatarHappy: identity().avatarHappy })
     subscribe.refresh()
     this.loadCurrent()
